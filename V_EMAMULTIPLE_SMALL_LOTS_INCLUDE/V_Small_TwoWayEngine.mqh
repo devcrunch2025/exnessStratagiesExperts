@@ -469,7 +469,7 @@ void CheckTwoWayReboundEntries()
             DrawSpikeLifecycleSignal("SPIKE_END", -1, g_lastEqLowPrice, StringFormat("EQL-G Climax Floor Speed Breaker at %.2f (Dist=$%.2f)", g_lastEqLowPrice, distBelowEma));
            }
 
-         if(s_lastTwoWayHandledEqlStart != curEqlStart)
+         if(!g_resumedByType3SpikeOnly && s_lastTwoWayHandledEqlStart != curEqlStart)
            {
             RefreshRates();
             double sl = NormalizeDouble(g_lastEqLowPrice - InpTwoWaySLOffsetBeyondLine, Digits);
@@ -512,7 +512,7 @@ void CheckTwoWayReboundEntries()
             DrawSpikeLifecycleSignal("SPIKE_END", 1, g_lastEqHighPrice, StringFormat("EQH-R Climax Ceiling Speed Breaker at %.2f (Dist=$%.2f)", g_lastEqHighPrice, distAboveEma));
            }
 
-         if(s_lastTwoWayHandledEqhStart != curEqhStart)
+         if(!g_resumedByType3SpikeOnly && s_lastTwoWayHandledEqhStart != curEqhStart)
            {
             RefreshRates();
             double sl = NormalizeDouble(g_lastEqHighPrice + InpTwoWaySLOffsetBeyondLine, Digits);

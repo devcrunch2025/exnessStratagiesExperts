@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.48"
-#property description "V-SMALL-1148 | Two-Regime EMA Multiple Small Lots EA"
+#property version     "11.51"
+#property description "V-SMALL-1151 | Two-Regime EMA Multiple Small Lots EA"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -45,8 +45,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1148- Disable CheckTwoWayClimaxRunnerLiquidation";
-string glbVersionShort = "V-SMALL-1148";
+string glbVersion      = "V-SMALL-1151- H-Line >$500 EMA Dist Auto-Resume & Orders (Ignore EMAangle)";
+string glbVersionShort = "V-SMALL-1151";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -58,11 +58,15 @@ double DailyEquitySafetyFloor      = 2;//20;//10;//5;//5.0; // Dedicated Safety 
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
-bool   ResumeDayTradingOnStrongAngleSSL     = true;  // Option 5 (Choice A): Auto-resume on Strong Trend / Spike Conditions
+bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
 double ResumeDayTradingHighEmaAngle         = 4.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
 double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA Angle) < 2.0 with Horizontal Lines Started (Default: <= 2.0 deg)
-bool   ResumeDayTradingOnSpikeMismatch      = true;  // Condition 3: Resume on Spike (EMA Direction & Angle Mismatch: Bull +1 with Angle < 0, or Bear -1 with Angle > 0)
-bool   InpSpikeResumeBypassCooldown         = false; // Enforce ResumeDayTradingMinCooldownMin cooldown after Retrace Stop before Spike auto-resumes
+bool   ResumeDayTradingOnSpikeMismatch      = true;  // Auto-resume ONLY when TYPE 3 Spike is detected (IsType3SpikeActive)
+bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingMinCooldownMin immediately on fresh TYPE 3 Spike detection
+bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
+bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
+double InpHLineResumeMinEmaDistRaw           = 500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
+bool   InpPauseAfterHLineEmaDistCycleEnd     = true;  // Keep trading active only while qualifying H-line / its horizontal order(s) remain open, then pause again
 double ResumeDayTradingMinEmaAngle          = 4.0;   // Legacy fallback (Default: 4.0 deg)
 int    ResumeDayTradingMinCooldownMin      = 30;//10;   // Minimum cooldown buffer minutes after Retrace Floor Stop (e.g. 10m)
 enum ENUM_RESUME_DAY_MODE
@@ -199,6 +203,17 @@ string   g_lastTradingResumeReason           = "";    // Reason of last trading 
 datetime g_dailyEquityPauseTime              = 0;     // Timestamp when Day Equity trading was paused
 int      g_dailyEquityPauseSSLDirection      = 0;     // SSL direction at moment of pause (+1=Buy, -1=Sell)
 bool     g_dailyEquityPauseSslFlipped        = false; // Whether SSL changed direction during pause (confirms pullback occurred)
+bool     g_wasTradingPausedLastTick          = false; // Edge-trigger tracker for entering paused/halted state
+bool     g_dailyEquityPauseNeedsFreshSpike   = false; // Anti-loop guard: if pause entered during an active Type 3 spike, wait for spike reset or cooldown before bypass resume
+bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
+bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
+datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
+bool     g_resumedByHLineEmaDist             = false; // True while running inside a >$500 EMA-distance H-Line auto-resumed session
+int      g_resumedHLineDirection             = 0;     // -1 = RED line SELL (Bullish EMA), +1 = GREEN line BUY (Bearish EMA)
+datetime g_resumedHLineStartTime             = 0;     // Horizontal line start time that triggered H-line auto-resume
+bool     g_resumedHLineWindDown              = false; // True once H-line order created or line ended/expired -> block other entries & pause when flat
+datetime g_lastBlockedPauseHLineStart        = 0;     // Prevents re-resuming on the exact same H-Line start after cycle finishes & pauses
+int      g_lastBlockedPauseHLineDir          = 0;     // Direction (-1 RED / +1 GREEN) of last finished H-Line cycle
 bool     g_dailyEquityIsResumedLeg           = false; // True if trading unpaused after a retrace floor exit
 bool     g_dailyEquityResumedStepHit         = false; // True once Step 1 has been achieved in the resumed leg
 double   g_dailyEquityResumeEquity           = 0.0;   // Equity baseline captured at the moment trading resumed
@@ -8310,6 +8325,10 @@ void     ManageHorizontalLineEndedBreakoutStopLoss();
 void     ManageHorizontalLineProfitLiveStopLoss();
 void     ManageHorizontalLineEndedProfitLiveStopLoss();
 void     Check1HourHorizontalLinePendingOrders();
+bool     IsQualifyingHLineEmaDistSetup(int dir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
+bool     IsHLineEmaDistBypassOrder(string comment);
+bool     CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
+int      CountOpenHLineCycleMarketOrders();
 bool     IsTwoWayFreezeTrendActive(int requestedDirection);
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
@@ -8352,6 +8371,7 @@ void     Evaluate5MinEmaDistanceStepGap(bool &outBullSpike, bool &outBearSpike,
                                         double &outCurDistAbove, double &outCurDistBelow,
                                         double &outDeltaAbove, double &outDeltaBelow);
 int      CountActiveSpikeMarketOrders(int orderType);
+int      CountOpenType3MarketOrders(bool includeRebound = true);
 int      GetEffectiveSpikeOrderCooldownSec(int orderType, double &outPrevPL, datetime &outLastEventTime, bool &outFoundPrev);
 void     CaptureType3SpikeStartSpeed(int dir, double curSpeed, bool overwrite = false);
 void     RecordType3SpikeWaveOrderCreated(int dir);
@@ -11661,6 +11681,15 @@ void PerformDayTradingResume(string reason)
    g_dailyEquityPauseTime           = 0;
    g_dailyEquityPauseSSLDirection   = 0;
    g_dailyEquityPauseSslFlipped     = false;
+   g_wasTradingPausedLastTick       = false;
+   g_dailyEquityPauseNeedsFreshSpike = false;
+   g_resumedByType3SpikeOnly        = false;
+   g_type3SpikeResumeEndDetected    = false;
+   g_type3SpikeResumeBaselineEndTime = 0;
+   g_resumedByHLineEmaDist          = false;
+   g_resumedHLineDirection          = 0;
+   g_resumedHLineStartTime          = 0;
+   g_resumedHLineWindDown           = false;
    g_deepDrawdownCooldownUntil      = 0;
    g_deepDrawdownLiveSlClamped      = false;
    g_deepDrawdownCycleArmed         = false;
@@ -11764,6 +11793,13 @@ void PauseDailyEquityTradingManual()
    g_dailyEquityPauseTime         = TimeCurrent();
    g_dailyEquityPauseSSLDirection = GetCurrentSSLDirection();
    g_dailyEquityPauseSslFlipped   = false;
+   g_resumedByType3SpikeOnly      = false;
+   g_type3SpikeResumeEndDetected  = false;
+   g_type3SpikeResumeBaselineEndTime = 0;
+   g_resumedByHLineEmaDist        = false;
+   g_resumedHLineDirection        = 0;
+   g_resumedHLineStartTime        = 0;
+   g_resumedHLineWindDown         = false;
 
 // 1. Delete all pending orders so no pending triggers while paused
    int deletedPending = 0;
@@ -11848,11 +11884,11 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
    if(!ResumeDayTradingOnEmaDirectionChange)
       return;
 
-// Do not auto-resume if user explicitly clicked PAUSE TRADING manually
-   if(g_manualTradingPaused)
+// Do not auto-resume if user clicked PAUSE TRADING manually or hard daily/ladder stop is active
+   if(g_manualTradingPaused || g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped)
       return;
 
-   bool isDayPaused = (g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped || TradingHaltedUntilNextFlip);
+   bool isDayPaused = (g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip);
    if(!isDayPaused)
       return;
 
@@ -11894,11 +11930,11 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
    if(!ResumeDayTradingOnStrongAngleSSL)
       return;
 
-// Do not auto-resume if user explicitly clicked PAUSE TRADING manually
-   if(g_manualTradingPaused)
+// Do not auto-resume if user clicked PAUSE TRADING manually or hard daily/ladder stop is active
+   if(g_manualTradingPaused || g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped)
       return;
 
-   bool isDayPaused = (g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped || TradingHaltedUntilNextFlip);
+   bool isDayPaused = (g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip);
    if(!isDayPaused)
       return;
 
@@ -12153,6 +12189,17 @@ void CheckForNewDay()
       g_dailyEquityPauseTime           = 0;
       g_dailyEquityPauseSSLDirection   = 0;
       g_dailyEquityPauseSslFlipped     = false;
+      g_wasTradingPausedLastTick       = false;
+      g_dailyEquityPauseNeedsFreshSpike = false;
+      g_resumedByType3SpikeOnly        = false;
+      g_type3SpikeResumeEndDetected    = false;
+      g_type3SpikeResumeBaselineEndTime = 0;
+      g_resumedByHLineEmaDist          = false;
+      g_resumedHLineDirection          = 0;
+      g_resumedHLineStartTime          = 0;
+      g_resumedHLineWindDown           = false;
+      g_lastBlockedPauseHLineStart     = 0;
+      g_lastBlockedPauseHLineDir       = 0;
       g_deepDrawdownCooldownUntil      = 0;
       g_deepDrawdownLiveSlClamped      = false;
       g_deepDrawdownCycleArmed         = false;
@@ -13027,20 +13074,177 @@ void OnTick()
 
    bool isTradingPausedOrBlocked = (g_dailyEquityTradingBlocked || g_manualTradingPaused || DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip);
 
-   // USER RULE: Resume trading when spike velocity/climax is actively expanding (after pause cooldown elapses)
-   bool spikeCooldownElapsed = (g_dailyEquityPauseTime <= 0 || InpSpikeResumeBypassCooldown ||
-                                (TimeCurrent() - g_dailyEquityPauseTime) >= (ResumeDayTradingMinCooldownMin * 60));
+   // Keep horizontal line state & 150s stabilization timers live while paused (M1 bar-throttled during Tester Speedup)
+   if(isTradingPausedOrBlocked && InpResumeOnHLineEmaDist && !g_manualTradingPaused && !g_dailyEquityAdverseLossHitToday && !DayProfitLadderTradingStopped)
+     {
+      if((IsTesting() || IsOptimization()) && g_testerPausedVisualsCleaned)
+        {
+         static datetime s_lastPausedSweepBar = 0;
+         if(s_lastPausedSweepBar != Time[0] || g_forceSweepRecalc)
+           {
+            s_lastPausedSweepBar = Time[0];
+            UpdateLiquiditySweepDetectorOnChart();
+           }
+        }
+      else
+        {
+         UpdateLiquiditySweepDetectorOnChart();
+        }
+      SyncHorizontalLineActivationTimers();
+     }
+
+   // Track pause transition to prevent immediate same-tick ping-pong if pause started mid-spike
+   bool curType3SpikeActive = IsType3SpikeActive(false);
+   if(isTradingPausedOrBlocked)
+     {
+      if(!g_wasTradingPausedLastTick)
+        {
+         g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
+         if(g_dailyEquityPauseTime <= 0)
+            g_dailyEquityPauseTime = TimeCurrent();
+        }
+      else if(g_dailyEquityPauseNeedsFreshSpike && !curType3SpikeActive)
+        {
+         g_dailyEquityPauseNeedsFreshSpike = false;
+        }
+     }
+   else
+     {
+      g_dailyEquityPauseNeedsFreshSpike = false;
+     }
+   g_wasTradingPausedLastTick = isTradingPausedOrBlocked;
+
+   // USER RULE (V-SMALL-1149): Auto-resume ONLY when TYPE 3 Spike is detected (bypasses cooldown on fresh spike)
+   bool cooldownElapsed = (g_dailyEquityPauseTime <= 0 ||
+                           (TimeCurrent() - g_dailyEquityPauseTime) >= (ResumeDayTradingMinCooldownMin * 60));
+   bool spikeCooldownElapsed = cooldownElapsed ||
+                               (InpSpikeResumeBypassCooldown && !g_dailyEquityPauseNeedsFreshSpike);
    if(InpEnableType3Orders &&
+      ResumeDayTradingOnSpikeMismatch &&
       !g_manualTradingPaused &&
       !g_dailyEquityAdverseLossHitToday &&
       !DayProfitLadderTradingStopped &&
       isTradingPausedOrBlocked &&
       spikeCooldownElapsed &&
-      IsType3SpikeActive(false))
+      curType3SpikeActive)
      {
-      PrintFormat(">>> [SPIKE DETECTED - RESUMING TRADING] Fast 5-min EMA distance expansion detected! Unblocking trading to capture spike momentum...");
-      PerformDayTradingResume("SPIKE DETECTED (Fast 5-Min Distance Expansion from EMA)");
-      isTradingPausedOrBlocked = false;
+      PrintFormat(">>> [TYPE3 SPIKE DETECTED - RESUMING TRADING] Fast 5-min / Climax EMA distance expansion detected! Unblocking trading to capture Type 3 spike momentum...");
+      PerformDayTradingResume("TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)");
+      g_resumedByType3SpikeOnly         = true;
+      g_type3SpikeResumeEndDetected     = false;
+      g_type3SpikeResumeBaselineEndTime = s_lastSpikeEndTime;
+      isTradingPausedOrBlocked          = false;
+     }
+   else if(InpResumeOnHLineEmaDist &&
+           !g_manualTradingPaused &&
+           !g_dailyEquityAdverseLossHitToday &&
+           !DayProfitLadderTradingStopped &&
+           isTradingPausedOrBlocked)
+     {
+      int hResumeDir = 0;
+      datetime hResumeStart = 0;
+      double hResumePrice = 0.0, hResumeDist = 0.0;
+      if(CheckHLineEmaDistAutoResume(hResumeDir, hResumeStart, hResumePrice, hResumeDist))
+        {
+         double reqHLineDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
+         PrintFormat(">>> [H-LINE >$%.0f EMA DIST - RESUMING TRADING] %s Line started (%s | Px=%.2f) | EMADir=%+d | Dist=$%.1f > $%.0f (EMAangle=%.1f deg ignored) -> Resuming & creating horizontal order...",
+                     reqHLineDist,
+                     (hResumeDir == -1 ? "RED (EQH-R SELL)" : "GREEN (EQH-G BUY)"),
+                     TimeToString(hResumeStart, TIME_DATE|TIME_MINUTES),
+                     hResumePrice, EMADirection, hResumeDist, reqHLineDist, GlobalEmaAngle30);
+         PerformDayTradingResume(StringFormat("H-LINE >$%.0f EMA DIST (%s | Dist=$%.1f)",
+                                 reqHLineDist, (hResumeDir == -1 ? "RED SELL" : "GREEN BUY"), hResumeDist));
+         g_resumedByType3SpikeOnly         = false;
+         g_type3SpikeResumeEndDetected     = false;
+         g_type3SpikeResumeBaselineEndTime = 0;
+         g_resumedByHLineEmaDist           = true;
+         g_resumedHLineDirection           = hResumeDir;
+         g_resumedHLineStartTime           = hResumeStart;
+         g_resumedHLineWindDown            = false;
+         isTradingPausedOrBlocked          = false;
+        }
+     }
+
+   // USER RULE (V-SMALL-1150): After a Type 3 Spike auto-resume ends (live spike ended OR SPIKE_END fired),
+   // block new entries during wind-down and re-pause trading once open Type 3 orders (excl. EMA rebound) close.
+   if(InpPauseAfterType3SpikeEnd && !isTradingPausedOrBlocked && g_resumedByType3SpikeOnly)
+     {
+      bool postSpikeEndSignal = (s_lastSpikeEndTime > g_type3SpikeResumeBaselineEndTime && s_spikeLifecycleState >= 2);
+      if(!g_type3SpikeResumeEndDetected && (!curType3SpikeActive || postSpikeEndSignal))
+        {
+         g_type3SpikeResumeEndDetected = true;
+         ForceDeleteAllPendingOrders();
+         int remOpenType3 = CountOpenType3MarketOrders(false);
+         if(remOpenType3 > 0)
+           {
+            PrintFormat(">>> [TYPE3 SPIKE ENDED - WIND DOWN] %s | Deleted pending orders & blocking new entries while %d open Type 3 order(s) finish before pausing.",
+                        (postSpikeEndSignal ? "SPIKE_END triggered" : "Live spike velocity/climax ended"), remOpenType3);
+           }
+        }
+
+      if(g_type3SpikeResumeEndDetected && CountOpenType3MarketOrders(false) == 0)
+        {
+         g_dailyEquityTradingBlocked       = true;
+         g_dailyEquityPauseTime            = TimeCurrent();
+         g_dailyEquityPauseSSLDirection    = GetCurrentSSLDirection();
+         g_dailyEquityPauseSslFlipped      = false;
+         g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
+         g_wasTradingPausedLastTick        = true;
+         g_resumedByType3SpikeOnly         = false;
+         g_type3SpikeResumeEndDetected     = false;
+         g_type3SpikeResumeBaselineEndTime = 0;
+         isTradingPausedOrBlocked          = true;
+
+         PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> Pausing trading until next Type 3 Spike (NeedFreshSpike=%s).",
+                     (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
+         CloseAndDeleteAllEAOrdersOnTradingStop(false);
+        }
+     }
+
+   // USER RULE (V-SMALL-1151): After H-Line >$500 EMA-dist auto-resume opens/finishes its H-line order or line ends, pause once flat
+   if(InpPauseAfterHLineEmaDistCycleEnd && !isTradingPausedOrBlocked && g_resumedByHLineEmaDist)
+     {
+      string hCycleTag      = (g_resumedHLineDirection == -1) ? "EQHR" : "EQHG";
+      bool   hOrderCreated  = HasOrderBeenCreatedForLsdLine(hCycleTag, g_resumedHLineStartTime);
+      bool   hLineStillLive = (g_resumedHLineDirection == -1)
+                              ? (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart == g_resumedHLineStartTime)
+                              : (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart == g_resumedHLineStartTime);
+
+      if(!g_resumedHLineWindDown && (hOrderCreated || !hLineStillLive))
+        {
+         g_resumedHLineWindDown = true;
+         if(!hOrderCreated)
+            ForceDeleteAllPendingOrders();
+         int openHOrders = CountOpenHLineCycleMarketOrders();
+         if(openHOrders > 0)
+           {
+            PrintFormat(">>> [H-LINE WIND-DOWN] %s (%s) active order(s)=%d -> Blocking unrelated entries until horizontal order closes before pausing.",
+                        (g_resumedHLineDirection == -1 ? "EQH-R SELL" : "EQH-G BUY"),
+                        TimeToString(g_resumedHLineStartTime, TIME_DATE|TIME_MINUTES),
+                        openHOrders);
+           }
+        }
+
+      if(g_resumedHLineWindDown && CountOpenHLineCycleMarketOrders() == 0)
+        {
+         g_lastBlockedPauseHLineStart      = g_resumedHLineStartTime;
+         g_lastBlockedPauseHLineDir        = g_resumedHLineDirection;
+         g_dailyEquityTradingBlocked       = true;
+         g_dailyEquityPauseTime            = TimeCurrent();
+         g_dailyEquityPauseSSLDirection    = GetCurrentSSLDirection();
+         g_dailyEquityPauseSslFlipped      = false;
+         g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
+         g_wasTradingPausedLastTick        = true;
+         g_resumedByHLineEmaDist           = false;
+         g_resumedHLineDirection           = 0;
+         g_resumedHLineStartTime           = 0;
+         g_resumedHLineWindDown            = false;
+         isTradingPausedOrBlocked          = true;
+
+         PrintFormat(">>> [POST-H-LINE PAUSE] %s line cycle finished & open horizontal orders flat -> Pausing trading.",
+                     (g_lastBlockedPauseHLineDir == -1 ? "RED (EQH-R)" : "GREEN (EQH-G)"));
+         CloseAndDeleteAllEAOrdersOnTradingStop(false);
+        }
      }
 
    if(isTradingPausedOrBlocked)
@@ -13231,12 +13435,16 @@ void OnTick()
    SyncHorizontalLineStartPendingCleanup();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
-   if(MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle && EMADirection == -1)
+   datetime hTmpStartG = 0, hTmpStartR = 0;
+   double   hTmpPxG = 0.0, hTmpDistG = 0.0, hTmpPxR = 0.0, hTmpDistR = 0.0;
+   bool greenHLineDistBypass = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(1, hTmpStartG, hTmpPxG, hTmpDistG));
+   if((MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle || greenHLineDistBypass) && EMADirection == -1)
      {
-      CheckNewGreenLineCloseSellAndOpenBuy(); // USER RULE: On new EQH-G green line: close SELL if loss < $1*mult & open SSL Long 0.02*mult
+      CheckNewGreenLineCloseSellAndOpenBuy(); // USER RULE: On new EQH-G green line: close SELL if loss < $1*mult & open SSL Long (ignore angle when >$500 EMA dist)
      }
 
-   if(MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle && EMADirection == 1)
+   bool redHLineDistBypass = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(-1, hTmpStartR, hTmpPxR, hTmpDistR));
+   if((MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle || redHLineDistBypass) && EMADirection == 1)
      {
       CheckNewRedLineCloseBuyAndOpenSell();
      }

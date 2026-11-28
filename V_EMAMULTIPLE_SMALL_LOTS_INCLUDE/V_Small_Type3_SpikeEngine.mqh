@@ -476,6 +476,49 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
       !InpEnableLsdStructuralRecovery && !InpEnableHorizontalLineRecovery)
       return false;
 
+   if(InpPauseAfterType3SpikeEnd && g_resumedByType3SpikeOnly && g_type3SpikeResumeEndDetected)
+     {
+      if(logBlock)
+        {
+         static datetime s_lastPostSpikeWindDownLog = 0;
+         datetime nowSec = TimeCurrent();
+         if(s_lastPostSpikeWindDownLog == 0 || (nowSec - s_lastPostSpikeWindDownLog) >= 30 || nowSec < s_lastPostSpikeWindDownLog)
+           {
+            s_lastPostSpikeWindDownLog = nowSec;
+            PrintFormat(">>> [POST-SPIKE WIND-DOWN] New order creation blocked ('%s') while waiting for open Type 3 orders to close before pausing.",
+                        comment);
+           }
+        }
+      return false;
+     }
+
+   if(InpPauseAfterHLineEmaDistCycleEnd && g_resumedByHLineEmaDist)
+     {
+      if(g_resumedHLineWindDown)
+         return false;
+      bool matchesActiveHLine = (g_resumedHLineDirection == -1 && comment == "EQH-R Short") ||
+                                (g_resumedHLineDirection == 1  && comment == "EQH-G Long");
+      if(!matchesActiveHLine)
+        {
+         if(logBlock)
+           {
+            static datetime s_lastHLineScopeBlockLog = 0;
+            datetime nowSecHL = TimeCurrent();
+            if(s_lastHLineScopeBlockLog == 0 || (nowSecHL - s_lastHLineScopeBlockLog) >= 30 || nowSecHL < s_lastHLineScopeBlockLog)
+              {
+               s_lastHLineScopeBlockLog = nowSecHL;
+               PrintFormat(">>> [H-LINE CYCLE ACTIVE] Unrelated order creation blocked ('%s') while >$500 H-Line cycle (Dir=%+d) executes.",
+                           comment, g_resumedHLineDirection);
+              }
+           }
+         return false;
+        }
+      return true;
+     }
+
+   if(IsHLineEmaDistBypassOrder(comment))
+      return true;
+
    int reqType = GetOrderTypeCategoryForCreation(comment);
    if(IsOrderTypeEnabledByConfig(reqType))
       return true;
@@ -497,6 +540,31 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
         }
      }
    return false;
+  }
+
+//+------------------------------------------------------------------+
+//| CountOpenType3MarketOrders: Open BUY/SELL Type 3 orders count    |
+//| includeRebound=false skips M7 Climax Rebound orders targeting EMA|
+//+------------------------------------------------------------------+
+int CountOpenType3MarketOrders(bool includeRebound = true)
+  {
+   int cnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      string cmt = OrderComment();
+      if(!includeRebound && (StringFind(cmt, "M7_EQL_REBOUND") == 0 || StringFind(cmt, "M7_EQH_REBOUND") == 0))
+         continue;
+      if(IsType3ManagedOrder(OrderTicket(), cmt))
+         cnt++;
+     }
+   return cnt;
   }
 
 //+------------------------------------------------------------------+

@@ -1623,10 +1623,13 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
+   // EXCEPTION (V-SMALL-1151): Ignore EMAangle when EMAdirection is BULLISH + RED H-line started + live EMA dist > $500
+   datetime hBypassStart = 0; double hBypassPx = 0.0, hBypassDist = 0.0;
+   bool ignoreAngleBy500Dist = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(-1, hBypassStart, hBypassPx, hBypassDist));
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
-   if(absEmaAng >= maxHorizAngle)
+   if(absEmaAng >= maxHorizAngle && !ignoreAngleBy500Dist)
      {
       PrintFormat(">>> [EQH-R SHORT BLOCKED] MathAbs(EMA Angle)=%.2f >= %.1f deg (Strategy 2: Strong Trend). Horizontal orders strictly blocked!",
                   absEmaAng, maxHorizAngle);
@@ -2130,10 +2133,12 @@ void CheckNewRedLineCloseBuyAndOpenSell()
       return;
      }
 
+   datetime hRed500Start = 0; double hRed500Px = 0.0, hRed500Dist = 0.0;
+   bool bypass500RedAngle = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(-1, hRed500Start, hRed500Px, hRed500Dist));
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
-   bool blockHorizByAngle = (absEmaAng >= maxHorizAngle);
+   bool blockHorizByAngle = (absEmaAng >= maxHorizAngle && !bypass500RedAngle);
 
    if(retryPending && blockHorizByAngle)
      {
@@ -2144,9 +2149,10 @@ void CheckNewRedLineCloseBuyAndOpenSell()
       return;
      }
 
-// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0)
+// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0; ignored for >$500 EMA dist)
    double minBothLinesAngleRed = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(InpBlockAllOrdersWhenBothHorizontalLinesActive &&
+   if(!bypass500RedAngle &&
+      InpBlockAllOrdersWhenBothHorizontalLinesActive &&
       g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
       MathAbs(GlobalEmaAngle30) >= minBothLinesAngleRed)
       return;
@@ -2394,10 +2400,13 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
+   // EXCEPTION (V-SMALL-1151): Ignore EMAangle when EMAdirection is BEARISH + GREEN H-line started + live EMA dist > $500
+   datetime hBypassStartG = 0; double hBypassPxG = 0.0, hBypassDistG = 0.0;
+   bool ignoreAngleBy500Dist = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(1, hBypassStartG, hBypassPxG, hBypassDistG));
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
-   if(absEmaAng >= maxHorizAngle)
+   if(absEmaAng >= maxHorizAngle && !ignoreAngleBy500Dist)
      {
       PrintFormat(">>> [EQH-G LONG BLOCKED] MathAbs(EMA Angle)=%.2f >= %.1f deg (Strategy 2: Strong Trend). Horizontal orders strictly blocked!",
                   absEmaAng, maxHorizAngle);
@@ -2536,10 +2545,12 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
       return;
      }
 
+   datetime hGreen500Start = 0; double hGreen500Px = 0.0, hGreen500Dist = 0.0;
+   bool bypass500GreenAngle = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(1, hGreen500Start, hGreen500Px, hGreen500Dist));
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
-   bool blockHorizByAngle = (absEmaAng >= maxHorizAngle);
+   bool blockHorizByAngle = (absEmaAng >= maxHorizAngle && !bypass500GreenAngle);
 
    if(retryPending && blockHorizByAngle)
      {
@@ -2550,9 +2561,10 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
       return;
      }
 
-// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0)
+// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0; ignored for >$500 EMA dist)
    double minBothLinesAngleGreen = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(InpBlockAllOrdersWhenBothHorizontalLinesActive &&
+   if(!bypass500GreenAngle &&
+      InpBlockAllOrdersWhenBothHorizontalLinesActive &&
       g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
       MathAbs(GlobalEmaAngle30) >= minBothLinesAngleGreen)
       return;
@@ -3830,6 +3842,168 @@ void CleanDuplicateLsdLinePendingOrders()
             break;
         }
      }
+  }
+
+//+------------------------------------------------------------------+
+//| IsQualifyingHLineEmaDistSetup (V-SMALL-1151):                    |
+//| dir=-1: EMAdir==BULLISH (+1) & RED line started & (Bid-EMA)>$500 |
+//| dir=+1: EMAdir==BEARISH (-1) & GREEN line started & (EMA-Ask)>$500|
+//| Strictly ignores EMAangle.                                       |
+//+------------------------------------------------------------------+
+bool IsQualifyingHLineEmaDistSetup(int dir, datetime &outLineStart, double &outLinePrice, double &outEmaDist)
+  {
+   outLineStart = 0;
+   outLinePrice = 0.0;
+   outEmaDist   = 0.0;
+
+   double liveEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   if(liveEma <= 0.0)
+      return false;
+
+   double curBid = (Bid > 0.0) ? Bid : MarketInfo(Symbol(), MODE_BID);
+   double curAsk = (Ask > 0.0) ? Ask : MarketInfo(Symbol(), MODE_ASK);
+   int emaDir = (curBid > liveEma) ? 1 : ((curBid < liveEma) ? -1 : EMADirection);
+   double reqDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
+
+   if(dir == -1)
+     {
+      if(emaDir != 1)
+         return false;
+      if(g_lastEqHighPrice <= 0.0 || g_lastEqHighLineStart <= 0)
+         return false;
+      double distAbove = curBid - liveEma;
+      if(distAbove <= reqDist)
+         return false;
+      outLineStart = g_lastEqHighLineStart;
+      outLinePrice = g_lastEqHighPrice;
+      outEmaDist   = distAbove;
+      return true;
+     }
+
+   if(dir == 1)
+     {
+      if(emaDir != -1)
+         return false;
+      if(g_lastEqLowPrice <= 0.0 || g_lastEqLowLineStart <= 0)
+         return false;
+      double distBelow = liveEma - curAsk;
+      if(distBelow <= reqDist)
+         return false;
+      outLineStart = g_lastEqLowLineStart;
+      outLinePrice = g_lastEqLowPrice;
+      outEmaDist   = distBelow;
+      return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| IsHLineEmaDistBypassOrder: Bypass Type1=OFF for >$500 H-Line     |
+//+------------------------------------------------------------------+
+bool IsHLineEmaDistBypassOrder(string comment)
+  {
+   if(!InpResumeOnHLineEmaDist)
+      return false;
+
+   datetime dummyStart = 0;
+   double   dummyPx    = 0.0;
+   double   dummyDist  = 0.0;
+   if(comment == "EQH-R Short")
+      return IsQualifyingHLineEmaDistSetup(-1, dummyStart, dummyPx, dummyDist);
+   if(comment == "EQH-G Long")
+      return IsQualifyingHLineEmaDistSetup(1, dummyStart, dummyPx, dummyDist);
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| CheckHLineEmaDistAutoResume: Checks 150s warm-up, <=300s window, |
+//| and 1-order-per-line guard for RED SELL / GREEN BUY H-line resume|
+//+------------------------------------------------------------------+
+bool CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &outLinePrice, double &outEmaDist)
+  {
+   outDir       = 0;
+   outLineStart = 0;
+   outLinePrice = 0.0;
+   outEmaDist   = 0.0;
+   if(!InpResumeOnHLineEmaDist || !EAStartupComplete)
+      return false;
+
+   int waitSec        = (InpHorizontalLineMinActiveWaitSeconds > 0) ? InpHorizontalLineMinActiveWaitSeconds : 0;
+   int maxDurationSec = (InpHorizontalLineMaxDurationSeconds > 0) ? InpHorizontalLineMaxDurationSeconds : 300;
+
+   // 1. Check RED horizontal line (EMADirection == +1 BULLISH & dist > $500 -> SELL EQH-R Short)
+   if(InpCloseBuyOnNewEqhRedLine)
+     {
+      datetime rStart = 0; double rPx = 0.0, rDist = 0.0;
+      if(IsQualifyingHLineEmaDistSetup(-1, rStart, rPx, rDist))
+        {
+         if(!(g_lastBlockedPauseHLineDir == -1 && g_lastBlockedPauseHLineStart == rStart) &&
+            !HasOrderBeenCreatedForLsdLine("EQHR", rStart))
+           {
+            int elapsedRed = GetHorizontalLineActiveWaitElapsedSeconds(true);
+            if(elapsedRed >= waitSec && (maxDurationSec <= 0 || elapsedRed <= maxDurationSec))
+              {
+               outDir       = -1;
+               outLineStart = rStart;
+               outLinePrice = rPx;
+               outEmaDist   = rDist;
+               return true;
+              }
+           }
+        }
+     }
+
+   // 2. Check GREEN horizontal line (EMADirection == -1 BEARISH & dist > $500 -> BUY EQH-G Long)
+   if(InpCloseSellOnNewEqlGreenLine)
+     {
+      datetime gStart = 0; double gPx = 0.0, gDist = 0.0;
+      if(IsQualifyingHLineEmaDistSetup(1, gStart, gPx, gDist))
+        {
+         if(!(g_lastBlockedPauseHLineDir == 1 && g_lastBlockedPauseHLineStart == gStart) &&
+            !HasOrderBeenCreatedForLsdLine("EQHG", gStart))
+           {
+            int elapsedGreen = GetHorizontalLineActiveWaitElapsedSeconds(false);
+            if(elapsedGreen >= waitSec && (maxDurationSec <= 0 || elapsedGreen <= maxDurationSec))
+              {
+               outDir       = 1;
+               outLineStart = gStart;
+               outLinePrice = gPx;
+               outEmaDist   = gDist;
+               return true;
+              }
+           }
+        }
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| CountOpenHLineCycleMarketOrders: Open horizontal market orders   |
+//+------------------------------------------------------------------+
+int CountOpenHLineCycleMarketOrders()
+  {
+   int cnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      int    tkt = OrderTicket();
+      string cmt = OrderComment();
+      if(IsHorizontalLineOrder(tkt, cmt) ||
+         StringFind(cmt, "EQH-R") >= 0 ||
+         StringFind(cmt, "EQH-G") >= 0)
+        {
+         cnt++;
+        }
+     }
+   return cnt;
   }
 
 //+------------------------------------------------------------------+
