@@ -120,7 +120,7 @@ void UpdateTwoRegimeStateMachine()
                PurgeTwoWayPendingStopsOnHLine(1);
            }
 
-         if(InpTwoRegimeLiquidateRunnersInRegime2)
+         if(InpTwoRegimeLiquidateRunnersInRegime2 && InpTwoWayCutOppositeRunnersOnClimax)
            {
             int emaDir = (curPrice < liveEma) ? -1 : 1;
             CheckTwoWayClimaxRunnerLiquidation(distToEma, emaDir);

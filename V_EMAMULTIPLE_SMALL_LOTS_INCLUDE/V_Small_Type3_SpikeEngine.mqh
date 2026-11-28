@@ -571,8 +571,9 @@ void ProcessType3SpikeExecution()
    double distForTwoWay = MathAbs(Bid - liveEma200);
    CheckTwoWayFallingAndRisingOrders(liveEma200, distForTwoWay, EMADirection);
 
-   // 2. Process Climax Opposite Runner Liquidation
-   CheckTwoWayClimaxRunnerLiquidation(distForTwoWay, EMADirection);
+   // 2. Climax Opposite Runner Liquidation (controlled by InpTwoWayCutOppositeRunnersOnClimax)
+   if(InpTwoWayCutOppositeRunnersOnClimax)
+      CheckTwoWayClimaxRunnerLiquidation(distForTwoWay, EMADirection);
 
    // 3. Process Climax Horizontal Line ("Speed Breaker") Rebound Entries
    CheckTwoWayReboundEntries();

@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.47"
-#property description "V-SMALL-1147 | Two-Regime EMA Multiple Small Lots EA"
+#property version     "11.48"
+#property description "V-SMALL-1148 | Two-Regime EMA Multiple Small Lots EA"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -45,8 +45,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1147- M7 Waterfall Dynamic Momentum Lot Scaling (0.01->0.04 x mult)";
-string glbVersionShort = "V-SMALL-1147";
+string glbVersion      = "V-SMALL-1148- Disable CheckTwoWayClimaxRunnerLiquidation";
+string glbVersionShort = "V-SMALL-1148";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -397,7 +397,7 @@ double InpTwoRegimeClimaxDistance           = 1000.0;   // Distance to EMA ($100
 double InpTwoRegimeResumeDistance           = 400.0;    // Distance to EMA ($400) to resume Regime 1 (Normal Growth)
 bool   InpTwoRegimeFreezeChasingInRegime2   = true;     // In Regime 2: Freeze low-probability trend-chasing entries into the exhaustion
 bool   InpTwoRegimePurgePendingInRegime2    = true;     // In Regime 2: Purge opposite pending stop orders into the floor/ceiling
-bool   InpTwoRegimeLiquidateRunnersInRegime2 = true;    // In Regime 2: Liquidate stale counter-trend runners with loss > $5*mult
+bool   InpTwoRegimeLiquidateRunnersInRegime2 = false;   // Disabled: Do not liquidate counter-trend runners on Regime 2 transition
 
 enum ENUM_TRADING_REGIME
   {
@@ -438,7 +438,7 @@ double InpTwoWayTrailStepUSD               = 100.0;    // Favorable move step ($
 bool   InpTwoWayCloseAtEmaTouch            = true;     // Close Rebound order when price touches yellow 200 EMA
 bool   InpTwoWayPurgePendingOnHLineStart   = true;     // On Horizontal Line start: PURGE all pending stops in the previous trend direction
 bool   InpTwoWayFreezeTrendOnHLineStart    = true;     // Freeze new trend orders once opposite horizontal line starts (No selling after EQL-G, no buying after EQH-R)
-bool   InpTwoWayCutOppositeRunnersOnClimax = true;     // Liquidate/tighten opposite runners with >$5 loss when EMA distance > $500
+bool   InpTwoWayCutOppositeRunnersOnClimax = false;    // Disabled: Do not close opposite runners via CheckTwoWayClimaxRunnerLiquidation()
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
 bool   InpEnableSweepOppositeBlock                = true;          // Block opposite orders in SafeOrderSend(): SSLS blocks SELL, BSLS blocks BUY
@@ -13273,7 +13273,8 @@ void OnTick()
             CheckTwoWayReboundEntries();
             double liveEmaForTwoWay = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
             double distForTwoWay = (liveEmaForTwoWay > 0.0) ? MathAbs(Bid - liveEmaForTwoWay) : 0.0;
-            CheckTwoWayClimaxRunnerLiquidation(distForTwoWay, EMADirection);
+            if(InpTwoWayCutOppositeRunnersOnClimax)
+               CheckTwoWayClimaxRunnerLiquidation(distForTwoWay, EMADirection);
             CheckTwoWayFallingAndRisingOrders(liveEmaForTwoWay, distForTwoWay, EMADirection);
            }
         }

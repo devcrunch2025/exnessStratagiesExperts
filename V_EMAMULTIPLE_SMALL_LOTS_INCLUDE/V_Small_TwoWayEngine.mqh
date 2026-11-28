@@ -135,8 +135,11 @@ void PurgeTwoWayPendingStopsOnHLine(int sideToPurge)
 //+------------------------------------------------------------------+
 void CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir)
   {
+   if(!InpTwoWayCutOppositeRunnersOnClimax)
+      return;
+
    double minClimax = GetTwoWayClimaxMinDistance();
-   if(!InpTwoWayCutOppositeRunnersOnClimax || emaDist < minClimax)
+   if(emaDist < minClimax)
       return;
 
    double mult = (balancelomultipler > 0) ? balancelomultipler : 1.0;
