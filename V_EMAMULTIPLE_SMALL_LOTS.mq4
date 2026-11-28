@@ -1131,7 +1131,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpDynamicGapAngleThreshold        = 4.0;   // Dynamic Order Gap: EMA angle boundary (if MathAbs(EMA Angle) < 4.0: Required Gap = Base Gap; if >= 4.0: Base Gap * Drawdown Mult * Sweep Mult)
  bool   InpDisableDDAndSweepGapWhenEmaUnmatched = true; // Dynamic Order Gap: Disable DD Scaling & Sweep Guard when MathAbs(EMA Angle) >= 4.0 and OrderType != EMADirection
  // ===== 3-TYPE ORDER CREATION MASTER TOGGLES (ENABLE / DISABLE INDEPENDENTLY) =====
- bool   InpEnableType1Orders                   = true; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
+ bool   InpEnableType1Orders                   = false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
  bool   InpEnableType2Orders                   = true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
  bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
  bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
@@ -16456,6 +16456,9 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
      }
+     
+     
+     
 
    /*
       if(EMADirection != requestedDirection && MathAbs(GlobalEmaAngle30)>2)
