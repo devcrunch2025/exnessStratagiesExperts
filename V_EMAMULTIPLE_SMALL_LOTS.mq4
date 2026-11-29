@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1156- Delete Remaining Same Pending On Open";
-string glbVersionShort = "V-SMALL-1156";
+string glbVersion      = "V-SMALL-1157- Delete Remaining Same Pending On Open";
+string glbVersionShort = "V-SMALL-1157";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1133,7 +1133,7 @@ bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
 bool DeletePendingOrdersOnSSLChange = false; // Keep existing pending orders when SSL signal changes
 bool DeleteOppositePendingOnSignal = true;
-bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
+bool InpDeleteRemainingSamePendingOnOpen =true;//false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;

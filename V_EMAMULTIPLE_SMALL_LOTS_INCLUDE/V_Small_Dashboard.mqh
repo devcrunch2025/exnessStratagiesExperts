@@ -2897,12 +2897,12 @@ void UpdateDashboard(DailyProtectionState &state)
    string eaTitle = StringFormat("%s | %s %s", glbVersionShort, Symbol(), TimeframeToString(Period()));
    if(InpHideBidAskRightDashboard)
      {
-      CreateDashboardLabel(DASH_PREFIX+"TITLE", eaTitle, tx, y+10, 9, clrWhite);
+      CreateDashboardLabel(DASH_PREFIX+"TITLE", glbVersion, tx, y+10, 9, clrWhite);
       ObjectDelete(0, DASH_PREFIX+"PRICE");
      }
    else
      {
-      CreateDashboardLabel(DASH_PREFIX+"TITLE", eaTitle, tx, y+4, 9, clrWhite);
+      CreateDashboardLabel(DASH_PREFIX+"TITLE", glbVersion, tx, y+4, 9, clrWhite);
       string priceStatus = StringFormat("BID: %." + IntegerToString(Digits) + "f | ASK: %." + IntegerToString(Digits) + "f | SPR: %d pts", Bid, Ask, (int)MarketInfo(Symbol(), MODE_SPREAD));
       CreateDashboardLabel(DASH_PREFIX+"PRICE", priceStatus, tx, y+19, 8, clrLightGray);
      }
