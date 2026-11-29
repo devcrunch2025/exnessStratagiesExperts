@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1160 - $500 Eqyuty with Live price";
-string glbVersionShort = "V-SMALL-1160";
+string glbVersion      = "V-SMALL-1161 $500 Falling Rising Waterfall Orders";
+string glbVersionShort = "V-SMALL-1161";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -436,7 +436,7 @@ int                 g_regime2TotalTransitions    = 0;
 int                 g_regime2EntrySide           = 0;        // +1 if entered above EMA, -1 if below EMA (directional EMA touch check)
 
 // ===== TWO-WAY ENGINE: FALLING/RISING WATERFALL & V-REBOUND (METHOD 7) =====
-bool   InpEnableTwoWayEngine               = false;//true;     // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
+bool   InpEnableTwoWayEngine               = true;//false;//true;     // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
 bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL orders on downward momentum
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
