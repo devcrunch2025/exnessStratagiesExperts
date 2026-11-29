@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1159 - $500 V sheid";
-string glbVersionShort = "V-SMALL-1159";
+string glbVersion      = "V-SMALL-1160 - $500 Eqyuty with Live price";
+string glbVersionShort = "V-SMALL-1160";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -13124,6 +13124,13 @@ void CheckBasketLossDeRiskAndBreakevenProtection()
 void OnTick()
   {
    RefreshRates();
+
+if(AccountEquity()-AccountBalance()>10)
+{
+            ModifyOpenOrdersToCurrentPriceSL(StringFormat("Equity is more than Balance [%s]: ", AccountEquity()-AccountBalance()), true);
+//ModifyOpenOrdersToSecureProfit();
+}
+
 
 // Update live trend & angle metrics on every incoming tick (even when paused)
    GlobalEmaAngle30   = GetEmaAngleDegrees(30);
