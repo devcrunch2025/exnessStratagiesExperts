@@ -45,8 +45,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1151- H-Line >$500 EMA Dist Auto-Resume & Orders (Ignore EMAangle)";
-string glbVersionShort = "V-SMALL-1151";
+string glbVersion      = "V-SMALL-1152- TYPE 1 Enables";
+string glbVersionShort = "V-SMALL-1152";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -428,7 +428,7 @@ int                 g_regime2TotalTransitions    = 0;
 int                 g_regime2EntrySide           = 0;        // +1 if entered above EMA, -1 if below EMA (directional EMA touch check)
 
 // ===== TWO-WAY ENGINE: FALLING/RISING WATERFALL & V-REBOUND (METHOD 7) =====
-bool   InpEnableTwoWayEngine               = true;     // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
+bool   InpEnableTwoWayEngine               = false;//true;     // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
 bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL orders on downward momentum
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
@@ -1137,8 +1137,8 @@ bool DeleteOppositePendingOnSignal = true;
 bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
-double MinimumSameOrderGapRawReEntry =50;//30;//10;//20;// 50;
-double SSLLongShortPendingGapRaw = 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
+double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
+double SSLLongShortPendingGapRaw =50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
 bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap when directional basket loss <= -$10 * mult
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
 double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on basket loss threshold (2.0 = double)
@@ -1146,12 +1146,12 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpDynamicGapAngleThreshold        = 4.0;   // Dynamic Order Gap: EMA angle boundary (if MathAbs(EMA Angle) < 4.0: Required Gap = Base Gap; if >= 4.0: Base Gap * Drawdown Mult * Sweep Mult)
  bool   InpDisableDDAndSweepGapWhenEmaUnmatched = true; // Dynamic Order Gap: Disable DD Scaling & Sweep Guard when MathAbs(EMA Angle) >= 4.0 and OrderType != EMADirection
  // ===== 3-TYPE ORDER CREATION MASTER TOGGLES (ENABLE / DISABLE INDEPENDENTLY) =====
- bool   InpEnableType1Orders                   = false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
+ bool   InpEnableType1Orders                   = true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
  bool   InpEnableType2Orders                   = true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
  bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
  bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
  double InpType1FlatGapMultiplier              = 0.5;  // Type 1 Flat (|Angle| <= 3.0): Same-order gap multiplier (0.5x)
- double InpType1FlatGapMinFloorRaw             = 40.0; // Type 1 Flat (|Angle| <= 3.0): Hard safe minimum gap floor ($40 raw)
+ double InpType1FlatGapMinFloorRaw             = 100;//40.0; // Type 1 Flat (|Angle| <= 3.0): Hard safe minimum gap floor ($40 raw)
  // ===== TYPE 1 SIDEWAY PEAK-STALL PROFIT COLLECTOR (|Angle| <= 3.0) =====
  bool   InpEnableType1SidewayStallCollect      = true; // Type 1 Flat: Collect profit / tighten SL when sideways move stalls at ceiling/floor
  double InpType1StallMinFavMoveRaw             = 60.0; // Min favorable price move ($60 raw) before sideways stall detector arms
@@ -1238,8 +1238,8 @@ bool     g_blockBuySpikeUntilNewSpike          = false; // Blocks BUY spike orde
 datetime g_buySpikeBlockedSinceEndTime         = 0;     // Timestamp when Bullish SPIKE END BUY spike lock engaged
 bool     g_blockSellSpikeUntilNewSpike         = false; // Blocks SELL spike orders after Bearish EMA SPIKE END until new spike starts
 datetime g_sellSpikeBlockedSinceEndTime        = 0;     // Timestamp when Bearish SPIKE END SELL spike lock engaged
-double MinimumSameOrderGapRawMatched =50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
-double MinimumSameOrderGapRawUnmatched =50;//10;//10;//20;// 100;
+double MinimumSameOrderGapRawMatched =100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawUnmatched =100;//50;//10;//10;//20;// 100;
 
 bool EnableReEntryNOnMatchingSignal=true;
 
