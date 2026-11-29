@@ -96,6 +96,14 @@ double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below bal
 bool   InpDeepDrawdownDeletePendings       = true;  // Delete all pending orders on recovery trigger
 bool   InpDeepDrawdownTrailLiveSL          = true;  // Ratchet/trail SL higher if market continues moving into profit
 bool   InpArmShieldModifyLiveSL            = true;  // ARM SHIELD: Modify open orders to live market price SL when armed
+enum ENUM_ARM_SHIELD_TARGET_SIDE
+  {
+   ARM_SHIELD_AUTO_DETECT  = 0, // Auto Detect: Bearish -> modify SELL only | Bullish -> modify BUY only
+   ARM_SHIELD_ONLY_SELL    = 1, // Modify SELL orders only
+   ARM_SHIELD_ONLY_BUY     = 2, // Modify BUY orders only
+   ARM_SHIELD_ALL_ORDERS   = 3  // Modify ALL open orders (both Buy & Sell)
+  };
+input ENUM_ARM_SHIELD_TARGET_SIDE InpArmShieldTargetSide = ARM_SHIELD_AUTO_DETECT; // ARM SHIELD Side: Auto Detect (Bearish=SELL / Bullish=BUY)
 int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes after clamped basket exits completely
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
@@ -8189,7 +8197,7 @@ void   ManageFlipProfitLadder();
 void   CheckDynamicStepLadder();
 void   CheckEquityBalanceProfitTarget();
 void   CloseAllOrders();
-void   ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false);
+void   ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1);
 void   CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection");
 void   CloseOppositeOrdersOnEmaDistance();
 void   CloseOppositeProfitableOrdersIndependent(int newSignalType);
@@ -12635,6 +12643,50 @@ bool IsDailyEquityStopReachedAlldays()
   }
 
 //+------------------------------------------------------------------+
+//| GetDeepDrawdownRegimeOrderType                                   |
+//| Determines whether active regime is BEARISH (SELL only) or       |
+//| BULLISH (BUY only) for V-Shape ARM SHIELD order modification.    |
+//+------------------------------------------------------------------+
+int GetDeepDrawdownRegimeOrderType()
+  {
+   if(InpArmShieldTargetSide == ARM_SHIELD_ONLY_SELL)
+      return OP_SELL;
+   if(InpArmShieldTargetSide == ARM_SHIELD_ONLY_BUY)
+      return OP_BUY;
+   if(InpArmShieldTargetSide == ARM_SHIELD_ALL_ORDERS)
+      return -1;
+
+   // ARM_SHIELD_AUTO_DETECT:
+   // 1. Check bounce-back signals if active
+   if(GlobalVShapeSell)
+      return OP_SELL;
+   if(GlobalVShapeBuy)
+      return OP_BUY;
+
+   // 2. Check 200 EMA direction (1 = Bullish, -1 = Bearish)
+   if(EMADirection == -1)
+      return OP_SELL;
+   if(EMADirection == 1)
+      return OP_BUY;
+
+   // 3. Fallback to SSL Direction (1 = Bullish/Buy, -1 = Bearish/Sell)
+   int sslDir = GetCurrentSSLDirection();
+   if(sslDir == -1)
+      return OP_SELL;
+   if(sslDir == 1)
+      return OP_BUY;
+
+   // 4. Fallback to EMA Angle
+   double angle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if(angle < 0.0)
+      return OP_SELL;
+   if(angle > 0.0)
+      return OP_BUY;
+
+   return -1;
+  }
+
+//+------------------------------------------------------------------+
 //| CheckDeepDrawdownRecoveryShield                                  |
 //| Choice B: V-Shape Drawdown Recovery Breakeven Shield             |
 //| When an open basket suffers a deep drawdown (gap >= $50 * mult)  |
@@ -12642,7 +12694,8 @@ bool IsDailyEquityStopReachedAlldays()
 //| this function:                                                   |
 //| 1. Arms when drawdown gap >= InpDeepDrawdownMinGapUSD * mult.    |
 //| 2. On recovery, deletes all pending orders (stops new risk).     |
-//| 3. Clamps all open market orders' SL to live market price.       |
+//| 3. Clamps open market orders' SL to live market price.           |
+//|    (Modifies only SELL for Bearish or only BUY for Bullish).     |
 //| 4. Trails SL higher if price continues moving into profit.       |
 //| 5. Initiates cooldown pause once the clamped basket exits.       |
 //+------------------------------------------------------------------+
@@ -12656,6 +12709,9 @@ void CheckDeepDrawdownRecoveryShield()
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double curBal = AccountBalance();
    double curEq  = (AccountEquity() > 0.0) ? AccountEquity() : curBal;
+   int targetType = GetDeepDrawdownRegimeOrderType();
+   string sideTag = (targetType == OP_SELL) ? "SELL Only (Bearish)" :
+                    ((targetType == OP_BUY) ? "BUY Only (Bullish)" : "ALL Orders");
 
 // -------------------------------------------------------------
 // 1. NO OPEN MARKET ORDERS: Basket is flat / idle
@@ -12753,10 +12809,10 @@ void CheckDeepDrawdownRecoveryShield()
                  StringFormat("ARMED! HighestBal=$%.2f LowestEq=$%.2f Gap=-$%.2f Threshold=$%.2f (%s) Target=$%.2f",
                               g_deepDrawdownCycleStartBalance, g_deepDrawdownCycleLowestEquity, gap, minGapThreshold, gapTag, recTarget));
 
-      // Modify open orders related with stoploss live price when ARM SHIELD triggers
+      // Modify open orders related with stoploss live price when ARM SHIELD triggers (Bearish = SELL only, Bullish = BUY only)
       if(InpArmShieldModifyLiveSL)
         {
-         ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD: Drawdown gap exceeded threshold", true);
+         ModifyOpenOrdersToCurrentPriceSL(StringFormat("ARM SHIELD [%s]: Drawdown gap exceeded threshold", sideTag), true, targetType);
         }
 
       // Display chart icon and label to clearly show V-Equity Armed on chart
@@ -12771,7 +12827,7 @@ void CheckDeepDrawdownRecoveryShield()
       // ARM SHIELD active: keep trailing/ratcheting live price SL if market moves favorably
       if(InpArmShieldModifyLiveSL && InpDeepDrawdownTrailLiveSL)
         {
-         ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD Active Trailing", true);
+         ModifyOpenOrdersToCurrentPriceSL(StringFormat("ARM SHIELD Active Trailing [%s]", sideTag), true, targetType);
         }
 
       // Target remains pegged to armed highest account balance (never drops if curBal reduced due to closed orders)
@@ -12814,8 +12870,8 @@ void CheckDeepDrawdownRecoveryShield()
             DeleteAllPendingEAOrders();
            }
 
-         // 2. Clamp ALL open market orders to Live Market SL (forceAllOrders = true)
-         ModifyOpenOrdersToCurrentPriceSL("Deep Drawdown Recovery Shield", true);
+         // 2. Clamp open market orders to Live Market SL (forceAllOrders = true, filtered to Bearish=Sell / Bullish=Buy)
+         ModifyOpenOrdersToCurrentPriceSL(StringFormat("Deep Drawdown Recovery Shield [%s]", sideTag), true, targetType);
 
          // 3. Display chart icon and label to show V-Equity Clamped
          CreateDeepDrawdownClampedChartIcon(curEq, effectiveTarget, curEmaAng, isSteepAngle);
@@ -12827,7 +12883,7 @@ void CheckDeepDrawdownRecoveryShield()
 // -------------------------------------------------------------
    if(g_deepDrawdownLiveSlClamped && InpDeepDrawdownTrailLiveSL)
      {
-      ModifyOpenOrdersToCurrentPriceSL("Deep Drawdown Recovery Trailing", true);
+      ModifyOpenOrdersToCurrentPriceSL(StringFormat("Deep Drawdown Recovery Trailing [%s]", sideTag), true, targetType);
      }
   }
 

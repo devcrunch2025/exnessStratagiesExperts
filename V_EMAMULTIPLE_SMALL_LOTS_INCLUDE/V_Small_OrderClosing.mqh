@@ -2663,7 +2663,7 @@ void CloseOppositeOrdersOnEmaDistance()
 //| current live market price (with minimum stop distance buffer).   |
 //| Called on DailyEquityStopUSD target hit and on each +$5 step hit.|
 //+------------------------------------------------------------------+
-void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false)
+void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1)
   {
    RefreshRates();
    double minDistance = GetRequiredStopDistance();
@@ -2682,6 +2682,13 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
 
+      int    tkt   = OrderTicket();
+      int    oType = OrderType();
+
+      // Side filter: If orderTypeFilter specified (OP_BUY or OP_SELL), skip non-matching orders
+      if(orderTypeFilter >= 0 && oType != orderTypeFilter)
+         continue;
+
       if(!forceAllOrders)
         {
          // Exclude recovery, FLIPBasketSupport, and isolated Type 3 orders (M7_ stays dedicated; SPIKE allowed unless InpIsolateSpikeFromStandardExits=true)
@@ -2691,8 +2698,6 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
             continue;
         }
 
-      int    tkt   = OrderTicket();
-      int    oType = OrderType();
       double oOpen = OrderOpenPrice();
       double curSL = OrderStopLoss();
       double curTP = OrderTakeProfit();
