@@ -30,7 +30,6 @@
 //V3001 25-09-2026 08.00 Aug 2nd to Aug 4th $100 to $400
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/f4f1c1340be330cd32a75da3f3a9b4bd5f4e4cf3
 
-
 /*
 Summary Overview Table
 Function What it Tracks Step Size (1X, 2X, 3X...)  Action on Step Hit   Primary Variable & Value
