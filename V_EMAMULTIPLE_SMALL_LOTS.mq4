@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1157- Delete Remaining Same Pending On Open";
-string glbVersionShort = "V-SMALL-1157";
+string glbVersion      = "V-SMALL-1158 - $500 Testin all Enabled";
+string glbVersionShort = "V-SMALL-1158";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1133,12 +1133,12 @@ bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
 bool DeletePendingOrdersOnSSLChange = false; // Keep existing pending orders when SSL signal changes
 bool DeleteOppositePendingOnSignal = true;
-bool InpDeleteRemainingSamePendingOnOpen =true;//false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
+bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
-double SSLLongShortPendingGapRaw =50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
+double SSLLongShortPendingGapRaw =30;//100;//50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
 bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap when directional basket loss <= -$10 * mult
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
 double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on basket loss threshold (2.0 = double)
@@ -1146,8 +1146,8 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpDynamicGapAngleThreshold        = 4.0;   // Dynamic Order Gap: EMA angle boundary (if MathAbs(EMA Angle) < 4.0: Required Gap = Base Gap; if >= 4.0: Base Gap * Drawdown Mult * Sweep Mult)
  bool   InpDisableDDAndSweepGapWhenEmaUnmatched = true; // Dynamic Order Gap: Disable DD Scaling & Sweep Guard when MathAbs(EMA Angle) >= 4.0 and OrderType != EMADirection
  // ===== 3-TYPE ORDER CREATION MASTER TOGGLES (ENABLE / DISABLE INDEPENDENTLY) =====
- bool   InpEnableType1Orders                   = true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
- bool   InpEnableType2Orders                   = true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
+ bool   InpEnableType1Orders                   =true;// false;//true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
+ bool   InpEnableType2Orders                   = true;//false;//true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
  bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
  bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
  double InpType1FlatGapMultiplier              = 0.5;  // Type 1 Flat (|Angle| <= 3.0): Same-order gap multiplier (0.5x)
