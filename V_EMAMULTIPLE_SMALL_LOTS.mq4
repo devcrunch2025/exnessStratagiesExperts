@@ -95,6 +95,7 @@ double InpDeepDrawdownMinGapPct            = 0.0;   // Minimum equity drawdown %
 double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below balance ($2.0 * multiplier) to trigger Live SL clamp
 bool   InpDeepDrawdownDeletePendings       = true;  // Delete all pending orders on recovery trigger
 bool   InpDeepDrawdownTrailLiveSL          = true;  // Ratchet/trail SL higher if market continues moving into profit
+bool   InpArmShieldModifyLiveSL            = true;  // ARM SHIELD: Modify open orders to live market price SL when armed
 int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes after clamped basket exits completely
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
@@ -12752,7 +12753,11 @@ void CheckDeepDrawdownRecoveryShield()
                  StringFormat("ARMED! HighestBal=$%.2f LowestEq=$%.2f Gap=-$%.2f Threshold=$%.2f (%s) Target=$%.2f",
                               g_deepDrawdownCycleStartBalance, g_deepDrawdownCycleLowestEquity, gap, minGapThreshold, gapTag, recTarget));
 
-ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD: If drawdown gap exceeds threshold");
+      // Modify open orders related with stoploss live price when ARM SHIELD triggers
+      if(InpArmShieldModifyLiveSL)
+        {
+         ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD: Drawdown gap exceeded threshold", true);
+        }
 
       // Display chart icon and label to clearly show V-Equity Armed on chart
       CreateDeepDrawdownArmedChartIcon(g_deepDrawdownCycleStartBalance, g_deepDrawdownCycleLowestEquity, gap, recTarget);
@@ -12763,6 +12768,12 @@ ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD: If drawdown gap exceeds threshold"
 // -------------------------------------------------------------
    if(g_deepDrawdownCycleArmed && !g_deepDrawdownLiveSlClamped)
      {
+      // ARM SHIELD active: keep trailing/ratcheting live price SL if market moves favorably
+      if(InpArmShieldModifyLiveSL && InpDeepDrawdownTrailLiveSL)
+        {
+         ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD Active Trailing", true);
+        }
+
       // Target remains pegged to armed highest account balance (never drops if curBal reduced due to closed orders)
       double baseTarget = g_deepDrawdownCycleStartBalance;
       double recTarget  = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : (baseTarget - (InpDeepDrawdownRecoveryBufferUSD * mult));
