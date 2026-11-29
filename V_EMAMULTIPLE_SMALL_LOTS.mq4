@@ -147,7 +147,7 @@ double modifyBasketProfitOrdersLotXPercent=50;//10.0;//20 % means 0.05 X 20 modi
 
 //chance 5
 double CloseOrdersAtProfitFromOpeningBalanceEveryStep =0;//5;//*10;//2;//0.4;//1;//3;//5;//10;//25;// 5;// DISABLED: 5X step close orders every step
-double InpTargetEquityProfitTrailingGapUSD = 102.0; // Target Equity hit: Trailing SL gap for winning orders (Bid-102, Ask+102)
+double InpTargetEquityProfitTrailingGapUSD =10;// 102.0; // Target Equity hit: Trailing SL gap for winning orders (Bid-102, Ask+102)
 double InpTargetEquityLossTighteningGapUSD = 20.0;  // Target Equity hit: Tight SL gap for losing orders (Bid-20, Ask+20)
 bool   InpPauseEquityProfitHitOnSingleWinningOrder = true; // Pause Equity Profit hit if only 1 order is open and moving in positive profit direction
 bool   InpCloseLosingOrdersOnEquityTargetHit       = true; // When equity target hit: close losing orders immediately & keep profit ladder for winning orders
@@ -12751,6 +12751,8 @@ void CheckDeepDrawdownRecoveryShield()
       LogEAEvent("WARN", "DEEP_DD_SHIELD",
                  StringFormat("ARMED! HighestBal=$%.2f LowestEq=$%.2f Gap=-$%.2f Threshold=$%.2f (%s) Target=$%.2f",
                               g_deepDrawdownCycleStartBalance, g_deepDrawdownCycleLowestEquity, gap, minGapThreshold, gapTag, recTarget));
+
+ModifyOpenOrdersToCurrentPriceSL("ARM SHIELD: If drawdown gap exceeds threshold");
 
       // Display chart icon and label to clearly show V-Equity Armed on chart
       CreateDeepDrawdownArmedChartIcon(g_deepDrawdownCycleStartBalance, g_deepDrawdownCycleLowestEquity, gap, recTarget);
