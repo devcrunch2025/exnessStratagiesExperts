@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1153- TYPE 1 Enables";
-string glbVersionShort = "V-SMALL-1153";
+string glbVersion      = "V-SMALL-1156- Delete Remaining Same Pending On Open";
+string glbVersionShort = "V-SMALL-1156";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -366,7 +366,7 @@ double InpHorizontalOrderMaxEmaAngle             = 4.0;           // Horizontal 
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
 bool   InpEnableModifySLOnLineEnded               = true;          // When horizontal line ends: modify open horizontal order SL with $50 gap
-double InpHorizontalLineEndedSLGapRaw             =3000;//1000;//200;// 50.0;          // StopLoss raw price gap ($50) when horizontal line ends
+double InpHorizontalLineEndedSLGapRaw             =200;//3000;//1000;//200;// 50.0;          // StopLoss raw price gap ($50) when horizontal line ends
 double InpHorizontalLineMinEmaGapRaw             = 0.0;           // Min raw price gap ( = disabled) between horizontal line & EMA (Do not create orders if < min gap)
 double InpHorizontalLineIgnoreEmaGapAngle        = 4;//4;//3.0;           // USER RULE: Ignore EMA Distance Runway filter if MathAbs(EMAangle) > 4.0
 int    InpHorizontalLineMaxDurationSeconds        = 300;           // Max allowed duration (300s = 5 min) since horizontal line initiated to create order (0 = no limit)
@@ -1131,8 +1131,9 @@ int MaxOpenOrders = 100;
 
 bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
-bool DeletePendingOrdersOnSSLChange = true; // Close/Delete all pending orders when SSL signal changes
+bool DeletePendingOrdersOnSSLChange = false; // Keep existing pending orders when SSL signal changes
 bool DeleteOppositePendingOnSignal = true;
+bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
@@ -1239,6 +1240,7 @@ bool     g_blockSellSpikeUntilNewSpike         = false; // Blocks SELL spike ord
 datetime g_sellSpikeBlockedSinceEndTime        = 0;     // Timestamp when Bearish SPIKE END SELL spike lock engaged
 double MinimumSameOrderGapRawMatched =100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double MinimumSameOrderGapRawUnmatched =100;//50;//10;//10;//20;// 100;
+bool   InpIgnorePendingInDynamicOrderGap = true; // Ignore pending orders when checking dynamic order gap between orders
 
 bool EnableReEntryNOnMatchingSignal=true;
 
@@ -8379,6 +8381,11 @@ datetime GetLastClosedFLIPBasketSupportCloseTime();
 bool     HasOppositeOrderTypeLossOver5(int currentDirection, double &outOppositeTotalPL, double &outMaxSingleLoss);
 void     InitializeFLIPBasketSupportTracking();
 void     ManageFLIPBasketSupportTrailingStopLoss();
+// Forward declaration for Same-Pending-On-Open Cleanup
+void     ResetTrackedPendingOrdersSnapshot();
+void     RefreshTrackedPendingOrdersSnapshot();
+void     CheckAndDeleteRemainingSamePendingOnOpen();
+
 int      GetWeakStateCountPerEmaFlip();
 double   GetHighestPriceSinceEmaFlip();
 double   GetLowestPriceSinceEmaFlip();
@@ -10718,6 +10725,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
    TradeRequestsThisTick        = 0;
    ResetTradeErrorRetryGuards();
    ResetTradeRequestBudget();
+   ResetTrackedPendingOrdersSnapshot();
 
 // 10. Drawdown Relief Stats & Deep Drawdown Recovery Shield
    g_drawdownReliefAppliedCount    = 0;
@@ -11086,6 +11094,7 @@ int OnInit()
    InitParentRecoveryAttemptRegistry();
    InitReverse100TriggeredRegistry();
    CheckAndDrawMultiOrderClosedIcons(); // Scan history on load and display past multi-order closed icons (+2, +3...)
+   RefreshTrackedPendingOrdersSnapshot();
 
    return INIT_SUCCEEDED;
   }
@@ -13055,6 +13064,11 @@ void OnTick()
    if(tickEma200 > 0.0)
       EMADirection = (Bid > tickEma200) ? 1 : ((Bid < tickEma200) ? -1 : 0);
 
+   ResetTradeErrorRetryGuards();
+   TradeOperationFailedThisTick = false;
+   ResetTradeRequestBudget();
+   CheckAndDeleteRemainingSamePendingOnOpen();
+
    CheckForNewDay();
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
@@ -13291,6 +13305,7 @@ void OnTick()
             g_testerPausedVisualsCleaned = true;
             Print(">>> [TESTER SPEEDUP] Trading Paused: Dashboards, chart icons & lines hidden. Fast-forwarding tester ticks...");
            }
+         RefreshTrackedPendingOrdersSnapshot();
          return;
         }
 
@@ -13319,6 +13334,7 @@ void OnTick()
 
       ChartRedraw(0);
 
+      RefreshTrackedPendingOrdersSnapshot();
       return;
      }
    else
@@ -13341,7 +13357,10 @@ void OnTick()
      }
 
    if(AccountEquity()<=0)
+     {
+      RefreshTrackedPendingOrdersSnapshot();
       return ;
+     }
 
    CurrentTickSequence++;
    g_onTickSequence++;
@@ -13614,11 +13633,14 @@ void OnTick()
      }
 
    ProcessOrderLoggerTick();
+   RefreshTrackedPendingOrdersSnapshot();
 
   }
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//| Track pending orders and delete remaining same-type pending      |
+//| orders when one pending order fills into a market order.         |
 //+------------------------------------------------------------------+
 //| Close / Delete all pending orders when SSL signal changes        |
 //+------------------------------------------------------------------+
@@ -13688,6 +13710,149 @@ void ForceDeleteAllPendingOrders()
             Print("Force delete failed for ticket: ", OrderTicket(), " Error: ", GetLastError());
         }
      }
+  }
+
+#define MAX_TRACKED_PENDING_ORDERS 200
+int g_prevPendingTickets[MAX_TRACKED_PENDING_ORDERS];
+int g_prevPendingTypes[MAX_TRACKED_PENDING_ORDERS];
+int g_prevPendingCount = 0;
+
+//+------------------------------------------------------------------+
+//| ResetTrackedPendingOrdersSnapshot                                |
+//+------------------------------------------------------------------+
+void ResetTrackedPendingOrdersSnapshot()
+  {
+   g_prevPendingCount = 0;
+   ArrayInitialize(g_prevPendingTickets, 0);
+   ArrayInitialize(g_prevPendingTypes, -1);
+  }
+
+//+------------------------------------------------------------------+
+//| RefreshTrackedPendingOrdersSnapshot                              |
+//| Captures all active EA pending orders at end of tick/init so the |
+//| next tick detects any pending order that opened into market.     |
+//+------------------------------------------------------------------+
+void RefreshTrackedPendingOrdersSnapshot()
+  {
+   g_prevPendingCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0 && g_prevPendingCount < MAX_TRACKED_PENDING_ORDERS; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int oType = OrderType();
+      if(oType == OP_BUYSTOP || oType == OP_BUYLIMIT || oType == OP_SELLSTOP || oType == OP_SELLLIMIT)
+        {
+         g_prevPendingTickets[g_prevPendingCount] = OrderTicket();
+         g_prevPendingTypes[g_prevPendingCount]   = oType;
+         g_prevPendingCount++;
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| CheckAndDeleteRemainingSamePendingOnOpen                         |
+//| When 2+ same-type pending orders exist and one opens into a      |
+//| market position, immediately delete remaining pending orders of  |
+//| that same pending order type.                                    |
+//+------------------------------------------------------------------+
+void CheckAndDeleteRemainingSamePendingOnOpen()
+  {
+   if(!InpDeleteRemainingSamePendingOnOpen || g_prevPendingCount <= 0)
+     {
+      RefreshTrackedPendingOrdersSnapshot();
+      return;
+     }
+
+   bool triggeredTypes[6];
+   int  triggeredTickets[6];
+   ArrayInitialize(triggeredTypes, false);
+   ArrayInitialize(triggeredTickets, -1);
+   bool anyTriggered = false;
+
+   for(int i = 0; i < g_prevPendingCount; i++)
+     {
+      int prevTkt  = g_prevPendingTickets[i];
+      int prevType = g_prevPendingTypes[i];
+      if(prevTkt <= 0 || (prevType != OP_BUYSTOP && prevType != OP_BUYLIMIT && prevType != OP_SELLSTOP && prevType != OP_SELLLIMIT))
+         continue;
+
+      int expectedFilledType = (prevType == OP_BUYSTOP || prevType == OP_BUYLIMIT) ? OP_BUY : OP_SELL;
+      if(OrderSelect(prevTkt, SELECT_BY_TICKET))
+        {
+         if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == expectedFilledType)
+           {
+            triggeredTypes[prevType]   = true;
+            triggeredTickets[prevType] = prevTkt;
+            anyTriggered = true;
+           }
+        }
+     }
+
+   if(anyTriggered)
+     {
+      int totalDeleted = 0;
+      int pendingTypeList[4];
+      pendingTypeList[0] = OP_BUYSTOP;
+      pendingTypeList[1] = OP_BUYLIMIT;
+      pendingTypeList[2] = OP_SELLSTOP;
+      pendingTypeList[3] = OP_SELLLIMIT;
+
+      for(int k = 0; k < 4; k++)
+        {
+         int targetPendingType = pendingTypeList[k];
+         if(!triggeredTypes[targetPendingType])
+            continue;
+
+         int triggerTkt = triggeredTickets[targetPendingType];
+         string typeName = (targetPendingType == OP_BUYSTOP ? "BUY STOP" :
+                           (targetPendingType == OP_SELLSTOP ? "SELL STOP" :
+                           (targetPendingType == OP_BUYLIMIT ? "BUY LIMIT" : "SELL LIMIT")));
+         string marketName = (targetPendingType == OP_BUYSTOP || targetPendingType == OP_BUYLIMIT) ? "BUY" : "SELL";
+
+         for(int j = OrdersTotal() - 1; j >= 0; j--)
+           {
+            if(!OrderSelect(j, SELECT_BY_POS, MODE_TRADES))
+               continue;
+            if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+               continue;
+            if(OrderType() != targetPendingType)
+               continue;
+
+            int delTkt     = OrderTicket();
+            double delLots = OrderLots();
+            double delPx   = OrderOpenPrice();
+            string delCmt  = OrderComment();
+
+            bool deleted = SafeOrderDelete(delTkt, clrYellow);
+            if(!deleted)
+              {
+               RefreshRates();
+               ResetLastError();
+               deleted = OrderDelete(delTkt, clrYellow);
+              }
+
+            if(deleted)
+              {
+               totalDeleted++;
+               PrintFormat(">>> [PENDING OPENED - DELETED REMAINING SAME PENDING] Filled #%d (%s -> %s) | Deleted #%d (%s %.2fL @ %.2f, Comment='%s')",
+                           triggerTkt, typeName, marketName, delTkt, typeName, delLots, delPx, delCmt);
+              }
+            else
+              {
+               PrintFormat(">>> [PENDING OPENED - DELETE FAILED] Failed deleting remaining #%d (%s) after #%d opened | Err=%d",
+                           delTkt, typeName, triggerTkt, GetLastError());
+              }
+           }
+        }
+
+      if(totalDeleted > 0)
+         InvalidateTotalEAOrdersCache();
+     }
+
+   RefreshTrackedPendingOrdersSnapshot();
   }
 
 //+------------------------------------------------------------------+
@@ -14438,7 +14603,10 @@ bool HasMinimumSameOrderGap(int orderType, double minimumGapRaw, double proposed
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       int t = OrderType();
-      bool matchDir = isBuy ? (t == OP_BUY || t == OP_BUYSTOP || t == OP_BUYLIMIT) : (t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT);
+      // Only enforce dynamic gap against open market orders when InpIgnorePendingInDynamicOrderGap is enabled
+      bool matchDir = InpIgnorePendingInDynamicOrderGap
+                      ? (isBuy ? (t == OP_BUY) : (t == OP_SELL))
+                      : (isBuy ? (t == OP_BUY || t == OP_BUYSTOP || t == OP_BUYLIMIT) : (t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT));
       if(!matchDir)
          continue;
       if(MathAbs(checkPrice - OrderOpenPrice()) < minimumGapRaw)
@@ -24425,12 +24593,6 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       ObjectSetInteger(0, textName, OBJPROP_FONTSIZE, SignalFontSize);
       ObjectSetString(0, textName, OBJPROP_FONT, "Arial");
       ObjectSetInteger(0, textName, OBJPROP_SELECTABLE, false);
-
-      if(isBuy)
-         OpenBuy();
-      else
-         OpenSell();
-
      }
   }
 
