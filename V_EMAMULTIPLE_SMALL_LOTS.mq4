@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1158 - $500 Testin all Enabled";
-string glbVersionShort = "V-SMALL-1158";
+string glbVersion      = "V-SMALL-1159 - $500 V sheid";
+string glbVersionShort = "V-SMALL-1159";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
