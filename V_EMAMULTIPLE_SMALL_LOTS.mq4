@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1165 - Stopladder +50 reverse moment ";
-string glbVersionShort = "V-SMALL-1165";
+string glbVersion      = "FINAL V-SMALL-1166 allow opposite orders at least $400 beyond EMA200 ";
+string glbVersionShort = "V-SMALL-1166";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -735,6 +735,7 @@ void     CheckAndResumeDayTradingOnStrongAngleAndSSL();
 int      GetCurrentSSLDirection();
 bool     IsBuySignal(int shift);
 bool     IsSellSignal(int shift);
+bool     IsCounterEmaExhaustionSetup(int orderType);
 void     CreateTradingResumeChartIcon(string reason, double curEq);
 void     DeleteTradingResumeChartIcon();
 void     CreateDeepDrawdownArmedChartIcon(double startBal, double lowestEq, double gap, double recTarget);
@@ -1230,6 +1231,8 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Spike Orders: Bypass active opposite horizontal line block (EQH-R/EQH-G)
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = true;  // Trade Direction: Follow EMADirection (Bull=BUY, Bear=SELL) & Ignore SSL Signal
+ bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
+ double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
  // ===== FAST MOVING AWAY FROM EMA SPIKE DETECTION & OPPOSITE CLOSE =====
  bool   InpEnableFastMovingEmaSpike            = true;  // Fast Spike: Detect violent moves away from EMA line using 5-min step gap velocity (no angle)
@@ -1692,12 +1695,65 @@ int CachedPatternDirection = 0;
 datetime LastPatternCalcTime = 0;
 
 //+------------------------------------------------------------------+
+//| Counter-EMA exhaustion entry: deep EMA extension + SSL reversal  |
+//+------------------------------------------------------------------+
+bool IsCounterEmaExhaustionSetup(int orderType)
+  {
+   if(!InpEnableCounterEmaExhaustionOrders || Bars < InpEMA200Period + 5)
+      return false;
+
+   bool isBuySide  = (orderType == OP_BUY || orderType == OP_BUYSTOP);
+   bool isSellSide = (orderType == OP_SELL || orderType == OP_SELLSTOP);
+   if(!isBuySide && !isSellSide)
+      return false;
+
+   int requestedDirection = isBuySide ? 1 : -1;
+   if((isBuySide && EMADirection != -1) || (isSellSide && EMADirection != 1))
+      return false;
+
+   // Require an actual opposite SSL crossover on the live bar, not just a countertrend bias.
+   if(GlobalSSLDirection != requestedDirection)
+      return false;
+   if(isBuySide && !IsBuySignal(0))
+      return false;
+   if(isSellSide && !IsSellSignal(0))
+      return false;
+
+   int emaShift = InpEMAPriceShift;
+   if(emaShift < 0)
+      emaShift = 0;
+   if(emaShift >= Bars)
+      emaShift = Bars - 1;
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, 0, MODE_EMA, PRICE_CLOSE, emaShift);
+   if(ema <= 0.0)
+      return false;
+
+   RefreshRates();
+   double livePrice = isBuySide ? Ask : Bid;
+   double extension = isBuySide ? (ema - livePrice) : (livePrice - ema);
+   double minExtension = MathMax(0.0, InpCounterEmaMinExtensionRaw);
+   if(extension + (Point * 0.5) < minExtension)
+      return false;
+
+   return true;
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 bool PassesUserRules(int orderType)
   {
    if(!InpEnableCustomRules)
       return true;
+
+   if(IsCounterEmaExhaustionSetup(orderType))
+     {
+      PrintFormat("TRADE ALLOWED | Counter-EMA exhaustion reversal: %s SSL crossover; EMA extension meets the $%.2f minimum",
+                  (orderType == OP_BUY || orderType == OP_BUYSTOP ? "BUY" : "SELL"),
+                  InpCounterEmaMinExtensionRaw);
+      return true;
+     }
 
 // USER RULE (VMULTI-1232): MOM orders have verified momentum trigger; bypass lagging SSL direction check
    if(isMOMOrder)
@@ -9862,7 +9918,7 @@ bool PassesEMAFilter(int orderType)
    RefreshRates();
    double price = (shift == 0) ? ((orderType == OP_BUY) ? Ask : Bid) : Close[shift];
    bool passesEma = (orderType == OP_BUY) ? (price > ema) : (price < ema);
-   if(!passesEma)
+   if(!passesEma && !IsCounterEmaExhaustionSetup(orderType))
       return false;
 
    if(InpEnableOscillationEngine && InpEnableBoundaryAsymmetryFilter)
@@ -14601,6 +14657,8 @@ void OnTickCore()
 
    bool buySignal  = IsLiveBuySignal();
    bool sellSignal = IsLiveSellSignal();
+   bool counterEmaBuySignal  = (buySignal && IsCounterEmaExhaustionSetup(OP_BUY));
+   bool counterEmaSellSignal = (sellSignal && IsCounterEmaExhaustionSetup(OP_SELL));
 
    int currentTrend = GlobalSSLDirection;
    if(InpFollowEmaIgnoreSsl)
@@ -14608,12 +14666,14 @@ void OnTickCore()
       if(EMADirection == 1)
         {
          currentTrend = 1;
-         sellSignal   = false;
+         if(!counterEmaSellSignal)
+            sellSignal = false;
         }
       else if(EMADirection == -1)
         {
          currentTrend = -1;
-         buySignal    = false;
+         if(!counterEmaBuySignal)
+            buySignal = false;
         }
      }
 
@@ -14629,7 +14689,8 @@ void OnTickCore()
         }
       else if(EMADirection == -1)
         {
-         buySignal        = false;
+         if(!counterEmaBuySignal)
+            buySignal = false;
          missingBuyOrder  = false;
         }
      }
@@ -17081,6 +17142,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
+   bool allowCounterEmaExhaustion = IsCounterEmaExhaustionSetup(orderType);
    if(!isSpikeOrder && !isTwoWayOrder)
      {
       if(OnlyAllowFLIPBasketSupportOrders && !isFlipBasketSupport)
@@ -17214,7 +17276,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
 
-      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4)
+      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 && !allowCounterEmaExhaustion)
         {
          return -1;
         }
@@ -23267,7 +23329,8 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
 void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
-   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long");
+   bool isCounterEmaExhaustion = (!isSpikeOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
+   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long"));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
       return;
    if(isSpikeOrder && g_blockBuySpikeUntilNewSpike)
@@ -23393,7 +23456,8 @@ double NormalizeLots(double lots)
 void OpenSell(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_SELL");
-   string sellComment = isSpikeOrder ? "SSL Short SPIKE" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short");
+   bool isCounterEmaExhaustion = (!isSpikeOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
+   string sellComment = isSpikeOrder ? "SSL Short SPIKE" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short"));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
       return;
    if(isSpikeOrder && g_blockSellSpikeUntilNewSpike)
