@@ -736,6 +736,7 @@ int      GetCurrentSSLDirection();
 bool     IsBuySignal(int shift);
 bool     IsSellSignal(int shift);
 bool     IsCounterEmaExhaustionSetup(int orderType);
+void     UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType);
 void     CreateTradingResumeChartIcon(string reason, double curEq);
 void     DeleteTradingResumeChartIcon();
 void     CreateDeepDrawdownArmedChartIcon(double startBal, double lowestEq, double gap, double recTarget);
@@ -1689,6 +1690,9 @@ bool     StoredSignalOverride   = false;
 
 int    EMADirection = 0;
 int    GlobalBUYSELLdashboardScore = 0;
+int    g_reverseTradeAllowedLastEmaDirection = 0;
+int    g_reverseTradeAllowedObservedEmaDirection = 0;
+string g_reverseTradeAllowedLabelObjectName = "V_REVERSE_TRADE_ALLOWED_LABEL";
 
 // Global cache variable for patterns
 int CachedPatternDirection = 0;
@@ -1737,6 +1741,52 @@ bool IsCounterEmaExhaustionSetup(int orderType)
       return false;
 
    return true;
+  }
+
+//+------------------------------------------------------------------+
+//| Show a one-time reverse-setup status label for each EMA direction |
+//+------------------------------------------------------------------+
+void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType)
+  {
+   if(EMADirection != 0 && g_reverseTradeAllowedObservedEmaDirection != EMADirection)
+     {
+      g_reverseTradeAllowedObservedEmaDirection = EMADirection;
+      g_reverseTradeAllowedLastEmaDirection = 0;
+      ObjectDelete(0, g_reverseTradeAllowedLabelObjectName);
+     }
+
+   if(!reverseSetup || EMADirection == 0 ||
+      g_reverseTradeAllowedLastEmaDirection == EMADirection)
+      return;
+
+   if(ObjectFind(0, g_reverseTradeAllowedLabelObjectName) < 0)
+     {
+      if(!ObjectCreate(0, g_reverseTradeAllowedLabelObjectName, OBJ_LABEL, 0, 0, 0))
+        {
+         PrintFormat("[REVERSE TRADE LABEL] Could not create chart label. Error=%d", GetLastError());
+         return;
+        }
+     }
+
+   string emaText = (EMADirection == 1) ? "BULLISH" : "BEARISH";
+   string sideText = (reverseOrderType == OP_BUY || reverseOrderType == OP_BUYSTOP) ? "BUY" : "SELL";
+   string labelText = "REVERSE TRADE ALLOWED | EMA " + emaText + " | SSL " + sideText;
+
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_XDISTANCE, 12);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_YDISTANCE, 36);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_COLOR, clrLimeGreen);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_FONTSIZE, 12);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_HIDDEN, true);
+   ObjectSetString(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_FONT, "Arial");
+   ObjectSetString(0, g_reverseTradeAllowedLabelObjectName, OBJPROP_TEXT, labelText);
+   ChartRedraw(0);
+
+   g_reverseTradeAllowedLastEmaDirection = EMADirection;
+   PrintFormat("[REVERSE TRADE LABEL] Displayed once for EMA direction %s: SSL %s setup qualified.",
+               emaText, sideText);
   }
 
 //+------------------------------------------------------------------+
@@ -10843,6 +10893,9 @@ void ResetAllRuntimeVariablesOnFreshStart()
 
 // 11. Chart Visual Objects Clean-up
    g_testerPausedVisualsCleaned    = false;
+   g_reverseTradeAllowedLastEmaDirection    = 0;
+   g_reverseTradeAllowedObservedEmaDirection = 0;
+   ObjectDelete(0, g_reverseTradeAllowedLabelObjectName);
    DeleteDashboardObjects();
    DeleteLeftLiveOrdersDashboardObjects();
    DeleteTopCenterDubaiTimeObjects();
@@ -13496,6 +13549,7 @@ if(AccountEquity()-AccountBalance()>10)
    double tickEma200  = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
    if(tickEma200 > 0.0)
       EMADirection = (Bid > tickEma200) ? 1 : ((Bid < tickEma200) ? -1 : 0);
+   UpdateReverseTradeAllowedChartLabel(false, -1);
 
    ResetTradeErrorRetryGuards();
    TradeOperationFailedThisTick = false;
@@ -14659,6 +14713,8 @@ void OnTickCore()
    bool sellSignal = IsLiveSellSignal();
    bool counterEmaBuySignal  = (buySignal && IsCounterEmaExhaustionSetup(OP_BUY));
    bool counterEmaSellSignal = (sellSignal && IsCounterEmaExhaustionSetup(OP_SELL));
+   if(counterEmaBuySignal || counterEmaSellSignal)
+      UpdateReverseTradeAllowedChartLabel(true, counterEmaBuySignal ? OP_BUY : OP_SELL);
 
    int currentTrend = GlobalSSLDirection;
    if(InpFollowEmaIgnoreSsl)
