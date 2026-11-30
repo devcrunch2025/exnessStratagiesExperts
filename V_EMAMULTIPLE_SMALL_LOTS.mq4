@@ -436,7 +436,7 @@ int                 g_regime2TotalTransitions    = 0;
 int                 g_regime2EntrySide           = 0;        // +1 if entered above EMA, -1 if below EMA (directional EMA touch check)
 
 // ===== TWO-WAY ENGINE: FALLING/RISING WATERFALL & V-REBOUND (METHOD 7) =====
-bool   InpEnableTwoWayEngine               = false;//true;     // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
+bool   InpEnableTwoWayEngine               = false;//true; //DANGER DO NOT ENABLE    // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
 bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL orders on downward momentum
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
