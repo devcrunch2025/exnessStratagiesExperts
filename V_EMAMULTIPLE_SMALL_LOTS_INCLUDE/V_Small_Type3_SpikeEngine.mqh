@@ -387,9 +387,15 @@ bool ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "")
       cmt = OrderComment();
    if(cmt == "")
       return false;
-
+//venu
    if(StringFind(cmt, "M7_") == 0)
       return true;
+
+     // if(StringFind(cmt, "SPIKE") == 0)
+     // return true;
+
+       //if(StringFind(cmt, "M7_RISE") == 0)
+      //return true;
 
    if(InpIsolateSpikeFromStandardExits && (StringFind(cmt, "SPIKE") >= 0 || StringFind(cmt, "T3_") == 0))
       return true;

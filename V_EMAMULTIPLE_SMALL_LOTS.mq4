@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1160 - $500 Eqyuty with Live price- RESTORE";
-string glbVersionShort = "V-SMALL-1160";
+string glbVersion      = "FINAL V-SMALL-1161 - $500 Eqyuty FALL RISE orders profit booking";
+string glbVersionShort = "V-SMALL-1161";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -103,7 +103,7 @@ enum ENUM_ARM_SHIELD_TARGET_SIDE
    ARM_SHIELD_ONLY_BUY     = 2, // Modify BUY orders only
    ARM_SHIELD_ALL_ORDERS   = 3  // Modify ALL open orders (both Buy & Sell)
   };
-input ENUM_ARM_SHIELD_TARGET_SIDE InpArmShieldTargetSide = ARM_SHIELD_AUTO_DETECT; // ARM SHIELD Side: Auto Detect (Bearish=SELL / Bullish=BUY)
+ ENUM_ARM_SHIELD_TARGET_SIDE InpArmShieldTargetSide = ARM_SHIELD_AUTO_DETECT; // ARM SHIELD Side: Auto Detect (Bearish=SELL / Bullish=BUY)
 int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes after clamped basket exits completely
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
@@ -371,7 +371,7 @@ double InpNewEqhSellOrderLotBase                  =0.03;//0.06/3;//0.02;//0.06;/
 bool   InpCloseSellOnNewEqlGreenLine              = true;          // On new EQH-G green line: Close SELL orders (loss < $1*mult) & Open SSL Long
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
-double InpHorizontalOrderMaxEmaAngle             = 4.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
+double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
 bool   InpEnableModifySLOnLineEnded               = true;          // When horizontal line ends: modify open horizontal order SL with $50 gap
@@ -382,7 +382,7 @@ int    InpHorizontalLineMaxDurationSeconds        = 300;           // Max allowe
 int    InpHorizontalLineMinActiveWaitSeconds      = 150;           // Activation warm-up wait (120-180s = 2-3 min; default 150s) after line activates before creating horizontal orders (0 = immediate)
 bool   InpModifyOppositeOrderSLToLinePrice        = true;          // On new/active horizontal line: try to modify opposite order SL to Line price
 bool   InpModifyLinePriceSLOnlyFirstOrder         = true;          // Modify SL with Line Price ONLY for the FIRST (oldest) open order
-double InpLinePriceSLOffsetRaw                    = 3000;//1000;//200;//100;//50.0;          // Offset in USD ($50) added to Line Price for StopLoss modification (Line Price + 50)
+double InpLinePriceSLOffsetRaw                    = 200;//3000;//1000;//200;//100;//50.0;          // Offset in USD ($50) added to Line Price for StopLoss modification (Line Price + 50)
 bool   InpEnableHLineProfitLiveSLModify   = true;  // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
 double InpHLineModifyProfitThresholdUSD   = 0.50;  // Minimum order profit in USD ($0.50) to modify SL to live price on opposite horizontal line
 bool   InpHLineModifyUsesMultiplier       = true;  // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
@@ -1186,7 +1186,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpType3SpikeLotMinSpeedRatio          = 1.00; // Strict speed gate vs SPIKE Start speed (1.0 = any slowdown resets to 0.01)
  bool   InpEnableType3HouseMoneyBoost          = true; // Momentum Boost: Early step-up to 0.03/0.04 when speed >= 1.25x Start & bucket PL >= $2*mult
  double InpType3BoostSpeedMultiplier           = 1.25; // Required speed / Start speed ratio (1.25x) to unlock House-Money boost
- double InpType3BoostMinBucketProfitUSD        = 2.0;  // Min active Spike bucket profit ($2 * mult) before unlocking House-Money boost
+ double InpType3BoostMinBucketProfitUSD        =0.50;// 2.0;  // Min active Spike bucket profit ($2 * mult) before unlocking House-Money boost
  double InpType3SpikeLotMaxBoostCap            = 0.04; // Hard max lot cap (pre-multiplier) during House-Money boost
  bool   InpType3RequirePrevProfitForScaleUp    = true; // Scale above 0.01 only if previous Spike order is in profit (>= $0)
  bool   InpType3CapLotOnDailyTargetHit         = false;// Decoupled from $2-$4 daily scalp target so confirmed Type 3 acceleration scales freely
@@ -1224,12 +1224,12 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpType3LockSpikeCreationOnSpikeEnd    = true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
-
+//venu
  // ===== SPIKE $2 MINIMUM PROFIT LADDER & TIERED 50/65/75% PROTECT =====
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Enable Step Profit Ladder with Tiered Profit Protection
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
- double InpSpikeLadderStepUSD                  = 5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
+ double InpSpikeMinProfitToProtectUSD          = 0.50;//2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
+ double InpSpikeLadderStepUSD                  = 2;//5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
  double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($2..$50): Base protected profit % (50% early breathing room)
  bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($2-$50) -> 65% ($50-$100) -> 75% ($100+)
  double InpSpikeTier2ProfitUSD                 = 50.0;  // Spike Ladder Tier 2 profit threshold ($50 * mult -> lock 65%)
