@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1166 allow opposite orders at least $400 beyond EMA200 ";
-string glbVersionShort = "V-SMALL-1166";
+string glbVersion      = "FINAL V-SMALL-1167 allow opposite orders at least $400 beyond EMA200 ";
+string glbVersionShort = "V-SMALL-1167";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
