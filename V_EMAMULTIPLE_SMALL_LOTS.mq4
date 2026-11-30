@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "V-SMALL-1160 - $500 Eqyuty with Live price- RESTORE";
+string glbVersion      = "FINAL V-SMALL-1160 - $500 Eqyuty with Live price- RESTORE";
 string glbVersionShort = "V-SMALL-1160";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
