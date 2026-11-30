@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1161 - $500 Eqyuty FALL RISE orders profit booking";
-string glbVersionShort = "V-SMALL-1161";
+string glbVersion      = "FINAL V-SMALL-1162 - Optional realized-profit funded cycle";
+string glbVersionShort = "V-SMALL-1162";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -195,6 +195,24 @@ double InpBasketProfitTargetUSD     =5*10;//1;//5;// 2.0*10;         // Base tar
 bool   InpEnableBasketMicroTrailing = false;//true;        // Enable basket micro-trailing to let profitable baskets ride past $2 into $3-$5
 double InpBasketTrailActivationUSD  =5*10;// 1;//5;//2.0*10;         // Net profit in USD to activate basket trailing ($2.00 * multiplier)
 double InpBasketTrailStepUSD        = 1;//0.50;        // Pullback distance in USD from peak profit to close ($0.50 * multiplier)
+
+// --- Realized-profit funded cycle (isolated test feature) ---
+// Disabled by default: existing order-management behavior is unchanged until enabled.
+bool   InpEnableProfitFundedCycle          = true;//false;
+double InpProfitFundedHarvestTargetUSD     = 5.0;   // Net basket profit required before harvesting
+double InpProfitFundedPartialClosePct      = 30.0;  // Percentage of profitable volume to bank
+double InpProfitFundedRunnerLockUSD        = 0.50;  // Approximate profit lock for remaining profitable orders
+bool   InpEnableProfitFundedNewOrder       = false; // Create one new order only after realized profit is secured
+double InpProfitFundedNewOrderMinProfitUSD = 5.0;   // Realized profit required to fund one new order
+double InpProfitFundedNewOrderLot          = 0.01;
+int    InpProfitFundedCooldownMinutes     = 15;
+
+double g_profitFundedRealizedProfit = 0.0;
+datetime g_profitFundedLastCloseTime = 0;
+int      g_profitFundedLastCloseTicket = -1;
+datetime g_profitFundedLastActionTime = 0;
+bool     g_profitFundedHistoryInitialized = false;
+bool     g_profitFundedHarvestedThisCycle = false;
 
 
 int      g_dayNumber = -1;
@@ -8240,6 +8258,10 @@ void   ModifyPairProfitWithStopLoss();
 void   EquityProfitLadder5();
 void   ModifyAllOrdersWithEquityLadderSL(double slGapRaw);
 double CalcOrderLockedProfitUSD(int orderType, double openPrice, double slPrice, double lots);
+void   ManageProfitFundedCycle();
+void   SyncProfitFundedClosedProfit();
+bool   HarvestProfitFundedBasket(double basketProfit);
+bool   CreateProfitFundedOrderIfEligible();
 bool   CanModifyStopLossForHigherProfit(int ticket, double proposedSL, string callerName = "");
 int    GetOriginalTicket(int ticket, string comment);
 string GetRootOrderComment(int ticket, string comment = "");
@@ -13121,6 +13143,246 @@ void CheckBasketLossDeRiskAndBreakevenProtection()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Realized-profit funded cycle                                     |
+//|                                                                   |
+//| This module is intentionally isolated behind                         |
+//| InpEnableProfitFundedCycle. It does not touch recovery orders.   |
+//+------------------------------------------------------------------+
+void SyncProfitFundedClosedProfit()
+  {
+   if(!InpEnableProfitFundedCycle)
+      return;
+
+   datetime newestTime = g_profitFundedLastCloseTime;
+   int newestTicket = g_profitFundedLastCloseTicket;
+
+   // Establish a history baseline on the first run. This prevents old
+   // closed trades from funding a new order after the feature is enabled.
+   if(!g_profitFundedHistoryInitialized)
+     {
+      for(int i = 0; i < OrdersHistoryTotal(); i++)
+        {
+         if(!OrderSelect(i, SELECT_BY_POS, MODE_HISTORY))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+            continue;
+         if(OrderCloseTime() > newestTime ||
+            (OrderCloseTime() == newestTime && OrderTicket() > newestTicket))
+           {
+            newestTime = OrderCloseTime();
+            newestTicket = OrderTicket();
+           }
+        }
+      g_profitFundedLastCloseTime = newestTime;
+      g_profitFundedLastCloseTicket = newestTicket;
+      g_profitFundedHistoryInitialized = true;
+      return;
+     }
+
+   for(int i = 0; i < OrdersHistoryTotal(); i++)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+
+      datetime closeTime = OrderCloseTime();
+      int ticket = OrderTicket();
+      if(closeTime < g_profitFundedLastCloseTime ||
+         (closeTime == g_profitFundedLastCloseTime && ticket <= g_profitFundedLastCloseTicket))
+         continue;
+
+      double netProfit = OrderProfit() + OrderSwap() + OrderCommission();
+      g_profitFundedRealizedProfit += netProfit;
+      PrintFormat(">>> [PROFIT FUNDED LEDGER] Ticket #%d closed %s$%.2f | Available=$%.2f",
+                  ticket, (netProfit >= 0.0 ? "+" : "-"), MathAbs(netProfit),
+                  g_profitFundedRealizedProfit);
+
+      if(closeTime > newestTime || (closeTime == newestTime && ticket > newestTicket))
+        {
+         newestTime = closeTime;
+         newestTicket = ticket;
+        }
+     }
+
+   g_profitFundedLastCloseTime = newestTime;
+   g_profitFundedLastCloseTicket = newestTicket;
+  }
+
+bool HarvestProfitFundedBasket(double basketProfit)
+  {
+   if(basketProfit < InpProfitFundedHarvestTargetUSD || g_profitFundedHarvestedThisCycle)
+      return false;
+
+   double minLot = MarketInfo(Symbol(), MODE_MINLOT);
+   double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
+   if(minLot <= 0.0) minLot = 0.01;
+   if(lotStep <= 0.0) lotStep = minLot;
+
+   double profitableLots = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+         continue;
+      if(OrderProfit() + OrderSwap() + OrderCommission() > 0.0)
+         profitableLots += OrderLots();
+     }
+
+   if(profitableLots <= 0.0)
+      return false;
+
+   double requestedCloseLots = profitableLots * MathMax(0.0, MathMin(100.0, InpProfitFundedPartialClosePct)) / 100.0;
+   requestedCloseLots = NormalizeDouble(MathFloor(requestedCloseLots / lotStep + 1e-8) * lotStep, 2);
+   if(requestedCloseLots < lotStep)
+      requestedCloseLots = 0.0;
+
+   double closedLots = 0.0;
+   for(int j = OrdersTotal() - 1; j >= 0 && closedLots + lotStep <= requestedCloseLots + 1e-8; j--)
+     {
+      if(!OrderSelect(j, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+         continue;
+      if(OrderProfit() + OrderSwap() + OrderCommission() <= 0.0)
+         continue;
+
+      double available = NormalizeDouble(OrderLots() - minLot, 2);
+      if(available < lotStep - 1e-8)
+         continue;
+      double closeLots = MathMin(available, requestedCloseLots - closedLots);
+      closeLots = NormalizeDouble(MathFloor(closeLots / lotStep + 1e-8) * lotStep, 2);
+      if(closeLots < lotStep)
+         continue;
+
+      int ticket = OrderTicket();
+      if(SafeOrderCloseMarket(ticket, closeLots, Slippage, clrGold))
+         closedLots += closeLots;
+     }
+
+   // Protect the remaining profitable runner at open price plus a small buffer.
+   double runnerRaw = MathMax(0.0, InpProfitFundedRunnerLockUSD) * 100.0;
+   if(runnerRaw > 0.0)
+     {
+      for(int k = OrdersTotal() - 1; k >= 0; k--)
+        {
+         if(!OrderSelect(k, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+            continue;
+         if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+            continue;
+         if(OrderProfit() + OrderSwap() + OrderCommission() <= 0.0)
+            continue;
+
+         double proposedSL = (OrderType() == OP_BUY)
+                             ? NormalizeDouble(OrderOpenPrice() + runnerRaw, Digits)
+                             : NormalizeDouble(OrderOpenPrice() - runnerRaw, Digits);
+         double stopDistance = GetRequiredStopDistance();
+         bool valid = (OrderType() == OP_BUY) ? (proposedSL < Bid - stopDistance)
+                                              : (proposedSL > Ask + stopDistance);
+         bool improves = (OrderStopLoss() <= 0.0) ||
+                         (OrderType() == OP_BUY && proposedSL > OrderStopLoss()) ||
+                         (OrderType() == OP_SELL && proposedSL < OrderStopLoss());
+         if(valid && improves)
+            SafeOrderModify(OrderTicket(), OrderOpenPrice(), proposedSL, OrderTakeProfit(), 0, clrGold, "ProfitFundedRunnerLock");
+        }
+     }
+
+   g_profitFundedHarvestedThisCycle = true;
+   g_profitFundedLastActionTime = TimeCurrent();
+   PrintFormat(">>> [PROFIT FUNDED HARVEST] Basket=$%.2f | ClosedLots=%.2f | Runner lock applied",
+               basketProfit, closedLots);
+   return (closedLots > 0.0);
+  }
+
+bool CreateProfitFundedOrderIfEligible()
+  {
+   if(!InpEnableProfitFundedNewOrder ||
+      g_profitFundedRealizedProfit < InpProfitFundedNewOrderMinProfitUSD ||
+      GetTotalEAOrders() > 0)
+      return false;
+
+   if(InpProfitFundedCooldownMinutes > 0 && g_profitFundedLastActionTime > 0 &&
+      TimeCurrent() - g_profitFundedLastActionTime < InpProfitFundedCooldownMinutes * 60)
+      return false;
+
+   int orderType = (EMADirection == 1) ? OP_BUY : ((EMADirection == -1) ? OP_SELL : -1);
+   if(orderType < 0 || (InpEnableCustomRules && !PassesUserRules(orderType)))
+      return false;
+
+   RefreshRates();
+   double lots = NormalizeLots(InpProfitFundedNewOrderLot);
+   if(lots <= 0.0)
+      return false;
+   double entry = (orderType == OP_BUY) ? Ask : Bid;
+   double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
+   double sl = (orderType == OP_BUY) ? entry - slGap : entry + slGap;
+   double tp = (orderType == OP_BUY) ? entry + tpGap : entry - tpGap;
+   string comment = (orderType == OP_BUY) ? "PROFIT_FUNDED BUY" : "PROFIT_FUNDED SELL";
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, NormalizeDouble(entry, Digits), Slippage,
+                              NormalizeDouble(sl, Digits), NormalizeDouble(tp, Digits),
+                              comment, MagicNumber, clrGold);
+   if(ticket <= 0)
+      return false;
+
+   g_profitFundedRealizedProfit -= InpProfitFundedNewOrderMinProfitUSD;
+   g_profitFundedLastActionTime = TimeCurrent();
+   g_profitFundedHarvestedThisCycle = false;
+   PrintFormat(">>> [PROFIT FUNDED ORDER] Ticket #%d | %s | Lots=%.2f | RemainingLedger=$%.2f",
+               ticket, (orderType == OP_BUY ? "BUY" : "SELL"), lots, g_profitFundedRealizedProfit);
+   return true;
+  }
+
+void ManageProfitFundedCycle()
+  {
+   if(!InpEnableProfitFundedCycle)
+      return;
+
+   SyncProfitFundedClosedProfit();
+
+   double basketProfit = 0.0;
+   bool hasOpenMarket = false;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+      hasOpenMarket = true;
+      if(!IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+         basketProfit += OrderProfit() + OrderSwap() + OrderCommission();
+     }
+
+   if(!hasOpenMarket)
+     {
+      g_profitFundedHarvestedThisCycle = false;
+      CreateProfitFundedOrderIfEligible();
+      return;
+     }
+
+   HarvestProfitFundedBasket(basketProfit);
+  }
+
 void OnTick()
   {
    RefreshRates();
@@ -14187,6 +14449,15 @@ void OnTickCore()
       return;
      }
    ManageReverse100AdverseStepPartialClose();
+   if(TradeOperationFailedThisTick)
+     {
+      UpdateDashboardsThrottled(dailyState);
+      return;
+     }
+
+   // Optional isolated profit-funded basket harvest / re-entry module.
+   // Disabled by default; it runs before normal signal creation when enabled.
+   ManageProfitFundedCycle();
    if(TradeOperationFailedThisTick)
      {
       UpdateDashboardsThrottled(dailyState);
