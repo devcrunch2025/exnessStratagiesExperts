@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1164 - Individual order ladder and reverse shield";
-string glbVersionShort = "V-SMALL-1164";
+string glbVersion      = "FINAL V-SMALL-1165 - Stopladder +50 reverse moment ";
+string glbVersionShort = "V-SMALL-1165";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -121,9 +121,9 @@ double protectgapOnOrderclose=31;//30;//101;//1000;//303;//11111111111111
 
 //Chance 1 - Universal Common Profit Ladder (ALL Lots: Type 1 Table A vs Type 2 Table B)
 double SecureOneDollarProfitPerOrder         = 5;    // 1X set modify order at profit $1(any lot)
-double InpLadderStepExtraMoveRaw             = 25.0; // [Legacy Unused] Former extra move for angle >= 4 (now Type 1 uses Table A $100 for <=3 or >8)
-double InpLadderStepExtraSLRaw               = 25.0; // Initial raw BTC price locked on Level 1 SL (openPrice +/- 25)
-double InpLadderStepIncrementRaw             = 50.0; // Type 1 Table A: Step move and SL lock increment ($50 raw price gap)
+double InpLadderStepExtraMoveRaw             = 25.0; // [Legacy Unused] Former extra move for angle >= 4 (Type 1 Table A L1 trigger is $125)
+double InpLadderStepExtraSLRaw               = 50.0; // Shared Type 1 / Type 2 Level 1 raw BTC price locked on SL
+double InpLadderStepIncrementRaw             = 50.0; // Type 1 Table A: Each post-L1 trigger and SL-lock increment ($50 raw price gap)
 double InpLadderSteepAngleThreshold          = 4.0;  // [Legacy Unused] Former steep threshold (replaced by Type 1 Table A vs Type 2 Table B)
 double InpLadderAngleRangeMin                = 3.0;  // Type 2 Table B min angle: 3.0 < |Angle| <= 8.0 uses Table B; <=3.0 or >8.0 uses Type 1 Table A
 double InpLadderAngleRangeMax                = 8.0;  // Type 2 Table B max angle (inclusive): 3.0 < |Angle| <= 8.0 uses Table B

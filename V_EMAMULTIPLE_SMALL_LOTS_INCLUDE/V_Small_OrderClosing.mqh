@@ -2037,19 +2037,10 @@ double GetEmaAngleBreakevenBreathingSL(int orderType, double openPrice, double p
 
 //+------------------------------------------------------------------+
 //| CalculateProportionalLadderSL:                                   |
-//| MAIN COMMON METHOD for Proportional Profit Ladder across ALL     |
-//| methods and lot tiers:                                           |
-//| Base Lot 0.01 -> Gap $100 (Level 1 @ +$125 -> SL openPrice +/-25)|
-//| Base Lot 0.02 -> Gap $80  (Level 1 @ +$105 -> SL openPrice +/-25)|
-//| Base Lot 0.03 -> Gap $70  (Level 1 @ +$95  -> SL openPrice +/-25)|
-//| Base Lot 0.04 -> Gap $60  (Level 1 @ +$85  -> SL openPrice +/-25)|
-//| Base Lot 0.05+-> Gap $50  (Level 1 @ +$75  -> SL openPrice +/-25)|
-//|                                                                  |
-//| Level 1: triggers at stepPriceGap + 25, locks +25 (openPrice+/-25|
-//| Level 2: locks +1x stepPriceGap + 25 ($125 for 0.01L)            |
-//| Level 3+:                                                        |
-//|   - Under STRONG EMA: locks +(ladderLevel - 2)*stepPriceGap + 25 |
-//|   - Under WEAK EMA:   locks +(ladderLevel - 1)*stepPriceGap + 25 |
+//| Common per-order profit ladder. Current rung distances do not    |
+//| scale by lot size. Type 1: L1 at $125, locks $50; each next rung  |
+//| adds $50 to both the favorable-move threshold and locked profit. |
+//| Type 2: L1 at $200, locks $50; each next rung adds $150 to both.  |
 //+------------------------------------------------------------------+
 //| IsLadderType2AngleRange: Shared angle check for Type 2 vs Type 1 |
 //| - TYPE 2 (Table B): 3.0 < |EMA Angle| <= 8.0                     |
@@ -2064,9 +2055,9 @@ bool IsLadderType2AngleRange(double absAngle)
 //| CalculateProportionalLadderSLWithLevel:                          |
 //| USER RULE (V-SMALL-1134): Type 1 (Table A) vs Type 2 (Table B):  |
 //| - TYPE 1 Table A (|Angle| <= 3.0 or > 8.0):                      |
-//|     Level 1 -> $100 (SL +$25), next every $50 -> +$50 SL         |
+//|     Level 1 -> $125 (SL +$50), next every $50 -> +$50 SL         |
 //| - TYPE 2 Table B (3.0 < |Angle| <= 8.0):                         |
-//|     Level 1 -> $200 (SL +$25), next every $150 -> +$150 SL       |
+//|     Level 1 -> $200 (SL +$50), next every $150 -> +$150 SL       |
 //+------------------------------------------------------------------+
 double CalculateProportionalLadderSLWithLevel(int orderType, double openPrice, double orderLots, int &outLadderLevel)
   {
@@ -2085,16 +2076,16 @@ double CalculateProportionalLadderSLWithLevel(int orderType, double openPrice, d
    bool isType2TableB = IsLadderType2AngleRange(absAngle);
 
    // Default: TYPE 1 Table A (|Angle| <= 3.0 or > 8.0)
-   double level1TriggerMove = 100.0;
+   double level1TriggerMove = 125.0;
    double stepPriceGap      = InpLadderStepIncrementRaw; // 50.0
-   double baseLockSL        = InpLadderStepExtraSLRaw;   // 25.0
+   double baseLockSL        = InpLadderStepExtraSLRaw;   // Shared Level 1 lock: $50
 
    if(isType2TableB)
      {
       // TYPE 2 Table B (3.0 < |Angle| <= 8.0)
       level1TriggerMove = InpLadderAngleRangeLevel1MoveRaw;       // 200.0
       stepPriceGap      = InpLadderAngleRangeStepIncrementRaw;    // 150.0
-      baseLockSL        = InpLadderStepExtraSLRaw;                // 25.0
+      baseLockSL        = InpLadderStepExtraSLRaw;                // Type 2 Level 1 locks $50
      }
 
 // Calculate maximum distance price has traveled into profit beyond broker buffer
@@ -2112,7 +2103,7 @@ double CalculateProportionalLadderSLWithLevel(int orderType, double openPrice, d
    int ladderLevel = 1 + (int)MathFloor(((maxLockableDistance - level1TriggerMove) + (Point * 0.5)) / stepPriceGap);
    outLadderLevel = ladderLevel;
 
-// SL locked distance: Level 1 locks $25; next every step adds +$50 (Level 2 = $75, Level 3 = $125, Level 4 = $175...)
+// SL locked distance: Type-specific Level 1 lock; each next level adds its schedule's stepPriceGap.
    double lockedDistance = baseLockSL + ((ladderLevel - 1) * stepPriceGap);
 
    double ladderSL = 0.0;
@@ -2213,8 +2204,8 @@ void SecureOneDollarProfit()
               {
                double curAngLog = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
                string angModeStr = IsLadderType2AngleRange(MathAbs(curAngLog)) ?
-                                   StringFormat(" [TYPE 2 Table B | Ang:%.1f deg (3<|Ang|<=8: L1=$200, Step=$150)]", curAngLog) :
-                                   StringFormat(" [TYPE 1 Table A | Ang:%.1f deg (L1=$100, Step=$50)]", curAngLog);
+                                   StringFormat(" [TYPE 2 Table B | Ang:%.1f deg (3<|Ang|<=8: L1=$200, SL=$50, Step=$150)]", curAngLog) :
+                                   StringFormat(" [TYPE 1 Table A | Ang:%.1f deg (L1=$125, SL=$50, Step=$50)]", curAngLog);
 
                Print("Secured Common Profit Ladder | Level=", ladderLevel,
                      " | Ticket=", ticket,

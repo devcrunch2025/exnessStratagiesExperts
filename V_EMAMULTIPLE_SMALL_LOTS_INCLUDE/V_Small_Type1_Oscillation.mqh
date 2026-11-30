@@ -333,8 +333,8 @@ bool IsType1OscillationActive()
 
 //+------------------------------------------------------------------+
 //| ManageType1ProfitBooking: Dedicated Type 1 Profit Booking Engine |
-//| - Individual SL Ladder follows Table A ($100 L1 / $50 step) via  |
-//|   SecureOneDollarProfit() without early BE clamping.             |
+//| - Individual SL Ladder follows Table A ($125 L1 / $50 lock /     |
+//|   $50 step) via SecureOneDollarProfit() without early BE clamping.|
 //| - In Flat Sideways (|Angle| <= 3.0): tracks each order's peak &  |
 //|   detects sideways stall at ceiling/floor ($60+ move, 10m no push|
 //|   ) -> tightens live SL ($15 behind price) or closes on retrace, |
