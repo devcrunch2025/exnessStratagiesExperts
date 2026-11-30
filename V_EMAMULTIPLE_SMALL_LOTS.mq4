@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.51"
-#property description "V-SMALL-1151 | Two-Regime EMA Multiple Small Lots EA"
+#property version     "11.52"
+#property description "V-SMALL-1152 | Spike confirmation, partial booking and ATR stops"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1162 - Optional realized-profit funded cycle";
-string glbVersionShort = "V-SMALL-1162";
+string glbVersion      = "FINAL V-SMALL-1163 - Spike confirmation, partial booking and ATR stops";
+string glbVersionShort = "V-SMALL-1163";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1201,7 +1201,8 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder5                 = 0.04; // Type 3 Order #5+ Lot (Max pyramid when Strong EMA & speed >= Start)
- double InpType3SpikeLotMinSpeedRatio          = 1.00; // Strict speed gate vs SPIKE Start speed (1.0 = any slowdown resets to 0.01)
+ double InpType3SpikeLotMinSpeedRatio          = 1.10; // Scale-up confirmation: current speed must be >= 110% of start speed
+ double InpType3ScaleMinPrevProfitUSD          = 0.10; // Minimum previous spike profit required before scaling above scout lot
  bool   InpEnableType3HouseMoneyBoost          = true; // Momentum Boost: Early step-up to 0.03/0.04 when speed >= 1.25x Start & bucket PL >= $2*mult
  double InpType3BoostSpeedMultiplier           = 1.25; // Required speed / Start speed ratio (1.25x) to unlock House-Money boost
  double InpType3BoostMinBucketProfitUSD        =0.50;// 2.0;  // Min active Spike bucket profit ($2 * mult) before unlocking House-Money boost
@@ -1216,7 +1217,12 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 200.0; // Spike Orders: StopLoss raw price gap ($200 USD for spike vs $3000 normal)
+ double InpSpikeOrderStopLossRawPriceGap       = 200.0; // Fixed fallback when ATR stop is unavailable
+ bool   InpSpikeUseAtrStop                      = true;  // Spike Orders: use volatility-based M1 ATR stop
+ int    InpSpikeAtrPeriod                      = 14;
+ double InpSpikeAtrMultiplier                  = 1.75;
+ double InpSpikeAtrMinRaw                      = 100.0;
+ double InpSpikeAtrMaxRaw                      = 400.0;
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Spike Orders: Bypass active opposite horizontal line block (EQH-R/EQH-G)
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = true;  // Trade Direction: Follow EMADirection (Bull=BUY, Bear=SELL) & Ignore SSL Signal
@@ -1256,9 +1262,14 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeTier3ProtectPct                = 75.0;  // Spike Ladder Tier 3 protected profit % (75%)
  bool   InpSpikeCloseOnOppositeHLineAt50       = true;  // Spike Ladder: Close Spike bucket immediately on opposite HLine when climax min reached
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
+ bool   InpEnableSpikePartialProfitBooking      = true;  // Bank a portion of profitable spike volume at new ladder levels
+ double InpSpikePartialClosePct                = 25.0;   // Percentage of the largest profitable spike order to close per level
+ int    InpSpikePartialCloseStartLevel         = 1;
 
 double g_spikeBuyBucketPeakPL                  = 0.0;   // Peak floating profit reached by open BUY spike bucket
 double g_spikeSellBucketPeakPL                 = 0.0;   // Peak floating profit reached by open SELL spike bucket
+int    g_spikeBuyLastPartialLevel              = 0;
+int    g_spikeSellLastPartialLevel             = 0;
 int    g_spikeBuyBucketLadderLevel             = 0;     // Current ladder level reached by open BUY spike bucket
 int      g_spikeSellBucketLadderLevel          = 0;     // Current ladder level reached by open SELL spike bucket
 bool     g_blockBuySpikeUntilNewSpike          = false; // Blocks BUY spike orders after Bullish EMA SPIKE END until new spike starts
@@ -8262,6 +8273,7 @@ void   ManageProfitFundedCycle();
 void   SyncProfitFundedClosedProfit();
 bool   HarvestProfitFundedBasket(double basketProfit);
 bool   CreateProfitFundedOrderIfEligible();
+double GetSpikeStopLossRawDistance();
 bool   CanModifyStopLossForHigherProfit(int ticket, double proposedSL, string callerName = "");
 int    GetOriginalTicket(int ticket, string comment);
 string GetRootOrderComment(int ticket, string comment = "");
@@ -13383,6 +13395,28 @@ void ManageProfitFundedCycle()
    HarvestProfitFundedBasket(basketProfit);
   }
 
+double GetSpikeStopLossRawDistance()
+  {
+   double fallback = (InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0;
+   if(!InpSpikeUseAtrStop)
+      return fallback;
+
+   int period = (InpSpikeAtrPeriod > 1) ? InpSpikeAtrPeriod : 14;
+   double multiplier = (InpSpikeAtrMultiplier > 0.0) ? InpSpikeAtrMultiplier : 1.75;
+   double atr = iATR(Symbol(), PERIOD_M1, period, 1);
+   if(atr <= 0.0)
+      atr = iATR(Symbol(), Period(), period, 1);
+   if(atr <= 0.0)
+      return fallback;
+
+   double distance = atr * multiplier;
+   if(InpSpikeAtrMinRaw > 0.0 && distance < InpSpikeAtrMinRaw)
+      distance = InpSpikeAtrMinRaw;
+   if(InpSpikeAtrMaxRaw > 0.0 && distance > InpSpikeAtrMaxRaw)
+      distance = InpSpikeAtrMaxRaw;
+   return distance;
+  }
+
 void OnTick()
   {
    RefreshRates();
@@ -15965,7 +15999,7 @@ void RegisterPostOrderSLTPVerification(int ticket,double expectedSL,double expec
       if(expectedSL<=0.0)
         {
          bool isSpikeComment = (StringFind(OrderComment(), "SPIKE") >= 0);
-         double rawSLDist = isSpikeComment ? ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0) : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
          if(orderType==OP_BUY)
             expectedSL=openPrice-Slippage-rawSLDist;
          else
@@ -17463,7 +17497,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(safeSL<=0.0)
      {
       bool isSpikeComment = (StringFind(comment, "SPIKE") >= 0);
-      double rawSLDist = isSpikeComment ? ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0) : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
       if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
          safeSL = NormalizeDouble(sendPrice - rawSLDist, Digits);
       else
@@ -23283,7 +23317,7 @@ void OpenBuy(string MOMorder="")
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
    // Keep global StopLossRawPriceGap (3000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0) : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -23409,7 +23443,7 @@ void OpenSell(string MOMorder="")
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
    // Keep global StopLossRawPriceGap (3000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0) : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;

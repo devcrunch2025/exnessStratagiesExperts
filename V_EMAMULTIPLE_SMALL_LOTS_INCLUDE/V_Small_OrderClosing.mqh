@@ -3315,7 +3315,7 @@ double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double m
 void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
                            const int &tickets[], const double &openPrices[],
                            const double &curSLs[], const double &curTPs[],
-                           double &ioPeakPL, int &ioLadderLevel,
+                           double &ioPeakPL, int &ioLadderLevel, int &ioLastPartialLevel,
                            bool hasOppositeHLine, double oppHLinePrice,
                            double minToProtect, double stepUSD, double mult)
   {
@@ -3324,6 +3324,7 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
      {
       ioPeakPL      = 0.0;
       ioLadderLevel = 0;
+      ioLastPartialLevel = 0;
       return;
      }
 
@@ -3346,6 +3347,49 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
       ioLadderLevel = curLevel;
       PrintFormat(">>> [SPIKE %s LADDER LEVEL %d] Peak=$%.2f >= Step $%.2f | Floor=$%.2f (%.0f%% Tier) | Floating PL=$%.2f (Lots=%.2fL, Orders=%d, Mult=%.0fX)",
                   dirName, curLevel, ioPeakPL, curLevel * stepUSD, protectFloorPL, usedPct, bucketPL, bucketLots, count, mult);
+     }
+
+   // Bank a portion of the largest profitable spike order once per new ladder level.
+   // This only affects SPIKE-commented orders; opposite-loss handling is untouched.
+   if(InpEnableSpikePartialProfitBooking &&
+      curLevel >= MathMax(1, InpSpikePartialCloseStartLevel) &&
+      curLevel > ioLastPartialLevel && InpSpikePartialClosePct > 0.0)
+     {
+      int largestTicket = -1;
+      double largestLots = 0.0;
+      double minLot = MarketInfo(Symbol(), MODE_MINLOT);
+      double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
+      if(minLot <= 0.0) minLot = 0.01;
+      if(lotStep <= 0.0) lotStep = minLot;
+
+      for(int p = 0; p < count; p++)
+        {
+         if(!OrderSelect(tickets[p], SELECT_BY_TICKET, MODE_TRADES))
+            continue;
+         double orderPL = OrderProfit() + OrderSwap() + OrderCommission();
+         if(orderPL <= 0.0 || OrderLots() <= largestLots)
+            continue;
+         largestTicket = OrderTicket();
+         largestLots = OrderLots();
+        }
+
+      bool partialDone = false;
+      double closedLots = 0.0;
+      if(largestTicket > 0 && OrderSelect(largestTicket, SELECT_BY_TICKET, MODE_TRADES))
+        {
+         double availableLots = NormalizeDouble(OrderLots() - minLot, 3);
+         closedLots = MathMin(availableLots, OrderLots() * InpSpikePartialClosePct / 100.0);
+         closedLots = NormalizeDouble(MathFloor(closedLots / lotStep + 1e-8) * lotStep, 3);
+         if(closedLots >= lotStep && availableLots >= lotStep)
+            partialDone = SafeOrderCloseMarket(largestTicket, closedLots, Slippage, clrGold);
+        }
+
+      if(partialDone)
+        {
+         ioLastPartialLevel = curLevel;
+         PrintFormat(">>> [SPIKE PARTIAL PROFIT] %s Ladder=%d | Closed %.2f lots from largest profitable order | BucketPL=$%.2f",
+                     dirName, curLevel, closedLots, bucketPL);
+        }
      }
 
    double climaxHLineMinPL = MathMax(minToProtect, InpSpikeClimaxHLineCloseMinUSD * mult);
@@ -3479,11 +3523,11 @@ void ManageSpikeProfitLadder()
    bool hasGreenHLine = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0);
 
    ManageSpikeBucketSide(OP_BUY, spikeBuyPL, spikeBuyLots, spikeBuyTickets, spikeBuyOpenPrices, spikeBuySLs, spikeBuyTPs,
-                         g_spikeBuyBucketPeakPL, g_spikeBuyBucketLadderLevel, hasRedHLine, g_lastEqHighPrice,
+                         g_spikeBuyBucketPeakPL, g_spikeBuyBucketLadderLevel, g_spikeBuyLastPartialLevel, hasRedHLine, g_lastEqHighPrice,
                          minToProtect, stepUSD, mult);
 
    ManageSpikeBucketSide(OP_SELL, spikeSellPL, spikeSellLots, spikeSellTickets, spikeSellOpenPrices, spikeSellSLs, spikeSellTPs,
-                         g_spikeSellBucketPeakPL, g_spikeSellBucketLadderLevel, hasGreenHLine, g_lastEqLowPrice,
+                         g_spikeSellBucketPeakPL, g_spikeSellBucketLadderLevel, g_spikeSellLastPartialLevel, hasGreenHLine, g_lastEqLowPrice,
                          minToProtect, stepUSD, mult);
   }
 
