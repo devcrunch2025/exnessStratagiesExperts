@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.52"
-#property description "V-SMALL-1152 | Spike confirmation, partial booking and ATR stops"
+#property version     "11.53"
+#property description "V-SMALL-1153 | Individual order ladder and reverse shield"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1163 - Spike confirmation, partial booking and ATR stops";
-string glbVersionShort = "V-SMALL-1163";
+string glbVersion      = "FINAL V-SMALL-1164 - Individual order ladder and reverse shield";
+string glbVersionShort = "V-SMALL-1164";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -133,7 +133,7 @@ bool   InpEnableSteepAngleLadderHalfClose    = true; // Half-close order (>0.01L
 int    InpSteepAngleLadderHalfCloseStartLevel = 1;   // Starting ladder level for half-close (1 = Level 1+)
 
 //chance 2
-int partialClose01in05IndividualPercentage=0;//20;//10;//2*2;//per lot 0.01// DISABLED: individual order partial close percentage
+int partialClose01in05IndividualPercentage=2;// Profit ladder partial-close trigger percentage for individual orders
 //int partialLossMultipler=10; //10 values 0.05 means $50 close 0.01 partial lot
 int partialLossMultipler=5;//5; //10 values 0.05 means $50 close 0.01 partial lot
 //50/5=10
@@ -141,9 +141,13 @@ int partialLossMultipler=5;//5; //10 values 0.05 means $50 close 0.01 partial lo
 // 45/3=15
 
 // ===== PARTIAL CLOSE & RUNNER PROTECTION SETTINGS =====
-bool   InpEnablePartialProfitClose        = false;//true;  // DISABLED: Bank partial profit on high-volume positions
+bool   InpEnablePartialProfitClose        = true;  // Bank a small portion of profitable individual orders
 bool   InpEnableRunnerBreakevenProtection = true;  // Immediately lock remaining runner SL to Breakeven (+20 pts) on partial close
 double InpRunnerBreakevenBufferPoints     = 20.0;  // Breakeven profit buffer in points ($20 raw price gap)
+bool   InpEnableSingleOrderReverseShield  = true;  // Protect one normal order when EMA momentum reverses
+double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
+double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
+double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
 bool   InpEnablePartialLossCut            = true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
@@ -1318,8 +1322,8 @@ double GetEffectiveMinSLModifyGap()
    return (eff > 0.0) ? eff : 0.0;
   }
 
-bool EnableProfitLadder1 = false;
-bool EnableProfitLadder2 = false;
+bool EnableProfitLadder1 = true;
+bool EnableProfitLadder2 = true;
 double Ladder1ProfitUSD =1*1;// 0.50;
 double Ladder1StopMaxPriceUSD =2;//1.50;// 0.70;//2;
 double Ladder2ProfitUSD = 2;//0.50;
@@ -8264,6 +8268,7 @@ void   CloseAllOpenBuyOrders(string reason = "");
 void   CloseAllOpenSellOrders(string reason = "");
 void   CloseAllOpenSpikeOrders(int orderType, string reason = "");
 void   ManageSpikeProfitLadder();
+void   ManageSingleOrderReverseMomentumShield();
 void   CloseProfitableOrderCombinations();
 void   ModifyPairProfitWithStopLoss();
 void   EquityProfitLadder5();
@@ -14572,6 +14577,8 @@ void OnTickCore()
      }
    if(EnableProfitLadder1 || EnableProfitLadder2)
       ManageProfitLadder();
+
+   ManageSingleOrderReverseMomentumShield();
 
    if(InpEnablePartialLossCut)
       ManagePartialClosesLoss();
@@ -24501,8 +24508,69 @@ void ManagePartialCloses()
 //   }
 
 //+------------------------------------------------------------------+
-//|                                                                  |
+//| Single normal-order reverse-momentum protection                  |
 //+------------------------------------------------------------------+
+void ManageSingleOrderReverseMomentumShield()
+  {
+   if(!InpEnableSingleOrderReverseShield)
+      return;
+
+   int normalMarketCount = 0;
+   int onlyTicket = -1;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+         continue;
+      if(StringFind(OrderComment(), "SPIKE") >= 0)
+         continue;
+
+      normalMarketCount++;
+      onlyTicket = OrderTicket();
+     }
+
+   // This is deliberately a single-order guard. It does not change basket or opposite-side handling.
+   if(normalMarketCount != 1 || onlyTicket <= 0)
+      return;
+   if(!OrderSelect(onlyTicket, SELECT_BY_TICKET, MODE_TRADES))
+      return;
+
+   int orderType = OrderType();
+   bool buyReverse = (orderType == OP_BUY && EMADirection == -1 &&
+                      GlobalEmaAngle30 <= -MathAbs(InpSingleOrderReverseMinEmaAngle));
+   bool sellReverse = (orderType == OP_SELL && EMADirection == 1 &&
+                       GlobalEmaAngle30 >= MathAbs(InpSingleOrderReverseMinEmaAngle));
+   if(!buyReverse && !sellReverse)
+      return;
+
+   double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double maxLoss = MathMax(0.01, InpSingleOrderReverseMaxLossUSD) * mult;
+   if(netPL > -maxLoss)
+      return;
+
+   RefreshRates();
+   double adverseRaw = (orderType == OP_BUY) ? (OrderOpenPrice() - Bid) : (Ask - OrderOpenPrice());
+   int atrPeriod = (InpSpikeAtrPeriod > 1) ? InpSpikeAtrPeriod : 14;
+   double atr = iATR(Symbol(), PERIOD_M1, atrPeriod, 1);
+   if(atr <= 0.0)
+      atr = iATR(Symbol(), Period(), atrPeriod, 1);
+   if(atr > 0.0 && InpSingleOrderReverseMaxAdverseATR > 0.0 &&
+      adverseRaw < atr * InpSingleOrderReverseMaxAdverseATR)
+      return;
+
+   int ticket = OrderTicket();
+   string side = (orderType == OP_BUY) ? "BUY" : "SELL";
+   PrintFormat(">>> [SINGLE ORDER REVERSE SHIELD] Closing %s #%d | EMA Dir=%d Angle=%.2f | NetPL=$%.2f | MaxLoss=$%.2f | AdverseRaw=%.1f",
+               side, ticket, EMADirection, GlobalEmaAngle30, netPL, maxLoss, adverseRaw);
+   SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrRed);
+  }
+
 //+------------------------------------------------------------------+
 //| Manage Profit Ladder & Partial Closes                            |
 //+------------------------------------------------------------------+
