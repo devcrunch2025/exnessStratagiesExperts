@@ -12972,12 +12972,8 @@ void CheckDeepDrawdownRecoveryShield()
 // -------------------------------------------------------------
    if(g_deepDrawdownCycleArmed && !g_deepDrawdownLiveSlClamped)
      {
-      // ARM SHIELD active: keep trailing/ratcheting live price SL if market moves favorably
-      if(InpArmShieldModifyLiveSL && InpDeepDrawdownTrailLiveSL)
-        {
-         ModifyOpenOrdersToCurrentPriceSL(StringFormat("ARM SHIELD Active Trailing [%s]", sideTag), true, targetType);
-        }
-
+      // The live-price SL update runs once in the ARM SHIELD activation block above.
+      // Further SL changes are reserved for the recovery clamp and post-clamp trailing phases.
       // Target remains pegged to armed highest account balance (never drops if curBal reduced due to closed orders)
       double baseTarget = g_deepDrawdownCycleStartBalance;
       double recTarget  = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : (baseTarget - (InpDeepDrawdownRecoveryBufferUSD * mult));
