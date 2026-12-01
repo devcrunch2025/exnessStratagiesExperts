@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.53"
-#property description "V-SMALL-1153 | Individual order ladder and reverse shield"
+#property version     "11.77"
+#property description "V-SMALL-1177 | Spread-aware stop clearance, OrderSend/OrderModify/OrderClose retry & Err 4108/130/136 fixes"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1173 - EMAFlipbasket support orders";
-string glbVersionShort = "V-SMALL-1173";
+string glbVersion      = "FINAL V-SMALL-1177 - Spread-aware OrderModify/Send/Close retry & Err 4108/130/136 fixes";
+string glbVersionShort = "V-SMALL-1177";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
