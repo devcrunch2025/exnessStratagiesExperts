@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.93"
-#property description "V-SMALL-1193 | DailyEquitySafetyFloor = $5 + $500 circle gap + H-Line BUY/SELL with OrderGap ($600 SL)"
+#property version     "11.94"
+#property description "V-SMALL-1194 | RequiredGap disabled for horizontal orders + DailyEquitySafetyFloor=$5 + $500 circle gap ($600 SL)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1193 - DailyEquitySafetyFloor=$5 + $500 circle gap + H-Line BUY/SELL with OrderGap ($600 SL)";
-string glbVersionShort = "V-SMALL-1193";
+string glbVersion      = "FINAL V-SMALL-1194 - Horizontal orders no RequiredGap + DailyEquitySafetyFloor=$5 + $500 circle gap ($600 SL)";
+string glbVersionShort = "V-SMALL-1194";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -444,7 +444,7 @@ bool   InpCreateBuyOnGreenCircleStarted      = false;         // Disabled: Do no
 bool   InpCreateBuyOnGreenHLineStarted       = true;          // Create direct BUY market order when GREEN horizontal line starts
 bool   InpCreateSellOnRedHLineStarted        = true;          // Create direct SELL market order when RED horizontal line starts
 double InpDirectCircleHLineLotBase           = 0.01;          // Base lot (scaled by multiplier) for direct H-Line orders
-bool   InpEnforceOrderGapForDirectHLineOrders = true;         // Enforce same-side OrderGap before creating H-Line SELL/BUY orders
+bool   InpEnforceOrderGapForDirectHLineOrders = false;        // Disabled: Horizontal line SELL/BUY orders do not require RequiredGap
 bool   InpDirectHLineUseDynamicOrderGap       = true;         // true = use GetDynamicOrderGap() ($100+); false = use InpDirectHLineMinOrderGapUSD
 double InpDirectHLineMinOrderGapUSD           = 100.0;        // Fixed same-side OrderGap ($100) when InpDirectHLineUseDynamicOrderGap=false
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
