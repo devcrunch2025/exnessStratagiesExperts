@@ -1127,7 +1127,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap =4000;//3000;// 2000.0;   // Raw price gap ($2000 BTC price points) for StopLoss
+double StopLossRawPriceGap =500;//4000;//3000;// 2000.0;   // Raw price gap ($2000 BTC price points) for StopLoss
 double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
@@ -1554,8 +1554,9 @@ bool StartupSignalProcessed = false;
 bool TradeResetThisTick = false;
 bool TradeOperationFailedThisTick = false;
 bool LiveSSLInitialized = false;
-int LastLiveSSLDirection = 1;
+int LastLiveSSLDirection = 1; // Last SSL signal direction; also used by the day-profit ladder resume logic
 int LastTrackedSSLDirection = 0; // Tracks SSL direction to detect signal change
+// Prevent more than one normal SSL entry attempt on a live candle.
 datetime LastLiveSignalCandle = 1;
 bool EquityResetReEntryPending = true;
 bool ProtectedEquityWaitActive = true;
@@ -15101,38 +15102,19 @@ void OnTickCore()
    if(counterEmaBuySignal || counterEmaSellSignal)
       UpdateReverseTradeAllowedChartLabel(true, counterEmaBuySignal ? OP_BUY : OP_SELL);
 
-   int currentTrend = GlobalSSLDirection;
+   // Regular SSL entries are triggered by a crossover event only. Do not
+   // synthesize another entry just because an earlier pending order is gone.
    if(InpFollowEmaIgnoreSsl)
      {
       if(EMADirection == 1)
         {
-         currentTrend = 1;
          if(!counterEmaSellSignal)
             sellSignal = false;
         }
       else if(EMADirection == -1)
         {
-         currentTrend = -1;
          if(!counterEmaBuySignal)
             buySignal = false;
-        }
-     }
-
-   bool missingBuyOrder = (currentTrend == 1 && CountDirectionOrders(OP_BUY) == 0 && CountDirectionOrders(OP_BUYSTOP) == 0);
-   bool missingSellOrder = (currentTrend == -1 && CountDirectionOrders(OP_SELL) == 0 && CountDirectionOrders(OP_SELLSTOP) == 0);
-
-   if(InpFollowEmaIgnoreSsl)
-     {
-      if(EMADirection == 1)
-        {
-         sellSignal       = false;
-         missingSellOrder = false;
-        }
-      else if(EMADirection == -1)
-        {
-         if(!counterEmaBuySignal)
-            buySignal = false;
-         missingBuyOrder  = false;
         }
      }
 
@@ -15166,7 +15148,6 @@ void OnTickCore()
    if(isBullishSpike)
      {
       sellSignal = false;
-      missingSellOrder = false;
 
       // USER RULE: Close opposite open SELL orders immediately when bullish spike is detected
       if(isFastBullSpike && InpFastSpikeCloseOppositeOrders)
@@ -15222,7 +15203,6 @@ void OnTickCore()
    else if(isBearishSpike)
      {
       buySignal = false;
-      missingBuyOrder = false;
 
       // USER RULE: Close opposite open BUY orders immediately when bearish spike is detected
       if(isFastBearSpike && InpFastSpikeCloseOppositeOrders)
@@ -15276,11 +15256,10 @@ void OnTickCore()
         }
      }
 
-   if(buySignal || missingBuyOrder)
+   if(buySignal)
      {
-      if(buySignal)
-         DrawLiveSignal(0, true);
-      if(LastLiveSignalCandle != Time[0] || LastLiveSSLDirection != 1 || missingBuyOrder)
+      DrawLiveSignal(0, true);
+      if(LastLiveSignalCandle != Time[0])
         {
          LastLiveSignalCandle = Time[0];
          LastLiveSSLDirection = 1;
@@ -15311,11 +15290,10 @@ void OnTickCore()
         }
      }
    else
-      if(sellSignal || missingSellOrder)
+      if(sellSignal)
         {
-         if(sellSignal)
-            DrawLiveSignal(0, false);
-         if(LastLiveSignalCandle != Time[0] || LastLiveSSLDirection != -1 || missingSellOrder)
+         DrawLiveSignal(0, false);
+         if(LastLiveSignalCandle != Time[0])
            {
             LastLiveSignalCandle = Time[0];
             LastLiveSSLDirection = -1;
@@ -20908,11 +20886,11 @@ void ScanAndMarkStructuralPatterns()
 
    if(isBullishPattern && Close[1] > High[shift])
      {
-      // DrawPatternMarker(Time[1], Low[1] - (50 * Point), C'55,161,193',"CIRCLE_GREEN");
+      DrawPatternMarker(Time[1], Low[1] - (50 * Point), C'55,161,193', "CIRCLE_GREEN");
      }
    if(isBearishPattern && Close[1] < Low[shift])
      {
-      // DrawPatternMarker(Time[1], High[1] + (50 * Point), C'255,230,0',"CIRCLE_RED");
+      DrawPatternMarker(Time[1], High[1] + (50 * Point), C'255,230,0', "CIRCLE_RED");
      }
   }
 
