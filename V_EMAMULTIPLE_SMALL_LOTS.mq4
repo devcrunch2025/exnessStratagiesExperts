@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.89"
-#property description "V-SMALL-1189 | Direct Circle & H-Line BUY/SELL orders (no EMA/Angle/SSL gate) + $600 StopLoss via GetDynamicStopLossRawPriceGap"
+#property version     "11.90"
+#property description "V-SMALL-1190 | Direct H-Line BUY/SELL orders enabled; Red/Green Circle direct orders disabled ($600 SL)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1189 - Resume on Circle/H-Line start + direct 4 orders ($600 StopLoss)";
-string glbVersionShort = "V-SMALL-1189";
+string glbVersion      = "FINAL V-SMALL-1190 - Resume on Circle/H-Line start + H-Line direct orders (Circle orders disabled, $600 SL)";
+string glbVersionShort = "V-SMALL-1190";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -437,9 +437,9 @@ bool   InpCloseSellOnNewEqlGreenLine              =false;// true;          // Le
 bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open SELL market orders on a new green EQL line
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
-bool   InpEnableDirectCircleAndHLineOrders   = true;          // Directly create SELL/BUY on Red/Green circle & Red/Green horizontal line start (no EMA/Angle/SSL gate)
-bool   InpCreateSellOnRedCircleStarted       = true;          // Create direct SELL market order when RED circle starts
-bool   InpCreateBuyOnGreenCircleStarted      = true;          // Create direct BUY market order when GREEN circle starts
+bool   InpEnableDirectCircleAndHLineOrders   = true;          // Directly create BUY/SELL on Horizontal Line start (Circle orders disabled below; no EMA/Angle/SSL gate)
+bool   InpCreateSellOnRedCircleStarted       = false;         // Disabled: Do not create direct SELL market order when RED circle starts
+bool   InpCreateBuyOnGreenCircleStarted      = false;         // Disabled: Do not create direct BUY market order when GREEN circle starts
 bool   InpCreateBuyOnGreenHLineStarted       = true;          // Create direct BUY market order when GREEN horizontal line starts
 bool   InpCreateSellOnRedHLineStarted        = true;          // Create direct SELL market order when RED horizontal line starts
 double InpDirectCircleHLineLotBase           = 0.01;          // Base lot (scaled by multiplier) for the 4 direct Circle / H-Line orders
