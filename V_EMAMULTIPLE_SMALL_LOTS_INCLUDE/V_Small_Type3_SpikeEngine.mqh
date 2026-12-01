@@ -480,10 +480,15 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
   {
    if(StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_LSD") >= 0 &&
       !InpEnableLsdStructuralRecovery && !InpEnableHorizontalLineRecovery)
+     {
+      RecordLastOrderCreationBlock("RECOVERY BLOCKED | LSD RECOVERY DISABLED", StringFormat("Blocked '%s'", comment));
       return false;
+     }
 
    if(InpPauseAfterType3SpikeEnd && g_resumedByType3SpikeOnly && g_type3SpikeResumeEndDetected)
      {
+      RecordLastOrderCreationBlock("NEW ORDERS BLOCKED | POST-SPIKE WIND-DOWN",
+                                   StringFormat("Spike ended | Waiting for Type 3 orders to close ('%s')", comment));
       if(logBlock)
         {
          static datetime s_lastPostSpikeWindDownLog = 0;
@@ -505,6 +510,12 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
    if(IsOrderTypeEnabledByConfig(reqType))
       return true;
 
+   RecordLastOrderCreationBlock(StringFormat("NEW ORDER BLOCKED | TYPE %d DISABLED", reqType),
+                                StringFormat("Tag='%s' | Ang=%.1f deg | T1=%s T2=%s T3=%s",
+                                             comment, GlobalEmaAngle30,
+                                             (InpEnableType1Orders ? "ON" : "OFF"),
+                                             (InpEnableType2Orders ? "ON" : "OFF"),
+                                             (InpEnableType3Orders ? "ON" : "OFF")));
    if(logBlock)
      {
       static datetime s_lastTypeBlockLog[4] = {0, 0, 0, 0};

@@ -407,6 +407,9 @@ bool IsBlockedByActiveSweepOppositeRule(int orderType, string orderComment = "")
                        ? (int)(nowT - g_sweepOppositeBlockActivatedAt) : 0;
    int remainingSec  = MathMax(0, blockSec - elapsedSec);
 
+   RecordLastOrderCreationBlock(StringFormat("%s BLOCKED | ACTIVE %s SWEEP", (isSellSideOrder ? "SELL" : "BUY"), g_sweepOppositeBlockSignal),
+                                StringFormat("Blocked '%s' | %ds/%ds remaining (|Angle|=%.1f deg)", orderComment, remainingSec, blockSec, absEmaAng), orderType);
+
    static datetime s_lastSweepBlockLogTime = 0;
    if(s_lastSweepBlockLogTime == 0 || nowT < s_lastSweepBlockLogTime || (nowT - s_lastSweepBlockLogTime) >= 30)
      {
@@ -1532,6 +1535,8 @@ bool HasMinimumHorizontalOrderGap(int orderType, double proposedPrice, double mi
 
       if(dist < effectiveGap)
         {
+         RecordLastOrderCreationBlock((orderType == OP_BUY ? "H-LINE BUY" : "H-LINE SELL") + " BLOCKED | MIN H-ORDER GAP",
+                                      StringFormat("Gap=$%.1f < Min=$%.1f vs #%d @ %.2f", dist, effectiveGap, OrderTicket(), existingOpen), orderType);
          static datetime s_lastGapBlockLogBuy  = 0;
          static datetime s_lastGapBlockLogSell = 0;
          datetime nowT    = TimeCurrent();
@@ -1574,6 +1579,8 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
    if(absEmaAng >= maxHorizAngle && !ignoreAngleBy500Dist)
      {
+      RecordLastOrderCreationBlock("RED H-LINE SELL BLOCKED | STRONG EMA ANGLE",
+                                   StringFormat("|Angle|=%.1f >= %.1f deg (EQH-R %.2f)", absEmaAng, maxHorizAngle, linePrice), OP_SELL);
       PrintFormat(">>> [EQH-R SHORT BLOCKED] MathAbs(EMA Angle)=%.2f >= %.1f deg (Strategy 2: Strong Trend). Horizontal orders strictly blocked!",
                   absEmaAng, maxHorizAngle);
       return -1;
@@ -2101,6 +2108,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 
    if(waitSec > 0 && elapsedSec < waitSec)
      {
+      RecordLastOrderCreationBlock("RED H-LINE ORDER WAITING | WARM-UP TIMER",
+                                   StringFormat("EQH-R %.2f | Elapsed %ds / %ds required", g_lastEqHighPrice, elapsedSec, waitSec), OP_SELL);
       static datetime s_lastWaitLogEqh = 0;
       if(s_lastWaitLogEqh == 0 || TimeCurrent() - s_lastWaitLogEqh >= 30 || TimeCurrent() < s_lastWaitLogEqh)
         {
@@ -2349,6 +2358,8 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
    double maxHorizAngle = (InpHorizontalOrderMaxEmaAngle > 0.0) ? InpHorizontalOrderMaxEmaAngle : 4.0;
    if(absEmaAng >= maxHorizAngle && !ignoreAngleBy500Dist)
      {
+      RecordLastOrderCreationBlock("GREEN H-LINE BUY BLOCKED | STRONG EMA ANGLE",
+                                   StringFormat("|Angle|=%.1f >= %.1f deg (EQL-G %.2f)", absEmaAng, maxHorizAngle, linePrice), OP_BUY);
       PrintFormat(">>> [EQH-G LONG BLOCKED] MathAbs(EMA Angle)=%.2f >= %.1f deg (Strategy 2: Strong Trend). Horizontal orders strictly blocked!",
                   absEmaAng, maxHorizAngle);
       return -1;
@@ -2511,6 +2522,8 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
 
    if(waitSec > 0 && elapsedSec < waitSec)
      {
+      RecordLastOrderCreationBlock("GREEN H-LINE ORDER WAITING | WARM-UP TIMER",
+                                   StringFormat("EQL-G %.2f | Elapsed %ds / %ds required", g_lastEqLowPrice, elapsedSec, waitSec), OP_BUY);
       static datetime s_lastWaitLogEql = 0;
       if(s_lastWaitLogEql == 0 || TimeCurrent() - s_lastWaitLogEql >= 30 || TimeCurrent() < s_lastWaitLogEql)
         {

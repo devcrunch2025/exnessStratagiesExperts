@@ -213,6 +213,8 @@ bool IsOrderAllowedUnderCurrentRegime(int orderType, string comment, int request
          // If price is deep below EMA (climax dump), DO NOT ALLOW new SELL orders!
          if(Bid < liveEma && requestedDirection == -1)
            {
+            RecordLastOrderCreationBlock("SELL BLOCKED | REGIME 2 CLIMAX FLOOR",
+                                         StringFormat("Blocked '%s' | Dist=$%.1f below EMA200", comment, liveEma - Bid), orderType);
             if(s_lastRegime2SellBlockLog == 0 || (nowSec - s_lastRegime2SellBlockLog) >= 30 || nowSec < s_lastRegime2SellBlockLog)
               {
                s_lastRegime2SellBlockLog = nowSec;
@@ -224,6 +226,8 @@ bool IsOrderAllowedUnderCurrentRegime(int orderType, string comment, int request
          // If price is deep above EMA (climax rocket), DO NOT ALLOW new BUY orders!
          if(Ask > liveEma && requestedDirection == 1)
            {
+            RecordLastOrderCreationBlock("BUY BLOCKED | REGIME 2 CLIMAX CEILING",
+                                         StringFormat("Blocked '%s' | Dist=$%.1f above EMA200", comment, Ask - liveEma), orderType);
             if(s_lastRegime2BuyBlockLog == 0 || (nowSec - s_lastRegime2BuyBlockLog) >= 30 || nowSec < s_lastRegime2BuyBlockLog)
               {
                s_lastRegime2BuyBlockLog = nowSec;
