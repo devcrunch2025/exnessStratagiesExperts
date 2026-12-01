@@ -3085,9 +3085,7 @@ void UpdateDashboard(DailyProtectionState &state)
    else
       if(actSweep == 1)
          gapAdvice = "SELL 2X Guard";
-   string upStr = (g_nearestEqhAbovePrice > 0.0) ? StringFormat("+$%.0f (%.0f)", g_nearestEqhAboveDist, g_nearestEqhAbovePrice) : "NONE";
-   string dnStr = (g_nearestEqlBelowPrice > 0.0) ? StringFormat("-$%.0f (%.0f)", g_nearestEqlBelowDist, g_nearestEqlBelowPrice) : "NONE";
-   string lsdSummary = StringFormat("LSD SWEEP   : %s | %s | UP:%s DN:%s", lsdSigName, lineDesc, upStr, dnStr);
+   string lsdSummary = StringFormat("LSD SWEEP   : %s | Line: %s | %s", lsdSigName, lineDesc, gapAdvice);
    CreateDashboardLabel(DASH_PREFIX+"SWEEP", lsdSummary, tx, y+270, 8, lsdClr);
 
 // ==========================================================

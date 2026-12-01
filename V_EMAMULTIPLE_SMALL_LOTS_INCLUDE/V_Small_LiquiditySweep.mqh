@@ -1141,69 +1141,21 @@ double GetRawDistance_EQH_R_ToLivePrice(int orderType = -1, double defaultIfNone
 
 
 //+------------------------------------------------------------------+
-//| DeleteLiquiditySweepObjects: Removes sweep markers/lines         |
-//| Preserves horizontal EQH/EQL lines and pivot circles when        |
-//| forceDeleteAll == false and InpKeepHistoricalSweepLines == true. |
+//| DeleteLiquiditySweepObjects: Removes all sweep markers/lines     |
 //+------------------------------------------------------------------+
-void DeleteLiquiditySweepObjects(bool forceDeleteAll = false)
+void DeleteLiquiditySweepObjects()
   {
-   bool preserveHLines = (!forceDeleteAll && InpKeepHistoricalSweepLines);
    int total = ObjectsTotal(0, -1, -1);
    for(int i = total - 1; i >= 0; i--)
      {
       string name = ObjectName(0, i, -1, -1);
-      if(StringFind(name, LSD_PREFIX, 0) != 0)
-         continue;
-      if(preserveHLines &&
-         (StringFind(name, LSD_PREFIX + "EQH_", 0) == 0 ||
-          StringFind(name, LSD_PREFIX + "EQL_", 0) == 0 ||
-          StringFind(name, LSD_PREFIX + "PIVOT_", 0) == 0))
-         continue;
-      ObjectDelete(0, name);
+      if(StringFind(name, LSD_PREFIX, 0) == 0)
+         ObjectDelete(0, name);
      }
    g_lastEqHighPrice = 0.0;
    g_lastEqLowPrice  = 0.0;
    g_lastEqHighLineStart = 0;
    g_lastEqLowLineStart  = 0;
-   g_nearestEqhAbovePrice = 0.0;
-   g_nearestEqhAboveDist  = 0.0;
-   g_nearestEqlBelowPrice = 0.0;
-   g_nearestEqlBelowDist  = 0.0;
-  }
-
-//+------------------------------------------------------------------+
-//| UpsertHorizontalSweepLineAndMarker                               |
-//| Creates or updates a persistent EQH-R / EQL-G horizontal line    |
-//| and its chart badge without deleting historical lines.           |
-//+------------------------------------------------------------------+
-void UpsertHorizontalSweepLineAndMarker(string lineName, datetime startTime, datetime endTime, double levelPrice,
-                                        string markerName, datetime markerTime, double markerPrice,
-                                        string markerText, color clr)
-  {
-   if(ObjectFind(0, lineName) < 0)
-      ObjectCreate(0, lineName, OBJ_TREND, 0, startTime, levelPrice, endTime, levelPrice);
-   else
-     {
-      ObjectMove(0, lineName, 0, startTime, levelPrice);
-      ObjectMove(0, lineName, 1, endTime, levelPrice);
-     }
-   ObjectSetInteger(0, lineName, OBJPROP_COLOR, clr);
-   ObjectSetInteger(0, lineName, OBJPROP_WIDTH, 2);
-   ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_SOLID);
-   ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, false);
-   ObjectSetInteger(0, lineName, OBJPROP_SELECTABLE, false);
-   ObjectSetInteger(0, lineName, OBJPROP_HIDDEN, true);
-
-   if(ObjectFind(0, markerName) < 0)
-      ObjectCreate(0, markerName, OBJ_TEXT, 0, markerTime, markerPrice);
-   else
-      ObjectMove(0, markerName, 0, markerTime, markerPrice);
-   ObjectSetString(0, markerName, OBJPROP_TEXT, markerText);
-   ObjectSetString(0, markerName, OBJPROP_FONT, "Arial Bold");
-   ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
-   ObjectSetInteger(0, markerName, OBJPROP_COLOR, clr);
-   ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
-   ObjectSetInteger(0, markerName, OBJPROP_HIDDEN, true);
   }
 
 //+------------------------------------------------------------------+
@@ -1626,8 +1578,6 @@ bool HasMinimumHorizontalOrderGap(int orderType, double proposedPrice, double mi
 //+------------------------------------------------------------------+
 int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
-   if(IsWaitingCircleOnDayStart())
-      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
       return -1;
 
@@ -2407,8 +2357,6 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 //+------------------------------------------------------------------+
 int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
-   if(IsWaitingCircleOnDayStart())
-      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
       return -1;
 
@@ -3020,7 +2968,7 @@ void Check1HourHorizontalLinePendingOrders()
   {
    if(!InpEnable1HourHLinePendingOrder)
       return;
-   if(!EAStartupComplete || IsWaitingCircleOnDayStart())
+   if(!EAStartupComplete)
       return;
 
    // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
@@ -4321,52 +4269,20 @@ void CheckLsdSweepFlipBasketSupportOrder()
 //+------------------------------------------------------------------+
 void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, bool isEqual)
   {
-   // Display ONLY confirmed RED (isHigh) and GREEN (isLow) equal-pivot circle icons; show ALL regardless of distance.
+   // Keep the chart clean: draw bright markers only after an EQH/EQL match.
    if(!InpShowLiquidityPivotCircles || !isEqual || pivotTime <= 0 || price <= 0.0)
       return;
 
    string name = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_") + IntegerToString((int)pivotTime);
-   if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0)
+   double livePrice = (Bid > 0.0) ? Bid : ((Bars > 0) ? Close[0] : 0.0);
+   if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && livePrice > 0.0 &&
+      MathAbs(price - livePrice) > InpLiquidityPivotCircleMaxDistanceRaw)
      {
-      double livePrice = (Bid > 0.0) ? Bid : ((Bars > 0) ? Close[0] : 0.0);
-      if(livePrice > 0.0 && MathAbs(price - livePrice) > InpLiquidityPivotCircleMaxDistanceRaw)
-        {
-         if(ObjectFind(0, name) >= 0)
-            ObjectDelete(0, name);
-         return;
-        }
-     }
-
-   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
-
-   if(InpUseScaledTextCircleMarker)
-     {
-      int fontSize = (InpEqualPivotCircleFontSize > 0) ? InpEqualPivotCircleFontSize : 20;
-      if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_TEXT)
+      if(ObjectFind(0, name) >= 0)
          ObjectDelete(0, name);
-      if(ObjectFind(0, name) < 0)
-        {
-         if(!ObjectCreate(0, name, OBJ_TEXT, 0, pivotTime, price))
-            return;
-        }
-      else
-        {
-         ObjectMove(0, name, 0, pivotTime, price);
-        }
-      // Wingdings ASCII 'l' (108) renders a crisp solid filled circle scalable beyond OBJ_ARROW width 5
-      ObjectSetString(0, name, OBJPROP_TEXT, "l");
-      ObjectSetString(0, name, OBJPROP_FONT, "Wingdings");
-      ObjectSetInteger(0, name, OBJPROP_FONTSIZE, fontSize);
-      ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_CENTER);
-      ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
-      ObjectSetInteger(0, name, OBJPROP_BACK, false);
-      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       return;
      }
 
-   if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_ARROW)
-      ObjectDelete(0, name);
    if(ObjectFind(0, name) < 0)
      {
       if(!ObjectCreate(0, name, OBJ_ARROW, 0, pivotTime, price))
@@ -4377,6 +4293,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       ObjectMove(0, name, 0, pivotTime, price);
      }
 
+   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
    int markerWidth = isEqual ? InpEqualPivotCircleWidth : InpLiquidityPivotCircleWidth;
    if(markerWidth < 1)
       markerWidth = 1;
@@ -4425,35 +4342,21 @@ void UpdateLiquiditySweepDetectorOnChart()
 
    DeleteLiquiditySweepObjects();
 
-// Tracking for Equal Highs (Red Lines - Resistance; keeps all active unswept levels extending right like TradingView)
+// Tracking for Equal Highs (Red Line - Resistance)
    double lastPhPrice = 0.0;
    datetime lastPhTime = 0;
    string curHighLineName = "";
    string curHighMarkerName = "";
    double activeEqHighPrice = 0.0;
    datetime activeEqHighStart = 0;
-   string   activeHighNames[24];
-   string   activeHighMarkers[24];
-   double   activeHighPrices[24];
-   datetime activeHighStarts[24];
-   int      activeHighCount = 0;
-   ArrayInitialize(activeHighPrices, 0.0);
-   ArrayInitialize(activeHighStarts, 0);
 
-// Tracking for Equal Lows (Green Lines - Support; keeps all active unswept levels extending right like TradingView)
+// Tracking for Equal Lows (Green Line - Support)
    double lastPlPrice = 0.0;
    datetime lastPlTime = 0;
    string curLowLineName = "";
    string curLowMarkerName = "";
    double activeEqLowPrice = 0.0;
    datetime activeEqLowStart = 0;
-   string   activeLowNames[24];
-   string   activeLowMarkers[24];
-   double   activeLowPrices[24];
-   datetime activeLowStarts[24];
-   int      activeLowCount = 0;
-   ArrayInitialize(activeLowPrices, 0.0);
-   ArrayInitialize(activeLowStarts, 0);
 
    int sweepDurationSec = (InpLsdSweepMaxDisplayMinutes > 0) ? (InpLsdSweepMaxDisplayMinutes * 60) : 0;
 
@@ -4470,61 +4373,43 @@ void UpdateLiquiditySweepDetectorOnChart()
    for(int i = limit; i >= 0; i--)
      {
       double atr = iATR(Symbol(), Period(), 14, i);
-      datetime extendEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
 
       // ================================================================
-      // A. Active High Lines (EQH-R) Check: Sweep, Mitigation, or Timeout
+      // A. Active High Line (EQH-R) Check: Sweep, Mitigation, or Timeout
       // ================================================================
-      for(int h = activeHighCount - 1; h >= 0; h--)
+      if(curHighLineName != "" && activeEqHighPrice > 0.0)
         {
-         double   hPx    = activeHighPrices[h];
-         datetime hStart = activeHighStarts[h];
-         string   hName  = activeHighNames[h];
-         string   hMark  = activeHighMarkers[h];
-         if(hPx <= 0.0)
-            continue;
-
-         bool bslSweep     = (High[i] > hPx && Close[i] < hPx);
-         bool bslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] >= hPx + atr * 0.15);
-         bool timeout      = (sweepDurationSec > 0 && (Time[i] - hStart) >= sweepDurationSec);
+         bool bslSweep = (High[i] > activeEqHighPrice && Close[i] < activeEqHighPrice);
+         bool bslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] >= activeEqHighPrice + atr * 0.15);
+         bool timeout = (sweepDurationSec > 0 && (Time[i] - activeEqHighStart) >= sweepDurationSec);
 
          if(bslSweep)
            {
-            if(hName != "")
-              {
-               ObjectSet(hName, OBJPROP_TIME2, Time[i]);
-               ObjectSetInteger(0, hName, OBJPROP_COLOR, clrDimGray);
-               ObjectSetInteger(0, hName, OBJPROP_WIDTH, 1);
-              }
-            if(hMark != "")
-               ObjectSetInteger(0, hMark, OBJPROP_COLOR, clrDimGray);
+            // FREEZE LINE AT EXACT SWEEP CANDLE
+            ObjectSet(curHighLineName, OBJPROP_TIME2, Time[i]);
 
             if(InpShowLiquiditySweeps)
               {
+               // Red down arrow marker above bar (Bearish SWEEP sell signal)
                string arrName = LSD_PREFIX + "BSL_ARR_" + IntegerToString((int)Time[i]);
-               if(ObjectFind(0, arrName) < 0)
-                 {
-                  ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], High[i] + atr * 0.25);
-                  ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 242);
-                  ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpBslSweepColor);
-                  ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
-                  ObjectSetInteger(0, arrName, OBJPROP_SELECTABLE, false);
-                  ObjectSetInteger(0, arrName, OBJPROP_HIDDEN, true);
-                 }
+               ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], High[i] + atr * 0.25);
+               ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 242);
+               ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpBslSweepColor);
+               ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
+               ObjectSetInteger(0, arrName, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, arrName, OBJPROP_HIDDEN, true);
 
                if(InpShowSweepLabels)
                  {
+                  // Red badge text: BSLS
                   string lblName = LSD_PREFIX + "BSL_LBL_" + IntegerToString((int)Time[i]);
-                  if(ObjectFind(0, lblName) < 0)
-                    {
-                     ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], High[i] + atr * 0.45);
-                     ObjectSetString(0, lblName, OBJPROP_TEXT, "BSLS");
-                     ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
-                     ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
-                     ObjectSetInteger(0, lblName, OBJPROP_COLOR, InpBslSweepColor);
-                     ObjectSetInteger(0, lblName, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, lblName, OBJPROP_HIDDEN, true);
-                    }
+                  ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], High[i] + atr * 0.45);
+                  ObjectSetString(0, lblName, OBJPROP_TEXT, "BSLS");
+                  ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
+                  ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
+                  ObjectSetInteger(0, lblName, OBJPROP_COLOR, InpBslSweepColor);
+                  ObjectSetInteger(0, lblName, OBJPROP_SELECTABLE, false);
+                  ObjectSetInteger(0, lblName, OBJPROP_HIDDEN, true);
                  }
               }
 
@@ -4538,123 +4423,79 @@ void UpdateLiquiditySweepDetectorOnChart()
                sweepTimeInCurrentFlip   = Time[i];
               }
 
+            // Completed line is preserved on chart from Pivot 1 to Sweep Candle
             if(!InpKeepHistoricalSweepLines)
               {
-               if(hName != "") ObjectDelete(0, hName);
-               if(hMark != "") ObjectDelete(0, hMark);
+               ObjectDelete(0, curHighLineName);
+               if(curHighMarkerName != "")
+                  ObjectDelete(0, curHighMarkerName);
               }
 
-            if(hStart == activeEqHighStart)
+            g_lastSweptEqHighLineStart = activeEqHighStart;
+            curHighLineName = "";
+            curHighMarkerName = "";
+            activeEqHighPrice = 0.0;
+            activeEqHighStart = 0;
+           }
+         else
+            if(bslMitigated || timeout)
               {
-               g_lastSweptEqHighLineStart = activeEqHighStart;
+               // Line broken by strong candle body or timed out: freeze at this candle
+               ObjectSet(curHighLineName, OBJPROP_TIME2, Time[i]);
+               if(!InpKeepHistoricalSweepLines)
+                 {
+                  ObjectDelete(0, curHighLineName);
+                  if(curHighMarkerName != "")
+                     ObjectDelete(0, curHighMarkerName);
+                 }
                curHighLineName = "";
                curHighMarkerName = "";
                activeEqHighPrice = 0.0;
                activeEqHighStart = 0;
               }
-
-            for(int shiftH = h; shiftH < activeHighCount - 1; shiftH++)
+            else
               {
-               activeHighNames[shiftH]   = activeHighNames[shiftH + 1];
-               activeHighMarkers[shiftH] = activeHighMarkers[shiftH + 1];
-               activeHighPrices[shiftH]  = activeHighPrices[shiftH + 1];
-               activeHighStarts[shiftH]  = activeHighStarts[shiftH + 1];
+               // Still active: extend to current bar (or live future bar if i == 0)
+               ObjectSet(curHighLineName, OBJPROP_TIME2, (i == 0) ? (Time[0] + Period() * 60) : Time[i]);
               }
-            activeHighCount--;
-           }
-         else if(bslMitigated || timeout)
-           {
-            if(hName != "")
-              {
-               ObjectSet(hName, OBJPROP_TIME2, Time[i]);
-               ObjectSetInteger(0, hName, OBJPROP_COLOR, clrDimGray);
-               ObjectSetInteger(0, hName, OBJPROP_WIDTH, 1);
-              }
-            if(hMark != "")
-               ObjectSetInteger(0, hMark, OBJPROP_COLOR, clrDimGray);
-
-            if(!InpKeepHistoricalSweepLines)
-              {
-               if(hName != "") ObjectDelete(0, hName);
-               if(hMark != "") ObjectDelete(0, hMark);
-              }
-
-            if(hStart == activeEqHighStart)
-              {
-               curHighLineName = "";
-               curHighMarkerName = "";
-               activeEqHighPrice = 0.0;
-               activeEqHighStart = 0;
-              }
-
-            for(int shiftM = h; shiftM < activeHighCount - 1; shiftM++)
-              {
-               activeHighNames[shiftM]   = activeHighNames[shiftM + 1];
-               activeHighMarkers[shiftM] = activeHighMarkers[shiftM + 1];
-               activeHighPrices[shiftM]  = activeHighPrices[shiftM + 1];
-               activeHighStarts[shiftM]  = activeHighStarts[shiftM + 1];
-              }
-            activeHighCount--;
-           }
-         else if(hName != "")
-           {
-            ObjectSet(hName, OBJPROP_TIME2, extendEndTime);
-           }
         }
 
       // ================================================================
-      // B. Active Low Lines (EQL-G) Check: Sweep, Mitigation, or Timeout
+      // B. Active Low Line (EQH-G) Check: Sweep, Mitigation, or Timeout
       // ================================================================
-      for(int l = activeLowCount - 1; l >= 0; l--)
+      if(curLowLineName != "" && activeEqLowPrice > 0.0)
         {
-         double   lPx    = activeLowPrices[l];
-         datetime lStart = activeLowStarts[l];
-         string   lName  = activeLowNames[l];
-         string   lMark  = activeLowMarkers[l];
-         if(lPx <= 0.0)
-            continue;
-
-         bool sslSweep     = (Low[i] < lPx && Close[i] > lPx);
-         bool sslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] <= lPx - atr * 0.15);
-         bool timeout      = (sweepDurationSec > 0 && (Time[i] - lStart) >= sweepDurationSec);
+         bool sslSweep = (Low[i] < activeEqLowPrice && Close[i] > activeEqLowPrice);
+         bool sslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] <= activeEqLowPrice - atr * 0.15);
+         bool timeout = (sweepDurationSec > 0 && (Time[i] - activeEqLowStart) >= sweepDurationSec);
 
          if(sslSweep)
            {
-            if(lName != "")
-              {
-               ObjectSet(lName, OBJPROP_TIME2, Time[i]);
-               ObjectSetInteger(0, lName, OBJPROP_COLOR, clrDimGray);
-               ObjectSetInteger(0, lName, OBJPROP_WIDTH, 1);
-              }
-            if(lMark != "")
-               ObjectSetInteger(0, lMark, OBJPROP_COLOR, clrDimGray);
+            // FREEZE LINE AT EXACT SWEEP CANDLE
+            ObjectSet(curLowLineName, OBJPROP_TIME2, Time[i]);
 
             if(InpShowLiquiditySweeps)
               {
+               // Lime up arrow marker below bar (Bullish SWEEP buy signal)
                string arrName = LSD_PREFIX + "SSL_ARR_" + IntegerToString((int)Time[i]);
-               if(ObjectFind(0, arrName) < 0)
-                 {
-                  ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], Low[i] - atr * 0.25);
-                  ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 241);
-                  ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpSslSweepColor);
-                  ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
-                  ObjectSetInteger(0, arrName, OBJPROP_SELECTABLE, false);
-                  ObjectSetInteger(0, arrName, OBJPROP_HIDDEN, true);
-                 }
+               ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], Low[i] - atr * 0.25);
+               ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 241);
+               ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpSslSweepColor);
+               ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
+               ObjectSetInteger(0, arrName, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, arrName, OBJPROP_HIDDEN, true);
 
                if(InpShowSweepLabels)
                  {
+                  // Lime badge text: SSLS
                   string lblName = LSD_PREFIX + "SSL_LBL_" + IntegerToString((int)Time[i]);
-                  if(ObjectFind(0, lblName) < 0)
-                    {
-                     ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], Low[i] - atr * 0.45);
-                     ObjectSetString(0, lblName, OBJPROP_TEXT, "SSLS");
-                     ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
-                     ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
-                     ObjectSetInteger(0, lblName, OBJPROP_COLOR, InpSslSweepColor);
-                     ObjectSetInteger(0, lblName, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, lblName, OBJPROP_HIDDEN, true);
-                    }
+                  ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], Low[i] - atr * 0.45);
+                  ObjectSetString(0, lblName, OBJPROP_TEXT, "SSLS");
+                  ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
+                  ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
+                  ObjectSetInteger(0, lblName, OBJPROP_COLOR, InpSslSweepColor);
+                  ObjectSetInteger(0, lblName, OBJPROP_SELECTABLE, false);
+                  ObjectSetInteger(0, lblName, OBJPROP_HIDDEN, true);
                  }
               }
 
@@ -4668,68 +4509,41 @@ void UpdateLiquiditySweepDetectorOnChart()
                sweepTimeInCurrentFlip   = Time[i];
               }
 
+            // Completed line is preserved on chart from Pivot 1 to Sweep Candle
             if(!InpKeepHistoricalSweepLines)
               {
-               if(lName != "") ObjectDelete(0, lName);
-               if(lMark != "") ObjectDelete(0, lMark);
+               ObjectDelete(0, curLowLineName);
+               if(curLowMarkerName != "")
+                  ObjectDelete(0, curLowMarkerName);
               }
 
-            if(lStart == activeEqLowStart)
+            g_lastSweptEqLowLineStart = activeEqLowStart;
+            curLowLineName = "";
+            curLowMarkerName = "";
+            activeEqLowPrice = 0.0;
+            activeEqLowStart = 0;
+           }
+         else
+            if(sslMitigated || timeout)
               {
-               g_lastSweptEqLowLineStart = activeEqLowStart;
+               // Line broken by strong candle body or timed out: freeze at this candle
+               ObjectSet(curLowLineName, OBJPROP_TIME2, Time[i]);
+               if(!InpKeepHistoricalSweepLines)
+                 {
+                  ObjectDelete(0, curLowLineName);
+                  if(curLowMarkerName != "")
+                     ObjectDelete(0, curLowMarkerName);
+                 }
                curLowLineName = "";
                curLowMarkerName = "";
                activeEqLowPrice = 0.0;
                activeEqLowStart = 0;
               }
-
-            for(int shiftL = l; shiftL < activeLowCount - 1; shiftL++)
+            else
               {
-               activeLowNames[shiftL]   = activeLowNames[shiftL + 1];
-               activeLowMarkers[shiftL] = activeLowMarkers[shiftL + 1];
-               activeLowPrices[shiftL]  = activeLowPrices[shiftL + 1];
-               activeLowStarts[shiftL]  = activeLowStarts[shiftL + 1];
+               // Still active: extend to current bar (or live future bar if i == 0)
+               ObjectSet(curLowLineName, OBJPROP_TIME2, (i == 0) ? (Time[0] + Period() * 60) : Time[i]);
               }
-            activeLowCount--;
-           }
-         else if(sslMitigated || timeout)
-           {
-            if(lName != "")
-              {
-               ObjectSet(lName, OBJPROP_TIME2, Time[i]);
-               ObjectSetInteger(0, lName, OBJPROP_COLOR, clrDimGray);
-               ObjectSetInteger(0, lName, OBJPROP_WIDTH, 1);
-              }
-            if(lMark != "")
-               ObjectSetInteger(0, lMark, OBJPROP_COLOR, clrDimGray);
-
-            if(!InpKeepHistoricalSweepLines)
-              {
-               if(lName != "") ObjectDelete(0, lName);
-               if(lMark != "") ObjectDelete(0, lMark);
-              }
-
-            if(lStart == activeEqLowStart)
-              {
-               curLowLineName = "";
-               curLowMarkerName = "";
-               activeEqLowPrice = 0.0;
-               activeEqLowStart = 0;
-              }
-
-            for(int shiftLm = l; shiftLm < activeLowCount - 1; shiftLm++)
-              {
-               activeLowNames[shiftLm]   = activeLowNames[shiftLm + 1];
-               activeLowMarkers[shiftLm] = activeLowMarkers[shiftLm + 1];
-               activeLowPrices[shiftLm]  = activeLowPrices[shiftLm + 1];
-               activeLowStarts[shiftLm]  = activeLowStarts[shiftLm + 1];
-              }
-            activeLowCount--;
-           }
-         else if(lName != "")
-           {
-            ObjectSet(lName, OBJPROP_TIME2, extendEndTime);
-           }
         }
 
       // ================================================================
@@ -4768,36 +4582,37 @@ void UpdateLiquiditySweepDetectorOnChart()
                   DrawLiquidityPivotCircle(lastPhTime, lastPhPrice, true, true);
                   DrawLiquidityPivotCircle(Time[phBar], ph, true, true);
 
-                  curHighLineName = "";
-                  curHighMarkerName = "";
+                  // If an older unswept line was running, freeze it at this pivot
+                  if(curHighLineName != "")
+                     ObjectSet(curHighLineName, OBJPROP_TIME2, Time[phBar]);
+
                   if(InpShowSweepLevels)
                     {
                      curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
+
+                     // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
+                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
+                     ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, initEndTime, confirmedEqHigh);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_COLOR, InpBslSweepColor);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_WIDTH, 2);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_STYLE, STYLE_SOLID);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_RAY_RIGHT, false);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_SELECTABLE, false);
+                     ObjectSetInteger(0, curHighLineName, OBJPROP_HIDDEN, true);
+
+                     // Marker text icon: EQH-R placed at confirming Pivot 2 (phBar)
                      string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
                      curHighMarkerName = eqhMarker;
-                     UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, extendEndTime, confirmedEqHigh,
-                                                        eqhMarker, Time[phBar], confirmedEqHigh + phAtr * 0.25,
-                                                        "EQH-R", InpBslSweepColor);
+                     ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
+                     ObjectSetString(0, eqhMarker, OBJPROP_TEXT, "EQH-R");
+                     ObjectSetString(0, eqhMarker, OBJPROP_FONT, "Arial Bold");
+                     ObjectSetInteger(0, eqhMarker, OBJPROP_FONTSIZE, 9);
+                     ObjectSetInteger(0, eqhMarker, OBJPROP_COLOR, InpBslSweepColor);
+                     ObjectSetInteger(0, eqhMarker, OBJPROP_SELECTABLE, false);
+                     ObjectSetInteger(0, eqhMarker, OBJPROP_HIDDEN, true);
                     }
                   activeEqHighPrice = confirmedEqHigh;
                   activeEqHighStart = lastPhTime;
-
-                  if(activeHighCount >= 24)
-                    {
-                     for(int popH = 0; popH < 23; popH++)
-                       {
-                        activeHighNames[popH]   = activeHighNames[popH + 1];
-                        activeHighMarkers[popH] = activeHighMarkers[popH + 1];
-                        activeHighPrices[popH]  = activeHighPrices[popH + 1];
-                        activeHighStarts[popH]  = activeHighStarts[popH + 1];
-                       }
-                     activeHighCount = 23;
-                    }
-                  activeHighNames[activeHighCount]   = curHighLineName;
-                  activeHighMarkers[activeHighCount] = curHighMarkerName;
-                  activeHighPrices[activeHighCount]  = confirmedEqHigh;
-                  activeHighStarts[activeHighCount]  = lastPhTime;
-                  activeHighCount++;
                  }
               }
             lastPhPrice = ph;
@@ -4836,41 +4651,42 @@ void UpdateLiquiditySweepDetectorOnChart()
                double plAtr = iATR(Symbol(), Period(), 14, plBar);
                if(MathAbs(pl - lastPlPrice) <= plAtr * InpSweepToleranceATR)
                  {
-                  // MATCH CONFIRMED! Equal Lows (EQL-G)
+                  // MATCH CONFIRMED! Equal Lows (EQH-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
                   DrawLiquidityPivotCircle(lastPlTime, lastPlPrice, false, true);
                   DrawLiquidityPivotCircle(Time[plBar], pl, false, true);
 
-                  curLowLineName = "";
-                  curLowMarkerName = "";
+                  // If an older unswept line was running, freeze it at this pivot
+                  if(curLowLineName != "")
+                     ObjectSet(curLowLineName, OBJPROP_TIME2, Time[plBar]);
+
                   if(InpShowSweepLevels)
                     {
                      curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
+
+                     // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
+                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
+                     ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, initEndTime, confirmedEqLow);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_COLOR, InpSslSweepColor);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_WIDTH, 2);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_STYLE, STYLE_SOLID);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_RAY_RIGHT, false);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_SELECTABLE, false);
+                     ObjectSetInteger(0, curLowLineName, OBJPROP_HIDDEN, true);
+
+                     // Marker text icon: EQH-G placed at confirming Pivot 2 (plBar)
                      string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
                      curLowMarkerName = eqlMarker;
-                     UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, extendEndTime, confirmedEqLow,
-                                                        eqlMarker, Time[plBar], confirmedEqLow - plAtr * 0.25,
-                                                        "EQL-G", InpSslSweepColor);
+                     ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
+                     ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQL-G");
+                     ObjectSetString(0, eqlMarker, OBJPROP_FONT, "Arial Bold");
+                     ObjectSetInteger(0, eqlMarker, OBJPROP_FONTSIZE, 9);
+                     ObjectSetInteger(0, eqlMarker, OBJPROP_COLOR, InpSslSweepColor);
+                     ObjectSetInteger(0, eqlMarker, OBJPROP_SELECTABLE, false);
+                     ObjectSetInteger(0, eqlMarker, OBJPROP_HIDDEN, true);
                     }
                   activeEqLowPrice = confirmedEqLow;
                   activeEqLowStart = lastPlTime;
-
-                  if(activeLowCount >= 24)
-                    {
-                     for(int popL = 0; popL < 23; popL++)
-                       {
-                        activeLowNames[popL]   = activeLowNames[popL + 1];
-                        activeLowMarkers[popL] = activeLowMarkers[popL + 1];
-                        activeLowPrices[popL]  = activeLowPrices[popL + 1];
-                        activeLowStarts[popL]  = activeLowStarts[popL + 1];
-                       }
-                     activeLowCount = 23;
-                    }
-                  activeLowNames[activeLowCount]   = curLowLineName;
-                  activeLowMarkers[activeLowCount] = curLowMarkerName;
-                  activeLowPrices[activeLowCount]  = confirmedEqLow;
-                  activeLowStarts[activeLowCount]  = lastPlTime;
-                  activeLowCount++;
                  }
               }
             lastPlPrice = pl;
@@ -4883,57 +4699,6 @@ void UpdateLiquiditySweepDetectorOnChart()
    g_lastEqLowPrice  = (curLowLineName != "") ? activeEqLowPrice : 0.0;
    g_lastEqHighLineStart = (curHighLineName != "") ? activeEqHighStart : 0;
    g_lastEqLowLineStart  = (curLowLineName != "") ? activeEqLowStart : 0;
-
-   // Compute live upside/downside distances across ALL active unswept Red & Green levels
-   double liveRefPx = (Bid > 0.0) ? Bid : ((Bars > 0) ? Close[0] : 0.0);
-   g_nearestEqhAbovePrice = 0.0;
-   g_nearestEqhAboveDist  = 0.0;
-   g_nearestEqlBelowPrice = 0.0;
-   g_nearestEqlBelowDist  = 0.0;
-
-   for(int ah = 0; ah < activeHighCount; ah++)
-     {
-      double px = activeHighPrices[ah];
-      if(px <= 0.0)
-         continue;
-      if(liveRefPx > 0.0 && px >= liveRefPx)
-        {
-         double distUp = px - liveRefPx;
-         if(g_nearestEqhAbovePrice <= 0.0 || distUp < g_nearestEqhAboveDist)
-           {
-            g_nearestEqhAbovePrice = px;
-            g_nearestEqhAboveDist  = distUp;
-           }
-        }
-      if(activeHighMarkers[ah] != "" && liveRefPx > 0.0)
-        {
-         double dUp = px - liveRefPx;
-         string tag = StringFormat("EQH-R (%s$%.0f)", (dUp >= 0.0 ? "+" : "-"), MathAbs(dUp));
-         ObjectSetString(0, activeHighMarkers[ah], OBJPROP_TEXT, tag);
-        }
-     }
-
-   for(int al = 0; al < activeLowCount; al++)
-     {
-      double px = activeLowPrices[al];
-      if(px <= 0.0)
-         continue;
-      if(liveRefPx > 0.0 && px <= liveRefPx)
-        {
-         double distDn = liveRefPx - px;
-         if(g_nearestEqlBelowPrice <= 0.0 || distDn < g_nearestEqlBelowDist)
-           {
-            g_nearestEqlBelowPrice = px;
-            g_nearestEqlBelowDist  = distDn;
-           }
-        }
-      if(activeLowMarkers[al] != "" && liveRefPx > 0.0)
-        {
-         double dDn = px - liveRefPx;
-         string tag = StringFormat("EQL-G (%s$%.0f)", (dDn >= 0.0 ? "+" : "-"), MathAbs(dDn));
-         ObjectSetString(0, activeLowMarkers[al], OBJPROP_TEXT, tag);
-        }
-     }
 
 // --- Track Active & Ended Horizontal Lines for Breakout SL Management ---
    static double   s_prevActiveEqHighPrice = 0.0;
