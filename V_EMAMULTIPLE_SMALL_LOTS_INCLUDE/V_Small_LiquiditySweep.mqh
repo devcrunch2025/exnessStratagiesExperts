@@ -1602,7 +1602,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_SELL, Bid, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
    if(minStopDist < Point * 10)
@@ -1769,7 +1769,7 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
    if(IsBlockedByActiveHorizontalLines(orderType, livePrice, recComment))
       return -1;
-   double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 3000.0;
+   double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 4000.0;
    double tpDist = (InpLsdRecoveryTakeProfitRaw > 0.0) ? InpLsdRecoveryTakeProfitRaw : 500.0;
 
    double recSL = 0.0;
@@ -2381,7 +2381,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_BUY, Ask, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
    if(minStopDist < Point * 10)
@@ -2991,7 +2991,7 @@ void Check1HourHorizontalLinePendingOrders()
    int    minDurationSec   = (InpHLine1HourMinDurationSeconds > 0) ? InpHLine1HourMinDurationSeconds : 3600;
    double slOffset         = (InpHLine1HourSLOffsetUSD > 0.0) ? InpHLine1HourSLOffsetUSD : 50.0;
    double tpDist           = (InpHLine1HourTPRawUSD > 0.0) ? InpHLine1HourTPRawUSD : 500.0;
-   double defaultSLDist    = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double defaultSLDist    = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
 
    // ----------------------------------------------------------------
    // Tracking variables (enforces strictly 1 pending order per line lifetime)

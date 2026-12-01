@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.77"
-#property description "V-SMALL-1177 | Spread-aware stop clearance, OrderSend/OrderModify/OrderClose retry & Err 4108/130/136 fixes"
+#property version     "11.78"
+#property description "V-SMALL-1178 | Use StopLossRawPriceGap 4000 for all new orders where 3000 was used"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1177 - Spread-aware OrderModify/Send/Close retry & Err 4108/130/136 fixes";
-string glbVersionShort = "V-SMALL-1177";
+string glbVersion      = "FINAL V-SMALL-1178 - Use StopLossRawPriceGap 4000 for all new order SL fallbacks & REV orders";
+string glbVersionShort = "V-SMALL-1178";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -693,7 +693,7 @@ double InpReverse100MinLossUSD              = 0.0;   // Minimum floating loss US
 double InpReverse100LotMultiplier           = 2.0;   // Opposite reverse order lot multiplier (2.0 = 2X parent open lot)
 int    InpReverse100MaxActiveOrders         = 2;     // Max simultaneous active _REV reverse orders allowed at a time (1-2 recommended)
 double InpReverse100BasketProfitUSD         = 2.0;   // Combined Parent + 2X Reverse basket net profit target ($2.00) via ManageRecoveryBasket
-double InpReverse100StopLossRaw             = 3000.0;// Initial StopLoss raw distance ($3000)
+double InpReverse100StopLossRaw             = 4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
 double InpReverse100TakeProfitRaw           = 5000.0; // Initial TakeProfit raw distance ($500)
 bool   InpReverse100IncludeHorizontal       = true;  // Include Horizontal line orders (EQH / EQL) as qualifying parents
 bool   InpReverse100IncludeFlipSupport      = false; // Exclude internal non-horizontal FLIPBasketSupport orders (default false)
@@ -13866,7 +13866,7 @@ bool CreateProfitFundedOrderIfEligible()
    if(lots <= 0.0)
       return false;
    double entry = (orderType == OP_BUY) ? Ask : Bid;
-   double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double sl = (orderType == OP_BUY) ? entry - slGap : entry + slGap;
    double tp = (orderType == OP_BUY) ? entry + tpGap : entry - tpGap;
@@ -16530,7 +16530,7 @@ void RegisterPostOrderSLTPVerification(int ticket,double expectedSL,double expec
       if(expectedSL<=0.0)
         {
          bool isSpikeComment = (StringFind(OrderComment(), "SPIKE") >= 0);
-         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
          if(orderType==OP_BUY)
             expectedSL=openPrice-Slippage-rawSLDist;
          else
@@ -18941,7 +18941,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(safeSL<=0.0)
      {
       bool isSpikeComment = (StringFind(comment, "SPIKE") >= 0);
-      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
       if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
          safeSL = NormalizeDouble(sendPrice - rawSLDist, Digits);
       else
@@ -23802,7 +23802,7 @@ void CheckReverse100OppositeOrders()
    RefreshRates();
    int    recType    = (bestParentType == OP_BUY) ? OP_SELL : OP_BUY;
    double entryPrice = (recType == OP_BUY) ? Ask : Bid;
-   double slDist     = (InpReverse100StopLossRaw > 0.0)   ? InpReverse100StopLossRaw   : 3000.0;
+   double slDist     = (InpReverse100StopLossRaw > 0.0)   ? InpReverse100StopLossRaw   : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
    double tpDist     = (InpReverse100TakeProfitRaw > 0.0) ? InpReverse100TakeProfitRaw : 500.0;
 
    double recSL      = (recType == OP_BUY) ? NormalizeDouble(entryPrice - slDist, Digits) : NormalizeDouble(entryPrice + slDist, Digits);
@@ -24398,7 +24398,7 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    Lots = NormalizeLots(Lots);
    if(Lots <= 0.0)
       return false;
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0.0)
       return false;
@@ -24661,7 +24661,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
          ChangeLots(GlobalBuyPL, "SSL Profit ReEntry Sell Stop", OP_SELL,0);
      }
    int requestedReEntryNumber = reEntryCounter + 1;
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0)
       return;
@@ -24840,8 +24840,8 @@ void OpenBuy(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap (3000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+   // Keep global StopLossRawPriceGap (4000) intact so Spike orders never corrupt non-spike SL distances
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -24980,8 +24980,8 @@ void OpenSell(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap (3000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0);
+   // Keep global StopLossRawPriceGap (4000) intact so Spike orders never corrupt non-spike SL distances
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;

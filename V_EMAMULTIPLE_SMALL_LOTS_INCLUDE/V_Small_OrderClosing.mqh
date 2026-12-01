@@ -547,7 +547,7 @@ void CreateMethod6PendingOrderAfterClose(int winType)
    string orderComment = "";
    color orderColor = clrNONE;
 
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    if(winType == OP_BUY)
@@ -4419,7 +4419,7 @@ bool CreateDayProfitLadderPending(int direction)
    Lots=NormalizeLots(Lots);
    if(Lots<=0.0)
       return false;
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss=(direction==OP_BUY) ? (entryPrice-slDistance) : (entryPrice+slDistance);

@@ -222,7 +222,7 @@ void CreateType1StallBreakoutPendingOrder(int dirType)
       gapRaw = minStopDist;
 
    double entryPrice  = NormalizeDouble(isBuy ? (Ask + gapRaw) : (Bid - gapRaw), Digits);
-   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 3000.0;
+   double slDistance  = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double stopLoss    = (slDistance > 0.0) ? NormalizeDouble(isBuy ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits) : 0.0;
    double takeProfit  = (tpDistance > 0.0) ? NormalizeDouble(isBuy ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits) : 0.0;
