@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.86"
-#property description "V-SMALL-1186 | Show ALL RED/GREEN circles (no $500 filter) + keep ALL active EQH/EQL levels & distances visible"
+#property version     "11.87"
+#property description "V-SMALL-1187 | Disabled counter-EMA exhaustion (CEMA) orders"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1186 - Show ALL RED/GREEN circles (no $500 limit) & all active EQH/EQL levels with distances";
-string glbVersionShort = "V-SMALL-1186";
+string glbVersion      = "FINAL V-SMALL-1187 - Disabled counter-EMA exhaustion (CEMA) orders";
+string glbVersionShort = "V-SMALL-1187";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1282,7 +1282,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = true;  // Trade Direction: Follow EMADirection (Bull=BUY, Bear=SELL) & Ignore SSL Signal
- bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
+ bool   InpEnableCounterEmaExhaustionOrders    = false; // Disabled: Do not allow opposite-EMA (CEMA) orders on extended EMA200 reversals
  double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
  // ===== FAST MOVING AWAY FROM EMA SPIKE DETECTION & OPPOSITE CLOSE =====
