@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1170 - Disabled close order on GREEN lines";
-string glbVersionShort = "V-SMALL-1170";
+string glbVersion      = "FINAL V-SMALL-1172 - $3000 to $4000";
+string glbVersionShort = "V-SMALL-1172";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -65,7 +65,7 @@ bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingM
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
 bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
 double InpHLineResumeMinEmaDistRaw           = 500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
-bool   InpPauseAfterHLineEmaDistCycleEnd     = true;  // Keep trading active only while qualifying H-line / its horizontal order(s) remain open, then pause again
+bool   InpPauseAfterHLineEmaDistCycleEnd     = false; // Deprecated: H-line cycles no longer pause or suppress unrelated orders
 double ResumeDayTradingMinEmaAngle          = 4.0;   // Legacy fallback (Default: 4.0 deg)
 int    ResumeDayTradingMinCooldownMin      = 30;//10;   // Minimum cooldown buffer minutes after Retrace Floor Stop (e.g. 10m)
 enum ENUM_RESUME_DAY_MODE
@@ -240,12 +240,6 @@ bool     g_dailyEquityPauseNeedsFreshSpike   = false; // Anti-loop guard: if pau
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
-bool     g_resumedByHLineEmaDist             = false; // True while running inside a >$500 EMA-distance H-Line auto-resumed session
-int      g_resumedHLineDirection             = 0;     // -1 = RED line SELL (Bullish EMA), +1 = GREEN line BUY (Bearish EMA)
-datetime g_resumedHLineStartTime             = 0;     // Horizontal line start time that triggered H-line auto-resume
-bool     g_resumedHLineWindDown              = false; // True once H-line order created or line ended/expired -> block other entries & pause when flat
-datetime g_lastBlockedPauseHLineStart        = 0;     // Prevents re-resuming on the exact same H-Line start after cycle finishes & pauses
-int      g_lastBlockedPauseHLineDir          = 0;     // Direction (-1 RED / +1 GREEN) of last finished H-Line cycle
 bool     g_dailyEquityIsResumedLeg           = false; // True if trading unpaused after a retrace floor exit
 bool     g_dailyEquityResumedStepHit         = false; // True once Step 1 has been achieved in the resumed leg
 double   g_dailyEquityResumeEquity           = 0.0;   // Equity baseline captured at the moment trading resumed
@@ -403,7 +397,8 @@ bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
-bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Bullish EMA + red EQH blocks regular SSL BUY; bearish EMA + green EQL blocks regular SSL SELL until EMA flips
+bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
+bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
@@ -439,13 +434,13 @@ bool   InpEnableLineEndedBreakoutSLModify         = true;          // When line 
 double InpLineEndedBreakoutTriggerGapRaw          = 500;//100.0;         // Price breakout distance ($100 raw) past ended line to trigger SL modification
 double InpLineEndedBreakoutSLOffsetRaw            =4000;// 3000;//1000;//200.0;         // StopLoss offset in USD ($200) from ended line price (Red: Line+200, Green: Line-200)
 bool   InpLineEndedBreakoutDeletePending          = true;          // When line-ended breakout triggers: delete pending orders
-bool   InpLineEndedBreakoutDeleteAllPending       = false;         // false = delete breakout side pending (SELL for Red, BUY for Green); true = delete ALL pending
-bool   InpBlockBuyNearActiveRedLine               = true;          // While active Red EQH-R line is running: block BUY orders
-bool   InpBlockSellNearActiveGreenLine            = true;          // While active Green EQH-G line is running: block SELL orders
-double InpActiveLineOppositeBlockRangeRaw         = 50.0;          // Active Red/Green line opposite-order block distance in raw USD ($50, used if InpBlockAllOppositeWhenLineActive=false)
-bool   InpBlockAllOrdersWhenBothHorizontalLinesActive = true;      // Confusion Block: When BOTH Red (EQH-R) & Green (EQH-G) lines are active, block ALL orders until single line confirms
-double InpBothHorizontalLinesBlockMinEmaAngle         = 4.0;       // Minimum MathAbs(EMA Angle) to block on conflicting horizontal lines (Strategy 2 >= 4.0 blocks; Strategy 1 < 4.0 allows)
-bool   InpBlockAllOppositeWhenLineActive          = true;          // Single Active Line: true = block ALL opposite orders at ANY distance (Red blocks all BUY; Green blocks all SELL)
+bool   InpLineEndedBreakoutDeleteAllPending       = false;         // Legacy compatibility; line-ended cleanup is limited to regular SSL pending orders
+bool   InpBlockBuyNearActiveRedLine               = true;          // Legacy broad block switch; broad horizontal blocks are disabled
+bool   InpBlockSellNearActiveGreenLine            = true;          // Legacy broad block switch; SSL horizontal gate uses InpEnableEqhEqlSslOppositeBlock
+double InpActiveLineOppositeBlockRangeRaw         = 50.0;          // Legacy range for broad horizontal blocks; no longer applied to non-SSL orders
+bool   InpBlockAllOrdersWhenBothHorizontalLinesActive = true;      // Legacy confusion-block setting; horizontal lines no longer block all orders
+double InpBothHorizontalLinesBlockMinEmaAngle         = 4.0;       // Legacy threshold retained for compatibility; no all-order line block is applied
+bool   InpBlockAllOppositeWhenLineActive          = true;          // Legacy broad opposite-order block setting; only the SSL gate remains active
 
 // ===== TWO-REGIME TRADING SYSTEM (TRTS) =====
 bool   InpEnableTwoRegimeSystem             = true;     // Enable Two-Regime Trading System (Regime 1 Growth / Regime 2 Crisis)
@@ -493,7 +488,7 @@ double InpTwoWayBreakevenTriggerGap        = 100.0;    // Favorable move ($100) 
 double InpTwoWayTrailStepUSD               = 100.0;    // Favorable move step ($100) to ratchet trailing StopLoss
 bool   InpTwoWayCloseAtEmaTouch            = true;     // Close Rebound order when price touches yellow 200 EMA
 bool   InpTwoWayPurgePendingOnHLineStart   = true;     // On Horizontal Line start: PURGE all pending stops in the previous trend direction
-bool   InpTwoWayFreezeTrendOnHLineStart    = true;     // Freeze new trend orders once opposite horizontal line starts (No selling after EQL-G, no buying after EQH-R)
+bool   InpTwoWayFreezeTrendOnHLineStart    = true;     // Legacy setting retained; horizontal lines no longer freeze non-SSL orders
 bool   InpTwoWayCutOppositeRunnersOnClimax = false;    // Disabled: Do not close opposite runners via CheckTwoWayClimaxRunnerLiquidation()
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
@@ -505,7 +500,7 @@ bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset acti
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
 bool   InpSweepMitigationWaitCandleClose          = true;          // Wait for closed candle (i >= 1) before mitigating/ending active EQH-R / EQH-G horizontal lines
 bool   InpDeleteOppositePendingOnSweep            = true;          // Delete open opposite pending orders when SSLS (SELL pending) or BSLS (BUY pending) arms
-bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete open opposite pending orders when GREEN EQH-G (SELL pending) or RED EQH-R (BUY pending) starts
+bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete only regular SSL pending orders when the matching EMA-aligned circle/line gate activates
 
 // ===== EMA FLIP WIDE SL BREATHING PROTECTION =====
 bool   InpEnableEmaFlipWideBreathingSL     = true;   // On EMA flip, modify losing orders with wide breathing SL
@@ -663,7 +658,7 @@ double InpHedgeRecoveryMinAdverseGap        = 150.0; // Min adverse distance ($1
 int    InpHedgeRecoveryMinElapsedMin        = 15;    // Min elapsed minutes after trend flip confirming new trend
 double InpHedgeRecoveryLotMultiplier        = 2.0;   // Hedge recovery lot multiplier (2.0x parent lot)
 double InpHedgeRecoveryBasketProfitUSD      = 2.0;   // Net profit target in USD ($2.00) to close parent + hedge basket
-double InpHedgeRecoveryStopLossRaw          = 3000;//300.0; // StopLoss raw points ($300) for Hedge Recovery order
+double InpHedgeRecoveryStopLossRaw          = 4000;//3000;//300.0; // StopLoss raw points ($300) for Hedge Recovery order
 double InpHedgeRecoveryTakeProfitRaw        = 5000.0; // TakeProfit raw points ($500) for Hedge Recovery order
 int    InpHedgeRecoveryMaxActiveOrders      = 1;     // Max simultaneous active Hedge Recovery orders (default 1)
 
@@ -1240,7 +1235,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeAtrMultiplier                  = 1.75;
  double InpSpikeAtrMinRaw                      = 100.0;
  double InpSpikeAtrMaxRaw                      = 400.0;
- bool   InpSpikeBypassHorizontalLineBlock      = true;  // Spike Orders: Bypass active opposite horizontal line block (EQH-R/EQH-G)
+ bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = true;  // Trade Direction: Follow EMADirection (Bull=BUY, Bear=SELL) & Ignore SSL Signal
  bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
@@ -1371,8 +1366,8 @@ double RecoveryLotMultiplier = 2;
 int MaxRecoveryOrders =10;// 5;//1;
 double RecoveryBasketProfitUSD = 1;
 double RecoveryMinDistanceRaw =300;//1000;//1000;//100;//20;// 200.0;
-double RecoveryStopLossDistanceRaw =3000;//300;// 200.0; // Raw price gap ($200) for Recovery order StopLoss
-double RecoveryStopLossRaw         =3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
+double RecoveryStopLossDistanceRaw =4000;//3000;//300;// 200.0; // Raw price gap ($200) for Recovery order StopLoss
+double RecoveryStopLossRaw         =4000;//3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
 
 double DayProfitLadder1Amount = 5;
 
@@ -3072,6 +3067,8 @@ string NO_MANUAL_WARN_NAME     = "SSL_NO_MANUAL_WARNING";
 //+------------------------------------------------------------------+
 void UpdateLeftLiveOrdersDashboard(bool force = false);
 void UpdateTopCenterDubaiTimeDisplay(bool force = false);
+void UpdateEmaAlignedSslGateDisplay();
+void DeleteEmaAlignedSslGateDisplay();
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false);
 void UpdateMomentumBackground();
 void ToggleDashboardsVisibility();
@@ -8468,13 +8465,13 @@ void     SyncHorizontalLineActivationTimers();
 int      GetHorizontalLineActiveWaitElapsedSeconds(bool isRedLine);
 bool     IsHorizontalLineActivationWaitSatisfied(bool isRedLine);
 void     ResetSweepOppositeBlockState(string reason = "");
-int      DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bool onlyMom = false);
+int      DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bool onlyMom = false, bool onlyRegularSsl = false);
 void     SyncHorizontalLineStartPendingCleanup();
 void     SyncSweepOppositeBlockState();
 void     ActivateSweepOppositeBlockOnSweep(string sweepSig, datetime sweepBarTime);
 bool     IsBlockedByActiveSweepOppositeRule(int orderType, string orderComment = "");
 void     UpdateEmaAlignedSslGateState();
-bool     IsBlockedByEmaAlignedSslCircleGate(int orderType, string orderComment);
+bool     IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment);
 void     ProcessEmaAlignedEqhEqlSslEntries();
 int      CountOrdersForLsdLine(string lineType, datetime lineStartTime, int &outPendingTicket);
 bool     HasOrderBeenCreatedForLsdLine(string lineType, datetime lineStartTime);
@@ -8497,8 +8494,6 @@ void     Check1HourHorizontalLinePendingOrders();
 bool     IsQualifyingHLineEmaDistSetup(int dir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
 bool     IsHLineEmaDistBypassOrder(string comment);
 bool     CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
-int      CountOpenHLineCycleMarketOrders();
-bool     IsTwoWayFreezeTrendActive(int requestedDirection);
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
 void     ResetTwoWayWaterfallState(int dir = 0);
@@ -10927,6 +10922,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
 int OnInit()
   {
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
+   DeleteEmaAlignedSslGateDisplay();
    PrintFormat(">>> [DAY START CONFIG] Account=%d | Session Mode=%s | Config=%s | Reset Hours=%s",
                AccountNumber(), GetDayStartSessionModeName(),
                (InpDayStartSessionMode == DAY_START_AUTO ? "AUTO (Account-Based in Code)" : "MANUAL OVERRIDE"),
@@ -11301,6 +11297,7 @@ bool IsOneCandleOrderAllowed()
 void OnDeinit(const int reason)
   {
    PrintFormat(">>> [EA ONDEINIT] Version=%s | Shutdown/Reload (Reason=%d) | Resetting all runtime variables & cleaning chart...", glbVersion, reason);
+   DeleteEmaAlignedSslGateDisplay();
    LogLoggerDeinit(reason);
    ResetAllRuntimeVariablesOnFreshStart();
    ClearSweepGlobalVariables();
@@ -11398,6 +11395,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
      {
       if(ShowTopCenterDubaiTime)
          UpdateTopCenterDubaiTimeDisplay(true);
+      UpdateEmaAlignedSslGateDisplay();
      }
   }
 
@@ -11446,12 +11444,19 @@ datetime g_lastOrderEqLowLineStart           = 0;      // Line start time for wh
 int      g_lastEqhSellOrderTicket            = -1;     // Ticket of SELL order created for active EQH-R line
 int      g_lastEqlBuyOrderTicket             = -1;     // Ticket of BUY order created for active EQH-G line
 
-// EMA-aligned EQH/EQL SSL entry and SSL-only opposite-direction latch state
-int      g_sslCircleGateEmaDirection          = 0;     // Last non-zero EMA direction observed by the SSL circle gate
-bool     g_sslBuyBlockedUntilEmaFlip          = false; // Bullish EMA + red EQH circle blocks regular SSL BUYs until EMA flips
-bool     g_sslSellBlockedUntilEmaFlip         = false; // Bearish EMA + green EQL circle blocks regular SSL SELLs until EMA flips
-datetime g_sslBuyBlockRedLineStart            = 0;
-datetime g_sslSellBlockGreenLineStart          = 0;
+// EMA-aligned EQH/EQL SSL entry and independent SSL-only gate states
+bool     g_sslBuyBlockedByActiveRedLine       = false; // Bullish EMA + active red EQH line blocks regular SSL BUYs
+bool     g_sslSellBlockedByActiveGreenLine    = false; // Bearish EMA + active green EQL line blocks regular SSL SELLs
+int      g_sslCircleGateEmaDirection           = 0;     // Last non-zero EMA direction observed by the new-circle gate
+bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bullish EMA blocks SSL BUY until EMA flips
+bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL during bearish EMA blocks SSL SELL until EMA flips
+datetime g_sslBuyCircleGateRedLineStart        = 0;
+datetime g_sslSellCircleGateGreenLineStart     = 0;
+double   g_sslBuyCircleGateRedPrice             = 0.0;
+double   g_sslSellCircleGateGreenPrice          = 0.0;
+string   g_sslGateBannerPanelName             = "V_SSL_EQH_EQL_GATE_PANEL";
+string   g_sslGateBannerTextName              = "V_SSL_EQH_EQL_GATE_TEXT";
+string   g_sslGateBannerDetailName            = "V_SSL_EQH_EQL_GATE_DETAIL";
 bool     g_sslCircleEntryTrackingInitialized   = false;
 datetime g_sslEntryLastObservedRedStart        = 0;
 datetime g_sslEntryLastObservedGreenStart      = 0;
@@ -11877,10 +11882,6 @@ void PerformDayTradingResume(string reason)
    g_resumedByType3SpikeOnly        = false;
    g_type3SpikeResumeEndDetected    = false;
    g_type3SpikeResumeBaselineEndTime = 0;
-   g_resumedByHLineEmaDist          = false;
-   g_resumedHLineDirection          = 0;
-   g_resumedHLineStartTime          = 0;
-   g_resumedHLineWindDown           = false;
    g_deepDrawdownCooldownUntil      = 0;
    g_deepDrawdownLiveSlClamped      = false;
    g_deepDrawdownCycleArmed         = false;
@@ -11987,10 +11988,6 @@ void PauseDailyEquityTradingManual()
    g_resumedByType3SpikeOnly      = false;
    g_type3SpikeResumeEndDetected  = false;
    g_type3SpikeResumeBaselineEndTime = 0;
-   g_resumedByHLineEmaDist        = false;
-   g_resumedHLineDirection        = 0;
-   g_resumedHLineStartTime        = 0;
-   g_resumedHLineWindDown         = false;
 
 // 1. Delete all pending orders so no pending triggers while paused
    int deletedPending = 0;
@@ -12385,12 +12382,6 @@ void CheckForNewDay()
       g_resumedByType3SpikeOnly        = false;
       g_type3SpikeResumeEndDetected    = false;
       g_type3SpikeResumeBaselineEndTime = 0;
-      g_resumedByHLineEmaDist          = false;
-      g_resumedHLineDirection          = 0;
-      g_resumedHLineStartTime          = 0;
-      g_resumedHLineWindDown           = false;
-      g_lastBlockedPauseHLineStart     = 0;
-      g_lastBlockedPauseHLineDir       = 0;
       g_deepDrawdownCooldownUntil      = 0;
       g_deepDrawdownLiveSlClamped      = false;
       g_deepDrawdownCycleArmed         = false;
@@ -13679,10 +13670,6 @@ if(AccountEquity()-AccountBalance()>10)
          g_resumedByType3SpikeOnly         = false;
          g_type3SpikeResumeEndDetected     = false;
          g_type3SpikeResumeBaselineEndTime = 0;
-         g_resumedByHLineEmaDist           = true;
-         g_resumedHLineDirection           = hResumeDir;
-         g_resumedHLineStartTime           = hResumeStart;
-         g_resumedHLineWindDown            = false;
          isTradingPausedOrBlocked          = false;
         }
      }
@@ -13719,52 +13706,6 @@ if(AccountEquity()-AccountBalance()>10)
 
          PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> Pausing trading until next Type 3 Spike (NeedFreshSpike=%s).",
                      (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
-         CloseAndDeleteAllEAOrdersOnTradingStop(false);
-        }
-     }
-
-   // USER RULE (V-SMALL-1151): After H-Line >$500 EMA-dist auto-resume opens/finishes its H-line order or line ends, pause once flat
-   if(InpPauseAfterHLineEmaDistCycleEnd && !isTradingPausedOrBlocked && g_resumedByHLineEmaDist)
-     {
-      string hCycleTag      = (g_resumedHLineDirection == -1) ? "EQHR" : "EQHG";
-      bool   hOrderCreated  = HasOrderBeenCreatedForLsdLine(hCycleTag, g_resumedHLineStartTime);
-      bool   hLineStillLive = (g_resumedHLineDirection == -1)
-                              ? (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart == g_resumedHLineStartTime)
-                              : (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart == g_resumedHLineStartTime);
-
-      if(!g_resumedHLineWindDown && (hOrderCreated || !hLineStillLive))
-        {
-         g_resumedHLineWindDown = true;
-         if(!hOrderCreated)
-            ForceDeleteAllPendingOrders();
-         int openHOrders = CountOpenHLineCycleMarketOrders();
-         if(openHOrders > 0)
-           {
-            PrintFormat(">>> [H-LINE WIND-DOWN] %s (%s) active order(s)=%d -> Blocking unrelated entries until horizontal order closes before pausing.",
-                        (g_resumedHLineDirection == -1 ? "EQH-R SELL" : "EQH-G BUY"),
-                        TimeToString(g_resumedHLineStartTime, TIME_DATE|TIME_MINUTES),
-                        openHOrders);
-           }
-        }
-
-      if(g_resumedHLineWindDown && CountOpenHLineCycleMarketOrders() == 0)
-        {
-         g_lastBlockedPauseHLineStart      = g_resumedHLineStartTime;
-         g_lastBlockedPauseHLineDir        = g_resumedHLineDirection;
-         g_dailyEquityTradingBlocked       = true;
-         g_dailyEquityPauseTime            = TimeCurrent();
-         g_dailyEquityPauseSSLDirection    = GetCurrentSSLDirection();
-         g_dailyEquityPauseSslFlipped      = false;
-         g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
-         g_wasTradingPausedLastTick        = true;
-         g_resumedByHLineEmaDist           = false;
-         g_resumedHLineDirection           = 0;
-         g_resumedHLineStartTime           = 0;
-         g_resumedHLineWindDown            = false;
-         isTradingPausedOrBlocked          = true;
-
-         PrintFormat(">>> [POST-H-LINE PAUSE] %s line cycle finished & open horizontal orders flat -> Pausing trading.",
-                     (g_lastBlockedPauseHLineDir == -1 ? "RED (EQH-R)" : "GREEN (EQH-G)"));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
         }
      }
@@ -13830,6 +13771,8 @@ if(AccountEquity()-AccountBalance()>10)
          UpdateSSLChannelOnTick();
       UpdateEMALineOnChart();
       UpdateLiquiditySweepDetectorOnChart();
+      UpdateEmaAlignedSslGateState();
+      UpdateEmaAlignedSslGateDisplay();
 
       // Draw live SSL signal arrows / labels if SSL flips while paused
       if(ShowSignalArrows || ShowSignalText)
@@ -13962,6 +13905,7 @@ if(AccountEquity()-AccountBalance()>10)
    SyncHorizontalLineStartPendingCleanup();
    UpdateEmaAlignedSslGateState();
    ProcessEmaAlignedEqhEqlSslEntries();
+   UpdateEmaAlignedSslGateDisplay();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
    datetime hTmpStartG = 0, hTmpStartR = 0;
@@ -17194,72 +17138,413 @@ double Get30MinutePriceDifference()
 string TradeMonitoringLog2="";
 
 //+------------------------------------------------------------------+
-//| Update the separate SSL-only EQH/EQL gate state.                 |
-//| Latches remain active after the horizontal line ends, until EMA  |
-//| direction changes.                                               |
+//| Update independent SSL-only circle-latch and active-line gates.   |
+//| Circle latches clear on EMA flip; line gates clear when line ends.|
 //+------------------------------------------------------------------+
 void UpdateEmaAlignedSslGateState()
   {
-   if(EMADirection == 0)
-      return;
+   bool wasBuyLineBlocked    = g_sslBuyBlockedByActiveRedLine;
+   bool wasSellLineBlocked   = g_sslSellBlockedByActiveGreenLine;
+   bool wasBuyCircleBlocked  = g_sslBuyBlockedUntilEmaFlip;
+   bool wasSellCircleBlocked = g_sslSellBlockedUntilEmaFlip;
 
-   if(g_sslCircleGateEmaDirection == 0)
+   if(EMADirection != 0)
      {
-      g_sslCircleGateEmaDirection = EMADirection;
-     }
-   else if(g_sslCircleGateEmaDirection != EMADirection)
-     {
-      int previousDirection = g_sslCircleGateEmaDirection;
-      g_sslBuyBlockedUntilEmaFlip  = false;
-      g_sslSellBlockedUntilEmaFlip = false;
-      g_sslBuyBlockRedLineStart    = 0;
-      g_sslSellBlockGreenLineStart = 0;
-      g_sslCircleGateEmaDirection  = EMADirection;
-      PrintFormat(">>> [SSL EQH/EQL GATE RESET] EMA direction flipped %s -> %s; latched SSL blocks cleared.",
-                  (previousDirection > 0 ? "BULLISH" : "BEARISH"),
-                  (EMADirection > 0 ? "BULLISH" : "BEARISH"));
-     }
-
-   if(!InpEnableEqhEqlSslOppositeBlock)
-     {
-      g_sslBuyBlockedUntilEmaFlip  = false;
-      g_sslSellBlockedUntilEmaFlip = false;
-      g_sslBuyBlockRedLineStart    = 0;
-      g_sslSellBlockGreenLineStart = 0;
-      return;
+      if(g_sslCircleGateEmaDirection == 0)
+         g_sslCircleGateEmaDirection = EMADirection;
+      else if(g_sslCircleGateEmaDirection != EMADirection)
+        {
+         int previousDirection = g_sslCircleGateEmaDirection;
+         g_sslBuyBlockedUntilEmaFlip       = false;
+         g_sslSellBlockedUntilEmaFlip      = false;
+         g_sslBuyCircleGateRedLineStart    = 0;
+         g_sslSellCircleGateGreenLineStart = 0;
+         g_sslBuyCircleGateRedPrice        = 0.0;
+         g_sslSellCircleGateGreenPrice     = 0.0;
+         g_sslCircleGateEmaDirection       = EMADirection;
+         PrintFormat(">>> [SSL NEW-CIRCLE GATE RESET] EMA direction flipped %s -> %s; circle latches cleared.",
+                     (previousDirection > 0 ? "BULLISH" : "BEARISH"),
+                     (EMADirection > 0 ? "BULLISH" : "BEARISH"));
+        }
      }
 
+   if(!InpEnableNewCircleSslOppositeBlock)
+     {
+      g_sslBuyBlockedUntilEmaFlip       = false;
+      g_sslSellBlockedUntilEmaFlip      = false;
+      g_sslBuyCircleGateRedLineStart    = 0;
+      g_sslSellCircleGateGreenLineStart = 0;
+      g_sslBuyCircleGateRedPrice        = 0.0;
+      g_sslSellCircleGateGreenPrice     = 0.0;
+     }
+   if(wasBuyCircleBlocked && !g_sslBuyBlockedUntilEmaFlip)
+      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL BUY orders allowed: EMA flipped or new-circle gate was disabled.");
+   if(wasSellCircleBlocked && !g_sslSellBlockedUntilEmaFlip)
+      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL SELL orders allowed: EMA flipped or new-circle gate was disabled.");
+
+   bool hasActiveRedLine = (g_lastEqHighPrice > 0.0 &&
+                            g_lastEqHighLineStart > 0 &&
+                            g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreenLine = (g_lastEqLowPrice > 0.0 &&
+                              g_lastEqLowLineStart > 0 &&
+                              g_endedEqLowStart != g_lastEqLowLineStart);
+
+   g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
+                                     EMADirection == 1 && hasActiveRedLine);
+   g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
+                                        EMADirection == -1 && hasActiveGreenLine);
+
+   if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
+     {
+      if(g_sslBuyBlockedByActiveRedLine)
+         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BULLISH EMA + active RED EQH line at %.2f -> regular SSL BUY orders paused while that line remains active.",
+                     g_lastEqHighPrice);
+      else
+         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL BUY orders allowed: RED EQH line ended, EMA is no longer bullish, or gate was disabled.");
+     }
+
+   if(g_sslSellBlockedByActiveGreenLine != wasSellLineBlocked)
+     {
+      if(g_sslSellBlockedByActiveGreenLine)
+         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BEARISH EMA + active GREEN EQL line at %.2f -> regular SSL SELL orders paused while that line remains active.",
+                     g_lastEqLowPrice);
+      else
+         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL SELL orders allowed: GREEN EQL line ended, EMA is no longer bearish, or gate was disabled.");
+     }
   }
 
 //+------------------------------------------------------------------+
-//| Block only regular SSL orders. Fall/RISE/SPIKE and other order   |
-//| comments do not match the SSL prefixes and pass through here.    |
+//| Show why regular SSL entries are paused by either EQH/EQL gate.   |
+//| The banner is intentionally separate from the Dubai-time panel.  |
 //+------------------------------------------------------------------+
-bool IsBlockedByEmaAlignedSslCircleGate(int orderType, string orderComment)
+void DeleteEmaAlignedSslGateDisplay()
   {
-   if(!InpEnableEqhEqlSslOppositeBlock)
-      return false;
+   bool hadObjects = false;
+   if(ObjectFind(0, g_sslGateBannerTextName) >= 0)
+     {
+      ObjectDelete(0, g_sslGateBannerTextName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_sslGateBannerDetailName) >= 0)
+     {
+      ObjectDelete(0, g_sslGateBannerDetailName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_sslGateBannerPanelName) >= 0)
+     {
+      ObjectDelete(0, g_sslGateBannerPanelName);
+      hadObjects = true;
+     }
+   if(hadObjects)
+      ChartRedraw(0);
+  }
 
+void UpdateEmaAlignedSslGateDisplay()
+  {
+   bool buyCirclePaused  = (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip);
+   bool sellCirclePaused = (InpEnableNewCircleSslOppositeBlock && g_sslSellBlockedUntilEmaFlip);
+   bool buyLinePaused    = g_sslBuyBlockedByActiveRedLine;
+   bool sellLinePaused   = g_sslSellBlockedByActiveGreenLine;
+   bool buyPaused        = (buyCirclePaused || buyLinePaused);
+   bool sellPaused       = (sellCirclePaused || sellLinePaused);
+   if(!buyPaused && !sellPaused)
+     {
+      DeleteEmaAlignedSslGateDisplay();
+      return;
+     }
+
+   string message = "";
+   color  accent  = clrYellow;
+   color  panelBg = C'70,55,5';
+   if(buyPaused && sellPaused)
+     {
+      message = "SSL BUY + SELL PAUSED | EQH/EQL CIRCLE + LINE GATES";
+     }
+   else if(buyPaused)
+     {
+      if(buyCirclePaused && buyLinePaused)
+         message = "SSL BUY PAUSED | RED EQH NEW-CIRCLE + ACTIVE-LINE GATES";
+      else if(buyCirclePaused)
+         message = "SSL BUY PAUSED | NEW RED EQH CIRCLE GATE | UNTIL EMA FLIP";
+      else
+         message = "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
+      accent  = clrTomato;
+      panelBg = C'76,18,18';
+     }
+   else
+     {
+      if(sellCirclePaused && sellLinePaused)
+         message = "SSL SELL PAUSED | GREEN EQL NEW-CIRCLE + ACTIVE-LINE GATES";
+      else if(sellCirclePaused)
+         message = "SSL SELL PAUSED | NEW GREEN EQL CIRCLE GATE | UNTIL EMA FLIP";
+      else
+         message = "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
+      accent  = clrLime;
+      panelBg = C'12,62,28';
+     }
+
+   string detailMessage = "";
+   if(buyCirclePaused && g_sslBuyCircleGateRedLineStart > 0 && g_sslBuyCircleGateRedPrice > 0.0)
+     {
+      detailMessage = "RED EQH " + DoubleToString(g_sslBuyCircleGateRedPrice, Digits) +
+                      " | started " + TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES);
+      if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
+         MathAbs(g_sslBuyCircleGateRedPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
+         detailMessage += " | circle hidden: beyond " +
+                          DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
+     }
+   if(sellCirclePaused && g_sslSellCircleGateGreenLineStart > 0 && g_sslSellCircleGateGreenPrice > 0.0)
+     {
+      string greenDetail = "GREEN EQL " + DoubleToString(g_sslSellCircleGateGreenPrice, Digits) +
+                           " | started " + TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES);
+      if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
+         MathAbs(g_sslSellCircleGateGreenPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
+         greenDetail += " | circle hidden: beyond " +
+                        DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
+      if(detailMessage != "")
+         detailMessage += " || ";
+      detailMessage += greenDetail;
+     }
+
+   int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
+   if(chartWidth <= 0)
+      chartWidth = 1400;
+   int availableWidth = MathMax(220, chartWidth - 20);
+   int displayTextLength = MathMax(StringLen(message), StringLen(detailMessage));
+   int panelWidth = MathMin(availableWidth, MathMax(390, displayTextLength * 7 + 30));
+   int panelX = MathMax(10, (chartWidth - panelWidth) / 2);
+   int panelY = 48;
+   int fontSize = (panelWidth < displayTextLength * 7 + 30) ? 9 : 10;
+   int panelHeight = (detailMessage != "") ? 46 : 28;
+   string tooltip = "Only regular SSL BUY/SELL entries are paused. Fall, RISE, SPIKE, and other order types are unaffected. The new-circle gate latches until EMA flips; the horizontal-line gate applies only while its matching line is active. The detail line shows the gate-triggering pivot and whether its marker is beyond the configured circle display range.";
+   bool changed = false;
+
+   if(ObjectFind(0, g_sslGateBannerPanelName) < 0)
+     {
+      if(!ObjectCreate(0, g_sslGateBannerPanelName, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_BACK, false);
+      changed = true;
+     }
+
+   if((int)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_XDISTANCE) != panelX)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_XDISTANCE, panelX);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_YDISTANCE) != panelY)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_YDISTANCE, panelY);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_XSIZE) != panelWidth)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_XSIZE, panelWidth);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_YSIZE) != panelHeight)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_YSIZE, panelHeight);
+      changed = true;
+     }
+   if((color)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_BGCOLOR) != panelBg)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_BGCOLOR, panelBg);
+      changed = true;
+     }
+   if((color)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_COLOR) != accent)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_COLOR, accent);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerPanelName, OBJPROP_ZORDER) != 9000)
+     {
+      ObjectSetInteger(0, g_sslGateBannerPanelName, OBJPROP_ZORDER, 9000);
+      changed = true;
+     }
+   ObjectSetString(0, g_sslGateBannerPanelName, OBJPROP_TOOLTIP, tooltip);
+
+   if(ObjectFind(0, g_sslGateBannerTextName) < 0)
+     {
+      if(!ObjectCreate(0, g_sslGateBannerTextName, OBJ_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_ANCHOR, ANCHOR_UPPER);
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_BACK, false);
+      ObjectSetString(0, g_sslGateBannerTextName, OBJPROP_FONT, "Arial Black");
+      changed = true;
+     }
+
+   int textX = chartWidth / 2;
+   int textY = panelY + 6;
+   if(ObjectGetString(0, g_sslGateBannerTextName, OBJPROP_TEXT) != message)
+     {
+      ObjectSetString(0, g_sslGateBannerTextName, OBJPROP_TEXT, message);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerTextName, OBJPROP_XDISTANCE) != textX)
+     {
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_XDISTANCE, textX);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerTextName, OBJPROP_YDISTANCE) != textY)
+     {
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_YDISTANCE, textY);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerTextName, OBJPROP_FONTSIZE) != fontSize)
+     {
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_FONTSIZE, fontSize);
+      changed = true;
+     }
+   if((color)ObjectGetInteger(0, g_sslGateBannerTextName, OBJPROP_COLOR) != accent)
+     {
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_COLOR, accent);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_sslGateBannerTextName, OBJPROP_ZORDER) != 9001)
+     {
+      ObjectSetInteger(0, g_sslGateBannerTextName, OBJPROP_ZORDER, 9001);
+      changed = true;
+     }
+   ObjectSetString(0, g_sslGateBannerTextName, OBJPROP_TOOLTIP, tooltip);
+
+   if(detailMessage == "")
+     {
+      if(ObjectFind(0, g_sslGateBannerDetailName) >= 0)
+        {
+         ObjectDelete(0, g_sslGateBannerDetailName);
+         changed = true;
+        }
+     }
+   else
+     {
+      if(ObjectFind(0, g_sslGateBannerDetailName) < 0)
+        {
+         if(!ObjectCreate(0, g_sslGateBannerDetailName, OBJ_LABEL, 0, 0, 0))
+            return;
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_ANCHOR, ANCHOR_UPPER);
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_BACK, false);
+         ObjectSetString(0, g_sslGateBannerDetailName, OBJPROP_FONT, "Arial");
+         changed = true;
+        }
+
+      int detailFontSize = MathMax(8, fontSize - 1);
+      if(ObjectGetString(0, g_sslGateBannerDetailName, OBJPROP_TEXT) != detailMessage)
+        {
+         ObjectSetString(0, g_sslGateBannerDetailName, OBJPROP_TEXT, detailMessage);
+         changed = true;
+        }
+      if((int)ObjectGetInteger(0, g_sslGateBannerDetailName, OBJPROP_XDISTANCE) != textX)
+        {
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_XDISTANCE, textX);
+         changed = true;
+        }
+      if((int)ObjectGetInteger(0, g_sslGateBannerDetailName, OBJPROP_YDISTANCE) != panelY + 25)
+        {
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_YDISTANCE, panelY + 25);
+         changed = true;
+        }
+      if((int)ObjectGetInteger(0, g_sslGateBannerDetailName, OBJPROP_FONTSIZE) != detailFontSize)
+        {
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_FONTSIZE, detailFontSize);
+         changed = true;
+        }
+      if((color)ObjectGetInteger(0, g_sslGateBannerDetailName, OBJPROP_COLOR) != clrWhite)
+        {
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_COLOR, clrWhite);
+         changed = true;
+        }
+      if((int)ObjectGetInteger(0, g_sslGateBannerDetailName, OBJPROP_ZORDER) != 9002)
+        {
+         ObjectSetInteger(0, g_sslGateBannerDetailName, OBJPROP_ZORDER, 9002);
+         changed = true;
+        }
+      ObjectSetString(0, g_sslGateBannerDetailName, OBJPROP_TOOLTIP, tooltip);
+     }
+
+   if(changed)
+      ChartRedraw(0);
+  }
+
+//+------------------------------------------------------------------+
+//| Block only regular SSL orders. SPIKE/SLIP/HIKE/M7 and horizontal|
+//| order comments are excluded from this SSL-only liquidity gate.   |
+//+------------------------------------------------------------------+
+bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
+  {
+   string normalizedComment = orderComment;
+   StringToUpper(normalizedComment);
    bool isBuySideOrder = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
-   bool isRegularSslBuy = (isBuySideOrder && StringFind(orderComment, "SSL Long", 0) == 0 &&
-                           StringFind(orderComment, "SPIKE", 0) < 0);
-   bool isRegularSslSell = (isSellSideOrder && StringFind(orderComment, "SSL Short", 0) == 0 &&
-                            StringFind(orderComment, "SPIKE", 0) < 0);
+   bool isRegularSslBuy = (isBuySideOrder && StringFind(normalizedComment, "SSL LONG", 0) == 0 &&
+                           StringFind(normalizedComment, "SPIKE", 0) < 0 &&
+                           StringFind(normalizedComment, "SLIP", 0) < 0 &&
+                           StringFind(normalizedComment, "HIKE", 0) < 0 &&
+                           StringFind(normalizedComment, "FALL", 0) < 0 &&
+                           StringFind(normalizedComment, "RISE", 0) < 0 &&
+                           StringFind(normalizedComment, "M7", 0) < 0 &&
+                           StringFind(normalizedComment, "EQH", 0) < 0 &&
+                           StringFind(normalizedComment, "EQL", 0) < 0 &&
+                           StringFind(normalizedComment, "HLINE", 0) < 0 &&
+                           StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
+   bool isRegularSslSell = (isSellSideOrder && StringFind(normalizedComment, "SSL SHORT", 0) == 0 &&
+                            StringFind(normalizedComment, "SPIKE", 0) < 0 &&
+                            StringFind(normalizedComment, "SLIP", 0) < 0 &&
+                            StringFind(normalizedComment, "HIKE", 0) < 0 &&
+                            StringFind(normalizedComment, "FALL", 0) < 0 &&
+                            StringFind(normalizedComment, "RISE", 0) < 0 &&
+                            StringFind(normalizedComment, "M7", 0) < 0 &&
+                            StringFind(normalizedComment, "EQH", 0) < 0 &&
+                            StringFind(normalizedComment, "EQL", 0) < 0 &&
+                            StringFind(normalizedComment, "HLINE", 0) < 0 &&
+                            StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
 
-   if(isRegularSslBuy && g_sslBuyBlockedUntilEmaFlip)
+   bool buyCircleGateActive  = (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip);
+   bool sellCircleGateActive = (InpEnableNewCircleSslOppositeBlock && g_sslSellBlockedUntilEmaFlip);
+   bool buyLineGateActive    = g_sslBuyBlockedByActiveRedLine;
+   bool sellLineGateActive   = g_sslSellBlockedByActiveGreenLine;
+
+   if(isRegularSslBuy && (buyCircleGateActive || buyLineGateActive))
      {
-      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] BUY SSL order '%s' blocked: bullish EMA + RED EQH circle (Start=%s). Waiting for EMA flip.",
-                  orderComment,
-                  (g_sslBuyBlockRedLineStart > 0 ? TimeToString(g_sslBuyBlockRedLineStart, TIME_DATE|TIME_MINUTES) : "latched"));
+      string reason = "";
+      if(buyCircleGateActive)
+         reason = "new RED EQH circle gate (until EMA flip; Start=" +
+                  TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES) + ")";
+      if(buyLineGateActive)
+        {
+         if(reason != "") reason += " + ";
+         reason += "active RED EQH line (Start=" +
+                   TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES) + ")";
+        }
+      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] BUY SSL order '%s' blocked by %s.",
+                  orderComment, reason);
       return true;
      }
 
-   if(isRegularSslSell && g_sslSellBlockedUntilEmaFlip)
+   if(isRegularSslSell && (sellCircleGateActive || sellLineGateActive))
      {
-      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] SELL SSL order '%s' blocked: bearish EMA + GREEN EQL circle (Start=%s). Waiting for EMA flip.",
-                  orderComment,
-                  (g_sslSellBlockGreenLineStart > 0 ? TimeToString(g_sslSellBlockGreenLineStart, TIME_DATE|TIME_MINUTES) : "latched"));
+      string reason = "";
+      if(sellCircleGateActive)
+         reason = "new GREEN EQL circle gate (until EMA flip; Start=" +
+                  TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES) + ")";
+      if(sellLineGateActive)
+        {
+         if(reason != "") reason += " + ";
+         reason += "active GREEN EQL line (Start=" +
+                   TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES) + ")";
+        }
+      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] SELL SSL order '%s' blocked by %s.",
+                  orderComment, reason);
       return true;
      }
 
@@ -17276,8 +17561,10 @@ void ProcessEmaAlignedEqhEqlSslEntries()
    if(!EAStartupComplete)
       return;
 
-   bool hasActiveRedCircle   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
-   bool hasActiveGreenCircle = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0);
+   bool hasActiveRedCircle   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                                g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreenCircle = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
+                                g_endedEqLowStart  != g_lastEqLowLineStart);
 
    if(!g_sslCircleEntryTrackingInitialized)
      {
@@ -17295,23 +17582,27 @@ void ProcessEmaAlignedEqhEqlSslEntries()
    g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
    g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
 
-   // Arm the opposite-direction SSL latch only when that circle is newly detected.
-   if(InpEnableEqhEqlSslOppositeBlock)
+   // This new-circle latch is independent of the active-horizontal-line gate.
+   if(InpEnableNewCircleSslOppositeBlock)
      {
-      if(newRedCircle && EMADirection == 1 && !g_sslBuyBlockedUntilEmaFlip)
+      if(newRedCircle && EMADirection == 1)
         {
+         bool wasBuyCircleBlocked = g_sslBuyBlockedUntilEmaFlip;
          g_sslBuyBlockedUntilEmaFlip = true;
-         g_sslBuyBlockRedLineStart = g_lastEqHighLineStart;
-         PrintFormat(">>> [SSL EQH/EQL GATE ARMED] New RED EQH circle at %.2f formed during BULLISH EMA -> block regular SSL BUY orders until EMA flips.",
-                     g_lastEqHighPrice);
+         g_sslBuyCircleGateRedLineStart = g_lastEqHighLineStart;
+         g_sslBuyCircleGateRedPrice = g_lastEqHighPrice;
+         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> regular SSL BUY orders paused until EMA flips.",
+                     (wasBuyCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqHighPrice);
         }
 
-      if(newGreenCircle && EMADirection == -1 && !g_sslSellBlockedUntilEmaFlip)
+      if(newGreenCircle && EMADirection == -1)
         {
+         bool wasSellCircleBlocked = g_sslSellBlockedUntilEmaFlip;
          g_sslSellBlockedUntilEmaFlip = true;
-         g_sslSellBlockGreenLineStart = g_lastEqLowLineStart;
-         PrintFormat(">>> [SSL EQH/EQL GATE ARMED] New GREEN EQL circle at %.2f formed during BEARISH EMA -> block regular SSL SELL orders until EMA flips.",
-                     g_lastEqLowPrice);
+         g_sslSellCircleGateGreenLineStart = g_lastEqLowLineStart;
+         g_sslSellCircleGateGreenPrice = g_lastEqLowPrice;
+         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> regular SSL SELL orders paused until EMA flips.",
+                     (wasSellCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqLowPrice);
         }
      }
 
@@ -17322,9 +17613,10 @@ void ProcessEmaAlignedEqhEqlSslEntries()
      {
       datetime greenStart = g_lastEqLowLineStart;
       g_sslEntryLastHandledGreenStart = greenStart;
-      if(g_sslBuyBlockedUntilEmaFlip)
+      if(g_sslBuyBlockedByActiveRedLine ||
+         (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip))
         {
-         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY SKIPPED] New GREEN EQL circle at %.2f while EMA is BULLISH, but SSL BUY is latched blocked until EMA flips.",
+         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY SKIPPED] New GREEN EQL circle at %.2f while EMA is BULLISH; an independent RED EQH circle or horizontal-line gate pauses SSL BUY orders.",
                      g_lastEqLowPrice);
         }
       else
@@ -17339,9 +17631,10 @@ void ProcessEmaAlignedEqhEqlSslEntries()
      {
       datetime redStart = g_lastEqHighLineStart;
       g_sslEntryLastHandledRedStart = redStart;
-      if(g_sslSellBlockedUntilEmaFlip)
+      if(g_sslSellBlockedByActiveGreenLine ||
+         (InpEnableNewCircleSslOppositeBlock && g_sslSellBlockedUntilEmaFlip))
         {
-         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY SKIPPED] New RED EQH circle at %.2f while EMA is BEARISH, but SSL SELL is latched blocked until EMA flips.",
+         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY SKIPPED] New RED EQH circle at %.2f while EMA is BEARISH; an independent GREEN EQL circle or horizontal-line gate pauses SSL SELL orders.",
                      g_lastEqHighPrice);
         }
       else
@@ -17367,7 +17660,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
 
    UpdateEmaAlignedSslGateState();
-   if(IsBlockedByEmaAlignedSslCircleGate(orderType, comment))
+   if(IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
    if(g_blockBuySpikeUntilNewSpike &&
@@ -17497,17 +17790,6 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
-         return -1;
-        }
-     }
-
-   // Two-Way Engine: Freeze trend-following orders when opposite horizontal line is active
-   if(InpEnableTwoWayEngine && InpTwoWayFreezeTrendOnHLineStart && !isTwoWayOrder)
-     {
-      if(IsTwoWayFreezeTrendActive(requestedDirection))
-        {
-         PrintFormat("SAFEORDERSEND BLOCKED [Two-Way Engine]: Opposite Horizontal Line active at climax. New trend %s orders frozen to prevent chasing exhaustion!",
-                     (requestedDirection == 1 ? "BUY" : "SELL"));
          return -1;
         }
      }
@@ -17769,7 +18051,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-// Physical Gate: Both-lines confusion block + single active Red/Green line $50 opposite-order block
+// SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
    if(IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 

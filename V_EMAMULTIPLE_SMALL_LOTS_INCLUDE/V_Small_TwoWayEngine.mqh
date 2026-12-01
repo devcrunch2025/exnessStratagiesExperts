@@ -55,49 +55,6 @@ double GetTwoWayClimaxMinDistance()
   }
 
 //+------------------------------------------------------------------+
-//| IsTwoWayFreezeTrendActive: Check if trend orders should be frozen|
-//+------------------------------------------------------------------+
-bool IsTwoWayFreezeTrendActive(int requestedDirection)
-  {
-   if(!InpEnableTwoWayEngine || !InpTwoWayFreezeTrendOnHLineStart)
-      return false;
-
-   double liveEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
-   if(liveEma <= 0.0)
-      return false;
-
-   double minClimaxDist = GetTwoWayClimaxMinDistance();
-
-   // If SELL requested (trend following dump), check if Green Line (EQL-G) is active at the floor
-   if(requestedDirection == -1)
-     {
-      bool isGreenActive = (GetLsdSweepActiveEqlLineStart() > 0 &&
-                           (IsLsdSweepGreenLinePresent() || GetEQR_G_Price(true) > 0.0));
-      if(isGreenActive && Bid < liveEma)
-        {
-         double distBelowEma = liveEma - Bid;
-         if(distBelowEma >= minClimaxDist)
-            return true; // FREEZE trend SELL into the bottom!
-        }
-     }
-
-   // If BUY requested (trend following rocket), check if Red Line (EQH-R) is active at the ceiling
-   if(requestedDirection == 1)
-     {
-      bool isRedActive = (GetLsdSweepActiveEqhLineStart() > 0 &&
-                         (IsLsdSweepRedLinePresent() || GetEQR_R_Price(true) > 0.0));
-      if(isRedActive && Ask > liveEma)
-        {
-         double distAboveEma = Ask - liveEma;
-         if(distAboveEma >= minClimaxDist)
-            return true; // FREEZE trend BUY into the top!
-        }
-     }
-
-   return false;
-  }
-
-//+------------------------------------------------------------------+
 //| PurgeTwoWayPendingStopsOnHLine: Delete pending stops on pivot    |
 //+------------------------------------------------------------------+
 void PurgeTwoWayPendingStopsOnHLine(int sideToPurge)
@@ -349,9 +306,6 @@ void ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, 
       return;
 
    double curDist = isBuy ? (Ask - liveEma) : (liveEma - Bid);
-   if(IsTwoWayFreezeTrendActive(dir))
-      return;
-
    double lastMilestone = isBuy ? s_lastRisingMilestoneDist : s_lastFallingMilestoneDist;
    if(lastMilestone > 0.0 && curDist < (lastMilestone + stepDist))
       return;

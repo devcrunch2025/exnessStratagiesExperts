@@ -498,30 +498,6 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
       return false;
      }
 
-   if(InpPauseAfterHLineEmaDistCycleEnd && g_resumedByHLineEmaDist)
-     {
-      if(g_resumedHLineWindDown)
-         return false;
-      bool matchesActiveHLine = (g_resumedHLineDirection == -1 && comment == "EQH-R Short") ||
-                                (g_resumedHLineDirection == 1  && comment == "EQH-G Long");
-      if(!matchesActiveHLine)
-        {
-         if(logBlock)
-           {
-            static datetime s_lastHLineScopeBlockLog = 0;
-            datetime nowSecHL = TimeCurrent();
-            if(s_lastHLineScopeBlockLog == 0 || (nowSecHL - s_lastHLineScopeBlockLog) >= 30 || nowSecHL < s_lastHLineScopeBlockLog)
-              {
-               s_lastHLineScopeBlockLog = nowSecHL;
-               PrintFormat(">>> [H-LINE CYCLE ACTIVE] Unrelated order creation blocked ('%s') while >$500 H-Line cycle (Dir=%+d) executes.",
-                           comment, g_resumedHLineDirection);
-              }
-           }
-         return false;
-        }
-      return true;
-     }
-
    if(IsHLineEmaDistBypassOrder(comment))
       return true;
 

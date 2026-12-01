@@ -7,130 +7,59 @@
 //====================================================================
 // 1. HORIZONTAL LINE & SWEEP OPPOSITE BLOCKING
 //====================================================================
+bool IsRegularSslOrderForLineGate(int orderType, string orderComment)
+  {
+   bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   string normalizedComment = orderComment;
+   StringToUpper(normalizedComment);
+
+   bool hasSslPrefix = (isBuySideOrder  && StringFind(normalizedComment, "SSL LONG", 0) == 0) ||
+                       (isSellSideOrder && StringFind(normalizedComment, "SSL SHORT", 0) == 0);
+   if(!hasSslPrefix)
+      return false;
+
+   return (StringFind(normalizedComment, "SPIKE", 0) < 0 &&
+           StringFind(normalizedComment, "SLIP", 0) < 0 &&
+           StringFind(normalizedComment, "HIKE", 0) < 0 &&
+           StringFind(normalizedComment, "FALL", 0) < 0 &&
+           StringFind(normalizedComment, "RISE", 0) < 0 &&
+           StringFind(normalizedComment, "M7", 0) < 0 &&
+           StringFind(normalizedComment, "EQH", 0) < 0 &&
+           StringFind(normalizedComment, "EQL", 0) < 0 &&
+           StringFind(normalizedComment, "HLINE", 0) < 0 &&
+           StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
+  }
+
 //+------------------------------------------------------------------+
 //| IsBlockedByActiveHorizontalLines:                                |
-//| Shared Physical Gate for SafeOrderSend & direct LSD/FLIP helpers |
-//| 1. When BOTH Red (EQH-R) & Green (EQH-G) lines are active:       |
-//|    Conflicting signals -> block ALL orders until 1 line confirms |
-//| 2. When a single horizontal line is active:                      |
-//|    Red active  -> block BUY orders within $50 range              |
-//|    Green active -> block SELL orders within $50 range            |
+//| Horizontal-line entry gate for regular SSL orders only.          |
+//| Other order types, including Spike/M7 and horizontal orders, pass.|
 //+------------------------------------------------------------------+
 bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string orderComment = "")
   {
-   RefreshRates();
-   bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
-   bool hasActiveGreen = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0);
+   bool isRegularSslBuy  = IsRegularSslOrderForLineGate(orderType, orderComment) &&
+                           (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isRegularSslSell = IsRegularSslOrderForLineGate(orderType, orderComment) &&
+                           (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
 
-   static datetime s_lastBothLinesBlockLog       = 0;
-   static datetime s_lastActiveRedBuyBlockLog    = 0;
-   static datetime s_lastActiveGreenSellBlockLog = 0;
-   datetime nowLineBlockT = TimeCurrent();
-   if(nowLineBlockT < s_lastBothLinesBlockLog)
-      s_lastBothLinesBlockLog = 0;
-   if(nowLineBlockT < s_lastActiveRedBuyBlockLog)
-      s_lastActiveRedBuyBlockLog = 0;
-   if(nowLineBlockT < s_lastActiveGreenSellBlockLog)
-      s_lastActiveGreenSellBlockLog = 0;
+   bool hasActiveRed = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                        g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+                          g_endedEqLowStart != g_lastEqLowLineStart);
 
-   double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-   double absEmaAng = MathAbs(curEmaAng);
-   double minAngleToBlock = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-
-   // Rule 1: Both Red (EQH-R) AND Green (EQH-G) active simultaneously -> block ALL orders only when MathAbs(EMA Angle) >= 4.0
-   if(InpBlockAllOrdersWhenBothHorizontalLinesActive && hasActiveRed && hasActiveGreen && absEmaAng >= minAngleToBlock)
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed)
      {
-      if(s_lastBothLinesBlockLog == 0 || (nowLineBlockT - s_lastBothLinesBlockLog) >= 30)
-        {
-         PrintFormat("SAFEORDERSEND BLOCKED [BOTH HORIZONTAL LINES ACTIVE]: Conflicting Red (EQH-R=%.2f Start=%s) & Green (EQH-G=%.2f Start=%s) -> blocking type=%d Bid=%.2f Ask=%.2f Req=%.2f (EMA Angle=%.1f >= %.1f) | Wait for single line confirmation | %s",
-                     g_lastEqHighPrice, TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_SECONDS),
-                     g_lastEqLowPrice, TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_SECONDS),
-                     orderType, Bid, Ask, reqPrice, absEmaAng, minAngleToBlock, orderComment);
-         s_lastBothLinesBlockLog = nowLineBlockT;
-        }
+      PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked by active RED EQH line at %.2f.",
+                  orderComment, g_lastEqHighPrice);
       return true;
      }
 
-// Rule 2: Single active line -> block opposite-direction orders (at any distance if InpBlockAllOppositeWhenLineActive, else within range)
-   double lineBlockRange = InpActiveLineOppositeBlockRangeRaw;
-   if(!InpBlockAllOppositeWhenLineActive && lineBlockRange <= 0.0)
-      return false;
-
-   bool isBuySideOrder  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
-   bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
-
-   // USER RULE: Spike Orders Bypass Active Horizontal Line Opposite Block
-   bool isSpikeOrder = (StringFind(orderComment, "SPIKE") >= 0) ||
-                       (InpEnableSpikeOrderCreation &&
-                        ((isBuySideOrder  && EMADirection == 1  && curEmaAng < 0.0) ||
-                         (isSellSideOrder && EMADirection == -1 && curEmaAng > 0.0)));
-
-   if(InpBlockBuyNearActiveRedLine && isBuySideOrder && hasActiveRed)
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen)
      {
-      if(InpSpikeBypassHorizontalLineBlock && isSpikeOrder)
-        {
-         static datetime s_lastSpikeRedBypassLog = 0;
-         if(s_lastSpikeRedBypassLog == 0 || (nowLineBlockT - s_lastSpikeRedBypassLog) >= 30)
-           {
-            PrintFormat(">>> [SPIKE ORDER BYPASS ACTIVE RED LINE] Bullish Spike (EMA=+1, Angle=%+.1f deg) -> Allowing BUY order despite active Red EQH-R | %s",
-                        curEmaAng, orderComment);
-            s_lastSpikeRedBypassLog = nowLineBlockT;
-           }
-        }
-      else
-        {
-         double checkBuyReq    = (orderType == OP_BUY) ? Ask : NormalizeDouble(reqPrice, Digits);
-         double liveBuyDistRed = MathAbs(Ask - g_lastEqHighPrice);
-         double reqBuyDistRed  = (checkBuyReq > 0.0) ? MathAbs(checkBuyReq - g_lastEqHighPrice) : liveBuyDistRed;
-         if(InpBlockAllOppositeWhenLineActive || liveBuyDistRed <= lineBlockRange + 1e-8 || reqBuyDistRed <= lineBlockRange + 1e-8)
-           {
-            if(s_lastActiveRedBuyBlockLog == 0 || (nowLineBlockT - s_lastActiveRedBuyBlockLog) >= 30)
-              {
-               PrintFormat("SAFEORDERSEND BLOCKED [ACTIVE RED EQH-R]: Blocking BUY type=%d | Ask=%.2f Req=%.2f RedLine=%.2f Start=%s LiveDist=$%.2f ReqDist=$%.2f Mode=%s | %s",
-                           orderType, Ask, checkBuyReq, g_lastEqHighPrice,
-                           TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_SECONDS),
-                           liveBuyDistRed, reqBuyDistRed,
-                           (InpBlockAllOppositeWhenLineActive ? "ALL_DIST" : ("$" + DoubleToString(lineBlockRange, 2))),
-                           orderComment);
-               s_lastActiveRedBuyBlockLog = nowLineBlockT;
-              }
-            return true;
-           }
-        }
-     }
-
-   if(InpBlockSellNearActiveGreenLine && isSellSideOrder && hasActiveGreen)
-     {
-      if(InpSpikeBypassHorizontalLineBlock && isSpikeOrder)
-        {
-         static datetime s_lastSpikeGreenBypassLog = 0;
-         if(s_lastSpikeGreenBypassLog == 0 || (nowLineBlockT - s_lastSpikeGreenBypassLog) >= 30)
-           {
-            PrintFormat(">>> [SPIKE ORDER BYPASS ACTIVE GREEN LINE] Bearish Spike (EMA=-1, Angle=%+.1f deg) -> Allowing SELL order despite active Green EQH-G | %s",
-                        curEmaAng, orderComment);
-            s_lastSpikeGreenBypassLog = nowLineBlockT;
-           }
-        }
-      else
-        {
-         double checkSellReq      = (orderType == OP_SELL) ? Bid : NormalizeDouble(reqPrice, Digits);
-         double liveSellDistGreen = MathAbs(Bid - g_lastEqLowPrice);
-         double reqSellDistGreen  = (checkSellReq > 0.0) ? MathAbs(checkSellReq - g_lastEqLowPrice) : liveSellDistGreen;
-         if(InpBlockAllOppositeWhenLineActive || liveSellDistGreen <= lineBlockRange + 1e-8 || reqSellDistGreen <= lineBlockRange + 1e-8)
-           {
-            if(s_lastActiveGreenSellBlockLog == 0 || (nowLineBlockT - s_lastActiveGreenSellBlockLog) >= 30)
-              {
-               PrintFormat("SAFEORDERSEND BLOCKED [ACTIVE GREEN EQH-G]: Blocking SELL type=%d | Bid=%.2f Req=%.2f GreenLine=%.2f Start=%s LiveDist=$%.2f ReqDist=$%.2f Mode=%s | %s",
-                           orderType, Bid, checkSellReq, g_lastEqLowPrice,
-                           TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_SECONDS),
-                           liveSellDistGreen, reqSellDistGreen,
-                           (InpBlockAllOppositeWhenLineActive ? "ALL_DIST" : ("$" + DoubleToString(lineBlockRange, 2))),
-                           orderComment);
-               s_lastActiveGreenSellBlockLog = nowLineBlockT;
-              }
-            return true;
-           }
-        }
+      PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked by active GREEN EQL line at %.2f.",
+                  orderComment, g_lastEqLowPrice);
+      return true;
      }
 
    return false;
@@ -162,7 +91,7 @@ void ResetSweepOppositeBlockState(string reason = "")
 //| Deletes open EA pending orders on the blocked opposite side.     |
 //| Returns number deleted (>=0), or -failedCount if any retry needed|
 //+------------------------------------------------------------------+
-int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bool onlyMom = false)
+int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bool onlyMom = false, bool onlyRegularSsl = false)
   {
    int deletedCount = 0;
    int failedCount  = 0;
@@ -191,6 +120,9 @@ int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bo
       if(onlyMom && StringFind(cmt, "MOM") < 0)
          continue;
 
+      if(onlyRegularSsl && !IsRegularSslOrderForLineGate(pType, cmt))
+         continue;
+
       if(StringFind(cmt, "SPIKE") >= 0)
          continue;
 
@@ -214,15 +146,14 @@ int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bo
 
 //+------------------------------------------------------------------+
 //| SyncHorizontalLineStartPendingCleanup:                           |
-//| USER RULE:                                                       |
-//| - When GREEN horizontal line (EQH-G) starts -> delete SELL       |
-//|   pending orders (OP_SELLSTOP / OP_SELLLIMIT).                   |
-//| - When RED horizontal line (EQH-R) starts -> delete BUY          |
-//|   pending orders (OP_BUYSTOP / OP_BUYLIMIT).                     |
+//| Delete only regular SSL pending orders when the matching EMA-   |
+//| aligned circle/line gate is active. Special and H-line orders    |
+//| remain untouched.                                                |
 //+------------------------------------------------------------------+
 void SyncHorizontalLineStartPendingCleanup()
   {
-   if(!InpDeleteOppositePendingOnHLineStart)
+   if(!InpDeleteOppositePendingOnHLineStart ||
+      (!InpEnableEqhEqlSslOppositeBlock && !InpEnableNewCircleSslOppositeBlock))
       return;
 
    if(!EAStartupComplete)
@@ -234,26 +165,32 @@ void SyncHorizontalLineStartPendingCleanup()
       return;
      }
 
-   if(g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+   if(EMADirection == 1 &&
+      g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+      g_endedEqHighStart != g_lastEqHighLineStart &&
       g_lastEqHighLineStart > g_lastDeletedPendingEqHStart &&
       g_lastEqHighLineStart > g_lastSweptEqHighLineStart)
      {
       int redDelRes = DeleteOppositePendingOrdersForGuard(true,
                       StringFormat("RED EQH-R START %s @ %.2f",
                                    TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES),
-                                   g_lastEqHighPrice));
+                                   g_lastEqHighPrice),
+                      false, true);
       if(redDelRes >= 0)
          g_lastDeletedPendingEqHStart = g_lastEqHighLineStart;
      }
 
-   if(g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+   if(EMADirection == -1 &&
+      g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+      g_endedEqLowStart != g_lastEqLowLineStart &&
       g_lastEqLowLineStart > g_lastDeletedPendingEqLStart &&
       g_lastEqLowLineStart > g_lastSweptEqLowLineStart)
      {
       int greenDelRes = DeleteOppositePendingOrdersForGuard(false,
                         StringFormat("GREEN EQH-G START %s @ %.2f",
                                      TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES),
-                                     g_lastEqLowPrice));
+                                     g_lastEqLowPrice),
+                        false, true);
       if(greenDelRes >= 0)
          g_lastDeletedPendingEqLStart = g_lastEqLowLineStart;
      }
@@ -2155,14 +2092,6 @@ void CheckNewRedLineCloseBuyAndOpenSell()
       return;
      }
 
-// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0; ignored for >$500 EMA dist)
-   double minBothLinesAngleRed = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(!bypass500RedAngle &&
-      InpBlockAllOrdersWhenBothHorizontalLinesActive &&
-      g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
-      MathAbs(GlobalEmaAngle30) >= minBothLinesAngleRed)
-      return;
-
 // USER RULE: Wait 2 to 3 min from line activation before creating horizontal orders (filters out brief/small lines)
    int waitSec        = (InpHorizontalLineMinActiveWaitSeconds > 0) ? InpHorizontalLineMinActiveWaitSeconds : 0;
    int maxDurationSec = (InpHorizontalLineMaxDurationSeconds > 0) ? InpHorizontalLineMaxDurationSeconds : 300;
@@ -2572,14 +2501,6 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
       PrintFormat(">>> [GREEN LINE RETRY CANCELLED] MathAbs(EMA Angle)=%.2f >= %.1f deg (Strategy 2: Strong Trend). Horizontal order creation blocked!", absEmaAng, maxHorizAngle);
       return;
      }
-
-// Confusion Block: While BOTH Red & Green lines are active, wait for single-line confirmation (only when MathAbs(EMA Angle) >= 4.0; ignored for >$500 EMA dist)
-   double minBothLinesAngleGreen = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(!bypass500GreenAngle &&
-      InpBlockAllOrdersWhenBothHorizontalLinesActive &&
-      g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
-      MathAbs(GlobalEmaAngle30) >= minBothLinesAngleGreen)
-      return;
 
 // USER RULE: Wait 2 to 3 min from line activation before creating horizontal orders (filters out brief/small lines)
    int waitSec        = (InpHorizontalLineMinActiveWaitSeconds > 0) ? InpHorizontalLineMinActiveWaitSeconds : 0;
@@ -3345,8 +3266,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                   continue;
                int pType = OrderType();
                bool isSellPending = (pType == OP_SELLSTOP || pType == OP_SELLLIMIT);
-               bool isAnyPending  = (pType == OP_BUYSTOP  || pType == OP_BUYLIMIT || isSellPending);
-               if(InpLineEndedBreakoutDeleteAllPending ? isAnyPending : isSellPending)
+               if(isSellPending && IsRegularSslOrderForLineGate(pType, OrderComment()))
                  {
                   Print(">>> [RED LINE ENDED +$100 BREAKOUT] Deleting pending order #", OrderTicket(),
                         " Type=", pType, " Lots=", DoubleToString(OrderLots(), 2),
@@ -3435,8 +3355,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                   continue;
                int pType = OrderType();
                bool isBuyPending = (pType == OP_BUYSTOP || pType == OP_BUYLIMIT);
-               bool isAnyPending = (pType == OP_SELLSTOP || pType == OP_SELLLIMIT || isBuyPending);
-               if(InpLineEndedBreakoutDeleteAllPending ? isAnyPending : isBuyPending)
+               if(isBuyPending && IsRegularSslOrderForLineGate(pType, OrderComment()))
                  {
                   Print(">>> [GREEN LINE ENDED -$100 BREAKOUT] Deleting pending order #", OrderTicket(),
                         " Type=", pType, " Lots=", DoubleToString(OrderLots(), 2),
@@ -3602,8 +3521,8 @@ datetime GetLsdSweepActiveEqlLineStart()
 
 //+------------------------------------------------------------------+
 //| SyncHorizontalLineActivationTimers:                              |
-//| Tracks live single-line activation duration and resets whenever  |
-//| a line ends or both Red & Green lines are simultaneously active. |
+//| Tracks each live line's activation duration independently.      |
+//| One active line does not reset or block the other line's timer.  |
 //+------------------------------------------------------------------+
 void SyncHorizontalLineActivationTimers()
   {
@@ -3644,13 +3563,6 @@ void SyncHorizontalLineActivationTimers()
          g_activeEqLowActivatedAt  = nowT;
         }
 
-   double curEmaAngTimer = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-   double minBothLinesAngleTimer = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(InpBlockAllOrdersWhenBothHorizontalLinesActive && redLiveActive && greenLiveActive && MathAbs(curEmaAngTimer) >= minBothLinesAngleTimer)
-     {
-      g_activeEqHighActivatedAt = nowT;
-      g_activeEqLowActivatedAt  = nowT;
-     }
   }
 
 //+------------------------------------------------------------------+
@@ -3673,20 +3585,12 @@ int GetHorizontalLineActiveWaitElapsedSeconds(bool isRedLine)
 
 //+------------------------------------------------------------------+
 //| IsHorizontalLineActivationWaitSatisfied:                         |
-//| True only when the line is live-active, single-line confirmed,   |
+//| True only when the requested line is live-active                 |
 //| and has stayed active >= InpHorizontalLineMinActiveWaitSeconds.  |
 //+------------------------------------------------------------------+
 bool IsHorizontalLineActivationWaitSatisfied(bool isRedLine)
   {
    SyncHorizontalLineActivationTimers();
-   bool redLiveActive   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
-   bool greenLiveActive = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0);
-
-   double curEmaAngWait = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-   double minBothLinesAngleWait = (InpBothHorizontalLinesBlockMinEmaAngle > 0.0) ? InpBothHorizontalLinesBlockMinEmaAngle : 4.0;
-   if(InpBlockAllOrdersWhenBothHorizontalLinesActive && redLiveActive && greenLiveActive && MathAbs(curEmaAngWait) >= minBothLinesAngleWait)
-      return false;
-
    int elapsedSec = GetHorizontalLineActiveWaitElapsedSeconds(isRedLine);
    if(elapsedSec < 0)
       return false;
@@ -3956,8 +3860,7 @@ bool CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &ou
       datetime rStart = 0; double rPx = 0.0, rDist = 0.0;
       if(IsQualifyingHLineEmaDistSetup(-1, rStart, rPx, rDist))
         {
-         if(!(g_lastBlockedPauseHLineDir == -1 && g_lastBlockedPauseHLineStart == rStart) &&
-            !HasOrderBeenCreatedForLsdLine("EQHR", rStart))
+         if(!HasOrderBeenCreatedForLsdLine("EQHR", rStart))
            {
             int elapsedRed = GetHorizontalLineActiveWaitElapsedSeconds(true);
             if(elapsedRed >= waitSec && (maxDurationSec <= 0 || elapsedRed <= maxDurationSec))
@@ -3978,8 +3881,7 @@ bool CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &ou
       datetime gStart = 0; double gPx = 0.0, gDist = 0.0;
       if(IsQualifyingHLineEmaDistSetup(1, gStart, gPx, gDist))
         {
-         if(!(g_lastBlockedPauseHLineDir == 1 && g_lastBlockedPauseHLineStart == gStart) &&
-            !HasOrderBeenCreatedForLsdLine("EQHG", gStart))
+         if(!HasOrderBeenCreatedForLsdLine("EQHG", gStart))
            {
             int elapsedGreen = GetHorizontalLineActiveWaitElapsedSeconds(false);
             if(elapsedGreen >= waitSec && (maxDurationSec <= 0 || elapsedGreen <= maxDurationSec))
@@ -3995,33 +3897,6 @@ bool CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &ou
      }
 
    return false;
-  }
-
-//+------------------------------------------------------------------+
-//| CountOpenHLineCycleMarketOrders: Open horizontal market orders   |
-//+------------------------------------------------------------------+
-int CountOpenHLineCycleMarketOrders()
-  {
-   int cnt = 0;
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-     {
-      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
-         continue;
-      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
-         continue;
-      int oType = OrderType();
-      if(oType != OP_BUY && oType != OP_SELL)
-         continue;
-      int    tkt = OrderTicket();
-      string cmt = OrderComment();
-      if(IsHorizontalLineOrder(tkt, cmt) ||
-         StringFind(cmt, "EQH-R") >= 0 ||
-         StringFind(cmt, "EQH-G") >= 0)
-        {
-         cnt++;
-        }
-     }
-   return cnt;
   }
 
 //+------------------------------------------------------------------+
