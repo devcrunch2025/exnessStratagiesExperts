@@ -1578,6 +1578,8 @@ bool HasMinimumHorizontalOrderGap(int orderType, double proposedPrice, double mi
 //+------------------------------------------------------------------+
 int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
+   if(IsWaitingCircleOnDayStart())
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
       return -1;
 
@@ -2357,6 +2359,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 //+------------------------------------------------------------------+
 int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
+   if(IsWaitingCircleOnDayStart())
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
       return -1;
 
@@ -2968,7 +2972,7 @@ void Check1HourHorizontalLinePendingOrders()
   {
    if(!InpEnable1HourHLinePendingOrder)
       return;
-   if(!EAStartupComplete)
+   if(!EAStartupComplete || IsWaitingCircleOnDayStart())
       return;
 
    // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
@@ -4283,6 +4287,36 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       return;
      }
 
+   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
+
+   if(InpUseScaledTextCircleMarker)
+     {
+      int fontSize = (InpEqualPivotCircleFontSize > 0) ? InpEqualPivotCircleFontSize : 20;
+      if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_TEXT)
+         ObjectDelete(0, name);
+      if(ObjectFind(0, name) < 0)
+        {
+         if(!ObjectCreate(0, name, OBJ_TEXT, 0, pivotTime, price))
+            return;
+        }
+      else
+        {
+         ObjectMove(0, name, 0, pivotTime, price);
+        }
+      // Wingdings ASCII 'l' (108) renders a crisp solid filled circle scalable beyond OBJ_ARROW width 5
+      ObjectSetString(0, name, OBJPROP_TEXT, "l");
+      ObjectSetString(0, name, OBJPROP_FONT, "Wingdings");
+      ObjectSetInteger(0, name, OBJPROP_FONTSIZE, fontSize);
+      ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_CENTER);
+      ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      return;
+     }
+
+   if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_ARROW)
+      ObjectDelete(0, name);
    if(ObjectFind(0, name) < 0)
      {
       if(!ObjectCreate(0, name, OBJ_ARROW, 0, pivotTime, price))
@@ -4293,7 +4327,6 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       ObjectMove(0, name, 0, pivotTime, price);
      }
 
-   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
    int markerWidth = isEqual ? InpEqualPivotCircleWidth : InpLiquidityPivotCircleWidth;
    if(markerWidth < 1)
       markerWidth = 1;

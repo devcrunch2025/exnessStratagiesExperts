@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.84"
-#property description "V-SMALL-1184 | Auto-resume Day Trading when a new Circle signal (EQH-R / EQL-G) is created"
+#property version     "11.85"
+#property description "V-SMALL-1185 | Optional wait for GREEN/RED circle at day start (InpWaitCircleOnDayStart) + 2x chart circle size"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1184 - Auto-resume Day Trading on new Circle signal creation";
-string glbVersionShort = "V-SMALL-1184";
+string glbVersion      = "FINAL V-SMALL-1185 - Wait for GREEN/RED circle on day start toggle + double chart circle size";
+string glbVersionShort = "V-SMALL-1185";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -65,6 +65,7 @@ bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingM
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
 bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
 bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
+bool   InpWaitCircleOnDayStart              = true;  // Wait for new GREEN (EQL-G) or RED (EQH-R) circle signal before opening new orders at day/session start
 bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
 double InpHLineResumeMinEmaDistRaw           = 500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
 bool   InpPauseAfterHLineEmaDistCycleEnd     = false; // Deprecated: H-line cycles no longer pause or suppress unrelated orders
@@ -251,6 +252,9 @@ bool     g_wasTradingPausedLastTick          = false; // Edge-trigger tracker fo
 bool     g_dailyEquityPauseNeedsFreshSpike          = false; // Anti-loop guard: if pause entered during an active Type 3 spike, wait for spike reset or cooldown before bypass resume
 datetime g_dailyEquityPauseBaselineRedCircleStart   = 0;     // Snapshot of active Red EQH circle start when pause began
 datetime g_dailyEquityPauseBaselineGreenCircleStart = 0;     // Snapshot of active Green EQL circle start when pause began
+bool     g_waitingCircleOnDayStart                  = false; // True at day/session start when InpWaitCircleOnDayStart=true until a new Red/Green circle forms
+datetime g_dayStartBaselineRedCircleStart           = 0;     // Active Red circle start at session reset
+datetime g_dayStartBaselineGreenCircleStart         = 0;     // Active Green circle start at session reset
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
@@ -368,6 +372,8 @@ double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles 
 color  InpLiquidityPivotCircleColor    = clrGray;
 int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;
+bool   InpUseScaledTextCircleMarker    = true;   // Render chart EQH/EQL circles via Wingdings OBJ_TEXT so 2x size scales beyond MT4 OBJ_ARROW width 5
+int    InpEqualPivotCircleFontSize     = 20;     // 2x chart circle size in pt (~10pt is standard OBJ_ARROW width 5)
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -7792,6 +7798,8 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
   {
    if(!EAStartupComplete)
       return -1;
+   if(IsWaitingCircleOnDayStart())
+      return -1;
    if(GetTotalEAOrders() >= MaxOpenOrders)
      {
       Print("FLIPBasketSupport order skipped: MaxOpenOrders reached");
@@ -8677,7 +8685,11 @@ void     Check1HourHorizontalLinePendingOrders();
 bool     IsQualifyingHLineEmaDistSetup(int dir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
 bool     IsHLineEmaDistBypassOrder(string comment);
 bool     CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
+bool     DetectNewActiveCircleSignal(datetime baselineRedStart, datetime baselineGreenStart, int &outCircleDir, datetime &outCircleStart, double &outCirclePrice);
 bool     CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, double &outCirclePrice);
+bool     IsWaitingCircleOnDayStart();
+void     ActivateWaitCircleOnDayStart(string contextReason);
+void     UpdateWaitCircleOnDayStart();
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
 void     ResetTwoWayWaterfallState(int dir = 0);
@@ -10191,6 +10203,8 @@ void ProcessStartupSignal(DailyProtectionState &dailyState)
    if(Bars < SSLPeriod + 20)
       return;
    StartupSignalProcessed = true;
+   if(IsWaitingCircleOnDayStart())
+      return;
    int currentDirection = GlobalSSLDirection;
    bool buySignal  = (currentDirection > 0);
    bool sellSignal = (currentDirection < 0);
@@ -10821,6 +10835,9 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_dailyEquityResumeSafetyFloor   = 0.0;
    g_dailyEquityPauseBaselineRedCircleStart   = 0;
    g_dailyEquityPauseBaselineGreenCircleStart = 0;
+   g_waitingCircleOnDayStart                  = false;
+   g_dayStartBaselineRedCircleStart           = 0;
+   g_dayStartBaselineGreenCircleStart         = 0;
 
 // 3. Dubai Night Close & Rollover
    g_dubaiNightCloseDayKey       = -1;
@@ -11143,9 +11160,21 @@ void ResetAllRuntimeVariablesOnFreshStart()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+void DeleteStructuralPatternMarkers()
+  {
+   int total = ObjectsTotal(0, -1, -1);
+   for(int i = total - 1; i >= 0; i--)
+     {
+      string name = ObjectName(0, i, -1, -1);
+      if(StringFind(name, "PATTERN_MARKER_", 0) == 0)
+         ObjectDelete(0, name);
+     }
+  }
+
 int OnInit()
   {
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
+   DeleteStructuralPatternMarkers();
    DeleteEmaAlignedSslGateDisplay();
    PrintFormat(">>> [DAY START CONFIG] Account=%d | Session Mode=%s | Config=%s | Reset Hours=%s",
                AccountNumber(), GetDayStartSessionModeName(),
@@ -11488,6 +11517,7 @@ int OnInit()
       DrawHistoricalSignals();
    UpdateEMALineOnChart();
    UpdateLiquiditySweepDetectorOnChart();
+   ActivateWaitCircleOnDayStart("ONINIT");
 // (Red/Green line orders evaluated on tick)
    DailyProtectionStartTime = TimeCurrent();
    InitializeLastProcessedClosedOrder();
@@ -12699,6 +12729,7 @@ void CheckForNewDay()
       // Synchronize session opening state and EqDD daily state
       SyncDubaiDayOpeningState(serverTime);
       CheckEqDdDailyReset();
+      ActivateWaitCircleOnDayStart("NEW_SESSION");
 
       PrintFormat(">>> [NEW TRADING SESSION (%s - FRESH START)] DayKey=%d | DubaiTime=%s | Fresh Base=$%.2f (Prev=$%.2f) | Target=$%.2f (+Target=$%.2f) | Mult=%d [AvailEq=$%.2f] | Stale Pending Deleted=%d | Status: ACTIVE",
                   GetDayStartSessionModeName(),
@@ -14033,18 +14064,16 @@ double GetSpikeStopLossRawDistance()
   }
 
 //+------------------------------------------------------------------+
-//| CheckCircleSignalAutoResume                                      |
-//| Returns true when a NEW Red (EQH-R) or Green (EQL-G) circle      |
-//| signal has been created after day trading paused.                |
+//| DetectNewActiveCircleSignal                                      |
+//| Shared detector for newly created Red (EQH-R) / Green (EQL-G)    |
+//| circle signals compared against baseline start timestamps.       |
 //+------------------------------------------------------------------+
-bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, double &outCirclePrice)
+bool DetectNewActiveCircleSignal(datetime baselineRedStart, datetime baselineGreenStart,
+                                 int &outCircleDir, datetime &outCircleStart, double &outCirclePrice)
   {
    outCircleDir   = 0;
    outCircleStart = 0;
    outCirclePrice = 0.0;
-
-   if(!ResumeDayTradingOnCircleSignal)
-      return false;
 
    bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
                           g_endedEqHighStart != g_lastEqHighLineStart);
@@ -14054,8 +14083,8 @@ bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, do
    datetime redStart   = hasActiveRed   ? g_lastEqHighLineStart : 0;
    datetime greenStart = hasActiveGreen ? g_lastEqLowLineStart  : 0;
 
-   bool newRedCreated   = (hasActiveRed   && redStart   != g_dailyEquityPauseBaselineRedCircleStart);
-   bool newGreenCreated = (hasActiveGreen && greenStart != g_dailyEquityPauseBaselineGreenCircleStart);
+   bool newRedCreated   = (hasActiveRed   && redStart   != baselineRedStart);
+   bool newGreenCreated = (hasActiveGreen && greenStart != baselineGreenStart);
 
    if(!newRedCreated && !newGreenCreated)
       return false;
@@ -14072,6 +14101,89 @@ bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, do
    outCircleStart = greenStart;
    outCirclePrice = g_lastEqLowPrice;
    return true;
+  }
+
+//+------------------------------------------------------------------+
+//| CheckCircleSignalAutoResume                                      |
+//| Returns true when a NEW Red (EQH-R) or Green (EQL-G) circle      |
+//| signal has been created after day trading paused.                |
+//+------------------------------------------------------------------+
+bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, double &outCirclePrice)
+  {
+   if(!ResumeDayTradingOnCircleSignal)
+     {
+      outCircleDir   = 0;
+      outCircleStart = 0;
+      outCirclePrice = 0.0;
+      return false;
+     }
+
+   return DetectNewActiveCircleSignal(g_dailyEquityPauseBaselineRedCircleStart,
+                                      g_dailyEquityPauseBaselineGreenCircleStart,
+                                      outCircleDir, outCircleStart, outCirclePrice);
+  }
+
+bool IsWaitingCircleOnDayStart()
+  {
+   return (InpWaitCircleOnDayStart && g_waitingCircleOnDayStart);
+  }
+
+void ActivateWaitCircleOnDayStart(string contextReason)
+  {
+   if(!InpWaitCircleOnDayStart)
+     {
+      g_waitingCircleOnDayStart          = false;
+      g_dayStartBaselineRedCircleStart   = 0;
+      g_dayStartBaselineGreenCircleStart = 0;
+      return;
+     }
+
+   bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                          g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreen = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
+                          g_endedEqLowStart  != g_lastEqLowLineStart);
+
+   g_dayStartBaselineRedCircleStart   = hasActiveRed   ? g_lastEqHighLineStart : 0;
+   g_dayStartBaselineGreenCircleStart = hasActiveGreen ? g_lastEqLowLineStart  : 0;
+   g_waitingCircleOnDayStart          = true;
+
+   PrintFormat(">>> [WAIT CIRCLE ON DAY START (%s)] New orders paused until a NEW GREEN (EQL-G) or RED (EQH-R) circle signal is created (BaseRed=%s BaseGreen=%s).",
+               contextReason,
+               (g_dayStartBaselineRedCircleStart   > 0 ? TimeToString(g_dayStartBaselineRedCircleStart,   TIME_DATE|TIME_MINUTES) : "NONE"),
+               (g_dayStartBaselineGreenCircleStart > 0 ? TimeToString(g_dayStartBaselineGreenCircleStart, TIME_DATE|TIME_MINUTES) : "NONE"));
+  }
+
+void UpdateWaitCircleOnDayStart()
+  {
+   if(!InpWaitCircleOnDayStart)
+     {
+      if(g_waitingCircleOnDayStart)
+        {
+         g_waitingCircleOnDayStart          = false;
+         g_dayStartBaselineRedCircleStart   = 0;
+         g_dayStartBaselineGreenCircleStart = 0;
+        }
+      return;
+     }
+
+   if(!g_waitingCircleOnDayStart)
+      return;
+
+   int cDir = 0;
+   datetime cStart = 0;
+   double cPrice = 0.0;
+   if(!DetectNewActiveCircleSignal(g_dayStartBaselineRedCircleStart, g_dayStartBaselineGreenCircleStart, cDir, cStart, cPrice))
+      return;
+
+   g_waitingCircleOnDayStart          = false;
+   g_dayStartBaselineRedCircleStart   = 0;
+   g_dayStartBaselineGreenCircleStart = 0;
+   ResetSslPendingSignalLock();
+   LastLiveSignalCandle = 0;
+
+   string circleTag = (cDir == -1) ? "RED EQH-R CIRCLE" : "GREEN EQL-G CIRCLE";
+   PrintFormat(">>> [DAY START CIRCLE READY] New %s created (%s | Px=%.2f) -> Trading UNLOCKED for this session!",
+               circleTag, TimeToString(cStart, TIME_DATE|TIME_MINUTES), cPrice);
   }
 
 void OnTick()
@@ -14118,11 +14230,12 @@ if(AccountEquity()-AccountBalance()>10)
 
    bool isTradingPausedOrBlocked = (g_dailyEquityTradingBlocked || g_manualTradingPaused || DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip);
 
-   // Keep horizontal line state & circle detection live while paused (M1 bar-throttled during Tester Speedup)
-   if(isTradingPausedOrBlocked && (InpResumeOnHLineEmaDist || ResumeDayTradingOnCircleSignal) &&
-      !g_manualTradingPaused && !g_dailyEquityAdverseLossHitToday && !DayProfitLadderTradingStopped)
+   // Keep horizontal line state & circle detection live while paused or waiting for initial circle
+   if(((isTradingPausedOrBlocked && (InpResumeOnHLineEmaDist || ResumeDayTradingOnCircleSignal) &&
+        !g_manualTradingPaused && !g_dailyEquityAdverseLossHitToday && !DayProfitLadderTradingStopped) ||
+       IsWaitingCircleOnDayStart()))
      {
-      if((IsTesting() || IsOptimization()) && g_testerPausedVisualsCleaned)
+      if((IsTesting() || IsOptimization()) && g_testerPausedVisualsCleaned && isTradingPausedOrBlocked)
         {
          static datetime s_lastPausedSweepBar = 0;
          if(s_lastPausedSweepBar != Time[0] || g_forceSweepRecalc)
@@ -14138,6 +14251,7 @@ if(AccountEquity()-AccountBalance()>10)
       if(InpResumeOnHLineEmaDist)
          SyncHorizontalLineActivationTimers();
      }
+   UpdateWaitCircleOnDayStart();
 
    // Track pause transition to prevent immediate same-tick ping-pong if pause started mid-spike or with an existing circle
    bool curType3SpikeActive = IsType3SpikeActive(false);
@@ -14605,7 +14719,7 @@ if(AccountEquity()-AccountBalance()>10)
             GlobalVShapeSell = true;
         }
 
-      ScanAndMarkStructuralPatterns();
+      // Yellow/blue pattern dots are hidden; GetCachedPatternDirection still evaluates the pattern logic for orders.
 
 
      } // <-- End of new candle block
@@ -15524,7 +15638,7 @@ void OnTickCore()
    if(buySignal)
      {
       DrawLiveSignal(0, true);
-      if(LastLiveSignalCandle != Time[0])
+      if(!IsWaitingCircleOnDayStart() && LastLiveSignalCandle != Time[0])
         {
          LastLiveSignalCandle = Time[0];
          LastLiveSSLDirection = 1;
@@ -15558,7 +15672,7 @@ void OnTickCore()
       if(sellSignal)
         {
          DrawLiveSignal(0, false);
-         if(LastLiveSignalCandle != Time[0])
+         if(!IsWaitingCircleOnDayStart() && LastLiveSignalCandle != Time[0])
            {
             LastLiveSignalCandle = Time[0];
             LastLiveSSLDirection = -1;
@@ -18102,6 +18216,13 @@ void UpdateEmaAlignedSslGateDisplay()
       accent        = clrOrange;
       panelBg       = C'70,42,8';
      }
+   else if(IsWaitingCircleOnDayStart())
+     {
+      message       = "NEW ORDERS BLOCKED | WAITING FOR CIRCLE SIGNAL";
+      detailMessage = "InpWaitCircleOnDayStart=true: Waiting for new GREEN (EQL-G) or RED (EQH-R) circle to start session";
+      accent        = clrOrange;
+      panelBg       = C'70,42,8';
+     }
    else if(TradingHaltedUntilNextFlip)
      {
       message       = "NEW ORDERS BLOCKED | HALTED UNTIL EMA FLIP";
@@ -18782,6 +18903,12 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
    bool isSpikeOrder        = (StringFind(comment, "SPIKE") >= 0);
    bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
+
+   if(IsWaitingCircleOnDayStart() && !isReverse100Order && !IsAnyRecoveryOrder(-1, comment))
+     {
+      RecordLastOrderCreationBlock("ORDER BLOCKED | WAIT CIRCLE DAY START", StringFormat("Blocked '%s' until new GREEN/RED circle forms", comment), orderType);
+      return -1;
+     }
 
    UpdateEmaAlignedSslGateState();
    if(IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
