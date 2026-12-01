@@ -2754,7 +2754,7 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
 //| 1. Closes ALL losing EA orders immediately at market price.      |
 //| 2. Modifies ALL profitable EA orders with live stop-loss price.  |
 //+------------------------------------------------------------------+
-void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection")
+void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection", bool forceAllOrders = false)
   {
    RefreshRates();
    double minDistance = GetRequiredStopDistance();
@@ -2775,9 +2775,12 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
-      // Preserve isolated Type 3 orders (M7_, or SPIKE when InpIsolateSpikeFromStandardExits=true) on Daily Equity Target ($4) hit
-      if(ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()) || ShouldShieldSpikeOrderFromExit(OrderTicket(), OrderComment(), false))
-         continue;
+      if(!forceAllOrders)
+        {
+         // Preserve isolated Type 3 orders (M7_, or SPIKE when InpIsolateSpikeFromStandardExits=true) on Daily Equity Target ($4) hit
+         if(ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()) || ShouldShieldSpikeOrderFromExit(OrderTicket(), OrderComment(), false))
+            continue;
+        }
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL < 0.0)
@@ -2815,7 +2818,7 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
-      if(ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
+      if(!forceAllOrders && ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
@@ -2842,7 +2845,7 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
             if(proposedSL >= curBid)
                continue;
 
-            if(curSL == 0.0 || proposedSL > curSL || MathAbs(proposedSL - curSL) >= Point)
+            if(curSL == 0.0 || (proposedSL > curSL && (proposedSL - curSL) >= Point))
               {
                shouldModify = true;
               }
@@ -2857,7 +2860,7 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
                if(proposedSL <= curAsk)
                   continue;
 
-               if(curSL == 0.0 || proposedSL < curSL || MathAbs(proposedSL - curSL) >= Point)
+               if(curSL == 0.0 || (proposedSL < curSL && (curSL - proposedSL) >= Point))
                  {
                   shouldModify = true;
                  }

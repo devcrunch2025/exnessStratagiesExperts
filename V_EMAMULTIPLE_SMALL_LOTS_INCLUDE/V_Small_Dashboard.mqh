@@ -2001,10 +2001,22 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
                   deqStatusTxt = "DD-ARMED";
                   deqBarClr    = C'45,25,10';
                   deqTxtClr    = clrGold;
-                  deqRightTxt  = StringFormat("P/L:%s$%.2f  DD ARMED (TGT:$%.0f%s)", deqSign, deqProfit, effTarget, angTag);
+                  string sepBadge = g_eqSepArmed ? StringFormat(" | SEP50:$%.0f->$%.0f", g_eqSepPeakEquity, g_eqSepProtectFloorEquity) : "";
+                  deqRightTxt  = StringFormat("P/L:%s$%.2f  DD ARMED (TGT:$%.0f%s%s)", deqSign, deqProfit, effTarget, angTag, sepBadge);
                   deqRightClr  = clrGold;
                   deqLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, baseThreshold, effTarget);
                  }
+               else
+                  if(g_eqSepArmed)
+                    {
+                     deqStatusTxt = "SEP-50%";
+                     deqBarClr    = C'15,45,50';
+                     deqTxtClr    = clrCyan;
+                     deqRightTxt  = StringFormat("P/L:%s$%.2f  SEP:$%.0f Pk:$%.0f -> 50%% Flr:$%.1f",
+                                                 deqSign, deqProfit, g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity);
+                     deqRightClr  = clrCyan;
+                     deqLeftTxt   = StringFormat("DAY: [%s] Sep:$%.0f  Flr:$%.0f", deqStatusTxt, g_eqSepPointEquity, g_eqSepProtectFloorEquity);
+                    }
                else
                   if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
                     {

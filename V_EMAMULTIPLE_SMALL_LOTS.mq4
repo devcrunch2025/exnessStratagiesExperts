@@ -108,6 +108,16 @@ int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes af
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
 
+//--- Equity-Balance Separation Bounce 50% Protection ---
+input bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
+input double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
+input double InpSepProtectDivergenceUSD         = 20.0;  // Min Balance-Equity divergence ($20 * mult) to lock Separation Point
+input double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
+input double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
+input bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
+input bool   InpSepProtectDeletePendings        = false; // Delete pending EA orders when 50% separation protection triggers
+input bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
+
 //--- Basket Loss De-Risk & Breakeven Protection ---
 bool   InpEnableBasketDeRiskOnLoss         = true;  // Enable basket de-risking when basket loss >= $10 * mult
 double InpBasketDeRiskTriggerLossUSD       = 10.0;  // Basket floating loss threshold ($10 * multiplier) to activate protection
@@ -253,6 +263,17 @@ double   g_deepDrawdownCycleStartBalance     = 0.0;   // Account balance when th
 double   g_deepDrawdownCycleLowestEquity     = 0.0;   // Lowest equity recorded during this active basket cycle
 bool     g_deepDrawdownCycleArmed            = false; // True when drawdown gap >= InpDeepDrawdownMinGapUSD * mult
 bool     g_deepDrawdownLiveSlClamped         = false; // True once Live SL clamping has been executed for this basket
+
+// Equity-Balance Separation Bounce 50% Protection State Variables
+double   g_eqSepLastAlignedEquity          = 0.0;   // Last aligned Equity/Balance value before divergence
+bool     g_eqSepActive                     = false; // True once Balance - Equity >= Divergence threshold
+double   g_eqSepPointEquity                = 0.0;   // Separation point locked (e.g. $263)
+double   g_eqSepLowestEquity               = 0.0;   // Lowest equity recorded during this separation cycle
+bool     g_eqSepCrossedAbove               = false; // True once Equity recovers above g_eqSepPointEquity
+double   g_eqSepPeakEquity                 = 0.0;   // Highest equity reached above Separation Point (e.g. $300 / $312)
+bool     g_eqSepArmed                      = false; // True once Peak - SepPoint >= MinGainAboveSepUSD
+double   g_eqSepProtectFloorEquity         = 0.0;   // Trigger equity floor = SepPoint + (Peak - SepPoint) * RetainPct / 100
+datetime g_eqSepLastTriggerTime            = 0;     // Cooldown timestamp after trigger
 datetime g_deepDrawdownCooldownUntil         = 0;     // Server time until which new orders are blocked after clamped basket exits
 datetime g_deepDrawdownArmedBarTime          = 0;     // Bar time when V-Monitoring Armed was triggered
 double   g_deepDrawdownArmedPrice            = 0.0;   // Price level where V-Monitoring Armed icon was placed
@@ -751,6 +772,8 @@ void     CreateDeepDrawdownArmedChartIcon(double startBal, double lowestEq, doub
 void     CreateDeepDrawdownClampedChartIcon(double curEq, double recTarget, double emaAngle = 0.0, bool isSteepAngle = false);
 void     CreateDeepDrawdownEndChartIcon(double finalBal);
 void     DeleteDeepDrawdownChartIcons();
+void     CreateEqSepTriggerChartIcon(double sepPt, double peakEq, double floorEq, double curEq);
+void     CheckEquitySeparationBounceProtection();
 void     CheckBasketLossDeRiskAndBreakevenProtection();
 double   GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false);
 void     CreateDashboardButton(string name, string text, int x, int y, int width, int height, color bgColor, color textColor, color borderColor);
@@ -8361,7 +8384,7 @@ void   CheckDynamicStepLadder();
 void   CheckEquityBalanceProfitTarget();
 void   CloseAllOrders();
 void   ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1);
-void   CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection");
+void   CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection", bool forceAllOrders = false);
 void   CloseOppositeOrdersOnEmaDistance();
 void   CloseOppositeProfitableOrdersIndependent(int newSignalType);
 void   CloseOppositeLosingOrdersBeforeSignal(int newSignalType);
@@ -10923,6 +10946,15 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_deepDrawdownArmedTarget       = 0.0;
    g_deepDrawdownCycleStartBalance = (AccountBalance() > 0.0) ? AccountBalance() : 0.0;
    g_deepDrawdownCycleLowestEquity = g_deepDrawdownCycleStartBalance;
+   g_eqSepLastAlignedEquity        = (AccountEquity() > 0.0) ? AccountEquity() : g_deepDrawdownCycleStartBalance;
+   g_eqSepActive                   = false;
+   g_eqSepPointEquity              = 0.0;
+   g_eqSepLowestEquity             = 0.0;
+   g_eqSepCrossedAbove             = false;
+   g_eqSepPeakEquity               = 0.0;
+   g_eqSepArmed                    = false;
+   g_eqSepProtectFloorEquity       = 0.0;
+   g_eqSepLastTriggerTime          = 0;
 
 // 11. Chart Visual Objects Clean-up
    g_testerPausedVisualsCleaned    = false;
@@ -11864,6 +11896,55 @@ void CreateDeepDrawdownEndChartIcon(double finalBal)
 
    PrintFormat(">>> [V-END CHART ICON] Placed '%s' on bar %s (FinalBal=$%.2f)",
                labelText, TimeToString(barTime, TIME_DATE|TIME_MINUTES), finalBal);
+  }
+
+//+------------------------------------------------------------------+
+//| CreateEqSepTriggerChartIcon                                      |
+//| Marks on chart where Equity-Balance Separation 50% bounce        |
+//| protection closed losing orders and set Live SL on winners.      |
+//+------------------------------------------------------------------+
+void CreateEqSepTriggerChartIcon(double sepPt, double peakEq, double floorEq, double curEq)
+  {
+   datetime barTime = Time[0];
+   double atr = iATR(Symbol(), Period(), 14, 0);
+   if(atr <= 0.0)
+      atr = 50.0 * Point;
+
+   double markerPrice = High[0] + (atr * 0.30);
+   double labelPrice  = markerPrice + (atr * 0.45);
+
+   static int eqSepIconSeq = 0;
+   eqSepIconSeq++;
+   string baseName = PREFIX + "EQ_SEP_HIT_" + IntegerToString(TimeCurrent()) + "_" + IntegerToString(eqSepIconSeq);
+   string txtName  = baseName + "_TXT";
+
+   color iconColor = clrCyan;
+   int   iconCode  = 251; // Wingdings 251 = shield checkmark
+
+   ObjectCreate(0, baseName, OBJ_ARROW, 0, barTime, markerPrice);
+   ObjectSetInteger(0, baseName, OBJPROP_ARROWCODE, iconCode);
+   ObjectSetInteger(0, baseName, OBJPROP_COLOR, iconColor);
+   ObjectSetInteger(0, baseName, OBJPROP_WIDTH, 4);
+   ObjectSetInteger(0, baseName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, baseName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, baseName, OBJPROP_HIDDEN, false);
+
+   string tooltip = StringFormat("EQ-SEP 50%% Bounce Protect | Sep=$%.2f -> Peak=$%.2f | Floor=$%.2f | Triggered Eq=$%.2f | Closed losers & Live-SL winners",
+                                 sepPt, peakEq, floorEq, curEq);
+   ObjectSetString(0, baseName, OBJPROP_TOOLTIP, tooltip);
+
+   string labelText = StringFormat("EQ-SEP 50%% PROTECT (Sep $%.0f->Pk $%.0f->Trg $%.0f)", sepPt, peakEq, floorEq);
+   ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, labelPrice);
+   ObjectSetString(0, txtName, OBJPROP_TEXT, labelText);
+   ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Black");
+   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, txtName, OBJPROP_COLOR, iconColor);
+   ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, false);
+   ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tooltip);
+
+   ChartRedraw(0);
   }
 
 //+------------------------------------------------------------------+
@@ -13079,6 +13160,175 @@ void CheckDeepDrawdownRecoveryShield()
   }
 
 //+------------------------------------------------------------------+
+//| CheckEquitySeparationBounceProtection                            |
+//| Tracks the Separation Point where AccountEquity() & Balance()    |
+//| diverge (e.g. $263). When Equity later bounces ABOVE SepPoint    |
+//| (e.g. $270 -> $300 -> $312), tracks the highest equity reached   |
+//| and arms a 50% retrace floor:                                    |
+//|   Floor = SepPoint + (PeakEquity - SepPoint) * 50%               |
+//| If Equity pulls back to Floor (e.g. $288-$290), immediately      |
+//| closes all losing orders and clamps winning orders to Live SL.   |
+//+------------------------------------------------------------------+
+void CheckEquitySeparationBounceProtection()
+  {
+   if(!InpEnableEqSepBounceProtect)
+      return;
+
+   int    mult       = (InpSepProtectUseMultiplier && balancelomultipler > 0) ? balancelomultipler : 1;
+   double matchGap   = MathMax(1.0, InpSepProtectMatchGapUSD) * mult;
+   double divGap     = MathMax(matchGap + 1.0, InpSepProtectDivergenceUSD) * mult;
+   double minGainReq = MathMax(2.0, InpSepProtectMinGainAboveSepUSD) * mult;
+   double retainFrac = MathMax(10.0, MathMin(95.0, InpSepProtectRetainPct)) / 100.0;
+
+   double curBal = AccountBalance();
+   double curEq  = (AccountEquity() > 0.0) ? AccountEquity() : curBal;
+   if(curBal <= 0.0 || curEq <= 0.0)
+      return;
+
+   int    openMarketOrders = CountOrdersByType(OP_BUY) + CountOrdersByType(OP_SELL);
+   double curGap           = curBal - curEq;
+
+   // 1. Flat (no open market orders): keep pre-separation point synced with live Equity
+   if(openMarketOrders == 0)
+     {
+      g_eqSepLastAlignedEquity  = curEq;
+      g_eqSepActive             = false;
+      g_eqSepPointEquity        = 0.0;
+      g_eqSepLowestEquity       = 0.0;
+      g_eqSepCrossedAbove       = false;
+      g_eqSepPeakEquity         = 0.0;
+      g_eqSepArmed              = false;
+      g_eqSepProtectFloorEquity = 0.0;
+      return;
+     }
+
+   // 2. Not yet separated: snapshot last aligned level & detect divergence >= threshold
+   if(!g_eqSepActive)
+     {
+      if(g_eqSepLastAlignedEquity <= 0.0)
+         g_eqSepLastAlignedEquity = MathMin(curBal, curEq);
+
+      if(curGap <= matchGap)
+         g_eqSepLastAlignedEquity = curEq;
+
+      if(g_eqSepLastTriggerTime > 0 && (TimeCurrent() - g_eqSepLastTriggerTime) < 15)
+         return;
+
+      if(curGap >= divGap)
+        {
+         g_eqSepActive             = true;
+         g_eqSepPointEquity        = (g_eqSepLastAlignedEquity > 0.0) ? g_eqSepLastAlignedEquity : curBal;
+         g_eqSepLowestEquity       = curEq;
+         g_eqSepCrossedAbove       = false;
+         g_eqSepPeakEquity         = 0.0;
+         g_eqSepArmed              = false;
+         g_eqSepProtectFloorEquity = 0.0;
+
+         PrintFormat(">>> [EQ-SEP LOCKED] SepPoint=$%.2f | Bal=$%.2f Eq=$%.2f (Gap=$%.2f >= $%.2f) | Tracking lowest Eq & bounce above $%.2f",
+                     g_eqSepPointEquity, curBal, curEq, curGap, divGap, g_eqSepPointEquity);
+         LogEAEvent("INFO", "EQ_SEP_PROTECT",
+                    StringFormat("LOCKED! SepPoint=$%.2f Bal=$%.2f Eq=$%.2f Gap=$%.2f",
+                                 g_eqSepPointEquity, curBal, curEq, curGap));
+        }
+      return;
+     }
+
+   // 3. Separation active: track lowest equity during drawdown
+   if(curEq < g_eqSepLowestEquity || g_eqSepLowestEquity <= 0.0)
+      g_eqSepLowestEquity = curEq;
+
+   // If drawdown fully resolved before arming (Equity recovered all the way to Balance), reset cleanly
+   if(!g_eqSepArmed && curEq >= (curBal - matchGap))
+     {
+      g_eqSepActive             = false;
+      g_eqSepPointEquity        = 0.0;
+      g_eqSepLowestEquity       = 0.0;
+      g_eqSepCrossedAbove       = false;
+      g_eqSepPeakEquity         = 0.0;
+      g_eqSepProtectFloorEquity = 0.0;
+      g_eqSepLastAlignedEquity  = curEq;
+      return;
+     }
+
+   // 4. Track highest Equity above locked Separation Point & ratchet 50% trigger floor
+   if(curEq > g_eqSepPointEquity)
+     {
+      if(!g_eqSepCrossedAbove)
+        {
+         g_eqSepCrossedAbove = true;
+         g_eqSepPeakEquity   = curEq;
+         PrintFormat(">>> [EQ-SEP BOUNCE ABOVE SEP] Eq=$%.2f crossed above SepPoint=$%.2f (Low=$%.2f, Bal=$%.2f) | Tracking highest Equity...",
+                     curEq, g_eqSepPointEquity, g_eqSepLowestEquity, curBal);
+        }
+      else if(curEq > g_eqSepPeakEquity)
+        {
+         g_eqSepPeakEquity = curEq;
+        }
+
+      double gainAboveSep = g_eqSepPeakEquity - g_eqSepPointEquity;
+      if(gainAboveSep >= minGainReq)
+        {
+         double newFloor = g_eqSepPointEquity + (gainAboveSep * retainFrac);
+         if(!g_eqSepArmed)
+           {
+            g_eqSepArmed              = true;
+            g_eqSepProtectFloorEquity = newFloor;
+            PrintFormat(">>> [EQ-SEP 50%% PROTECT ARMED!] Sep=$%.2f | Peak=$%.2f (+$%.2f) | Trigger Floor=$%.2f (%.0f%% retained)",
+                        g_eqSepPointEquity, g_eqSepPeakEquity, gainAboveSep, g_eqSepProtectFloorEquity, retainFrac * 100.0);
+            LogEAEvent("WARN", "EQ_SEP_PROTECT",
+                       StringFormat("ARMED! Sep=$%.2f Peak=$%.2f (+$%.2f) Floor=$%.2f",
+                                    g_eqSepPointEquity, g_eqSepPeakEquity, gainAboveSep, g_eqSepProtectFloorEquity));
+           }
+         else if(newFloor > g_eqSepProtectFloorEquity)
+           {
+            g_eqSepProtectFloorEquity = newFloor;
+           }
+        }
+     }
+   else
+     {
+      // Dipped back below SepPoint before reaching arming threshold -> wait for fresh cross above SepPoint
+      if(!g_eqSepArmed && g_eqSepCrossedAbove)
+        {
+         g_eqSepCrossedAbove = false;
+         g_eqSepPeakEquity   = 0.0;
+        }
+     }
+
+   // 5. Pullback trigger: close ALL losing orders & clamp profitable orders to Live SL
+   if(g_eqSepArmed && g_eqSepProtectFloorEquity > g_eqSepPointEquity && curEq <= g_eqSepProtectFloorEquity)
+     {
+      double gainAboveSep = g_eqSepPeakEquity - g_eqSepPointEquity;
+      PrintFormat(">>> [EQ-SEP 50%% PROTECT TRIGGERED!] Sep=$%.2f | Peak=$%.2f (+$%.2f) | CurEq=$%.2f <= Floor=$%.2f | Closing ALL losing orders & setting Live SL on profitable orders!",
+                  g_eqSepPointEquity, g_eqSepPeakEquity, gainAboveSep, curEq, g_eqSepProtectFloorEquity);
+
+      LogEAEvent("CRITICAL", "EQ_SEP_PROTECT",
+                 StringFormat("TRIGGERED! Sep=$%.2f Peak=$%.2f Floor=$%.2f CurEq=$%.2f -> Closing losers & Live-SL winners",
+                              g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity, curEq));
+
+      if(InpSepProtectDeletePendings)
+         DeleteAllPendingEAOrders();
+
+      CloseLosingOrdersAndLiveSLProfitOrders(
+         StringFormat("EQ-SEP 50%% Protect (Sep=$%.0f Pk=$%.0f Flr=$%.0f)",
+                      g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity),
+         InpSepProtectForceAllOrders);
+
+      CreateEqSepTriggerChartIcon(g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity, curEq);
+
+      g_eqSepLastTriggerTime    = TimeCurrent();
+      g_eqSepActive             = false;
+      g_eqSepCrossedAbove       = false;
+      g_eqSepArmed              = false;
+      g_eqSepPeakEquity         = 0.0;
+      g_eqSepProtectFloorEquity = 0.0;
+      g_eqSepPointEquity        = 0.0;
+      g_eqSepLowestEquity       = 0.0;
+      g_eqSepLastAlignedEquity  = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
+     }
+  }
+
+//+------------------------------------------------------------------+
 //| CheckBasketLossDeRiskAndBreakevenProtection                      |
 //| USER RULE: When basket floating loss >= $10 * mult:              |
 //| 1. For newer orders opened below (BUY) or above (SELL):          |
@@ -13603,6 +13853,7 @@ if(AccountEquity()-AccountBalance()>10)
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
    CheckDeepDrawdownRecoveryShield(); // Choice B: V-Shape Deep Drawdown Recovery Breakeven Shield
+   CheckEquitySeparationBounceProtection(); // Balance-Equity Separation 50% Bounce Protection
    CheckBasketLossDeRiskAndBreakevenProtection(); // Basket Loss >= $10: Below order BE SL at +$50 raw & Older order BE exit
    IsDailyEquityStopReached(); // Check target every tick; sets g_dailyEquityTradingBlocked and closes all orders if hit
 
