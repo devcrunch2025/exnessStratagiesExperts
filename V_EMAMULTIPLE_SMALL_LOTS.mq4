@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1172 - $3000 to $4000";
-string glbVersionShort = "V-SMALL-1172";
+string glbVersion      = "FINAL V-SMALL-1173 - EMAFlipbasket support orders";
+string glbVersionShort = "V-SMALL-1173";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -406,7 +406,8 @@ int    InpLsdSweepGapDurationMinutes              = 60;            // Duration o
 double InpLsdBoosterMinLot                        = 0.02;          // Method 1: Booster min lot (0.02)
 double InpLsdMethod2MinLotBase                    = 0.02;          // Method 2: Base min lot (0.02, scales with multiplier)
 bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: Apply multiplier to BUY lot (true=0.02Xmultiplier)
-bool   InpEnableV1020EmaTrendSupport              = false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
+bool   InpEnableV1020EmaTrendSupport              = true;//false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
+input bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
 
 // ===== NEW RED LINE BUY-CLOSE & REVERSE SELL SETTINGS =====
 bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
@@ -7570,6 +7571,9 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
    stopLoss   = (stopLoss > 0.0) ? NormalizeDouble(stopLoss, Digits) : 0.0;
    takeProfit = (takeProfit > 0.0) ? NormalizeDouble(takeProfit, Digits) : 0.0;
 
+   UpdateEmaAlignedSslGateState();
+   if(IsBlockedByEmaAlignedSslEqhEqlGate(pendingType, comment))
+      return -1;
    if(IsBlockedByActiveHorizontalLines(pendingType, price, comment))
       return -1;
 
@@ -18179,38 +18183,19 @@ void UpdateEmaAlignedSslGateDisplay()
       ChartRedraw(0);
   }
 
+bool IsRegularSslOrderForLineGate(int orderType, string orderComment);
+
 //+------------------------------------------------------------------+
-//| Block only regular SSL orders. SPIKE/SLIP/HIKE/M7 and horizontal|
-//| order comments are excluded from this SSL-only liquidity gate.   |
+//| Block regular SSL orders and FLIPBasketSupport_EMA orders.       |
+//| SPIKE/SLIP/HIKE/M7, FLIP_LSD, and horizontal orders are excluded.|
 //+------------------------------------------------------------------+
 bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
   {
-   string normalizedComment = orderComment;
-   StringToUpper(normalizedComment);
-   bool isBuySideOrder = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
-   bool isRegularSslBuy = (isBuySideOrder && StringFind(normalizedComment, "SSL LONG", 0) == 0 &&
-                           StringFind(normalizedComment, "SPIKE", 0) < 0 &&
-                           StringFind(normalizedComment, "SLIP", 0) < 0 &&
-                           StringFind(normalizedComment, "HIKE", 0) < 0 &&
-                           StringFind(normalizedComment, "FALL", 0) < 0 &&
-                           StringFind(normalizedComment, "RISE", 0) < 0 &&
-                           StringFind(normalizedComment, "M7", 0) < 0 &&
-                           StringFind(normalizedComment, "EQH", 0) < 0 &&
-                           StringFind(normalizedComment, "EQL", 0) < 0 &&
-                           StringFind(normalizedComment, "HLINE", 0) < 0 &&
-                           StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
-   bool isRegularSslSell = (isSellSideOrder && StringFind(normalizedComment, "SSL SHORT", 0) == 0 &&
-                            StringFind(normalizedComment, "SPIKE", 0) < 0 &&
-                            StringFind(normalizedComment, "SLIP", 0) < 0 &&
-                            StringFind(normalizedComment, "HIKE", 0) < 0 &&
-                            StringFind(normalizedComment, "FALL", 0) < 0 &&
-                            StringFind(normalizedComment, "RISE", 0) < 0 &&
-                            StringFind(normalizedComment, "M7", 0) < 0 &&
-                            StringFind(normalizedComment, "EQH", 0) < 0 &&
-                            StringFind(normalizedComment, "EQL", 0) < 0 &&
-                            StringFind(normalizedComment, "HLINE", 0) < 0 &&
-                            StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
+   bool isGatedOrder    = IsRegularSslOrderForLineGate(orderType, orderComment);
+   bool isRegularSslBuy  = (isBuySideOrder && isGatedOrder);
+   bool isRegularSslSell = (isSellSideOrder && isGatedOrder);
 
    bool buyCircleGateActive  = (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip);
    bool sellCircleGateActive = (InpEnableNewCircleSslOppositeBlock && g_sslSellBlockedUntilEmaFlip);

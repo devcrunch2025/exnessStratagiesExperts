@@ -14,6 +14,17 @@ bool IsRegularSslOrderForLineGate(int orderType, string orderComment)
    string normalizedComment = orderComment;
    StringToUpper(normalizedComment);
 
+   bool isFlipEmaSupport = (InpRestrictFlipEmaSupportOnCirclesAndHLines &&
+                            (isBuySideOrder || isSellSideOrder) &&
+                            StringFind(normalizedComment, "FLIPBASKETSUPPORT", 0) == 0 &&
+                            StringFind(normalizedComment, "_LSD", 0) < 0 &&
+                            StringFind(normalizedComment, "EQH", 0) < 0 &&
+                            StringFind(normalizedComment, "EQL", 0) < 0 &&
+                            StringFind(normalizedComment, "HLINE", 0) < 0 &&
+                            StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
+   if(isFlipEmaSupport)
+      return true;
+
    bool hasSslPrefix = (isBuySideOrder  && StringFind(normalizedComment, "SSL LONG", 0) == 0) ||
                        (isSellSideOrder && StringFind(normalizedComment, "SSL SHORT", 0) == 0);
    if(!hasSslPrefix)
