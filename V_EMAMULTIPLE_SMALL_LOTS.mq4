@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.88"
-#property description "V-SMALL-1188 | Preserve all horizontal EQH/EQL lines and circles on chart (never delete on bar/pause/deinit)"
+#property version     "11.89"
+#property description "V-SMALL-1189 | Direct Circle & H-Line BUY/SELL orders (no EMA/Angle/SSL gate) + $600 StopLoss via GetDynamicStopLossRawPriceGap"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1188 - Keep horizontal lines & circles displayed permanently on chart";
-string glbVersionShort = "V-SMALL-1188";
+string glbVersion      = "FINAL V-SMALL-1189 - Resume on Circle/H-Line start + direct 4 orders ($600 StopLoss)";
+string glbVersionShort = "V-SMALL-1189";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -63,9 +63,9 @@ double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA
 bool   ResumeDayTradingOnSpikeMismatch      = true;  // Auto-resume ONLY when TYPE 3 Spike is detected (IsType3SpikeActive)
 bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingMinCooldownMin immediately on fresh TYPE 3 Spike detection
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
-bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
-bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
-bool   InpWaitCircleOnDayStart              = true;  // Wait for new GREEN (EQL-G) or RED (EQH-R) circle signal before opening new orders at day/session start
+bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when Circle is created OR Horizontal Line is started
+bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately on Circle / H-Line start
+bool   InpWaitCircleOnDayStart              = true;  // Wait for new GREEN (EQL-G) or RED (EQH-R) circle/H-line before opening new orders at day/session start
 bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
 double InpHLineResumeMinEmaDistRaw           = 500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
 bool   InpPauseAfterHLineEmaDistCycleEnd     = false; // Deprecated: H-line cycles no longer pause or suppress unrelated orders
@@ -252,9 +252,18 @@ bool     g_wasTradingPausedLastTick          = false; // Edge-trigger tracker fo
 bool     g_dailyEquityPauseNeedsFreshSpike          = false; // Anti-loop guard: if pause entered during an active Type 3 spike, wait for spike reset or cooldown before bypass resume
 datetime g_dailyEquityPauseBaselineRedCircleStart   = 0;     // Snapshot of active Red EQH circle start when pause began
 datetime g_dailyEquityPauseBaselineGreenCircleStart = 0;     // Snapshot of active Green EQL circle start when pause began
-bool     g_waitingCircleOnDayStart                  = false; // True at day/session start when InpWaitCircleOnDayStart=true until a new Red/Green circle forms
-datetime g_dayStartBaselineRedCircleStart           = 0;     // Active Red circle start at session reset
-datetime g_dayStartBaselineGreenCircleStart         = 0;     // Active Green circle start at session reset
+bool     g_waitingCircleOnDayStart                  = false; // True at day/session start when InpWaitCircleOnDayStart=true until a new Red/Green circle or H-Line starts
+datetime g_dayStartBaselineRedCircleStart           = 0;     // Active Red circle / EQH-R H-Line start at session reset
+datetime g_dayStartBaselineGreenCircleStart         = 0;     // Active Green circle / EQL-G H-Line start at session reset
+bool     g_directCircleHLineInitialized             = false; // True once current Red/Green Circle & H-Line starts have been seeded on startup
+datetime g_directCircleObservedRedStart             = 0;     // Last observed Red circle start time (detects new Red circle creation)
+datetime g_directCircleObservedGreenStart           = 0;     // Last observed Green circle start time (detects new Green circle creation)
+datetime g_directCircleHandledRedStart              = 0;     // Red circle start already acted upon with direct SELL order
+datetime g_directCircleHandledGreenStart            = 0;     // Green circle start already acted upon with direct BUY order
+datetime g_directHLineObservedRedStart              = 0;     // Last observed Red H-Line start time (detects new Red EQH-R line start)
+datetime g_directHLineObservedGreenStart            = 0;     // Last observed Green H-Line start time (detects new Green EQL-G line start)
+datetime g_directHLineHandledRedStart               = 0;     // Red H-Line start already acted upon with direct SELL order
+datetime g_directHLineHandledGreenStart             = 0;     // Green H-Line start already acted upon with direct BUY order
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
@@ -428,6 +437,12 @@ bool   InpCloseSellOnNewEqlGreenLine              =false;// true;          // Le
 bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open SELL market orders on a new green EQL line
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
+bool   InpEnableDirectCircleAndHLineOrders   = true;          // Directly create SELL/BUY on Red/Green circle & Red/Green horizontal line start (no EMA/Angle/SSL gate)
+bool   InpCreateSellOnRedCircleStarted       = true;          // Create direct SELL market order when RED circle starts
+bool   InpCreateBuyOnGreenCircleStarted      = true;          // Create direct BUY market order when GREEN circle starts
+bool   InpCreateBuyOnGreenHLineStarted       = true;          // Create direct BUY market order when GREEN horizontal line starts
+bool   InpCreateSellOnRedHLineStarted        = true;          // Create direct SELL market order when RED horizontal line starts
+double InpDirectCircleHLineLotBase           = 0.01;          // Base lot (scaled by multiplier) for the 4 direct Circle / H-Line orders
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
@@ -1137,10 +1152,10 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
-bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
-double InpStopLossLowAngleRawPriceGap      = 1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
-double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
+double StopLossRawPriceGap = 600.0;                  // Unified raw price gap ($600 BTC price points) for StopLoss (used by all orders)
+bool   InpEnableDynamicStopLossRawPriceGap = false;  // false = $600 fixed via GetDynamicStopLossRawPriceGap() for all orders; true = $1000 when |EMA Angle| < 3
+double InpStopLossLowAngleRawPriceGap      = 1000.0; // Raw price gap ($1000) for StopLoss when dynamic angle mode is enabled and |EMA Angle| < threshold
+double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss widens when dynamic mode is enabled
 double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
@@ -8691,6 +8706,9 @@ bool     CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart
 bool     IsWaitingCircleOnDayStart();
 void     ActivateWaitCircleOnDayStart(string contextReason);
 void     UpdateWaitCircleOnDayStart();
+bool     IsDirectCircleOrHLineOrder(string comment);
+bool     SendDirectCircleOrHLineOrder(int orderType, string orderTag, datetime eventStart, double eventPrice);
+void     ProcessDirectCircleAndHLineOrders();
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
 void     ResetTwoWayWaterfallState(int dir = 0);
@@ -10839,6 +10857,15 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_waitingCircleOnDayStart                  = false;
    g_dayStartBaselineRedCircleStart           = 0;
    g_dayStartBaselineGreenCircleStart         = 0;
+   g_directCircleHLineInitialized             = false;
+   g_directCircleObservedRedStart             = 0;
+   g_directCircleObservedGreenStart           = 0;
+   g_directCircleHandledRedStart              = 0;
+   g_directCircleHandledGreenStart            = 0;
+   g_directHLineObservedRedStart              = 0;
+   g_directHLineObservedGreenStart            = 0;
+   g_directHLineHandledRedStart               = 0;
+   g_directHLineHandledGreenStart             = 0;
 
 // 3. Dubai Night Close & Rollover
    g_dubaiNightCloseDayKey       = -1;
@@ -14030,11 +14057,12 @@ void ManageProfitFundedCycle()
 
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
-//| Default SL gap is $500; widens to $1000 when |EMA Angle| < 3 deg |
+//| Unified StopLoss raw gap ($600 default for all orders; easily    |
+//| managed in one place for future angle/volatility adjustments).   |
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
-   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 500.0;
+   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 600.0;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
 
@@ -14156,6 +14184,151 @@ void ActivateWaitCircleOnDayStart(string contextReason)
                contextReason,
                (g_dayStartBaselineRedCircleStart   > 0 ? TimeToString(g_dayStartBaselineRedCircleStart,   TIME_DATE|TIME_MINUTES) : "NONE"),
                (g_dayStartBaselineGreenCircleStart > 0 ? TimeToString(g_dayStartBaselineGreenCircleStart, TIME_DATE|TIME_MINUTES) : "NONE"));
+  }
+
+//+------------------------------------------------------------------+
+//| IsDirectCircleOrHLineOrder                                       |
+//| Returns true for direct Red/Green Circle and H-Line orders that  |
+//| bypass EMADirection, EMAangle, SSL, and sweep/regime entry gates.|
+//+------------------------------------------------------------------+
+bool IsDirectCircleOrHLineOrder(string comment)
+  {
+   return (StringFind(comment, "CIRCLE_RED") == 0 ||
+           StringFind(comment, "CIRCLE_GREEN") == 0 ||
+           StringFind(comment, "HLINE_GREEN") == 0 ||
+           StringFind(comment, "HLINE_RED") == 0);
+  }
+
+//+------------------------------------------------------------------+
+//| SendDirectCircleOrHLineOrder                                     |
+//| Opens direct market BUY/SELL with $600 SL via                    |
+//| GetDynamicStopLossRawPriceGap() without EMA/Angle/SSL gating.    |
+//+------------------------------------------------------------------+
+bool SendDirectCircleOrHLineOrder(int orderType, string orderTag, datetime eventStart, double eventPrice)
+  {
+   if(!EAStartupComplete || !EnableTrading || g_manualTradingPaused ||
+      g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped || g_dailyEquityTradingBlocked)
+      return false;
+
+   if(IsWaitingCircleOnDayStart())
+      return false;
+
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+     {
+      PrintFormat(">>> [DIRECT %s SKIPPED] MaxOpenOrders (%d) reached.", orderTag, MaxOpenOrders);
+      return false;
+     }
+
+   RefreshRates();
+   double baseLots = (InpDirectCircleHLineLotBase > 0.0) ? InpDirectCircleHLineLotBase : 0.01;
+   double mult     = (balancelomultipler > 0.0) ? balancelomultipler : 1.0;
+   double lots     = NormalizeLots(baseLots * mult);
+   if(lots <= 0.0)
+      lots = NormalizeLots(MarketInfo(Symbol(), MODE_MINLOT));
+   if(lots <= 0.0)
+      return false;
+
+   double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
+   double slDistance = GetDynamicStopLossRawPriceGap();
+   if(slDistance <= 0.0)
+      slDistance = 600.0;
+   double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+
+   double stopLoss   = NormalizeDouble((orderType == OP_BUY) ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits);
+   double takeProfit = NormalizeDouble((orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits);
+   color  arrowClr   = (orderType == OP_BUY) ? BuyColor : SellColor;
+
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderTag, MagicNumber, arrowClr);
+   if(ticket > 0)
+     {
+      OrderCreatedThisCandle = true;
+      LastOrderCandleTime    = Time[0];
+      PrintFormat(">>> [DIRECT %s ORDER CREATED] Ticket #%d | %s %.2f lots @ %.2f | SL=%.2f (-$%.0f) | TP=%.2f | EvtTime=%s | EvtPx=%.2f",
+                  orderTag, ticket, ((orderType == OP_BUY) ? "BUY" : "SELL"), lots, entryPrice,
+                  stopLoss, slDistance, takeProfit,
+                  TimeToString(eventStart, TIME_DATE|TIME_MINUTES), eventPrice);
+      return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| ProcessDirectCircleAndHLineOrders                                |
+//| Triggers direct market orders immediately when:                  |
+//| - RED Circle created    -> SELL                                  |
+//| - GREEN Circle created  -> BUY                                   |
+//| - GREEN H-Line started  -> BUY                                   |
+//| - RED H-Line started    -> SELL                                  |
+//+------------------------------------------------------------------+
+void ProcessDirectCircleAndHLineOrders()
+  {
+   if(!InpEnableDirectCircleAndHLineOrders || !EAStartupComplete)
+      return;
+
+   bool hasActiveRedCircle   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                                g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreenCircle = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+                                g_endedEqLowStart != g_lastEqLowLineStart);
+
+   datetime curCircleRedStart   = hasActiveRedCircle   ? g_lastEqHighLineStart : 0;
+   datetime curCircleGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart  : 0;
+
+   datetime rawHLineRedStart    = (g_lastEqHighPrice > 0.0 && g_activeEqHighTrackedStart > 0 &&
+                                   g_endedEqHighStart != g_activeEqHighTrackedStart)
+                                  ? g_activeEqHighTrackedStart : curCircleRedStart;
+   datetime rawHLineGreenStart  = (g_lastEqLowPrice > 0.0 && g_activeEqLowTrackedStart > 0 &&
+                                   g_endedEqLowStart != g_activeEqLowTrackedStart)
+                                  ? g_activeEqLowTrackedStart : curCircleGreenStart;
+
+   if(!g_directCircleHLineInitialized)
+     {
+      g_directCircleObservedRedStart   = curCircleRedStart;
+      g_directCircleObservedGreenStart = curCircleGreenStart;
+      g_directCircleHandledRedStart    = curCircleRedStart;
+      g_directCircleHandledGreenStart  = curCircleGreenStart;
+      g_directHLineObservedRedStart    = rawHLineRedStart;
+      g_directHLineObservedGreenStart  = rawHLineGreenStart;
+      g_directHLineHandledRedStart     = rawHLineRedStart;
+      g_directHLineHandledGreenStart   = rawHLineGreenStart;
+      g_directCircleHLineInitialized   = true;
+      return;
+     }
+
+   bool newRedCircle   = (curCircleRedStart > 0 && curCircleRedStart != g_directCircleObservedRedStart);
+   bool newGreenCircle = (curCircleGreenStart > 0 && curCircleGreenStart != g_directCircleObservedGreenStart);
+   bool newRedHLine    = (rawHLineRedStart > 0 && rawHLineRedStart != g_directHLineObservedRedStart);
+   bool newGreenHLine  = (rawHLineGreenStart > 0 && rawHLineGreenStart != g_directHLineObservedGreenStart);
+
+   g_directCircleObservedRedStart   = curCircleRedStart;
+   g_directCircleObservedGreenStart = curCircleGreenStart;
+   g_directHLineObservedRedStart    = rawHLineRedStart;
+   g_directHLineObservedGreenStart  = rawHLineGreenStart;
+
+   if(newRedCircle && InpCreateSellOnRedCircleStarted && g_directCircleHandledRedStart != curCircleRedStart)
+     {
+      g_directCircleHandledRedStart = curCircleRedStart;
+      SendDirectCircleOrHLineOrder(OP_SELL, "CIRCLE_RED SELL", curCircleRedStart, g_lastEqHighPrice);
+     }
+
+   if(newGreenCircle && InpCreateBuyOnGreenCircleStarted && g_directCircleHandledGreenStart != curCircleGreenStart)
+     {
+      g_directCircleHandledGreenStart = curCircleGreenStart;
+      SendDirectCircleOrHLineOrder(OP_BUY, "CIRCLE_GREEN BUY", curCircleGreenStart, g_lastEqLowPrice);
+     }
+
+   if(newGreenHLine && InpCreateBuyOnGreenHLineStarted && g_directHLineHandledGreenStart != rawHLineGreenStart)
+     {
+      g_directHLineHandledGreenStart = rawHLineGreenStart;
+      SendDirectCircleOrHLineOrder(OP_BUY, "HLINE_GREEN BUY", rawHLineGreenStart, g_lastEqLowPrice);
+     }
+
+   if(newRedHLine && InpCreateSellOnRedHLineStarted && g_directHLineHandledRedStart != rawHLineRedStart)
+     {
+      g_directHLineHandledRedStart = rawHLineRedStart;
+      SendDirectCircleOrHLineOrder(OP_SELL, "HLINE_RED SELL", rawHLineRedStart, g_lastEqHighPrice);
+     }
   }
 
 void UpdateWaitCircleOnDayStart()
@@ -14451,6 +14624,21 @@ if(AccountEquity()-AccountBalance()>10)
          UpdateSSLChannelOnTick();
       UpdateEMALineOnChart();
       UpdateLiquiditySweepDetectorOnChart();
+      SyncHorizontalLineActivationTimers();
+      if(!g_directCircleHLineInitialized && EAStartupComplete)
+        {
+         bool pRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 && g_endedEqHighStart != g_lastEqHighLineStart);
+         bool pGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 && g_endedEqLowStart != g_lastEqLowLineStart);
+         g_directCircleObservedRedStart   = pRed   ? g_lastEqHighLineStart : 0;
+         g_directCircleObservedGreenStart = pGreen ? g_lastEqLowLineStart  : 0;
+         g_directCircleHandledRedStart    = g_directCircleObservedRedStart;
+         g_directCircleHandledGreenStart  = g_directCircleObservedGreenStart;
+         g_directHLineObservedRedStart    = (g_lastEqHighPrice > 0.0 && g_activeEqHighTrackedStart > 0 && g_endedEqHighStart != g_activeEqHighTrackedStart) ? g_activeEqHighTrackedStart : g_directCircleObservedRedStart;
+         g_directHLineObservedGreenStart  = (g_lastEqLowPrice > 0.0 && g_activeEqLowTrackedStart > 0 && g_endedEqLowStart != g_activeEqLowTrackedStart) ? g_activeEqLowTrackedStart : g_directCircleObservedGreenStart;
+         g_directHLineHandledRedStart     = g_directHLineObservedRedStart;
+         g_directHLineHandledGreenStart   = g_directHLineObservedGreenStart;
+         g_directCircleHLineInitialized   = true;
+        }
       UpdateEmaAlignedSslGateState();
       UpdateEmaAlignedSslGateDisplay();
 
@@ -14581,10 +14769,12 @@ if(AccountEquity()-AccountBalance()>10)
 
    UpdateLiquiditySweepDetectorOnChart();
    SyncHorizontalLineActivationTimers();
+   UpdateWaitCircleOnDayStart();
    SyncSweepOppositeBlockState();
    SyncHorizontalLineStartPendingCleanup();
    UpdateEmaAlignedSslGateState();
    ProcessEmaAlignedEqhEqlSslEntries();
+   ProcessDirectCircleAndHLineOrders();
    UpdateEmaAlignedSslGateDisplay();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
@@ -18212,7 +18402,7 @@ void UpdateEmaAlignedSslGateDisplay()
       if(ResumeDayTradingOnCircleSignal)
         {
          if(resumeHints != "") resumeHints += " OR ";
-         resumeHints += "New Circle Signal";
+         resumeHints += "New Circle / H-Line Started";
         }
       if(resumeHints == "")
          resumeHints = "Waiting for next Dubai day reset or manual Resume";
@@ -18223,8 +18413,8 @@ void UpdateEmaAlignedSslGateDisplay()
      }
    else if(IsWaitingCircleOnDayStart())
      {
-      message       = "NEW ORDERS BLOCKED | WAITING FOR CIRCLE SIGNAL";
-      detailMessage = "InpWaitCircleOnDayStart=true: Waiting for new GREEN (EQL-G) or RED (EQH-R) circle to start session";
+      message       = "NEW ORDERS BLOCKED | WAITING FOR CIRCLE / H-LINE";
+      detailMessage = "InpWaitCircleOnDayStart=true: Waiting for new GREEN/RED circle or horizontal line start";
       accent        = clrOrange;
       panelBg       = C'70,42,8';
      }
@@ -18896,19 +19086,20 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true))
       return -1;
 
-   bool isFlipBasketSupport = IsFLIPBasketSupportOrder(-1, comment);
-   bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
-   bool isSpikeOrder        = (StringFind(comment, "SPIKE") >= 0);
-   bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
+   bool isFlipBasketSupport   = IsFLIPBasketSupportOrder(-1, comment);
+   bool isReverse100Order     = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
+   bool isSpikeOrder          = (StringFind(comment, "SPIKE") >= 0);
+   bool isTwoWayOrder         = (StringFind(comment, "M7_") == 0);
+   bool isDirectCircleOrHLine = IsDirectCircleOrHLineOrder(comment);
 
    if(IsWaitingCircleOnDayStart() && !isReverse100Order && !IsAnyRecoveryOrder(-1, comment))
      {
-      RecordLastOrderCreationBlock("ORDER BLOCKED | WAIT CIRCLE DAY START", StringFormat("Blocked '%s' until new GREEN/RED circle forms", comment), orderType);
+      RecordLastOrderCreationBlock("ORDER BLOCKED | WAIT CIRCLE DAY START", StringFormat("Blocked '%s' until new GREEN/RED circle or H-Line starts", comment), orderType);
       return -1;
      }
 
    UpdateEmaAlignedSslGateState();
-   if(IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectCircleOrHLine && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
    if(g_blockBuySpikeUntilNewSpike &&
@@ -19039,7 +19230,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectCircleOrHLine)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -19054,7 +19245,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem)
+   if(InpEnableTwoRegimeSystem && !isDirectCircleOrHLine)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -19062,7 +19253,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   if(!isSpikeOrder && !isTwoWayOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectCircleOrHLine)
      {
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection && MathAbs(GlobalEmaAngle30)>4 )
         {
@@ -19327,13 +19518,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
-   if(IsBlockedByActiveHorizontalLines(orderType, price, comment))
+   if(!isDirectCircleOrHLine && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectCircleOrHLine && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
-   if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order)
+   if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectCircleOrHLine)
      {
       if(!PassesDeferredMomentum(orderType))
         {

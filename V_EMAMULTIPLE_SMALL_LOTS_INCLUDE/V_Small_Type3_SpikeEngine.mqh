@@ -506,6 +506,9 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
    if(IsHLineEmaDistBypassOrder(comment))
       return true;
 
+   if(IsDirectCircleOrHLineOrder(comment))
+      return true;
+
    int reqType = GetOrderTypeCategoryForCreation(comment);
    if(IsOrderTypeEnabledByConfig(reqType))
       return true;
