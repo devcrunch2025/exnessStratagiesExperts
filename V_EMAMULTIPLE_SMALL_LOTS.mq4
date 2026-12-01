@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.92"
-#property description "V-SMALL-1192 | $500 minimum gap between chart circles + H-Line BUY/SELL with OrderGap + $600 SL"
+#property version     "11.93"
+#property description "V-SMALL-1193 | DailyEquitySafetyFloor = $5 + $500 circle gap + H-Line BUY/SELL with OrderGap ($600 SL)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1192 - $500 chart circle gap + H-Line BUY/SELL with OrderGap ($600 SL)";
-string glbVersionShort = "V-SMALL-1192";
+string glbVersion      = "FINAL V-SMALL-1193 - DailyEquitySafetyFloor=$5 + $500 circle gap + H-Line BUY/SELL with OrderGap ($600 SL)";
+string glbVersionShort = "V-SMALL-1193";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -53,7 +53,7 @@ double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum req
 
 double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     = 2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquitySafetyFloor      = 5;//2;//20;//10;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
