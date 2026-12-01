@@ -109,14 +109,14 @@ double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
 
 //--- Equity-Balance Separation Bounce 50% Protection ---
-input bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
-input double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
-input double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
-input double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
-input double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
-input bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
-input bool   InpSepProtectDeletePendings        = false; // Delete pending EA orders when 50% separation protection triggers
-input bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
+ bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
+ double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
+ double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
+ double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
+ double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
+ bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
+ bool   InpSepProtectDeletePendings        = false; // Delete pending EA orders when 50% separation protection triggers
+ bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
 
 //--- Basket Loss De-Risk & Breakeven Protection ---
 bool   InpEnableBasketDeRiskOnLoss         = true;  // Enable basket de-risking when basket loss >= $10 * mult
@@ -407,7 +407,7 @@ double InpLsdBoosterMinLot                        = 0.02;          // Method 1: 
 double InpLsdMethod2MinLotBase                    = 0.02;          // Method 2: Base min lot (0.02, scales with multiplier)
 bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: Apply multiplier to BUY lot (true=0.02Xmultiplier)
 bool   InpEnableV1020EmaTrendSupport              = true;//false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
-input bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
+ bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
 
 // ===== NEW RED LINE BUY-CLOSE & REVERSE SELL SETTINGS =====
 bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
@@ -421,10 +421,10 @@ double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
-input bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
-input bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
-input bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
-input int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
+ bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
+ bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
+ bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
+ int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
@@ -1198,7 +1198,7 @@ int MaxOpenOrders = 100;
 
 bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
-input bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
+ bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
 bool DeleteOppositePendingOnSignal = true;
 bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
