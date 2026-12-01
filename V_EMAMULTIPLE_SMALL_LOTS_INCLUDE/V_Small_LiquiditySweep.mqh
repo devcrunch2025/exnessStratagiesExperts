@@ -1143,14 +1143,17 @@ double GetRawDistance_EQH_R_ToLivePrice(int orderType = -1, double defaultIfNone
 //+------------------------------------------------------------------+
 //| DeleteLiquiditySweepObjects: Removes all sweep markers/lines     |
 //+------------------------------------------------------------------+
-void DeleteLiquiditySweepObjects()
+void DeleteLiquiditySweepObjects(bool forceDeleteAll = false)
   {
-   int total = ObjectsTotal(0, -1, -1);
-   for(int i = total - 1; i >= 0; i--)
+   if(forceDeleteAll || !InpKeepHistoricalSweepLines)
      {
-      string name = ObjectName(0, i, -1, -1);
-      if(StringFind(name, LSD_PREFIX, 0) == 0)
-         ObjectDelete(0, name);
+      int total = ObjectsTotal(0, -1, -1);
+      for(int i = total - 1; i >= 0; i--)
+        {
+         string name = ObjectName(0, i, -1, -1);
+         if(StringFind(name, LSD_PREFIX, 0) == 0)
+            ObjectDelete(0, name);
+        }
      }
    g_lastEqHighPrice = 0.0;
    g_lastEqLowPrice  = 0.0;
@@ -4351,7 +4354,7 @@ void UpdateLiquiditySweepDetectorOnChart()
   {
    if(!InpShowLiquiditySweeps)
      {
-      DeleteLiquiditySweepObjects();
+      DeleteLiquiditySweepObjects(true);
       ManageSweepGlobalVariables("None");
       return;
      }
@@ -4379,7 +4382,7 @@ void UpdateLiquiditySweepDetectorOnChart()
    if(limit <= 0)
       return;
 
-   DeleteLiquiditySweepObjects();
+   DeleteLiquiditySweepObjects(false);
 
 // Tracking for Equal Highs (Red Lines - Resistance; keeps all active unswept levels extending right like TradingView)
    double lastPhPrice = 0.0;
@@ -4731,7 +4734,13 @@ void UpdateLiquiditySweepDetectorOnChart()
                      curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
-                     ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, extendEndTime, confirmedEqHigh);
+                     if(ObjectFind(0, curHighLineName) < 0)
+                        ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, extendEndTime, confirmedEqHigh);
+                     else
+                       {
+                        ObjectMove(0, curHighLineName, 0, lastPhTime, confirmedEqHigh);
+                        ObjectMove(0, curHighLineName, 1, extendEndTime, confirmedEqHigh);
+                       }
                      ObjectSetInteger(0, curHighLineName, OBJPROP_COLOR, InpBslSweepColor);
                      ObjectSetInteger(0, curHighLineName, OBJPROP_WIDTH, 2);
                      ObjectSetInteger(0, curHighLineName, OBJPROP_STYLE, STYLE_SOLID);
@@ -4742,7 +4751,10 @@ void UpdateLiquiditySweepDetectorOnChart()
                      // Marker text icon: EQH-R placed at confirming Pivot 2 (phBar)
                      string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
                      curHighMarkerName = eqhMarker;
-                     ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
+                     if(ObjectFind(0, eqhMarker) < 0)
+                        ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
+                     else
+                        ObjectMove(0, eqhMarker, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
                      ObjectSetString(0, eqhMarker, OBJPROP_TEXT, "EQH-R");
                      ObjectSetString(0, eqhMarker, OBJPROP_FONT, "Arial Bold");
                      ObjectSetInteger(0, eqhMarker, OBJPROP_FONTSIZE, 9);
@@ -4819,7 +4831,13 @@ void UpdateLiquiditySweepDetectorOnChart()
                      curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
-                     ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, extendEndTime, confirmedEqLow);
+                     if(ObjectFind(0, curLowLineName) < 0)
+                        ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, extendEndTime, confirmedEqLow);
+                     else
+                       {
+                        ObjectMove(0, curLowLineName, 0, lastPlTime, confirmedEqLow);
+                        ObjectMove(0, curLowLineName, 1, extendEndTime, confirmedEqLow);
+                       }
                      ObjectSetInteger(0, curLowLineName, OBJPROP_COLOR, InpSslSweepColor);
                      ObjectSetInteger(0, curLowLineName, OBJPROP_WIDTH, 2);
                      ObjectSetInteger(0, curLowLineName, OBJPROP_STYLE, STYLE_SOLID);
@@ -4830,7 +4848,10 @@ void UpdateLiquiditySweepDetectorOnChart()
                      // Marker text icon: EQL-G placed at confirming Pivot 2 (plBar)
                      string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
                      curLowMarkerName = eqlMarker;
-                     ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
+                     if(ObjectFind(0, eqlMarker) < 0)
+                        ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
+                     else
+                        ObjectMove(0, eqlMarker, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
                      ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQL-G");
                      ObjectSetString(0, eqlMarker, OBJPROP_FONT, "Arial Bold");
                      ObjectSetInteger(0, eqlMarker, OBJPROP_FONTSIZE, 9);

@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.87"
-#property description "V-SMALL-1187 | Disabled counter-EMA exhaustion (CEMA) orders"
+#property version     "11.88"
+#property description "V-SMALL-1188 | Preserve all horizontal EQH/EQL lines and circles on chart (never delete on bar/pause/deinit)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1187 - Disabled counter-EMA exhaustion (CEMA) orders";
-string glbVersionShort = "V-SMALL-1187";
+string glbVersion      = "FINAL V-SMALL-1188 - Keep horizontal lines & circles displayed permanently on chart";
+string glbVersionShort = "V-SMALL-1188";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -791,7 +791,7 @@ void     CheckBasketLossDeRiskAndBreakevenProtection();
 double   GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false);
 void     CreateDashboardButton(string name, string text, int x, int y, int width, int height, color bgColor, color textColor, color borderColor);
 void     UpdateLiquiditySweepDetectorOnChart();
-void     DeleteLiquiditySweepObjects();
+void     DeleteLiquiditySweepObjects(bool forceDeleteAll = false);
 void     ManageSweepGlobalVariables(string signalType);
 void     ClearSweepGlobalVariables();
 
@@ -3259,7 +3259,7 @@ void DeleteOurObjects();
 void ClearEMALineObjects();
 void RemoveDubaiTradingPauseDashboard();
 void ResetAllRuntimeVariablesOnFreshStart();
-void DeleteLiquiditySweepObjects();
+void DeleteLiquiditySweepObjects(bool forceDeleteAll = false);
 void DeleteTradingResumeChartIcon();
 void HideAllVisualsAndIconsInTestingPaused();
 
@@ -3283,7 +3283,8 @@ void HideAllVisualsAndIconsInTestingPaused()
    RemoveDubaiTradingPauseDashboard();
    DeleteOurObjects();
    ClearEMALineObjects();
-   DeleteLiquiditySweepObjects();
+   if(!InpKeepHistoricalSweepLines)
+      DeleteLiquiditySweepObjects(true);
    DeleteTradingResumeChartIcon();
    DeleteDeepDrawdownChartIcons();
    DeleteEmaAlignedSslGateDisplay();
@@ -11152,7 +11153,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
    RemoveDubaiTradingPauseDashboard();
    DeleteOurObjects();
    ClearEMALineObjects();
-   DeleteLiquiditySweepObjects();
+   DeleteLiquiditySweepObjects(false);
    ClearLastOrderCreationBlock();
    DeleteEmaAlignedSslGateDisplay();
   }
