@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.81"
-#property description "V-SMALL-1181 | Enable DeletePendingOrdersOnSSLChange by default"
+#property version     "11.82"
+#property description "V-SMALL-1182 | Circle-gated individual profit ladder unlocks only on new circles or weak EMA (ignores H-lines)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1181 - Enable DeletePendingOrdersOnSSLChange";
-string glbVersionShort = "V-SMALL-1181";
+string glbVersion      = "FINAL V-SMALL-1182 - Hold individual profit ladder until new circle, weak EMA, or EMA flip";
+string glbVersionShort = "V-SMALL-1182";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -422,7 +422,7 @@ bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green 
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
 input bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
-input bool InpHoldLadderAlsoUnlockOnHLineOrWeakEma = true;         // Also enable held profit ladder if matching H-Line active (Bullish RED / Bearish GREEN) or EMA is weak
+input bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
 input bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
 input int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
@@ -1320,7 +1320,7 @@ bool     g_blockSellSpikeUntilNewSpike         = false; // Blocks SELL spike ord
 datetime g_sellSpikeBlockedSinceEndTime        = 0;     // Timestamp when Bearish SPIKE END SELL spike lock engaged
 double MinimumSameOrderGapRawMatched =100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double MinimumSameOrderGapRawUnmatched =100;//50;//10;//10;//20;// 100;
-bool   InpIgnorePendingInDynamicOrderGap = true; // Ignore pending orders when checking dynamic order gap between orders
+bool   InpIgnorePendingInDynamicOrderGap = false;//true; // Ignore pending orders when checking dynamic order gap between orders
 
 bool EnableReEntryNOnMatchingSignal=true;
 
@@ -11038,6 +11038,14 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_lastSweptEqLowLineStart      = 0;
    g_lastDeletedPendingEqHStart   = 0;
    g_lastDeletedPendingEqLStart   = 0;
+   g_sslCircleGateEmaDirection    = 0;
+   g_sslBuyBlockedUntilEmaFlip    = false;
+   g_sslSellBlockedUntilEmaFlip   = false;
+   g_sslBuyBlockedByActiveRedLine   = false;
+   g_sslSellBlockedByActiveGreenLine = false;
+   g_sslCircleEntryTrackingInitialized = false;
+   g_profitLadderRedCircleSeenInBullish   = false;
+   g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
 
 // 9. Order Cache & Execution Sequences
@@ -11416,6 +11424,14 @@ int OnInit()
    g_lastSweptEqLowLineStart      = 0;
    g_lastDeletedPendingEqHStart   = 0;
    g_lastDeletedPendingEqLStart   = 0;
+   g_sslCircleGateEmaDirection    = 0;
+   g_sslBuyBlockedUntilEmaFlip    = false;
+   g_sslSellBlockedUntilEmaFlip   = false;
+   g_sslBuyBlockedByActiveRedLine   = false;
+   g_sslSellBlockedByActiveGreenLine = false;
+   g_sslCircleEntryTrackingInitialized = false;
+   g_profitLadderRedCircleSeenInBullish   = false;
+   g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
    if(ShowHistoricalSignals || ShowSSLLines)
       DrawHistoricalSignals();
@@ -11627,8 +11643,6 @@ bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bu
 bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL during bearish EMA blocks SSL SELL until EMA flips
 bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
 bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
-bool     g_profitLadderRedHLineSeenInBullish   = false; // Enables BUY individual profit ladder during bullish EMA once RED H-line is active
-bool     g_profitLadderGreenHLineSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN H-line is active
 datetime g_sslBuyCircleGateRedLineStart        = 0;
 datetime g_sslSellCircleGateGreenLineStart     = 0;
 double   g_sslBuyCircleGateRedPrice             = 0.0;
@@ -17602,8 +17616,6 @@ void UpdateEmaAlignedSslGateState()
          g_sslSellBlockedUntilEmaFlip      = false;
          g_profitLadderRedCircleSeenInBullish   = false;
          g_profitLadderGreenCircleSeenInBearish = false;
-         g_profitLadderRedHLineSeenInBullish    = false;
-         g_profitLadderGreenHLineSeenInBearish  = false;
          g_sslBuyCircleGateRedLineStart    = 0;
          g_sslSellCircleGateGreenLineStart = 0;
          g_sslBuyCircleGateRedPrice        = 0.0;
@@ -17640,22 +17652,6 @@ void UpdateEmaAlignedSslGateState()
                                      EMADirection == 1 && hasActiveRedLine);
    g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
                                         EMADirection == -1 && hasActiveGreenLine);
-
-   if(InpHoldLadderAlsoUnlockOnHLineOrWeakEma)
-     {
-      if(EMADirection == 1 && hasActiveRedLine && !g_profitLadderRedHLineSeenInBullish)
-        {
-         g_profitLadderRedHLineSeenInBullish = true;
-         PrintFormat(">>> [INDIVIDUAL LADDER ENABLED] Active RED EQH horizontal line at %.2f during BULLISH EMA -> enabling BUY individual profit ladder.",
-                     g_lastEqHighPrice);
-        }
-      if(EMADirection == -1 && hasActiveGreenLine && !g_profitLadderGreenHLineSeenInBearish)
-        {
-         g_profitLadderGreenHLineSeenInBearish = true;
-         PrintFormat(">>> [INDIVIDUAL LADDER ENABLED] Active GREEN EQL horizontal line at %.2f during BEARISH EMA -> enabling SELL individual profit ladder.",
-                     g_lastEqLowPrice);
-        }
-     }
 
    if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
      {
@@ -17695,12 +17691,8 @@ bool IsIndividualProfitLadderPausedForOrder(int orderType)
    if(circleSeen)
       return false;
 
-   if(InpHoldLadderAlsoUnlockOnHLineOrWeakEma)
-     {
-      bool hLineSeen = (orderType == OP_BUY) ? g_profitLadderRedHLineSeenInBullish : g_profitLadderGreenHLineSeenInBearish;
-      if(hLineSeen || IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
-         return false;
-     }
+   if(InpHoldLadderAlsoUnlockOnWeakEma && IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+      return false;
 
    return true;
   }
