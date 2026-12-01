@@ -1225,6 +1225,12 @@ int GetLsdSweepChartSignal()
       string objName = ObjectName(0, k, -1, -1);
       if(StringFind(objName, LSD_PREFIX, 0) == 0 || StringFind(objName, "LSD_SWEEP", 0) >= 0)
         {
+         // EQH/EQL and ordinary pivot icons are structural markers, not sweep signals.
+         if(StringFind(objName, "EQH_", 0) >= 0 ||
+            StringFind(objName, "EQL_", 0) >= 0 ||
+            StringFind(objName, "PIVOT_", 0) >= 0)
+            continue;
+
          int objType = ObjectType(objName);
          if(objType == OBJ_ARROW || objType == OBJ_TEXT)
            {
@@ -2243,10 +2249,9 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 
       Print(">>> [NEW RED LINE DETECTED] EQH-R line started at ", TimeToStr(curEqhStart, TIME_DATE|TIME_MINUTES),
             " | Price=", DoubleToString(eqhPrice, Digits), " | EMA200=", DoubleToString(liveEma, Digits),
-            " | Gap=$", DoubleToString(lineEmaGap, 2), " (>= $", DoubleToString(minEmaGap, 2), " OK) | Closing eligible BUY orders...");
+            " | Gap=$", DoubleToString(lineEmaGap, 2), " (>= $", DoubleToString(minEmaGap, 2), " OK).");
 
-      // Step 1: Scan and delete ALL pending BUY orders immediately (BUYSTOP / BUYLIMIT)
-      // UNCONDITIONAL: Must run regardless of whether open market BUY orders exist!
+      // Keep the existing pending-order cleanup behavior; this switch controls market closes only.
       for(int p = OrdersTotal() - 1; p >= 0; p--)
         {
          if(!OrderSelect(p, SELECT_BY_POS, MODE_TRADES))
@@ -2261,6 +2266,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
            }
         }
 
+      if(InpCloseBuyMarketOrdersOnNewEqhRedLine)
+        {
       // Step 2: Scan all open market BUY orders
       int openBuyCount = 0;
       double totalBuyPL = 0.0;
@@ -2289,33 +2296,38 @@ void CheckNewRedLineCloseBuyAndOpenSell()
          buyPLs[idx]     = pl;
         }
 
-      if(openBuyCount > 0)
-        {
-         bool closeAll = (totalBuyPL >= -maxLossUSD);
-
-         for(int b = 0; b < ArraySize(buyTickets); b++)
+         if(openBuyCount > 0)
            {
-            int tkt = buyTickets[b];
-            double pl = buyPLs[b];
+            bool closeAll = (totalBuyPL >= -maxLossUSD);
 
-            if(closeAll || pl >= -maxLossUSD)
+            for(int b = 0; b < ArraySize(buyTickets); b++)
               {
-               if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+               int tkt = buyTickets[b];
+               double pl = buyPLs[b];
+
+               if(closeAll || pl >= -maxLossUSD)
                  {
-                  Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
-                        " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                  if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                  if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
                     {
-                     bool closeRes = OrderClose(tkt, OrderLots(), Bid, Slippage, clrYellow);
+                     Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
+                           " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
+                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                       {
+                        bool closeRes = OrderClose(tkt, OrderLots(), Bid, Slippage, clrYellow);
+                       }
                     }
                  }
-              }
-            else
-              {
-               Print(">>> [NEW RED LINE] BUY Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
-                     " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+               else
+                 {
+                  Print(">>> [NEW RED LINE] BUY Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
+                        " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+                 }
               }
            }
+        }
+      else
+        {
+         Print(">>> [NEW RED LINE] Closing existing BUY market orders disabled by InpCloseBuyMarketOrdersOnNewEqhRedLine.");
         }
 
       // Step 2b: USER RULE: "BUY order is open and RED horizontal line is started . try to modify BUY order stoploss with Line price -> this is only for first order ."
@@ -2655,10 +2667,9 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
 
       Print(">>> [NEW GREEN LINE DETECTED] EQH-G line started at ", TimeToStr(curEqlStart, TIME_DATE|TIME_MINUTES),
             " | Price=", DoubleToString(eqlPrice, Digits), " | EMA200=", DoubleToString(liveEma, Digits),
-            " | Gap=$", DoubleToString(lineEmaGap, 2), " (>= $", DoubleToString(minEmaGap, 2), " OK) | Closing eligible SELL orders...");
+            " | Gap=$", DoubleToString(lineEmaGap, 2), " (>= $", DoubleToString(minEmaGap, 2), " OK).");
 
-      // Step 1: Scan and delete ALL pending SELL orders immediately (SELLSTOP / SELLLIMIT)
-      // UNCONDITIONAL: Must run regardless of whether open market SELL orders exist!
+      // Keep the existing pending-order cleanup behavior; this switch controls market closes only.
       for(int p = OrdersTotal() - 1; p >= 0; p--)
         {
          if(!OrderSelect(p, SELECT_BY_POS, MODE_TRADES))
@@ -2673,6 +2684,8 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
            }
         }
 
+      if(InpCloseSellMarketOrdersOnNewEqlGreenLine)
+        {
       // Step 2: Scan all open market SELL orders
       int openSellCount = 0;
       double totalSellPL = 0.0;
@@ -2701,33 +2714,38 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
          sellPLs[idx]     = pl;
         }
 
-      if(openSellCount > 0)
-        {
-         bool closeAll = (totalSellPL >= -maxLossUSD);
-
-         for(int s = 0; s < ArraySize(sellTickets); s++)
+         if(openSellCount > 0)
            {
-            int tkt = sellTickets[s];
-            double pl = sellPLs[s];
+            bool closeAll = (totalSellPL >= -maxLossUSD);
 
-            if(closeAll || pl >= -maxLossUSD)
+            for(int s = 0; s < ArraySize(sellTickets); s++)
               {
-               if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+               int tkt = sellTickets[s];
+               double pl = sellPLs[s];
+
+               if(closeAll || pl >= -maxLossUSD)
                  {
-                  Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
-                        " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                  if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                  if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
                     {
-                     bool closeRes = OrderClose(tkt, OrderLots(), Ask, Slippage, clrYellow);
+                     Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
+                           " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
+                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                       {
+                        bool closeRes = OrderClose(tkt, OrderLots(), Ask, Slippage, clrYellow);
+                       }
                     }
                  }
-              }
-            else
-              {
-               Print(">>> [NEW GREEN LINE] SELL Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
-                     " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+               else
+                 {
+                  Print(">>> [NEW GREEN LINE] SELL Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
+                        " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+                 }
               }
            }
+        }
+      else
+        {
+         Print(">>> [NEW GREEN LINE] Closing existing SELL market orders disabled by InpCloseSellMarketOrdersOnNewEqlGreenLine.");
         }
 
       // Step 2b: USER RULE: "same logic apply to GREEN line also -> this is only for first order ."
@@ -4350,6 +4368,47 @@ void CheckLsdSweepFlipBasketSupportOrder()
      }
   }
 //+------------------------------------------------------------------+
+void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, bool isEqual)
+  {
+   // Keep the chart clean: draw bright markers only after an EQH/EQL match.
+   if(!InpShowLiquidityPivotCircles || !isEqual || pivotTime <= 0 || price <= 0.0)
+      return;
+
+   string name = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_") + IntegerToString((int)pivotTime);
+   double livePrice = (Bid > 0.0) ? Bid : ((Bars > 0) ? Close[0] : 0.0);
+   if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && livePrice > 0.0 &&
+      MathAbs(price - livePrice) > InpLiquidityPivotCircleMaxDistanceRaw)
+     {
+      if(ObjectFind(0, name) >= 0)
+         ObjectDelete(0, name);
+      return;
+     }
+
+   if(ObjectFind(0, name) < 0)
+     {
+      if(!ObjectCreate(0, name, OBJ_ARROW, 0, pivotTime, price))
+         return;
+     }
+   else
+     {
+      ObjectMove(0, name, 0, pivotTime, price);
+     }
+
+   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
+   int markerWidth = isEqual ? InpEqualPivotCircleWidth : InpLiquidityPivotCircleWidth;
+   if(markerWidth < 1)
+      markerWidth = 1;
+   if(markerWidth > 5)
+      markerWidth = 5;
+
+   ObjectSetInteger(0, name, OBJPROP_ARROWCODE, 159); // Wingdings filled circle
+   ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, markerWidth);
+   ObjectSetInteger(0, name, OBJPROP_BACK, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+  }
+
 void UpdateLiquiditySweepDetectorOnChart()
   {
    if(!InpShowLiquiditySweeps)
@@ -4613,6 +4672,7 @@ void UpdateLiquiditySweepDetectorOnChart()
          if(isPh)
            {
             double ph = candidateH;
+            DrawLiquidityPivotCircle(Time[phBar], ph, true, false);
             if(lastPhPrice > 0.0)
               {
                double phAtr = iATR(Symbol(), Period(), 14, phBar);
@@ -4620,6 +4680,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Highs (EQH-R)
                   double confirmedEqHigh = (lastPhPrice + ph) * 0.5;
+                  DrawLiquidityPivotCircle(lastPhTime, lastPhPrice, true, true);
+                  DrawLiquidityPivotCircle(Time[phBar], ph, true, true);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curHighLineName != "")
@@ -4684,6 +4746,7 @@ void UpdateLiquiditySweepDetectorOnChart()
          if(isPl)
            {
             double pl = candidateL;
+            DrawLiquidityPivotCircle(Time[plBar], pl, false, false);
             if(lastPlPrice > 0.0)
               {
                double plAtr = iATR(Symbol(), Period(), 14, plBar);
@@ -4691,6 +4754,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Lows (EQH-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
+                  DrawLiquidityPivotCircle(lastPlTime, lastPlPrice, false, true);
+                  DrawLiquidityPivotCircle(Time[plBar], pl, false, true);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curLowLineName != "")
@@ -4714,7 +4779,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                      string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
                      curLowMarkerName = eqlMarker;
                      ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
-                     ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQH-G");
+                     ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQL-G");
                      ObjectSetString(0, eqlMarker, OBJPROP_FONT, "Arial Bold");
                      ObjectSetInteger(0, eqlMarker, OBJPROP_FONTSIZE, 9);
                      ObjectSetInteger(0, eqlMarker, OBJPROP_COLOR, InpSslSweepColor);

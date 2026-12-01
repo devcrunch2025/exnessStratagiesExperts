@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1167 allow opposite orders at least $400 beyond EMA200 ";
-string glbVersionShort = "V-SMALL-1167";
+string glbVersion      = "FINAL V-SMALL-1170 - Disabled close order on GREEN lines";
+string glbVersionShort = "V-SMALL-1170";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -139,16 +139,18 @@ int partialLossMultipler=5;//5; //10 values 0.05 means $50 close 0.01 partial lo
 //50/5=10
 //48/4=12
 // 45/3=15
-
+ 
 // ===== PARTIAL CLOSE & RUNNER PROTECTION SETTINGS =====
 bool   InpEnablePartialProfitClose        = true;  // Bank a small portion of profitable individual orders
 bool   InpEnableRunnerBreakevenProtection = true;  // Immediately lock remaining runner SL to Breakeven (+20 pts) on partial close
 double InpRunnerBreakevenBufferPoints     = 20.0;  // Breakeven profit buffer in points ($20 raw price gap)
-bool   InpEnableSingleOrderReverseShield  = true;  // Protect one normal order when EMA momentum reverses
+
+//venu close order close loss order when momentum is reversal
+bool   InpEnableSingleOrderReverseShield  = false;//true;  // Protect one normal order when EMA momentum reverses
 double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
 double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
 double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
-bool   InpEnablePartialLossCut            = true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
+bool   InpEnablePartialLossCut            =false;// true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
@@ -267,7 +269,7 @@ bool EnableBounceBackDetection = false;
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw = 3000;//200.0; // Raw price gap ($200) for FLIPBasketSupport order StopLoss
+double FLIPBasketSupportStopLossRaw =4000;// 3000;//200.0; // Raw price gap ($200) for FLIPBasketSupport order StopLoss
 double FlipBaksetOrderStopLossRaw = 200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -342,6 +344,11 @@ int    InpSweepExtendBars              = 15;     // Extend Liquidity Levels (bar
 double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance (multiplier of ATR 14)
 bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH / EQL lines)
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
+bool   InpShowLiquidityPivotCircles    = true;   // Show only confirmed EQH/EQL pivot circles
+double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles only within this raw price gap of live price; 0 = no distance filter
+color  InpLiquidityPivotCircleColor    = clrGray;
+int    InpLiquidityPivotCircleWidth    = 4;
+int    InpEqualPivotCircleWidth        = 5;
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -387,12 +394,16 @@ bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: 
 bool   InpEnableV1020EmaTrendSupport              = false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
 
 // ===== NEW RED LINE BUY-CLOSE & REVERSE SELL SETTINGS =====
-bool   InpCloseBuyOnNewEqhRedLine                 = true;          // On new EQH-R red line: Close BUY orders (loss < $1*mult) & Open SSL Short
+bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
+bool   InpCloseBuyMarketOrdersOnNewEqhRedLine     = false;         // Close open BUY market orders on a new red EQH line
 double InpCloseBuyMaxLossUSD                      = 1.0;           // Max loss in USD ($1.00 * multiplier) to close BUY order
 double InpNewEqhSellOrderLotBase                  =0.03;//0.06/3;//0.02;//0.06;// 0.03;//0.06;          // Base lot for immediate SSL Short (0.06 * multiplier)
-bool   InpCloseSellOnNewEqlGreenLine              = true;          // On new EQH-G green line: Close SELL orders (loss < $1*mult) & Open SSL Long
+bool   InpCloseSellOnNewEqlGreenLine              =false;// true;          // Legacy master for EQL strategy/SSL Long handling; market closes have a separate switch below
+bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open SELL market orders on a new green EQL line
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
+bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
+bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Bullish EMA + red EQH blocks regular SSL BUY; bearish EMA + green EQL blocks regular SSL SELL until EMA flips
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
@@ -426,7 +437,7 @@ bool   InpEnableHorizontalLineRecovery            = false;         // Disabled: 
 bool   InpOpenLineOrderIfRecoveryCreated          = false;         // If recovery order created, also open standard line order (default: false to enforce 1-order-per-line)
 bool   InpEnableLineEndedBreakoutSLModify         = true;          // When line ends & price moves > $100 past line: modify ALL open orders SL to LinePrice +/- $200
 double InpLineEndedBreakoutTriggerGapRaw          = 500;//100.0;         // Price breakout distance ($100 raw) past ended line to trigger SL modification
-double InpLineEndedBreakoutSLOffsetRaw            = 3000;//1000;//200.0;         // StopLoss offset in USD ($200) from ended line price (Red: Line+200, Green: Line-200)
+double InpLineEndedBreakoutSLOffsetRaw            =4000;// 3000;//1000;//200.0;         // StopLoss offset in USD ($200) from ended line price (Red: Line+200, Green: Line-200)
 bool   InpLineEndedBreakoutDeletePending          = true;          // When line-ended breakout triggers: delete pending orders
 bool   InpLineEndedBreakoutDeleteAllPending       = false;         // false = delete breakout side pending (SELL for Red, BUY for Green); true = delete ALL pending
 bool   InpBlockBuyNearActiveRedLine               = true;          // While active Red EQH-R line is running: block BUY orders
@@ -500,7 +511,7 @@ bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete ope
 bool   InpEnableEmaFlipWideBreathingSL     = true;   // On EMA flip, modify losing orders with wide breathing SL
 double InpEmaFlipWideBreathingMultiplier   = 4.0;    // Multiplier for EMA distance buffer (4X buffer)
 double InpEmaFlipWideBreathingSafeExtraRaw = 100.0;  // Extra safe distance in USD ($100 raw) added to buffer
-double InpEmaFlipWideBreathingMinFloorRaw  = 3000;//2000;//1000.0; // Minimum Stop Loss breathing buffer in USD ($1000 raw) on EMA flip
+double InpEmaFlipWideBreathingMinFloorRaw  = 4000;//3000;//2000;//1000.0; // Minimum Stop Loss breathing buffer in USD ($1000 raw) on EMA flip
 bool   InpEnableEmaFlipHalfDistPartialCut  = false;  // Close 50% of LOT if LOT > 0.01 when moved 2X EMA distance (half buffer) towards loss (Disabled)
 bool   InpKeepWideLossCushionSL            = false;  // Universal Ratchet Rule: Always allow tightening SL towards profit/breakeven, strictly block widening loss
 bool   InpLimitSLToEmaHighestDistance      = true;   // Cap BUY SL >= EMA - HighestDistance, SELL SL <= EMA + HighestDistance
@@ -596,7 +607,7 @@ int    InpPriceGapCloseIconFontSize       = 10;      // Chart icon text font siz
 
 // ===== ADVERSE PRICE-CHANGE STEP LOSS CUTTER (RUNAWAY TREND STEP-BY-STEP PROTECTION) =====
 bool   InpEnableAdversePriceStepLossCut    = false;//true;      // Monitor market change & cut losing orders step-by-step on runaway trends
-double InpStepLossRawGap                   = 3000.0;    // Normal mode: Adverse raw price move per step cut (3000.0)
+double InpStepLossRawGap                   = 4000;//3000.0;    // Normal mode: Adverse raw price move per step cut (3000.0)
 double InpStepLossActivateSidePct          = 10.0;      // Activate step-cutting when BUY-only or SELL-only loss > 10.0% of Balance
 double InpStepLossCutPct                   = 20.0;      // Normal mode: % of each >0.01L losing order's lots to close per step (20%)
 int    InpStepLossMinLotClosePerStep       = 1;         // Normal mode: Worst losing 0.01L order(s) to full-close per step (1)
@@ -619,8 +630,8 @@ double InpLsdRecoveryTriggerLossUSD         = 1.0;   // Min loss in USD (>$1.00)
 double InpLsdRecoveryLevelToleranceRaw      = 50.0;  // Max raw distance ($50) from EQL/EQH line to trigger recovery
 double InpLsdRecoveryLotMultiplier          = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpLsdRecoveryBasketProfitUSD        = 0.50;  // Net profit target in USD (>$0.50) to close parent + recovery basket
-double InpLsdRecoveryStopLossRaw            = 3000;//300.0; // StopLoss raw points ($300) for Type 2 Recovery order
-double InpLsdRecoveryTakeProfitRaw          = 3000;//500.0; // TakeProfit raw points ($500) for Type 2 Recovery order
+double InpLsdRecoveryStopLossRaw            = 4000;//3000;//300.0; // StopLoss raw points ($300) for Type 2 Recovery order
+double InpLsdRecoveryTakeProfitRaw          = 4000;//3000;//500.0; // TakeProfit raw points ($500) for Type 2 Recovery order
 int    InpLsdRecoveryMaxActiveOrders        = 1;     // Max simultaneous active Type 2 Recovery orders (default 1)
 
 // ===== WEAK EMA REVERSAL RECOVERY (TYPE 3) SETTINGS =====
@@ -637,7 +648,7 @@ double InpType3MinEmaDistanceRaw            = 100.0; // Min raw distance ($100 r
 double InpType3TriggerLossUSD               = 2.0;   // Min loss in USD (>$2.00) on parent order (Mode 1 trigger)
 double InpType3LotMultiplier                = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpType3BasketProfitUSD              = 1.0;   // Net profit target in USD ($1.00) to close parent + recovery basket
-double InpType3StopLossRaw                  = 3000;//300.0; // StopLoss raw points ($300) for Type 3 Recovery order
+double InpType3StopLossRaw                  = 4000;//3000;//300.0; // StopLoss raw points ($300) for Type 3 Recovery order
 double InpType3TakeProfitRaw                = 5000.0; // TakeProfit raw points ($500) for Type 3 Recovery order
 int    InpType3MaxActiveOrders              = 1;     // Max simultaneous active Type 3 Recovery orders (default 1)
 
@@ -1093,7 +1104,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap =3000;// 2000.0;   // Raw price gap ($2000 BTC price points) for StopLoss
+double StopLossRawPriceGap =4000;//3000;// 2000.0;   // Raw price gap ($2000 BTC price points) for StopLoss
 double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
@@ -8462,6 +8473,9 @@ void     SyncHorizontalLineStartPendingCleanup();
 void     SyncSweepOppositeBlockState();
 void     ActivateSweepOppositeBlockOnSweep(string sweepSig, datetime sweepBarTime);
 bool     IsBlockedByActiveSweepOppositeRule(int orderType, string orderComment = "");
+void     UpdateEmaAlignedSslGateState();
+bool     IsBlockedByEmaAlignedSslCircleGate(int orderType, string orderComment);
+void     ProcessEmaAlignedEqhEqlSslEntries();
 int      CountOrdersForLsdLine(string lineType, datetime lineStartTime, int &outPendingTicket);
 bool     HasOrderBeenCreatedForLsdLine(string lineType, datetime lineStartTime);
 void     CleanDuplicateLsdLinePendingOrders();
@@ -11432,6 +11446,18 @@ datetime g_lastOrderEqLowLineStart           = 0;      // Line start time for wh
 int      g_lastEqhSellOrderTicket            = -1;     // Ticket of SELL order created for active EQH-R line
 int      g_lastEqlBuyOrderTicket             = -1;     // Ticket of BUY order created for active EQH-G line
 
+// EMA-aligned EQH/EQL SSL entry and SSL-only opposite-direction latch state
+int      g_sslCircleGateEmaDirection          = 0;     // Last non-zero EMA direction observed by the SSL circle gate
+bool     g_sslBuyBlockedUntilEmaFlip          = false; // Bullish EMA + red EQH circle blocks regular SSL BUYs until EMA flips
+bool     g_sslSellBlockedUntilEmaFlip         = false; // Bearish EMA + green EQL circle blocks regular SSL SELLs until EMA flips
+datetime g_sslBuyBlockRedLineStart            = 0;
+datetime g_sslSellBlockGreenLineStart          = 0;
+bool     g_sslCircleEntryTrackingInitialized   = false;
+datetime g_sslEntryLastObservedRedStart        = 0;
+datetime g_sslEntryLastObservedGreenStart      = 0;
+datetime g_sslEntryLastHandledRedStart         = 0;
+datetime g_sslEntryLastHandledGreenStart       = 0;
+
 // Ended Horizontal Line Tracking (Breakout SL modification: Red Line +$200, Green Line -$200)
 double   g_endedEqHighPrice                  = 0.0;    // Price of last ended EQH-R line
 datetime g_endedEqHighStart                  = 0;      // Start ID of last ended EQH-R line
@@ -13934,6 +13960,8 @@ if(AccountEquity()-AccountBalance()>10)
    SyncHorizontalLineActivationTimers();
    SyncSweepOppositeBlockState();
    SyncHorizontalLineStartPendingCleanup();
+   UpdateEmaAlignedSslGateState();
+   ProcessEmaAlignedEqhEqlSslEntries();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
    datetime hTmpStartG = 0, hTmpStartR = 0;
@@ -17166,6 +17194,166 @@ double Get30MinutePriceDifference()
 string TradeMonitoringLog2="";
 
 //+------------------------------------------------------------------+
+//| Update the separate SSL-only EQH/EQL gate state.                 |
+//| Latches remain active after the horizontal line ends, until EMA  |
+//| direction changes.                                               |
+//+------------------------------------------------------------------+
+void UpdateEmaAlignedSslGateState()
+  {
+   if(EMADirection == 0)
+      return;
+
+   if(g_sslCircleGateEmaDirection == 0)
+     {
+      g_sslCircleGateEmaDirection = EMADirection;
+     }
+   else if(g_sslCircleGateEmaDirection != EMADirection)
+     {
+      int previousDirection = g_sslCircleGateEmaDirection;
+      g_sslBuyBlockedUntilEmaFlip  = false;
+      g_sslSellBlockedUntilEmaFlip = false;
+      g_sslBuyBlockRedLineStart    = 0;
+      g_sslSellBlockGreenLineStart = 0;
+      g_sslCircleGateEmaDirection  = EMADirection;
+      PrintFormat(">>> [SSL EQH/EQL GATE RESET] EMA direction flipped %s -> %s; latched SSL blocks cleared.",
+                  (previousDirection > 0 ? "BULLISH" : "BEARISH"),
+                  (EMADirection > 0 ? "BULLISH" : "BEARISH"));
+     }
+
+   if(!InpEnableEqhEqlSslOppositeBlock)
+     {
+      g_sslBuyBlockedUntilEmaFlip  = false;
+      g_sslSellBlockedUntilEmaFlip = false;
+      g_sslBuyBlockRedLineStart    = 0;
+      g_sslSellBlockGreenLineStart = 0;
+      return;
+     }
+
+  }
+
+//+------------------------------------------------------------------+
+//| Block only regular SSL orders. Fall/RISE/SPIKE and other order   |
+//| comments do not match the SSL prefixes and pass through here.    |
+//+------------------------------------------------------------------+
+bool IsBlockedByEmaAlignedSslCircleGate(int orderType, string orderComment)
+  {
+   if(!InpEnableEqhEqlSslOppositeBlock)
+      return false;
+
+   bool isBuySideOrder = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   bool isRegularSslBuy = (isBuySideOrder && StringFind(orderComment, "SSL Long", 0) == 0 &&
+                           StringFind(orderComment, "SPIKE", 0) < 0);
+   bool isRegularSslSell = (isSellSideOrder && StringFind(orderComment, "SSL Short", 0) == 0 &&
+                            StringFind(orderComment, "SPIKE", 0) < 0);
+
+   if(isRegularSslBuy && g_sslBuyBlockedUntilEmaFlip)
+     {
+      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] BUY SSL order '%s' blocked: bullish EMA + RED EQH circle (Start=%s). Waiting for EMA flip.",
+                  orderComment,
+                  (g_sslBuyBlockRedLineStart > 0 ? TimeToString(g_sslBuyBlockRedLineStart, TIME_DATE|TIME_MINUTES) : "latched"));
+      return true;
+     }
+
+   if(isRegularSslSell && g_sslSellBlockedUntilEmaFlip)
+     {
+      PrintFormat(">>> [SAFEORDERSEND SSL EQH/EQL BLOCK] SELL SSL order '%s' blocked: bearish EMA + GREEN EQL circle (Start=%s). Waiting for EMA flip.",
+                  orderComment,
+                  (g_sslSellBlockGreenLineStart > 0 ? TimeToString(g_sslSellBlockGreenLineStart, TIME_DATE|TIME_MINUTES) : "latched"));
+      return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| Create one standard SSL entry when a new equal-pivot circle is   |
+//| confirmed in the EMA-aligned direction. Existing line handlers   |
+//| remain responsible for their separate close/reverse behavior.    |
+//+------------------------------------------------------------------+
+void ProcessEmaAlignedEqhEqlSslEntries()
+  {
+   if(!EAStartupComplete)
+      return;
+
+   bool hasActiveRedCircle   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
+   bool hasActiveGreenCircle = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0);
+
+   if(!g_sslCircleEntryTrackingInitialized)
+     {
+      // Seed existing lines on attach/restart so historical circles do not create surprise orders.
+      g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
+      g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
+      g_sslEntryLastHandledRedStart    = g_sslEntryLastObservedRedStart;
+      g_sslEntryLastHandledGreenStart  = g_sslEntryLastObservedGreenStart;
+      g_sslCircleEntryTrackingInitialized = true;
+      return;
+     }
+
+   bool newRedCircle = (hasActiveRedCircle && g_lastEqHighLineStart != g_sslEntryLastObservedRedStart);
+   bool newGreenCircle = (hasActiveGreenCircle && g_lastEqLowLineStart != g_sslEntryLastObservedGreenStart);
+   g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
+   g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
+
+   // Arm the opposite-direction SSL latch only when that circle is newly detected.
+   if(InpEnableEqhEqlSslOppositeBlock)
+     {
+      if(newRedCircle && EMADirection == 1 && !g_sslBuyBlockedUntilEmaFlip)
+        {
+         g_sslBuyBlockedUntilEmaFlip = true;
+         g_sslBuyBlockRedLineStart = g_lastEqHighLineStart;
+         PrintFormat(">>> [SSL EQH/EQL GATE ARMED] New RED EQH circle at %.2f formed during BULLISH EMA -> block regular SSL BUY orders until EMA flips.",
+                     g_lastEqHighPrice);
+        }
+
+      if(newGreenCircle && EMADirection == -1 && !g_sslSellBlockedUntilEmaFlip)
+        {
+         g_sslSellBlockedUntilEmaFlip = true;
+         g_sslSellBlockGreenLineStart = g_lastEqLowLineStart;
+         PrintFormat(">>> [SSL EQH/EQL GATE ARMED] New GREEN EQL circle at %.2f formed during BEARISH EMA -> block regular SSL SELL orders until EMA flips.",
+                     g_lastEqLowPrice);
+        }
+     }
+
+   if(!InpEnableEmaAlignedEqhEqlSslEntries)
+      return;
+
+   if(newGreenCircle && EMADirection == 1 && g_sslEntryLastHandledGreenStart != g_lastEqLowLineStart)
+     {
+      datetime greenStart = g_lastEqLowLineStart;
+      g_sslEntryLastHandledGreenStart = greenStart;
+      if(g_sslBuyBlockedUntilEmaFlip)
+        {
+         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY SKIPPED] New GREEN EQL circle at %.2f while EMA is BULLISH, but SSL BUY is latched blocked until EMA flips.",
+                     g_lastEqLowPrice);
+        }
+      else
+        {
+         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY] New GREEN EQL circle at %.2f with BULLISH EMA -> requesting standard SSL BUY (line start %s).",
+                     g_lastEqLowPrice, TimeToString(greenStart, TIME_DATE|TIME_MINUTES));
+         OpenBuy();
+        }
+     }
+
+   if(newRedCircle && EMADirection == -1 && g_sslEntryLastHandledRedStart != g_lastEqHighLineStart)
+     {
+      datetime redStart = g_lastEqHighLineStart;
+      g_sslEntryLastHandledRedStart = redStart;
+      if(g_sslSellBlockedUntilEmaFlip)
+        {
+         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY SKIPPED] New RED EQH circle at %.2f while EMA is BEARISH, but SSL SELL is latched blocked until EMA flips.",
+                     g_lastEqHighPrice);
+        }
+      else
+        {
+         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY] New RED EQH circle at %.2f with BEARISH EMA -> requesting standard SSL SELL (line start %s).",
+                     g_lastEqHighPrice, TimeToString(redStart, TIME_DATE|TIME_MINUTES));
+         OpenSell();
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor)
@@ -17177,6 +17365,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
    bool isSpikeOrder        = (StringFind(comment, "SPIKE") >= 0);
    bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
+
+   UpdateEmaAlignedSslGateState();
+   if(IsBlockedByEmaAlignedSslCircleGate(orderType, comment))
+      return -1;
 
    if(g_blockBuySpikeUntilNewSpike &&
       (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) &&
