@@ -1141,21 +1141,65 @@ double GetRawDistance_EQH_R_ToLivePrice(int orderType = -1, double defaultIfNone
 
 
 //+------------------------------------------------------------------+
-//| DeleteLiquiditySweepObjects: Removes all sweep markers/lines     |
+//| DeleteLiquiditySweepObjects: Removes sweep markers/lines         |
+//| Preserves horizontal EQH/EQL lines and pivot circles when        |
+//| forceDeleteAll == false and InpKeepHistoricalSweepLines == true. |
 //+------------------------------------------------------------------+
-void DeleteLiquiditySweepObjects()
+void DeleteLiquiditySweepObjects(bool forceDeleteAll = false)
   {
+   bool preserveHLines = (!forceDeleteAll && InpKeepHistoricalSweepLines);
    int total = ObjectsTotal(0, -1, -1);
    for(int i = total - 1; i >= 0; i--)
      {
       string name = ObjectName(0, i, -1, -1);
-      if(StringFind(name, LSD_PREFIX, 0) == 0)
-         ObjectDelete(0, name);
+      if(StringFind(name, LSD_PREFIX, 0) != 0)
+         continue;
+      if(preserveHLines &&
+         (StringFind(name, LSD_PREFIX + "EQH_", 0) == 0 ||
+          StringFind(name, LSD_PREFIX + "EQL_", 0) == 0 ||
+          StringFind(name, LSD_PREFIX + "PIVOT_", 0) == 0))
+         continue;
+      ObjectDelete(0, name);
      }
    g_lastEqHighPrice = 0.0;
    g_lastEqLowPrice  = 0.0;
    g_lastEqHighLineStart = 0;
    g_lastEqLowLineStart  = 0;
+  }
+
+//+------------------------------------------------------------------+
+//| UpsertHorizontalSweepLineAndMarker                               |
+//| Creates or updates a persistent EQH-R / EQL-G horizontal line    |
+//| and its chart badge without deleting historical lines.           |
+//+------------------------------------------------------------------+
+void UpsertHorizontalSweepLineAndMarker(string lineName, datetime startTime, datetime endTime, double levelPrice,
+                                        string markerName, datetime markerTime, double markerPrice,
+                                        string markerText, color clr)
+  {
+   if(ObjectFind(0, lineName) < 0)
+      ObjectCreate(0, lineName, OBJ_TREND, 0, startTime, levelPrice, endTime, levelPrice);
+   else
+     {
+      ObjectMove(0, lineName, 0, startTime, levelPrice);
+      ObjectMove(0, lineName, 1, endTime, levelPrice);
+     }
+   ObjectSetInteger(0, lineName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, lineName, OBJPROP_WIDTH, 2);
+   ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_SOLID);
+   ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, lineName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, lineName, OBJPROP_HIDDEN, true);
+
+   if(ObjectFind(0, markerName) < 0)
+      ObjectCreate(0, markerName, OBJ_TEXT, 0, markerTime, markerPrice);
+   else
+      ObjectMove(0, markerName, 0, markerTime, markerPrice);
+   ObjectSetString(0, markerName, OBJPROP_TEXT, markerText);
+   ObjectSetString(0, markerName, OBJPROP_FONT, "Arial Bold");
+   ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, markerName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, markerName, OBJPROP_HIDDEN, true);
   }
 
 //+------------------------------------------------------------------+
@@ -4592,27 +4636,15 @@ void UpdateLiquiditySweepDetectorOnChart()
 
                      // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
                      datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, initEndTime, confirmedEqHigh);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_COLOR, InpBslSweepColor);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_WIDTH, 2);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_STYLE, STYLE_SOLID);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_RAY_RIGHT, false);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, curHighLineName, OBJPROP_HIDDEN, true);
-
-                     // Marker text icon: EQH-R placed at confirming Pivot 2 (phBar)
                      string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
                      curHighMarkerName = eqhMarker;
-                     ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
-                     ObjectSetString(0, eqhMarker, OBJPROP_TEXT, "EQH-R");
-                     ObjectSetString(0, eqhMarker, OBJPROP_FONT, "Arial Bold");
-                     ObjectSetInteger(0, eqhMarker, OBJPROP_FONTSIZE, 9);
-                     ObjectSetInteger(0, eqhMarker, OBJPROP_COLOR, InpBslSweepColor);
-                     ObjectSetInteger(0, eqhMarker, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, eqhMarker, OBJPROP_HIDDEN, true);
+                     UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, initEndTime, confirmedEqHigh,
+                                                        eqhMarker, Time[phBar], confirmedEqHigh + phAtr * 0.25,
+                                                        "EQH-R", InpBslSweepColor);
                     }
                   activeEqHighPrice = confirmedEqHigh;
                   activeEqHighStart = lastPhTime;
+                  OnDetectedLiquidityHLine(lastPhTime, confirmedEqHigh, true);
                  }
               }
             lastPhPrice = ph;
@@ -4666,27 +4698,15 @@ void UpdateLiquiditySweepDetectorOnChart()
 
                      // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
                      datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, initEndTime, confirmedEqLow);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_COLOR, InpSslSweepColor);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_WIDTH, 2);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_STYLE, STYLE_SOLID);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_RAY_RIGHT, false);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, curLowLineName, OBJPROP_HIDDEN, true);
-
-                     // Marker text icon: EQH-G placed at confirming Pivot 2 (plBar)
                      string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
                      curLowMarkerName = eqlMarker;
-                     ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
-                     ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQL-G");
-                     ObjectSetString(0, eqlMarker, OBJPROP_FONT, "Arial Bold");
-                     ObjectSetInteger(0, eqlMarker, OBJPROP_FONTSIZE, 9);
-                     ObjectSetInteger(0, eqlMarker, OBJPROP_COLOR, InpSslSweepColor);
-                     ObjectSetInteger(0, eqlMarker, OBJPROP_SELECTABLE, false);
-                     ObjectSetInteger(0, eqlMarker, OBJPROP_HIDDEN, true);
+                     UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, initEndTime, confirmedEqLow,
+                                                        eqlMarker, Time[plBar], confirmedEqLow - plAtr * 0.25,
+                                                        "EQL-G", InpSslSweepColor);
                     }
                   activeEqLowPrice = confirmedEqLow;
                   activeEqLowStart = lastPlTime;
+                  OnDetectedLiquidityHLine(lastPlTime, confirmedEqLow, false);
                  }
               }
             lastPlPrice = pl;
@@ -4699,6 +4719,8 @@ void UpdateLiquiditySweepDetectorOnChart()
    g_lastEqLowPrice  = (curLowLineName != "") ? activeEqLowPrice : 0.0;
    g_lastEqHighLineStart = (curHighLineName != "") ? activeEqHighStart : 0;
    g_lastEqLowLineStart  = (curLowLineName != "") ? activeEqLowStart : 0;
+   if(!g_directHLineOrdersInitialized && EAStartupComplete)
+      g_directHLineOrdersInitialized = true;
 
 // --- Track Active & Ended Horizontal Lines for Breakout SL Management ---
    static double   s_prevActiveEqHighPrice = 0.0;

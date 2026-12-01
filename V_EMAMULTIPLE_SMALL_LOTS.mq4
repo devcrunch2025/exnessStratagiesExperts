@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.84"
-#property description "V-SMALL-1184 | Auto-resume Day Trading when a new Circle signal (EQH-R / EQL-G) is created"
+#property version     "11.96"
+#property description "V-SMALL-1196 | 1184 + Direct H-Line orders (RED->SELL, GREEN->BUY, $1000 SL, no conditions/gap/EMA/SSL, 1/line) + Keep H-Lines on chart"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,16 +44,16 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1184 - Auto-resume Day Trading on new Circle signal creation";
-string glbVersionShort = "V-SMALL-1184";
+string glbVersion      = "FINAL V-SMALL-1196 - 1184 + Direct H-Line BUY/SELL ($1000 SL, no conditions/gap/EMA/SSL, 1 per H-Line) + Keep H-Lines";
+string glbVersionShort = "V-SMALL-1196";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     = 2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquityTrailStepUSD     = 5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquitySafetyFloor      = 5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -251,6 +251,19 @@ bool     g_wasTradingPausedLastTick          = false; // Edge-trigger tracker fo
 bool     g_dailyEquityPauseNeedsFreshSpike          = false; // Anti-loop guard: if pause entered during an active Type 3 spike, wait for spike reset or cooldown before bypass resume
 datetime g_dailyEquityPauseBaselineRedCircleStart   = 0;     // Snapshot of active Red EQH circle start when pause began
 datetime g_dailyEquityPauseBaselineGreenCircleStart = 0;     // Snapshot of active Green EQL circle start when pause began
+bool     g_directHLineOrdersInitialized             = false; // True once startup chart H-Lines have been seeded
+datetime g_directHLineRedSeenStarts[64];                     // Tracked Red H-Line starts (strictly 1 order per 1 line)
+int      g_directHLineRedSeenCount                  = 0;
+datetime g_directHLineGreenSeenStarts[64];                   // Tracked Green H-Line starts (strictly 1 order per 1 line)
+int      g_directHLineGreenSeenCount                = 0;
+datetime g_pendingRedHLineStarts[32];                        // Pending queue of newly started Red H-Lines awaiting order send
+double   g_pendingRedHLinePrices[32];
+int      g_pendingRedHLineTries[32];
+int      g_pendingRedHLineCount                     = 0;
+datetime g_pendingGreenHLineStarts[32];                      // Pending queue of newly started Green H-Lines awaiting order send
+double   g_pendingGreenHLinePrices[32];
+int      g_pendingGreenHLineTries[32];
+int      g_pendingGreenHLineCount                   = 0;
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
@@ -422,6 +435,11 @@ bool   InpCloseSellOnNewEqlGreenLine              =false;// true;          // Le
 bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open SELL market orders on a new green EQL line
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
 double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;//0.03;//0.06;          // Base lot for immediate SSL Long (0.06 * multiplier)
+bool   InpEnableDirectHLineStartOrders            = true;   // Directly create 1 order per H-Line start (RED->SELL, GREEN->BUY; no conditions)
+bool   InpCreateSellOnRedHLineStarted             = true;   // Create SELL order when RED horizontal line (EQH-R) starts
+bool   InpCreateBuyOnGreenHLineStarted            = true;   // Create BUY order when GREEN horizontal line (EQL-G) starts
+double InpDirectHLineOrderLotBase                 = 0.01;   // Base lot (scaled by balancelomultipler) for direct H-Line orders
+double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($1000 raw price gap) for direct H-Line orders
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
@@ -785,7 +803,7 @@ void     CheckBasketLossDeRiskAndBreakevenProtection();
 double   GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false);
 void     CreateDashboardButton(string name, string text, int x, int y, int width, int height, color bgColor, color textColor, color borderColor);
 void     UpdateLiquiditySweepDetectorOnChart();
-void     DeleteLiquiditySweepObjects();
+void     DeleteLiquiditySweepObjects(bool forceDeleteAll = false);
 void     ManageSweepGlobalVariables(string signalType);
 void     ClearSweepGlobalVariables();
 
@@ -3253,7 +3271,7 @@ void DeleteOurObjects();
 void ClearEMALineObjects();
 void RemoveDubaiTradingPauseDashboard();
 void ResetAllRuntimeVariablesOnFreshStart();
-void DeleteLiquiditySweepObjects();
+void DeleteLiquiditySweepObjects(bool forceDeleteAll = false);
 void DeleteTradingResumeChartIcon();
 void HideAllVisualsAndIconsInTestingPaused();
 
@@ -8678,6 +8696,9 @@ bool     IsQualifyingHLineEmaDistSetup(int dir, datetime &outLineStart, double &
 bool     IsHLineEmaDistBypassOrder(string comment);
 bool     CheckHLineEmaDistAutoResume(int &outDir, datetime &outLineStart, double &outLinePrice, double &outEmaDist);
 bool     CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, double &outCirclePrice);
+bool     IsDirectHLineStartOrder(string comment);
+void     OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLine);
+void     ProcessDirectHLineStartOrders();
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
 void     ResetTwoWayWaterfallState(int dir = 0);
@@ -10821,6 +10842,19 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_dailyEquityResumeSafetyFloor   = 0.0;
    g_dailyEquityPauseBaselineRedCircleStart   = 0;
    g_dailyEquityPauseBaselineGreenCircleStart = 0;
+   g_directHLineOrdersInitialized             = false;
+   g_directHLineRedSeenCount                  = 0;
+   g_directHLineGreenSeenCount                = 0;
+   g_pendingRedHLineCount                     = 0;
+   g_pendingGreenHLineCount                   = 0;
+   ArrayInitialize(g_directHLineRedSeenStarts, 0);
+   ArrayInitialize(g_directHLineGreenSeenStarts, 0);
+   ArrayInitialize(g_pendingRedHLineStarts, 0);
+   ArrayInitialize(g_pendingRedHLinePrices, 0.0);
+   ArrayInitialize(g_pendingRedHLineTries, 0);
+   ArrayInitialize(g_pendingGreenHLineStarts, 0);
+   ArrayInitialize(g_pendingGreenHLinePrices, 0.0);
+   ArrayInitialize(g_pendingGreenHLineTries, 0);
 
 // 3. Dubai Night Close & Rollover
    g_dubaiNightCloseDayKey       = -1;
@@ -12678,8 +12712,8 @@ void CheckForNewDay()
       g_dailyEquityPauseSslFlipped     = false;
       g_wasTradingPausedLastTick       = false;
       g_dailyEquityPauseNeedsFreshSpike          = false;
-   g_dailyEquityPauseBaselineRedCircleStart   = 0;
-   g_dailyEquityPauseBaselineGreenCircleStart = 0;
+      g_dailyEquityPauseBaselineRedCircleStart   = 0;
+      g_dailyEquityPauseBaselineGreenCircleStart = 0;
       g_resumedByType3SpikeOnly        = false;
       g_type3SpikeResumeEndDetected    = false;
       g_type3SpikeResumeBaselineEndTime = 0;
@@ -14074,6 +14108,252 @@ bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, do
    return true;
   }
 
+//+------------------------------------------------------------------+
+//| IsDirectHLineStartOrder                                          |
+//| Returns true for direct H-Line orders ("HLINE_RED SELL" /        |
+//| "HLINE_GREEN BUY") bypassing gap, EMA, angle, and SSL gates.     |
+//+------------------------------------------------------------------+
+bool IsDirectHLineStartOrder(string comment)
+  {
+   return (StringFind(comment, "HLINE_RED") == 0 ||
+           StringFind(comment, "HLINE_GREEN") == 0);
+  }
+
+//+------------------------------------------------------------------+
+//| HasSeenHLineStart / RecordSeenHLineStart                         |
+//| Tracks seen horizontal line timestamps (strictly 1 order/line).  |
+//+------------------------------------------------------------------+
+bool HasSeenHLineStart(datetime lineStart, bool isRedLine)
+  {
+   if(lineStart <= 0)
+      return true;
+   int cnt = isRedLine ? g_directHLineRedSeenCount : g_directHLineGreenSeenCount;
+   if(cnt > 64)
+      cnt = 64;
+   for(int i = 0; i < cnt; i++)
+     {
+      datetime seen = isRedLine ? g_directHLineRedSeenStarts[i] : g_directHLineGreenSeenStarts[i];
+      if(seen == lineStart)
+         return true;
+     }
+   return false;
+  }
+
+void RecordSeenHLineStart(datetime lineStart, bool isRedLine)
+  {
+   if(lineStart <= 0 || HasSeenHLineStart(lineStart, isRedLine))
+      return;
+   if(isRedLine)
+     {
+      if(g_directHLineRedSeenCount >= 64)
+        {
+         for(int i = 0; i < 63; i++)
+            g_directHLineRedSeenStarts[i] = g_directHLineRedSeenStarts[i + 1];
+         g_directHLineRedSeenCount = 63;
+        }
+      g_directHLineRedSeenStarts[g_directHLineRedSeenCount++] = lineStart;
+     }
+   else
+     {
+      if(g_directHLineGreenSeenCount >= 64)
+        {
+         for(int i = 0; i < 63; i++)
+            g_directHLineGreenSeenStarts[i] = g_directHLineGreenSeenStarts[i + 1];
+         g_directHLineGreenSeenCount = 63;
+        }
+      g_directHLineGreenSeenStarts[g_directHLineGreenSeenCount++] = lineStart;
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| OnDetectedLiquidityHLine                                         |
+//| Called immediately whenever UpdateLiquiditySweepDetectorOnChart  |
+//| confirms an EQH-R (Red) or EQL-G (Green) horizontal line so zero |
+//| newly started lines are ever missed even if swept quickly.       |
+//+------------------------------------------------------------------+
+void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLine)
+  {
+   if(lineStart <= 0 || linePrice <= 0.0 || HasSeenHLineStart(lineStart, isRedLine))
+      return;
+
+   RecordSeenHLineStart(lineStart, isRedLine);
+
+   // Seed pre-existing historical lines during the initial startup scan without firing orders
+   if(!g_directHLineOrdersInitialized || !EAStartupComplete)
+      return;
+
+   if(!InpEnableDirectHLineStartOrders)
+      return;
+   if(isRedLine && !InpCreateSellOnRedHLineStarted)
+      return;
+   if(!isRedLine && !InpCreateBuyOnGreenHLineStarted)
+      return;
+
+   if(isRedLine)
+     {
+      if(g_pendingRedHLineCount >= 32)
+        {
+         for(int i = 0; i < 31; i++)
+           {
+            g_pendingRedHLineStarts[i] = g_pendingRedHLineStarts[i + 1];
+            g_pendingRedHLinePrices[i] = g_pendingRedHLinePrices[i + 1];
+            g_pendingRedHLineTries[i]  = g_pendingRedHLineTries[i + 1];
+           }
+         g_pendingRedHLineCount = 31;
+        }
+      g_pendingRedHLineStarts[g_pendingRedHLineCount] = lineStart;
+      g_pendingRedHLinePrices[g_pendingRedHLineCount] = linePrice;
+      g_pendingRedHLineTries[g_pendingRedHLineCount]  = 0;
+      g_pendingRedHLineCount++;
+     }
+   else
+     {
+      if(g_pendingGreenHLineCount >= 32)
+        {
+         for(int i = 0; i < 31; i++)
+           {
+            g_pendingGreenHLineStarts[i] = g_pendingGreenHLineStarts[i + 1];
+            g_pendingGreenHLinePrices[i] = g_pendingGreenHLinePrices[i + 1];
+            g_pendingGreenHLineTries[i]  = g_pendingGreenHLineTries[i + 1];
+           }
+         g_pendingGreenHLineCount = 31;
+        }
+      g_pendingGreenHLineStarts[g_pendingGreenHLineCount] = lineStart;
+      g_pendingGreenHLinePrices[g_pendingGreenHLineCount] = linePrice;
+      g_pendingGreenHLineTries[g_pendingGreenHLineCount]  = 0;
+      g_pendingGreenHLineCount++;
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| SendDirectHLineStartOrder                                        |
+//| Opens 1 market order per H-Line start with $1000 StopLoss.       |
+//| No OrderGap, EMA direction, EMA angle, or SSL signal required.   |
+//+------------------------------------------------------------------+
+bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStart, double linePrice)
+  {
+   if(!EAStartupComplete || !EnableTrading || g_manualTradingPaused ||
+      g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped || g_dailyEquityTradingBlocked)
+      return false;
+
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+     {
+      PrintFormat(">>> [DIRECT %s SKIPPED] MaxOpenOrders (%d) reached.", orderTag, MaxOpenOrders);
+      return false;
+     }
+
+   RefreshRates();
+   double baseLots = (InpDirectHLineOrderLotBase > 0.0) ? InpDirectHLineOrderLotBase : 0.01;
+   double mult     = (balancelomultipler > 0.0) ? balancelomultipler : 1.0;
+   double lots     = NormalizeLots(baseLots * mult);
+   if(lots <= 0.0)
+      lots = NormalizeLots(MarketInfo(Symbol(), MODE_MINLOT));
+   if(lots <= 0.0)
+      return false;
+
+   double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
+   double slDistance = (InpDirectHLineStopLossRaw > 0.0) ? InpDirectHLineStopLossRaw : 1000.0;
+   double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+
+   double stopLoss   = NormalizeDouble((orderType == OP_BUY) ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits);
+   double takeProfit = NormalizeDouble((orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits);
+   color  arrowClr   = (orderType == OP_BUY) ? BuyColor : SellColor;
+
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderTag, MagicNumber, arrowClr);
+   if(ticket > 0)
+     {
+      OrderCreatedThisCandle = true;
+      LastOrderCandleTime    = Time[0];
+      PrintFormat(">>> [DIRECT %s ORDER CREATED] Ticket #%d | %s %.2f lots @ %.2f | SL=%.2f (-$%.0f) | TP=%.2f | LineStart=%s | LinePx=%.2f",
+                  orderTag, ticket, ((orderType == OP_BUY) ? "BUY" : "SELL"), lots, entryPrice,
+                  stopLoss, slDistance, takeProfit,
+                  TimeToString(lineStart, TIME_DATE|TIME_MINUTES), linePrice);
+      return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| FlushDirectHLineQueue                                            |
+//| Attempts order send for each queued line; retains entry on retry.|
+//+------------------------------------------------------------------+
+void FlushDirectHLineQueue(bool isRedLine)
+  {
+   int      count   = isRedLine ? g_pendingRedHLineCount : g_pendingGreenHLineCount;
+   int      ordType = isRedLine ? OP_SELL : OP_BUY;
+   string   ordTag  = isRedLine ? "HLINE_RED SELL" : "HLINE_GREEN BUY";
+
+   int idx = 0;
+   while(idx < count)
+     {
+      datetime lStart = isRedLine ? g_pendingRedHLineStarts[idx] : g_pendingGreenHLineStarts[idx];
+      double   lPrice = isRedLine ? g_pendingRedHLinePrices[idx] : g_pendingGreenHLinePrices[idx];
+      bool     removeItem = false;
+
+      if(SendDirectHLineStartOrder(ordType, ordTag, lStart, lPrice))
+         removeItem = true;
+      else
+        {
+         int tries = (isRedLine ? ++g_pendingRedHLineTries[idx] : ++g_pendingGreenHLineTries[idx]);
+         if(tries >= 20)
+            removeItem = true;
+        }
+
+      if(removeItem)
+        {
+         for(int k = idx; k < count - 1; k++)
+           {
+            if(isRedLine)
+              {
+               g_pendingRedHLineStarts[k] = g_pendingRedHLineStarts[k + 1];
+               g_pendingRedHLinePrices[k] = g_pendingRedHLinePrices[k + 1];
+               g_pendingRedHLineTries[k]  = g_pendingRedHLineTries[k + 1];
+              }
+            else
+              {
+               g_pendingGreenHLineStarts[k] = g_pendingGreenHLineStarts[k + 1];
+               g_pendingGreenHLinePrices[k] = g_pendingGreenHLinePrices[k + 1];
+               g_pendingGreenHLineTries[k]  = g_pendingGreenHLineTries[k + 1];
+              }
+           }
+         count--;
+        }
+      else
+        {
+         idx++;
+        }
+     }
+
+   if(isRedLine)
+      g_pendingRedHLineCount = count;
+   else
+      g_pendingGreenHLineCount = count;
+  }
+
+//+------------------------------------------------------------------+
+//| ProcessDirectHLineStartOrders                                    |
+//| Enforces strictly 1 order per 1 newly started horizontal line.   |
+//+------------------------------------------------------------------+
+void ProcessDirectHLineStartOrders()
+  {
+   if(!InpEnableDirectHLineStartOrders || !EAStartupComplete || !g_directHLineOrdersInitialized)
+      return;
+
+   if(g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 && g_endedEqHighStart != g_lastEqHighLineStart)
+      OnDetectedLiquidityHLine(g_lastEqHighLineStart, g_lastEqHighPrice, true);
+
+   if(g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 && g_endedEqLowStart != g_lastEqLowLineStart)
+      OnDetectedLiquidityHLine(g_lastEqLowLineStart, g_lastEqLowPrice, false);
+
+   if(g_pendingRedHLineCount > 0 && InpCreateSellOnRedHLineStarted)
+      FlushDirectHLineQueue(true);
+
+   if(g_pendingGreenHLineCount > 0 && InpCreateBuyOnGreenHLineStarted)
+      FlushDirectHLineQueue(false);
+  }
+
 void OnTick()
   {
    RefreshRates();
@@ -14466,6 +14746,7 @@ if(AccountEquity()-AccountBalance()>10)
    SyncHorizontalLineStartPendingCleanup();
    UpdateEmaAlignedSslGateState();
    ProcessEmaAlignedEqhEqlSslEntries();
+   ProcessDirectHLineStartOrders();
    UpdateEmaAlignedSslGateDisplay();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
@@ -18782,9 +19063,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
    bool isSpikeOrder        = (StringFind(comment, "SPIKE") >= 0);
    bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
+   bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
    if(g_blockBuySpikeUntilNewSpike &&
@@ -18806,7 +19088,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    bool allowCounterEmaExhaustion = IsCounterEmaExhaustionSetup(orderType);
-   if(!isSpikeOrder && !isTwoWayOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart)
      {
       if(OnlyAllowFLIPBasketSupportOrders && !isFlipBasketSupport)
         {
@@ -18915,7 +19197,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -18930,7 +19212,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem)
+   if(InpEnableTwoRegimeSystem && !isDirectHLineStart)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -18938,7 +19220,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   if(!isSpikeOrder && !isTwoWayOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart)
      {
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection && MathAbs(GlobalEmaAngle30)>4 )
         {
@@ -19195,7 +19477,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 // --- PHYSICAL SAFETY BLOCKS (APPLIES TO ALL ORDERS) ---
    RefreshRates();
    double currentSpreadUSD = Ask - Bid;
-   if(InpEnableSpreadFilter && currentSpreadUSD > MaxAllowedSpreadUSD)
+   if(InpEnableSpreadFilter && !isDirectHLineStart && currentSpreadUSD > MaxAllowedSpreadUSD)
      {
       RecordLastOrderCreationBlock("ORDER BLOCKED | SPREAD TOO HIGH", StringFormat("Live Spread=$%.2f > Max=$%.2f ('%s')", currentSpreadUSD, MaxAllowedSpreadUSD, comment), orderType);
       Print("TRADE BLOCKED | Spread too high: $", DoubleToString(currentSpreadUSD, 2), " | Max allowed: $", DoubleToString(MaxAllowedSpreadUSD, 2));
@@ -19203,13 +19485,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
-   if(IsBlockedByActiveHorizontalLines(orderType, price, comment))
+   if(!isDirectHLineStart && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectHLineStart && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
-   if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order)
+   if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
      {
       if(!PassesDeferredMomentum(orderType))
         {
