@@ -1143,17 +1143,14 @@ double GetRawDistance_EQH_R_ToLivePrice(int orderType = -1, double defaultIfNone
 //+------------------------------------------------------------------+
 //| DeleteLiquiditySweepObjects: Removes all sweep markers/lines     |
 //+------------------------------------------------------------------+
-void DeleteLiquiditySweepObjects(bool forceDeleteAll = false)
+void DeleteLiquiditySweepObjects()
   {
-   if(forceDeleteAll || !InpKeepHistoricalSweepLines)
+   int total = ObjectsTotal(0, -1, -1);
+   for(int i = total - 1; i >= 0; i--)
      {
-      int total = ObjectsTotal(0, -1, -1);
-      for(int i = total - 1; i >= 0; i--)
-        {
-         string name = ObjectName(0, i, -1, -1);
-         if(StringFind(name, LSD_PREFIX, 0) == 0)
-            ObjectDelete(0, name);
-        }
+      string name = ObjectName(0, i, -1, -1);
+      if(StringFind(name, LSD_PREFIX, 0) == 0)
+         ObjectDelete(0, name);
      }
    g_lastEqHighPrice = 0.0;
    g_lastEqLowPrice  = 0.0;
@@ -4278,62 +4275,6 @@ void CheckLsdSweepFlipBasketSupportOrder()
      }
   }
 //+------------------------------------------------------------------+
-//| GetLatestLiquidityCirclePriceBefore                              |
-//| Finds price of the latest persisted chart circle (strictly       |
-//| before beforeTime) on the requested side for $500 circle gap.    |
-//+------------------------------------------------------------------+
-double GetLatestLiquidityCirclePriceBefore(bool isHigh, datetime beforeTime)
-  {
-   string sidePrefix = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_");
-   int    prefixLen  = StringLen(sidePrefix);
-   datetime latestT  = 0;
-   double   latestPx = 0.0;
-   int total = ObjectsTotal();
-   for(int idx = 0; idx < total; idx++)
-     {
-      string objName = ObjectName(idx);
-      if(StringFind(objName, sidePrefix) != 0)
-         continue;
-      datetime objT = (datetime)StringToInteger(StringSubstr(objName, prefixLen));
-      if(objT <= 0 || (beforeTime > 0 && objT >= beforeTime))
-         continue;
-      if(objT > latestT)
-        {
-         double px = ObjectGetDouble(0, objName, OBJPROP_PRICE, 0);
-         if(px > 0.0)
-           {
-            latestT  = objT;
-            latestPx = px;
-           }
-        }
-     }
-   return latestPx;
-  }
-
-//+------------------------------------------------------------------+
-//| DrawLiquidityPivotCircleWithMinGap                               |
-//| Draws confirmed circle only if price is >= InpLiquidityPivot-    |
-//| CircleMinGapRaw ($500) away from lastDrawnPrice on that side.    |
-//+------------------------------------------------------------------+
-void DrawLiquidityPivotCircleWithMinGap(datetime pivotTime, double price, bool isHigh, double &lastDrawnPrice)
-  {
-   if(pivotTime <= 0 || price <= 0.0)
-      return;
-
-   if(InpLiquidityPivotCircleMinGapRaw <= 0.0 || lastDrawnPrice <= 0.0 ||
-      MathAbs(price - lastDrawnPrice) >= InpLiquidityPivotCircleMinGapRaw)
-     {
-      DrawLiquidityPivotCircle(pivotTime, price, isHigh, true);
-      lastDrawnPrice = price;
-      return;
-     }
-
-   string skipName = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_") + IntegerToString((int)pivotTime);
-   if(ObjectFind(0, skipName) >= 0)
-      ObjectDelete(0, skipName);
-  }
-
-//+------------------------------------------------------------------+
 void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, bool isEqual)
   {
    // Display ONLY confirmed RED (isHigh) and GREEN (isLow) equal-pivot circle icons; show ALL regardless of distance.
@@ -4410,7 +4351,7 @@ void UpdateLiquiditySweepDetectorOnChart()
   {
    if(!InpShowLiquiditySweeps)
      {
-      DeleteLiquiditySweepObjects(true);
+      DeleteLiquiditySweepObjects();
       ManageSweepGlobalVariables("None");
       return;
      }
@@ -4438,7 +4379,7 @@ void UpdateLiquiditySweepDetectorOnChart()
    if(limit <= 0)
       return;
 
-   DeleteLiquiditySweepObjects(false);
+   DeleteLiquiditySweepObjects();
 
 // Tracking for Equal Highs (Red Lines - Resistance; keeps all active unswept levels extending right like TradingView)
    double lastPhPrice = 0.0;
@@ -4480,9 +4421,6 @@ void UpdateLiquiditySweepDetectorOnChart()
       flipTime = EmaFlipTime;
    if(flipTime <= 0 && Bars > 0)
       flipTime = Time[MathMin(Bars - 1, limit)];
-
-   double   lastDrawnRedCirclePrice   = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(true, Time[limit]) : 0.0;
-   double   lastDrawnGreenCirclePrice = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(false, Time[limit]) : 0.0;
 
 // Forward chronological iteration from oldest bar (limit) down to current bar (0)
    for(int i = limit; i >= 0; i--)
@@ -4783,8 +4721,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Highs (EQH-R)
                   double confirmedEqHigh = (lastPhPrice + ph) * 0.5;
-                  DrawLiquidityPivotCircleWithMinGap(lastPhTime, lastPhPrice, true, lastDrawnRedCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[phBar], ph, true, lastDrawnRedCirclePrice);
+                  DrawLiquidityPivotCircle(lastPhTime, lastPhPrice, true, true);
+                  DrawLiquidityPivotCircle(Time[phBar], ph, true, true);
 
                   curHighLineName = "";
                   curHighMarkerName = "";
@@ -4793,13 +4731,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                      curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
-                     if(ObjectFind(0, curHighLineName) < 0)
-                        ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, extendEndTime, confirmedEqHigh);
-                     else
-                       {
-                        ObjectMove(0, curHighLineName, 0, lastPhTime, confirmedEqHigh);
-                        ObjectMove(0, curHighLineName, 1, extendEndTime, confirmedEqHigh);
-                       }
+                     ObjectCreate(0, curHighLineName, OBJ_TREND, 0, lastPhTime, confirmedEqHigh, extendEndTime, confirmedEqHigh);
                      ObjectSetInteger(0, curHighLineName, OBJPROP_COLOR, InpBslSweepColor);
                      ObjectSetInteger(0, curHighLineName, OBJPROP_WIDTH, 2);
                      ObjectSetInteger(0, curHighLineName, OBJPROP_STYLE, STYLE_SOLID);
@@ -4810,10 +4742,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                      // Marker text icon: EQH-R placed at confirming Pivot 2 (phBar)
                      string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
                      curHighMarkerName = eqhMarker;
-                     if(ObjectFind(0, eqhMarker) < 0)
-                        ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
-                     else
-                        ObjectMove(0, eqhMarker, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
+                     ObjectCreate(0, eqhMarker, OBJ_TEXT, 0, Time[phBar], confirmedEqHigh + phAtr * 0.25);
                      ObjectSetString(0, eqhMarker, OBJPROP_TEXT, "EQH-R");
                      ObjectSetString(0, eqhMarker, OBJPROP_FONT, "Arial Bold");
                      ObjectSetInteger(0, eqhMarker, OBJPROP_FONTSIZE, 9);
@@ -4880,8 +4809,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Lows (EQL-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
-                  DrawLiquidityPivotCircleWithMinGap(lastPlTime, lastPlPrice, false, lastDrawnGreenCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[plBar], pl, false, lastDrawnGreenCirclePrice);
+                  DrawLiquidityPivotCircle(lastPlTime, lastPlPrice, false, true);
+                  DrawLiquidityPivotCircle(Time[plBar], pl, false, true);
 
                   curLowLineName = "";
                   curLowMarkerName = "";
@@ -4890,13 +4819,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                      curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
-                     if(ObjectFind(0, curLowLineName) < 0)
-                        ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, extendEndTime, confirmedEqLow);
-                     else
-                       {
-                        ObjectMove(0, curLowLineName, 0, lastPlTime, confirmedEqLow);
-                        ObjectMove(0, curLowLineName, 1, extendEndTime, confirmedEqLow);
-                       }
+                     ObjectCreate(0, curLowLineName, OBJ_TREND, 0, lastPlTime, confirmedEqLow, extendEndTime, confirmedEqLow);
                      ObjectSetInteger(0, curLowLineName, OBJPROP_COLOR, InpSslSweepColor);
                      ObjectSetInteger(0, curLowLineName, OBJPROP_WIDTH, 2);
                      ObjectSetInteger(0, curLowLineName, OBJPROP_STYLE, STYLE_SOLID);
@@ -4907,10 +4830,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                      // Marker text icon: EQL-G placed at confirming Pivot 2 (plBar)
                      string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
                      curLowMarkerName = eqlMarker;
-                     if(ObjectFind(0, eqlMarker) < 0)
-                        ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
-                     else
-                        ObjectMove(0, eqlMarker, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
+                     ObjectCreate(0, eqlMarker, OBJ_TEXT, 0, Time[plBar], confirmedEqLow - plAtr * 0.25);
                      ObjectSetString(0, eqlMarker, OBJPROP_TEXT, "EQL-G");
                      ObjectSetString(0, eqlMarker, OBJPROP_FONT, "Arial Bold");
                      ObjectSetInteger(0, eqlMarker, OBJPROP_FONTSIZE, 9);
