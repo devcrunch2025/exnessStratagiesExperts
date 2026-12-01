@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.91"
-#property description "V-SMALL-1191 | Direct H-Line BUY/SELL with OrderGap condition (HasMinimumSameOrderGap) + $600 SL"
+#property version     "11.92"
+#property description "V-SMALL-1192 | $500 minimum gap between chart circles + H-Line BUY/SELL with OrderGap + $600 SL"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1191 - Resume on Circle/H-Line start + H-Line BUY/SELL with OrderGap condition ($600 SL)";
-string glbVersionShort = "V-SMALL-1191";
+string glbVersion      = "FINAL V-SMALL-1192 - $500 chart circle gap + H-Line BUY/SELL with OrderGap ($600 SL)";
+string glbVersionShort = "V-SMALL-1192";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -377,7 +377,8 @@ double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance
 bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH / EQL lines)
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
 bool   InpShowLiquidityPivotCircles    = true;   // Display only RED and GREEN confirmed circle icons
-double InpLiquidityPivotCircleMaxDistanceRaw = 0.0; // Removed $500 filter (0 = show ALL RED & GREEN circle icons across chart)
+double InpLiquidityPivotCircleMaxDistanceRaw = 0.0; // Max distance from live price (0 = no live-price cutoff)
+double InpLiquidityPivotCircleMinGapRaw      = 500.0; // Minimum $500 price gap between drawn same-color chart circles (reduces clutter)
 color  InpLiquidityPivotCircleColor    = clrGray;
 int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;
