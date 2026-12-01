@@ -5738,7 +5738,7 @@ void ManageHorizontalLineEndedProfitLiveStopLoss()
          if(targetSL < curBid && (curSL <= 0.0 || (targetSL > curSL + minModGap)))
            {
             bool ok = SafeOrderModify(tkt, oOpen, targetSL, curTP, 0, clrLimeGreen, "HLineLiveSL_Ended_Buy");
-            if(ok)
+            if(ok && SelectOpenOrderByTicket(tkt))
               {
                PrintFormat(">>> [HLINE ENDED LIVE SL] %s Line Ended (elapsed=%ds): BUY #%d SL modified to Live Price (Bid-StopDist=%.2f) | Profit=+$%.2f > $%.2f",
                            g_lastHLineEndedType, elapsedSec, tkt, targetSL, netPL, minProfit);
@@ -5752,7 +5752,7 @@ void ManageHorizontalLineEndedProfitLiveStopLoss()
          if(targetSL > curAsk && (curSL <= 0.0 || (targetSL < curSL - minModGap)))
            {
             bool ok = SafeOrderModify(tkt, oOpen, targetSL, curTP, 0, clrTomato, "HLineLiveSL_Ended_Sell");
-            if(ok)
+            if(ok && SelectOpenOrderByTicket(tkt))
               {
                PrintFormat(">>> [HLINE ENDED LIVE SL] %s Line Ended (elapsed=%ds): SELL #%d SL modified to Live Price (Ask+StopDist=%.2f) | Profit=+$%.2f > $%.2f",
                            g_lastHLineEndedType, elapsedSec, tkt, targetSL, netPL, minProfit);

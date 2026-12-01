@@ -2053,6 +2053,154 @@ bool IsRecoveryOrderWithActiveParent(int ticket, string comment = "")
   }
 
 //+------------------------------------------------------------------+
+//| SelectOpenOrderByTicket                                          |
+//| MQL4 SELECT_BY_TICKET ignores pool (MODE_TRADES vs MODE_HISTORY) |
+//| and returns true for already-closed orders unless CloseTime==0.  |
+//+------------------------------------------------------------------+
+bool SelectOpenOrderByTicket(int ticket)
+  {
+   if(ticket <= 0)
+      return false;
+   if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+      return false;
+   return (OrderCloseTime() == 0);
+  }
+
+//+------------------------------------------------------------------+
+//| AdjustOrderSendParamsForMarket                                   |
+//| Recomputes market/pending entry price and SL/TP safely outside   |
+//| current broker spread + stop distance after quote movement.      |
+//+------------------------------------------------------------------+
+void AdjustOrderSendParamsForMarket(int orderType, double &sendPrice, double &safeSL, double &takeProfit, double extraSafetyMultiplier = 1.0)
+  {
+   RefreshRates();
+   double reqStopDist = GetRequiredStopDistance(extraSafetyMultiplier);
+   double eps = (Point > 0.0) ? (Point * 0.1) : 0.0;
+
+   if(orderType == OP_BUY)
+      sendPrice = NormalizeDouble(Ask, Digits);
+   else if(orderType == OP_SELL)
+      sendPrice = NormalizeDouble(Bid, Digits);
+   else if(orderType == OP_BUYSTOP)
+     {
+      double minPx = NormalizeDouble(Ask + reqStopDist, Digits);
+      if(Point > 0.0 && (minPx - Ask) < (reqStopDist - eps))
+         minPx = NormalizeDouble(minPx + Point, Digits);
+      if(sendPrice < minPx)
+         sendPrice = minPx;
+     }
+   else if(orderType == OP_SELLSTOP)
+     {
+      double maxPx = NormalizeDouble(Bid - reqStopDist, Digits);
+      if(Point > 0.0 && (Bid - maxPx) < (reqStopDist - eps))
+         maxPx = NormalizeDouble(maxPx - Point, Digits);
+      if(sendPrice > maxPx)
+         sendPrice = maxPx;
+     }
+   else if(orderType == OP_BUYLIMIT)
+     {
+      double maxLimitPx = NormalizeDouble(Ask - reqStopDist, Digits);
+      if(Point > 0.0 && (Ask - maxLimitPx) < (reqStopDist - eps))
+         maxLimitPx = NormalizeDouble(maxLimitPx - Point, Digits);
+      if(sendPrice > maxLimitPx)
+         sendPrice = maxLimitPx;
+     }
+   else if(orderType == OP_SELLLIMIT)
+     {
+      double minLimitPx = NormalizeDouble(Bid + reqStopDist, Digits);
+      if(Point > 0.0 && (minLimitPx - Bid) < (reqStopDist - eps))
+         minLimitPx = NormalizeDouble(minLimitPx + Point, Digits);
+      if(sendPrice < minLimitPx)
+         sendPrice = minLimitPx;
+     }
+
+   if(takeProfit > 0.0)
+     {
+      if((orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) &&
+         takeProfit < NormalizeDouble(sendPrice + reqStopDist, Digits))
+         takeProfit = NormalizeDouble(sendPrice + reqStopDist, Digits);
+      else if((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) &&
+              takeProfit > NormalizeDouble(sendPrice - reqStopDist, Digits))
+         takeProfit = NormalizeDouble(sendPrice - reqStopDist, Digits);
+     }
+
+   if(safeSL > 0.0)
+     {
+      if(!PrepareStopLossForOrder(orderType, sendPrice, safeSL, extraSafetyMultiplier))
+         safeSL = 0.0;
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| TryCloseOpenOrderWithRetries                                     |
+//| Shared market-close retry helper that checks OrderCloseTime()==0 |
+//| on every attempt so already-closed tickets never emit Err 4108.  |
+//+------------------------------------------------------------------+
+bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage, color arrowColor, int &outErr, string logContext = "OrderClose")
+  {
+   outErr = 0;
+   int maxAttempts = 4;
+
+   for(int attempt = 0; attempt < maxAttempts; attempt++)
+     {
+      if(!SelectOpenOrderByTicket(ticket))
+        {
+         InvalidateTotalEAOrdersCache();
+         outErr = 0;
+         return true;
+        }
+
+      int curType = OrderType();
+      if(curType != OP_BUY && curType != OP_SELL)
+         return false;
+
+      double curLots = OrderLots();
+      if(requestedLots > 0.0 && requestedLots < curLots)
+         curLots = requestedLots;
+
+      RefreshRates();
+      double closePrice = (curType == OP_BUY) ? Bid : Ask;
+      closePrice = NormalizeDouble(closePrice, Digits);
+      if(closePrice <= 0.0)
+        {
+         Sleep(150);
+         continue;
+        }
+
+      color clr = (arrowColor != CLR_NONE) ? arrowColor : (curType == OP_BUY ? clrRed : clrBlue);
+      ResetLastError();
+      if(OrderClose(ticket, curLots, closePrice, slippage, clr))
+        {
+         Print(logContext, ": closed Ticket #", ticket, " at ", DoubleToString(closePrice, Digits), " Lots=", DoubleToString(curLots, 2));
+         InvalidateTotalEAOrdersCache();
+         outErr = 0;
+         return true;
+        }
+
+      outErr = GetLastError();
+      if(!SelectOpenOrderByTicket(ticket) || outErr == 4108)
+        {
+         InvalidateTotalEAOrdersCache();
+         outErr = 0;
+         return true;
+        }
+
+      Print(logContext, " attempt ", (attempt + 1), " failed for Ticket #", ticket, " | Error=", outErr);
+      LogEAError(outErr, logContext, ticket, StringFormat("Attempt=%d Lots=%.2f Px=%s", (attempt + 1), curLots, DoubleToString(closePrice, Digits)));
+
+      if(IsRetryableTradeError(outErr))
+        {
+         Sleep(150 + attempt * 150);
+         continue;
+        }
+
+      break;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
 //| Safely close a market order directly                             |
 //+------------------------------------------------------------------+
 bool SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColor)
@@ -2064,59 +2212,22 @@ bool SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColo
    if(IsTradeErrorBlockedThisTick(key))
       return false;
 
-   if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+   if(!SelectOpenOrderByTicket(ticket))
      {
-      if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
-         return true;
-      return false;
+      InvalidateTotalEAOrdersCache();
+      return true;
      }
 
    int orderType = OrderType();
    if(orderType != OP_BUY && orderType != OP_SELL)
       return false;
 
-   RefreshRates();
-   double closePrice = (orderType == OP_BUY) ? Bid : Ask;
-   closePrice = NormalizeDouble(closePrice, Digits);
-
    if(!g_eqDdForceCloseBudget && !CanSendTradeRequest("OrderClose", "Ticket=" + IntegerToString(ticket)))
       return false;
 
-   bool result = false;
    int err = 0;
-   int maxCloseAttempts = 3;
-
-   for(int attempt = 0; attempt < maxCloseAttempts; attempt++)
-     {
-      RefreshRates();
-      double closePrice = (orderType == OP_BUY) ? Bid : Ask;
-      closePrice = NormalizeDouble(closePrice, Digits);
-
-      ResetLastError();
-      result = OrderClose(ticket, lots, closePrice, slippage, arrowColor);
-      if(result)
-        {
-         InvalidateTotalEAOrdersCache();
-         return true;
-        }
-
-      err = GetLastError();
-      if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
-        {
-         if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
-            return true;
-         return false;
-        }
-
-      // Retry on transient quote errors (136 Off Quotes, 138 Requote, 135 Price Changed, 137 Broker Busy, 146 Context Busy)
-      if(err == 136 || err == 138 || err == 135 || err == 137 || err == 146)
-        {
-         Sleep(100);
-         continue;
-        }
-
-      break;
-     }
+   if(TryCloseOpenOrderWithRetries(ticket, lots, slippage, arrowColor, err, "OrderCloseMarket"))
+      return true;
 
    BlockTradeErrorUntilNextTick(key);
    MarkServerError(err, "OrderCloseMarket", ticket, StringFormat("Lots=%.2f", lots));
@@ -18934,43 +19045,30 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // REACTIVE HANDLER FOR TRANSIENT BROKER QUOTE ERRORS (136 Off Quotes, 138 Requote, 135 Price Changed, 137 Broker Busy, 146 Context Busy)
-   if(err == 136 || err == 138 || err == 135 || err == 137 || err == 146)
+   if(IsRetryableTradeError(err))
      {
-      for(int quoteRetry = 0; quoteRetry < 2; quoteRetry++)
+      for(int quoteRetry = 0; quoteRetry < 3; quoteRetry++)
         {
-         Sleep(150);
-         RefreshRates();
+         Sleep(150 + quoteRetry * 150);
          double retryPrice = sendPrice;
-         if(orderType == OP_BUY)
-            retryPrice = NormalizeDouble(Ask, Digits);
-         else
-            if(orderType == OP_SELL)
-               retryPrice = NormalizeDouble(Bid, Digits);
-            else
-               if(orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
-                 {
-                  double reqStopDist = GetRequiredStopDistance();
-                  if(orderType == OP_BUYSTOP && retryPrice < NormalizeDouble(Ask + reqStopDist, Digits))
-                     retryPrice = NormalizeDouble(Ask + reqStopDist, Digits);
-                  else
-                     if(orderType == OP_SELLSTOP && retryPrice > NormalizeDouble(Bid - reqStopDist, Digits))
-                        retryPrice = NormalizeDouble(Bid - reqStopDist, Digits);
-                 }
+         double retrySL = safeSL;
+         double retryTP = takeProfit;
+         AdjustOrderSendParamsForMarket(orderType, retryPrice, retrySL, retryTP, 1.35 + quoteRetry * 0.25);
 
          ResetLastError();
-         ticket = OrderSend(symbol, orderType, lots, retryPrice, slippage, safeSL, takeProfit, comment, magic, 0, arrowColor);
+         ticket = OrderSend(symbol, orderType, lots, retryPrice, slippage, retrySL, retryTP, comment, magic, 0, arrowColor);
          if(ticket > 0)
            {
             ClearLastOrderCreationBlock();
             Print(">>> [OFF-QUOTES RETRY SUCCESS] Order #", ticket, " placed successfully after transient quote recovery!");
             InvalidateTotalEAOrdersCache();
-            RegisterPostOrderSLTPVerification(ticket, safeSL, takeProfit);
+            RegisterPostOrderSLTPVerification(ticket, retrySL, retryTP);
             ServerRecoveryPending = false;
             TradeOperationFailedThisTick = false;
             return ticket;
            }
          err = GetLastError();
-         if(err != 136 && err != 138 && err != 135 && err != 137 && err != 146)
+         if(!IsRetryableTradeError(err))
             break;
         }
      }
@@ -18982,16 +19080,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       bool freed = DeleteOldestPendingEAOrder("Emergency cleanup for Error 148");
       if(freed)
         {
-         RefreshRates();
          ResetLastError();
          double retryPrice = sendPrice;
-         if(orderType == OP_BUY)
-            retryPrice = NormalizeDouble(Ask, Digits);
-         else
-            if(orderType == OP_SELL)
-               retryPrice = NormalizeDouble(Bid, Digits);
+         double retrySL = safeSL;
+         double retryTP = takeProfit;
+         AdjustOrderSendParamsForMarket(orderType, retryPrice, retrySL, retryTP, 1.25);
 
-         ticket = OrderSend(symbol, orderType, lots, retryPrice, slippage, safeSL, takeProfit, comment, magic, 0, arrowColor);
+         ticket = OrderSend(symbol, orderType, lots, retryPrice, slippage, retrySL, retryTP, comment, magic, 0, arrowColor);
          if(ticket > 0)
            {
             ClearLastOrderCreationBlock();
@@ -19013,22 +19108,42 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
+// Adaptive Err 130 recovery: widen entry/SL/TP clearance once before stripping SL/TP
+   if(err == 130)
+     {
+      Sleep(120);
+      double widePrice = sendPrice;
+      double wideSL = safeSL;
+      double wideTP = takeProfit;
+      AdjustOrderSendParamsForMarket(orderType, widePrice, wideSL, wideTP, 1.75);
+
+      ResetLastError();
+      ticket = OrderSend(symbol, orderType, lots, widePrice, slippage, wideSL, wideTP, comment, magic, 0, arrowColor);
+      if(ticket > 0)
+        {
+         ClearLastOrderCreationBlock();
+         Print(">>> [ERR 130 ADAPTIVE RETRY SUCCESS] Order #", ticket, " placed with expanded stop clearance (", DoubleToString(widePrice, Digits), ")!");
+         InvalidateTotalEAOrdersCache();
+         RegisterPostOrderSLTPVerification(ticket, wideSL, wideTP);
+         ServerRecoveryPending = false;
+         TradeOperationFailedThisTick = false;
+         return ticket;
+        }
+      err = GetLastError();
+     }
+
 // USER RULE: "Error opening then immediately open order without SL/TP"
    if(safeSL > 0.0 || takeProfit > 0.0)
      {
       Print(">>> [ORDER OPEN FAILED: Err=", err, "] Immediately retrying OrderSend WITHOUT SL/TP (SL=0, TP=0) for ",
             GetOrderTypeText(orderType), " Lots=", DoubleToString(lots, 2), " Price=", DoubleToString(sendPrice, Digits));
 
-      RefreshRates();
-      ResetLastError();
-
       double retryPrice = sendPrice;
-      if(orderType == OP_BUY)
-         retryPrice = NormalizeDouble(Ask, Digits);
-      else
-         if(orderType == OP_SELL)
-            retryPrice = NormalizeDouble(Bid, Digits);
+      double noSL = 0.0;
+      double noTP = 0.0;
+      AdjustOrderSendParamsForMarket(orderType, retryPrice, noSL, noTP, 1.75);
 
+      ResetLastError();
       ticket = OrderSend(symbol, orderType, lots, retryPrice, slippage, 0.0, 0.0, comment, magic, 0, arrowColor);
       if(ticket > 0)
         {
@@ -19068,12 +19183,8 @@ bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, col
    if(IsTradeErrorBlockedThisTick(key))
       return false;
 
-   if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
-     {
-      if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
-         return true; // Already closed
-      return false;
-     }
+   if(!SelectOpenOrderByTicket(ticket))
+      return true;
 
 // Calculate total profit including commission and swap
    double totalProfit = OrderProfit() + OrderSwap() + OrderCommission();
@@ -19296,30 +19407,16 @@ bool SafeOrderCloseOld(int ticket,double lots,int orderType,int slippage,color a
    string key=MakeTradeErrorKey("CLOSE",ticket,"");
    if(IsTradeErrorBlockedThisTick(key))
       return false;
-   if(!OrderSelect(ticket,SELECT_BY_TICKET,MODE_TRADES))
-     {
-      if(OrderSelect(ticket,SELECT_BY_TICKET,MODE_HISTORY))
-         return true;
-      return false;
-     }
-   RefreshRates();
-   double closePrice=(OrderType()==OP_BUY)?Bid:Ask;
-   closePrice=NormalizeDouble(closePrice,Digits);
-   if(!CanSendTradeRequest("OrderClose","Ticket="+IntegerToString(ticket)))
-      return false;
-   ResetLastError();
-   bool result=OrderClose(ticket,OrderLots(),closePrice,slippage,arrowColor);
-   if(result)
+   if(!SelectOpenOrderByTicket(ticket))
      {
       InvalidateTotalEAOrdersCache();
       return true;
      }
-   int err=GetLastError();
-   if(!OrderSelect(ticket,SELECT_BY_TICKET,MODE_TRADES))
-     {
-      if(OrderSelect(ticket,SELECT_BY_TICKET,MODE_HISTORY))
-         return true;
-     }
+   if(!CanSendTradeRequest("OrderClose","Ticket="+IntegerToString(ticket)))
+      return false;
+   int err=0;
+   if(TryCloseOpenOrderWithRetries(ticket,0.0,slippage,arrowColor,err,"SafeOrderCloseOld"))
+      return true;
    BlockTradeErrorUntilNextTick(key);
    MarkServerError(err,"OrderClose");
    return false;
@@ -19618,8 +19715,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
    string key=MakeTradeErrorKey("MODIFY",ticket,"");
    if(IsTradeErrorBlockedThisTick(key))
       return false;
-   if(!OrderSelect(ticket,SELECT_BY_TICKET,MODE_TRADES))
-      return false;
+   if(!SelectOpenOrderByTicket(ticket))
+      return true;
    int orderType=OrderType();
 
    string comment = OrderComment();
@@ -19845,26 +19942,14 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
          if(orderType == OP_BUY || orderType == OP_SELL)
            {
-            double curLots = OrderLots();
             double curPL = OrderProfit() + OrderSwap() + OrderCommission();
             Print(">>> [INVALID SL - JUST CLOSE ORDER] Closing Ticket #", ticket, " at market immediately (P/L: $", DoubleToString(curPL, 2), ")...");
-            for(int cAttempt = 0; cAttempt < 3; cAttempt++)
+            int closeErr = 0;
+            if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(InvalidSL)"))
               {
-               RefreshRates();
-               double cPrice = (orderType == OP_BUY) ? Bid : Ask;
-               cPrice = NormalizeDouble(cPrice, Digits);
-               ResetLastError();
-               if(OrderClose(ticket, curLots, cPrice, Slippage, (orderType == OP_BUY ? clrRed : clrBlue)))
-                 {
-                  Print(">>> [ORDER CLOSED ON INVALID SL] Ticket #", ticket, " closed successfully at ", DoubleToString(cPrice, Digits), " | P/L: $", DoubleToString(curPL, 2));
-                  InvalidateTotalEAOrdersCache();
-                  ServerRecoveryPending = false;
-                  TradeOperationFailedThisTick = false;
-                  return true;
-                 }
-               int closeErr = GetLastError();
-               Print("OrderClose attempt ", (cAttempt + 1), " failed for Ticket #", ticket, " | Error=", closeErr);
-               Sleep(100);
+               ServerRecoveryPending = false;
+               TradeOperationFailedThisTick = false;
+               return true;
               }
            }
          else
@@ -19899,26 +19984,14 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
             if(orderType == OP_BUY || orderType == OP_SELL)
               {
-               double curLots = OrderLots();
                double curPL = OrderProfit() + OrderSwap() + OrderCommission();
                Print(">>> [INVALID TP - JUST CLOSE ORDER] Closing Ticket #", ticket, " at market immediately (P/L: $", DoubleToString(curPL, 2), ")...");
-               for(int cAttempt = 0; cAttempt < 3; cAttempt++)
+               int closeErr = 0;
+               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(InvalidTP)"))
                  {
-                  RefreshRates();
-                  double cPrice = (orderType == OP_BUY) ? Bid : Ask;
-                  cPrice = NormalizeDouble(cPrice, Digits);
-                  ResetLastError();
-                  if(OrderClose(ticket, curLots, cPrice, Slippage, (orderType == OP_BUY ? clrRed : clrBlue)))
-                    {
-                     Print(">>> [ORDER CLOSED ON INVALID TP] Ticket #", ticket, " closed successfully at ", DoubleToString(cPrice, Digits), " | P/L: $", DoubleToString(curPL, 2));
-                     InvalidateTotalEAOrdersCache();
-                     ServerRecoveryPending = false;
-                     TradeOperationFailedThisTick = false;
-                     return true;
-                    }
-                  int closeErr = GetLastError();
-                  Print("OrderClose attempt ", (cAttempt + 1), " failed for Ticket #", ticket, " | Error=", closeErr);
-                  Sleep(100);
+                  ServerRecoveryPending = false;
+                  TradeOperationFailedThisTick = false;
+                  return true;
                  }
               }
             else
@@ -19963,10 +20036,13 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
    for(int attempt = 0; attempt < maxAttempts; attempt++)
      {
-      // Sync live quotes and re-select order right before every attempt (including attempt 0)
+      // Sync live quotes and re-select open order right before every attempt (including attempt 0)
       RefreshRates();
-      if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+      if(!SelectOpenOrderByTicket(ticket))
+        {
+         InvalidateTotalEAOrdersCache();
          return true; // Order closed/filled in the interim; nothing left to modify
+        }
 
       orderType = OrderType();
       double liveOpenPrice = (orderType == OP_BUY || orderType == OP_SELL) ? OrderOpenPrice() : openPrice;
@@ -20074,9 +20150,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
       BlockTradeErrorUntilNextTick(key);
       Print("ORDER MODIFY FAILED with server error ", err, " on Ticket #", ticket, " (Type=", GetOrderTypeText(orderType), ")");
 
-      if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+      if(SelectOpenOrderByTicket(ticket))
         {
-         double curLots = OrderLots();
          int curType = OrderType();
 
          if(curType == OP_BUY || curType == OP_SELL)
@@ -20100,26 +20175,12 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      ", DirComboPL: $", DoubleToString(dirBasketPL, 2), ", TotalPL: $", DoubleToString(totalEA_PL, 2),
                      ", Caller=", callerName, ")...");
 
-               for(int cAttempt = 0; cAttempt < 3; cAttempt++)
+               int closeErr = 0;
+               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (curType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(ModFallback)"))
                  {
-                  RefreshRates();
-                  double closePrice = (curType == OP_BUY) ? Bid : Ask;
-                  closePrice = NormalizeDouble(closePrice, Digits);
-                  ResetLastError();
-                  bool closed = OrderClose(ticket, curLots, closePrice, Slippage, (curType == OP_BUY ? clrRed : clrBlue));
-                  if(closed)
-                    {
-                     Print("ORDER CLOSED SUCCESSFULLY on modify error fallback: Ticket #", ticket,
-                           " at ", DoubleToString(closePrice, Digits), " | Reason: ", closeReason, " | P/L: $", DoubleToString(orderNetPL, 2));
-                     InvalidateTotalEAOrdersCache();
-                     ServerRecoveryPending = false;
-                     TradeOperationFailedThisTick = false;
-                     return true;
-                    }
-                  int closeErr = GetLastError();
-                  Print("OrderClose fallback attempt ", (cAttempt + 1), " failed for Ticket #", ticket, " | Error=", closeErr);
-                  LogEAError(closeErr, "OrderClose(ModFallback)", ticket, StringFormat("Attempt=%d OrigModErr=%d Lots=%.2f", (cAttempt + 1), err, curLots));
-                  Sleep(100);
+                  ServerRecoveryPending = false;
+                  TradeOperationFailedThisTick = false;
+                  return true;
                  }
               }
             else
@@ -20133,9 +20194,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
          else
             if(curType == OP_BUYSTOP || curType == OP_SELLSTOP || curType == OP_BUYLIMIT || curType == OP_SELLLIMIT)
               {
-               ResetLastError();
-               bool deleted = OrderDelete(ticket, clrYellow);
-               if(deleted)
+               if(SafeOrderDelete(ticket, clrYellow))
                  {
                   Print("PENDING ORDER DELETED on modify error fallback: Ticket #", ticket);
                   InvalidateTotalEAOrdersCache();
@@ -20147,7 +20206,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
         }
       else
         {
-         Print("Order #", ticket, " no longer open in MODE_TRADES (already closed).");
+         InvalidateTotalEAOrdersCache();
+         return true;
         }
 
       BlockTradeErrorUntilNextTick(key);
@@ -20182,8 +20242,11 @@ bool SafeOrderDelete(int ticket,color arrowColor)
    string key=MakeTradeErrorKey("DELETE",ticket,"");
    if(IsTradeErrorBlockedThisTick(key))
       return false;
-   if(!OrderSelect(ticket,SELECT_BY_TICKET,MODE_TRADES))
+   if(!SelectOpenOrderByTicket(ticket))
+     {
+      InvalidateTotalEAOrdersCache();
       return true;
+     }
    int oType = OrderType();
    if(oType != OP_BUYSTOP && oType != OP_SELLSTOP && oType != OP_BUYLIMIT && oType != OP_SELLLIMIT)
      {
@@ -20203,22 +20266,37 @@ bool SafeOrderDelete(int ticket,color arrowColor)
 
    for(int attempt = 0; attempt < maxDeleteAttempts; attempt++)
      {
+      if(!SelectOpenOrderByTicket(ticket))
+        {
+         InvalidateTotalEAOrdersCache();
+         return true;
+        }
+      oType = OrderType();
+      if(oType != OP_BUYSTOP && oType != OP_SELLSTOP && oType != OP_BUYLIMIT && oType != OP_SELLLIMIT)
+         return true;
+
       ResetLastError();
       result = OrderDelete(ticket, arrowColor);
       if(result)
+        {
+         InvalidateTotalEAOrdersCache();
          return true;
+        }
 
       err = GetLastError();
-      if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+      if(!SelectOpenOrderByTicket(ticket) || err == 4108)
+        {
+         InvalidateTotalEAOrdersCache();
          return true;
+        }
       oType = OrderType();
       if(oType != OP_BUYSTOP && oType != OP_SELLSTOP && oType != OP_BUYLIMIT && oType != OP_SELLLIMIT)
          return true;
 
       // Retry on transient quote errors (136 Off Quotes, 138 Requote, 137 Broker Busy, 146 Context Busy)
-      if(err == 136 || err == 138 || err == 137 || err == 146)
+      if(IsRetryableTradeError(err))
         {
-         Sleep(100);
+         Sleep(150 + attempt * 150);
          RefreshRates();
          continue;
         }
