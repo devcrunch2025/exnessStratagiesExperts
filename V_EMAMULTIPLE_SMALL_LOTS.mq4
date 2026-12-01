@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.80"
-#property description "V-SMALL-1180 | Unlock held individual profit ladder on circle, matching H-line, weak EMA, or EMA flip"
+#property version     "11.81"
+#property description "V-SMALL-1181 | Enable DeletePendingOrdersOnSSLChange by default"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1180 - Hold individual profit ladder until circle/H-line/weak-EMA or flip";
-string glbVersionShort = "V-SMALL-1180";
+string glbVersion      = "FINAL V-SMALL-1181 - Enable DeletePendingOrdersOnSSLChange";
+string glbVersionShort = "V-SMALL-1181";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1198,7 +1198,7 @@ int MaxOpenOrders = 100;
 
 bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
-bool DeletePendingOrdersOnSSLChange = false; // Keep existing pending orders when SSL signal changes
+input bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
 bool DeleteOppositePendingOnSignal = true;
 bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
