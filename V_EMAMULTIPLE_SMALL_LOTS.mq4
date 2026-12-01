@@ -111,7 +111,7 @@ double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentag
 //--- Equity-Balance Separation Bounce 50% Protection ---
 input bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
 input double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
-input double InpSepProtectDivergenceUSD         = 20.0;  // Min Balance-Equity divergence ($20 * mult) to lock Separation Point
+input double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
 input double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
 input double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
 input bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
