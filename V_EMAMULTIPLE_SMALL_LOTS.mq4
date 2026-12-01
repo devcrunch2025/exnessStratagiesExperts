@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.78"
-#property description "V-SMALL-1178 | Use StopLossRawPriceGap 4000 for all new orders where 3000 was used"
+#property version     "11.79"
+#property description "V-SMALL-1179 | Hold EMA-aligned individual profit ladder until opposite circle or EMA flip"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1178 - Use StopLossRawPriceGap 4000 for all new order SL fallbacks & REV orders";
-string glbVersionShort = "V-SMALL-1178";
+string glbVersion      = "FINAL V-SMALL-1179 - Hold aligned individual profit ladder until RED/GREEN circle or EMA flip";
+string glbVersionShort = "V-SMALL-1179";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -421,6 +421,7 @@ double InpNewEqlBuyOrderLotBase                   = 0.03;//0.06/3;//0.02;//0.06;
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
+input bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
 input bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
 input int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
@@ -11623,6 +11624,8 @@ bool     g_sslSellBlockedByActiveGreenLine    = false; // Bearish EMA + active g
 int      g_sslCircleGateEmaDirection           = 0;     // Last non-zero EMA direction observed by the new-circle gate
 bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bullish EMA blocks SSL BUY until EMA flips
 bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL during bearish EMA blocks SSL SELL until EMA flips
+bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
+bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
 datetime g_sslBuyCircleGateRedLineStart        = 0;
 datetime g_sslSellCircleGateGreenLineStart     = 0;
 double   g_sslBuyCircleGateRedPrice             = 0.0;
@@ -17594,6 +17597,8 @@ void UpdateEmaAlignedSslGateState()
          int previousDirection = g_sslCircleGateEmaDirection;
          g_sslBuyBlockedUntilEmaFlip       = false;
          g_sslSellBlockedUntilEmaFlip      = false;
+         g_profitLadderRedCircleSeenInBullish   = false;
+         g_profitLadderGreenCircleSeenInBearish = false;
          g_sslBuyCircleGateRedLineStart    = 0;
          g_sslSellCircleGateGreenLineStart = 0;
          g_sslBuyCircleGateRedPrice        = 0.0;
@@ -17648,6 +17653,23 @@ void UpdateEmaAlignedSslGateState()
       else
          Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL SELL orders allowed: GREEN EQL line ended, EMA is no longer bearish, or gate was disabled.");
      }
+  }
+
+//+------------------------------------------------------------------+
+//| IsIndividualProfitLadderPausedForOrder                           |
+//| Pauses EMA-aligned individual profit ladder so trend runners can |
+//| ride until an exhaustion circle (Bullish BUY->RED, Bearish       |
+//| SELL->GREEN) appears or EMADirection flips against the order.    |
+//+------------------------------------------------------------------+
+bool IsIndividualProfitLadderPausedForOrder(int orderType)
+  {
+   if(!InpHoldProfitLadderUntilEmaCircle)
+      return false;
+   if(orderType == OP_BUY)
+      return (EMADirection == 1 && !g_profitLadderRedCircleSeenInBullish);
+   if(orderType == OP_SELL)
+      return (EMADirection == -1 && !g_profitLadderGreenCircleSeenInBearish);
+   return false;
   }
 
 //+------------------------------------------------------------------+
@@ -18396,6 +18418,20 @@ void ProcessEmaAlignedEqhEqlSslEntries()
    bool newGreenCircle = (hasActiveGreenCircle && g_lastEqLowLineStart != g_sslEntryLastObservedGreenStart);
    g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
    g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
+
+   // Independent individual profit ladder circle latch (runs even if SSL entry gate is disabled)
+   if(newRedCircle && EMADirection == 1 && !g_profitLadderRedCircleSeenInBullish)
+     {
+      g_profitLadderRedCircleSeenInBullish = true;
+      PrintFormat(">>> [INDIVIDUAL LADDER ENABLED] New RED EQH circle at %.2f during BULLISH EMA -> enabling BUY individual profit ladder.",
+                  g_lastEqHighPrice);
+     }
+   if(newGreenCircle && EMADirection == -1 && !g_profitLadderGreenCircleSeenInBearish)
+     {
+      g_profitLadderGreenCircleSeenInBearish = true;
+      PrintFormat(">>> [INDIVIDUAL LADDER ENABLED] New GREEN EQL circle at %.2f during BEARISH EMA -> enabling SELL individual profit ladder.",
+                  g_lastEqLowPrice);
+     }
 
    // This new-circle latch is independent of the active-horizontal-line gate.
    if(InpEnableNewCircleSslOppositeBlock)
@@ -25833,6 +25869,9 @@ void ManagePartialCloses()
       if(orderType != OP_BUY && orderType != OP_SELL)
          continue;
 
+      if(IsIndividualProfitLadderPausedForOrder(orderType))
+         continue;
+
       if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
          continue;
 
@@ -26129,6 +26168,8 @@ void ManageProfitLadder()
          continue;
       int orderType = OrderType();
       if(orderType != OP_BUY && orderType != OP_SELL)
+         continue;
+      if(IsIndividualProfitLadderPausedForOrder(orderType))
          continue;
       if(HasRecoveryOrder(OrderTicket()))
          continue;

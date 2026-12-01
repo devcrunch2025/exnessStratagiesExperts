@@ -2150,6 +2150,9 @@ void SecureOneDollarProfit()
       if(type != OP_BUY && type != OP_SELL)
          continue;
 
+      if(IsIndividualProfitLadderPausedForOrder(type))
+         continue;
+
       double orderLots = OrderLots();
       if(orderLots <= 0.0)
          continue;
