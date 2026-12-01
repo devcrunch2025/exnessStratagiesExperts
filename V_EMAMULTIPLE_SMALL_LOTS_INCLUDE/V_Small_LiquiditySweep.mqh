@@ -4327,6 +4327,36 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       return;
      }
 
+   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
+
+   if(InpUseScaledTextCircleMarker)
+     {
+      int fontSize = (InpEqualPivotCircleFontSize > 0) ? InpEqualPivotCircleFontSize : 20;
+      if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_TEXT)
+         ObjectDelete(0, name);
+      if(ObjectFind(0, name) < 0)
+        {
+         if(!ObjectCreate(0, name, OBJ_TEXT, 0, pivotTime, price))
+            return;
+        }
+      else
+        {
+         ObjectMove(0, name, 0, pivotTime, price);
+        }
+      // Wingdings ASCII 'l' (108) renders a crisp solid filled circle scalable beyond OBJ_ARROW width 5
+      ObjectSetString(0, name, OBJPROP_TEXT, "l");
+      ObjectSetString(0, name, OBJPROP_FONT, "Wingdings");
+      ObjectSetInteger(0, name, OBJPROP_FONTSIZE, fontSize);
+      ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_CENTER);
+      ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      return;
+     }
+
+   if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_ARROW)
+      ObjectDelete(0, name);
    if(ObjectFind(0, name) < 0)
      {
       if(!ObjectCreate(0, name, OBJ_ARROW, 0, pivotTime, price))
@@ -4337,7 +4367,6 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       ObjectMove(0, name, 0, pivotTime, price);
      }
 
-   color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
    int markerWidth = isEqual ? InpEqualPivotCircleWidth : InpLiquidityPivotCircleWidth;
    if(markerWidth < 1)
       markerWidth = 1;

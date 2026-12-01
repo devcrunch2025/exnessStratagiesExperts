@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.96"
-#property description "V-SMALL-1196 | 1184 + Direct H-Line orders (RED->SELL, GREEN->BUY, $1000 SL, no conditions/gap/EMA/SSL, 1/line) + Keep H-Lines on chart"
+#property version     "20.01"
+#property description "V-SMALL-2001 | Double Green & Red circle chart size (20pt scaled Wingdings) + Keep H-Lines on chart"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1196 - 1184 + Direct H-Line BUY/SELL ($1000 SL, no conditions/gap/EMA/SSL, 1 per H-Line) + Keep H-Lines";
-string glbVersionShort = "V-SMALL-1196";
+string glbVersion      = "FINAL V-SMALL-2001 - Double Green & Red circle size (20pt) + Keep H-Lines on chart";
+string glbVersionShort = "V-SMALL-2001";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -381,6 +381,8 @@ double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles 
 color  InpLiquidityPivotCircleColor    = clrGray;
 int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;
+bool   InpUseScaledTextCircleMarker    = true;   // Render RED/GREEN circles via Wingdings OBJ_TEXT so 2x size scales beyond OBJ_ARROW width 5
+int    InpEqualPivotCircleFontSize     = 20;     // 2x chart circle size in pt (~10pt is standard OBJ_ARROW width 5)
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
