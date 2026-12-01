@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.82"
-#property description "V-SMALL-1182 | Circle-gated individual profit ladder unlocks only on new circles or weak EMA (ignores H-lines)"
+#property version     "11.83"
+#property description "V-SMALL-1183 | 1 SSL pending order per SSL signal (no recreate after delete) + dynamic StopLossRawPriceGap ($500 / $1000 when |EMA Angle|<3)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1182 - Hold individual profit ladder until new circle, weak EMA, or EMA flip";
-string glbVersionShort = "V-SMALL-1182";
+string glbVersion      = "FINAL V-SMALL-1183 - Per-SSL-signal pending lock + dynamic StopLossRawPriceGap ($500 / $1000 on |Angle|<3)";
+string glbVersionShort = "V-SMALL-1183";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1127,7 +1127,10 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap =500;//4000;//3000;// 2000.0;   // Raw price gap ($2000 BTC price points) for StopLoss
+double StopLossRawPriceGap = 500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
+double InpStopLossLowAngleRawPriceGap      = 1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
+double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
 double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
@@ -1198,7 +1201,10 @@ int MaxOpenOrders = 100;
 
 bool CloseOppositeOrdersOnSignal =true;// false;
 double closeOppositeLossThreshold =0.01;
- bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
+bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
+bool InpOnePendingOrderPerSslSignal = true; // Allow strictly 1 SSL pending order per SSL signal (even after deleted/cancelled)
+bool InpLockSslSignalChangesToOncePerCandle = true; // Prevent intra-candle M1 SSL delete/recreate whipsaw on bar 0
+bool InpBlockSslReopenAfterDeleteSameCandle = true; // Never open a new SSL pending order on the same M1 candle where one was deleted
 bool DeleteOppositePendingOnSignal = true;
 bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
@@ -1556,6 +1562,16 @@ bool TradeOperationFailedThisTick = false;
 bool LiveSSLInitialized = false;
 int LastLiveSSLDirection = 1; // Last SSL signal direction; also used by the day-profit ladder resume logic
 int LastTrackedSSLDirection = 0; // Tracks SSL direction to detect signal change
+// Per-SSL-signal pending lock: ensures 1 SSL signal creates at most 1 pending order even if deleted/cancelled
+bool     g_sslBuyPendingConsumed           = false;
+bool     g_sslSellPendingConsumed          = false;
+datetime g_lastSslBuyPendingCandleTime     = 0;
+datetime g_lastSslSellPendingCandleTime    = 0;
+int      g_sslClosedBarConfirmDir          = 0;
+datetime g_lastSslClosedBarCheckedTime     = 0;
+datetime g_lastSslPendingCreatedCandleTime = 0;
+datetime g_lastSslPendingDeletedCandleTime = 0;
+datetime g_lastSslDirectionFlipCandleTime  = 0;
 // Prevent more than one normal SSL entry attempt on a live candle.
 datetime LastLiveSignalCandle = 1;
 bool EquityResetReEntryPending = true;
@@ -8549,7 +8565,13 @@ void   ManageProfitFundedCycle();
 void   SyncProfitFundedClosedProfit();
 bool   HarvestProfitFundedBasket(double basketProfit);
 bool   CreateProfitFundedOrderIfEligible();
+double GetDynamicStopLossRawPriceGap();
 double GetSpikeStopLossRawDistance();
+void   ResetSslPendingSignalLock();
+int    GetClosedSSLDirection();
+void   UpdateSslPendingSignalLockOnNewBar();
+bool   IsSslPendingOrderCreationAllowed(int orderType, string momOrder);
+void   MarkSslPendingOrderCreated(int orderType, string momOrder);
 bool   CanModifyStopLossForHigherProfit(int ticket, double proposedSL, string callerName = "");
 int    GetOriginalTicket(int ticket, string comment);
 string GetRootOrderComment(int ticket, string comment = "");
@@ -11048,6 +11070,17 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_profitLadderRedCircleSeenInBullish   = false;
    g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
+   g_sslBuyPendingConsumed           = false;
+   g_sslSellPendingConsumed          = false;
+   g_lastSslBuyPendingCandleTime     = 0;
+   g_lastSslSellPendingCandleTime    = 0;
+   g_sslClosedBarConfirmDir          = 0;
+   g_lastSslClosedBarCheckedTime     = 0;
+   g_lastSslPendingCreatedCandleTime = 0;
+   g_lastSslPendingDeletedCandleTime = 0;
+   g_lastSslDirectionFlipCandleTime  = 0;
+   LastTrackedSSLDirection           = 0;
+   LiveSSLInitialized                = false;
 
 // 9. Order Cache & Execution Sequences
    InvalidateOrderCache();
@@ -11186,6 +11219,7 @@ int OnInit()
    LastTrackedSSLDirection = GetCurrentSSLDirection();
    if(LastTrackedSSLDirection != 0)
       LiveSSLInitialized = true;
+   g_sslClosedBarConfirmDir = GetClosedSSLDirection();
 
    InitializePreviousEmaCycleValues();
    FLIPBasketSupportOpenedThisCycle = HasOpenFLIPBasketSupportOrder(-1);
@@ -11434,6 +11468,15 @@ int OnInit()
    g_profitLadderRedCircleSeenInBullish   = false;
    g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
+   g_sslBuyPendingConsumed           = false;
+   g_sslSellPendingConsumed          = false;
+   g_lastSslBuyPendingCandleTime     = 0;
+   g_lastSslSellPendingCandleTime    = 0;
+   g_sslClosedBarConfirmDir          = 0;
+   g_lastSslClosedBarCheckedTime     = 0;
+   g_lastSslPendingCreatedCandleTime = 0;
+   g_lastSslPendingDeletedCandleTime = 0;
+   g_lastSslDirectionFlipCandleTime  = 0;
    if(ShowHistoricalSignals || ShowSSLLines)
       DrawHistoricalSignals();
    UpdateEMALineOnChart();
@@ -13887,7 +13930,7 @@ bool CreateProfitFundedOrderIfEligible()
    if(lots <= 0.0)
       return false;
    double entry = (orderType == OP_BUY) ? Ask : Bid;
-   double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
+   double slGap = GetDynamicStopLossRawPriceGap();
    double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double sl = (orderType == OP_BUY) ? entry - slGap : entry + slGap;
    double tp = (orderType == OP_BUY) ? entry + tpGap : entry - tpGap;
@@ -13936,6 +13979,24 @@ void ManageProfitFundedCycle()
      }
 
    HarvestProfitFundedBasket(basketProfit);
+  }
+
+//+------------------------------------------------------------------+
+//| GetDynamicStopLossRawPriceGap                                    |
+//| Default SL gap is $500; widens to $1000 when |EMA Angle| < 3 deg |
+//+------------------------------------------------------------------+
+double GetDynamicStopLossRawPriceGap()
+  {
+   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 500.0;
+   if(!InpEnableDynamicStopLossRawPriceGap)
+      return defaultGap;
+
+   double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
+   if(MathAbs(emaAngle) < threshold)
+      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+
+   return defaultGap;
   }
 
 double GetSpikeStopLossRawDistance()
@@ -14512,6 +14573,114 @@ if(AccountEquity()-AccountBalance()>10)
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//| Per-SSL-signal pending lock helpers                              |
+//+------------------------------------------------------------------+
+void ResetSslPendingSignalLock()
+  {
+   g_sslBuyPendingConsumed        = false;
+   g_sslSellPendingConsumed       = false;
+   g_lastSslBuyPendingCandleTime  = 0;
+   g_lastSslSellPendingCandleTime = 0;
+  }
+
+int GetClosedSSLDirection()
+  {
+   if(Bars < SSLPeriod + 20)
+      return 0;
+   double up = 0.0, down = 0.0;
+   int hlv = 0;
+   CalculateSSL(1, up, down, hlv);
+   if(up > down)
+      return 1;
+   if(up < down)
+      return -1;
+   return 0;
+  }
+
+// Unlock opposite-side SSL pending latch only when a closed bar after pending creation confirms opposite SSL
+void UpdateSslPendingSignalLockOnNewBar()
+  {
+   if(Bars < SSLPeriod + 20 || Time[0] == g_lastSslClosedBarCheckedTime)
+      return;
+   g_lastSslClosedBarCheckedTime = Time[0];
+
+   int closedDir = GetClosedSSLDirection();
+   if(closedDir == 0)
+      return;
+
+   if(closedDir == -1 && g_sslBuyPendingConsumed && Time[1] > g_lastSslBuyPendingCandleTime &&
+      Time[0] != g_lastSslPendingDeletedCandleTime)
+     {
+      g_sslBuyPendingConsumed = false;
+     }
+   if(closedDir == 1 && g_sslSellPendingConsumed && Time[1] > g_lastSslSellPendingCandleTime &&
+      Time[0] != g_lastSslPendingDeletedCandleTime)
+     {
+      g_sslSellPendingConsumed = false;
+     }
+   g_sslClosedBarConfirmDir = closedDir;
+  }
+
+bool IsSslPendingOrderCreationAllowed(int orderType, string momOrder)
+  {
+   // Only enforce on standard SSL signal entries (never block SPIKE or MOM)
+   if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" || momOrder == "MOM_BUY" || momOrder == "MOM_SELL" || isMOMOrder)
+      return true;
+   if(EquityResetReEntryPending)
+      return true;
+
+   if(InpLockSslSignalChangesToOncePerCandle)
+     {
+      if(g_lastSslPendingCreatedCandleTime == Time[0])
+        {
+         Print(">>> [SSL PENDING BLOCKED] Only 1 SSL pending order allowed per M1 candle (", TimeToString(Time[0], TIME_MINUTES), ").");
+         return false;
+        }
+      if(InpBlockSslReopenAfterDeleteSameCandle && g_lastSslPendingDeletedCandleTime == Time[0])
+        {
+         Print(">>> [SSL PENDING BLOCKED] Pending order was deleted on SSL change this candle (", TimeToString(Time[0], TIME_MINUTES), "); waiting for next candle.");
+         return false;
+        }
+     }
+
+   if(!InpOnePendingOrderPerSslSignal)
+      return true;
+
+   if(orderType == OP_BUY && g_sslBuyPendingConsumed)
+     {
+      RecordLastOrderCreationBlock("BUY BLOCKED | SSL SIGNAL PENDING USED", "One pending order already created for current BUY SSL signal", OP_BUY);
+      Print(">>> [SSL BUY PENDING BLOCKED] Current BUY SSL signal already created a pending order (re-creation blocked even after delete/cancel).");
+      return false;
+     }
+   if(orderType == OP_SELL && g_sslSellPendingConsumed)
+     {
+      RecordLastOrderCreationBlock("SELL BLOCKED | SSL SIGNAL PENDING USED", "One pending order already created for current SELL SSL signal", OP_SELL);
+      Print(">>> [SSL SELL PENDING BLOCKED] Current SELL SSL signal already created a pending order (re-creation blocked even after delete/cancel).");
+      return false;
+     }
+
+   return true;
+  }
+
+void MarkSslPendingOrderCreated(int orderType, string momOrder)
+  {
+   if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" || momOrder == "MOM_BUY" || momOrder == "MOM_SELL" || isMOMOrder)
+      return;
+
+   g_lastSslPendingCreatedCandleTime = Time[0];
+   if(orderType == OP_BUY)
+     {
+      g_sslBuyPendingConsumed       = true;
+      g_lastSslBuyPendingCandleTime = Time[0];
+     }
+   else if(orderType == OP_SELL)
+     {
+      g_sslSellPendingConsumed       = true;
+      g_lastSslSellPendingCandleTime = Time[0];
+     }
+  }
+
+//+------------------------------------------------------------------+
 //| Track pending orders and delete remaining same-type pending      |
 //| orders when one pending order fills into a market order.         |
 //+------------------------------------------------------------------+
@@ -14555,6 +14724,7 @@ int CloseAllPendingOrdersOnSSLChange(int fromDirection, int toDirection)
 
    if(deletedCount > 0)
      {
+      g_lastSslPendingDeletedCandleTime = Time[0];
       InvalidateTotalEAOrdersCache();
       string fromStr = (fromDirection == 1) ? "BUY (+1)" : (fromDirection == -1 ? "SELL (-1)" : "NONE (0)");
       string toStr   = (toDirection == 1) ? "BUY (+1)" : (toDirection == -1 ? "SELL (-1)" : "NONE (0)");
@@ -14887,6 +15057,8 @@ void OnTickCore()
    GlobalEmaAngle30 = GetEmaAngleDegrees(30);
    GlobalEmaAngle200 = GetEmaAngleDegrees(200);
 
+   UpdateSslPendingSignalLockOnNewBar();
+
    int currentSSLDirection = GetCurrentSSLDirection();
 
 // USER RULE (VMULTI-1232): When MOM marker is active on current bar and EMA direction confirms or flipped, align SSL with MOM
@@ -14900,11 +15072,21 @@ void OnTickCore()
 
    if(LiveSSLInitialized && LastTrackedSSLDirection != 0 && currentSSLDirection != 0 && currentSSLDirection != LastTrackedSSLDirection)
      {
-      if(DeletePendingOrdersOnSSLChange)
+      bool allowFlipCleanup = true;
+      if(InpLockSslSignalChangesToOncePerCandle &&
+         (g_lastSslPendingCreatedCandleTime == Time[0] || g_lastSslDirectionFlipCandleTime == Time[0]))
         {
-         CloseAllPendingOrdersOnSSLChange(LastTrackedSSLDirection, currentSSLDirection);
+         allowFlipCleanup = false;
         }
-      LastTrackedSSLDirection = currentSSLDirection;
+      if(allowFlipCleanup)
+        {
+         if(DeletePendingOrdersOnSSLChange)
+           {
+            CloseAllPendingOrdersOnSSLChange(LastTrackedSSLDirection, currentSSLDirection);
+           }
+         g_lastSslDirectionFlipCandleTime = Time[0];
+         LastTrackedSSLDirection = currentSSLDirection;
+        }
      }
    else
       if(!LiveSSLInitialized && currentSSLDirection != 0)
@@ -16528,7 +16710,7 @@ void RegisterPostOrderSLTPVerification(int ticket,double expectedSL,double expec
       if(expectedSL<=0.0)
         {
          bool isSpikeComment = (StringFind(OrderComment(), "SPIKE") >= 0);
-         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
+         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
          if(orderType==OP_BUY)
             expectedSL=openPrice-Slippage-rawSLDist;
          else
@@ -18980,7 +19162,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(safeSL<=0.0)
      {
       bool isSpikeComment = (StringFind(comment, "SPIKE") >= 0);
-      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
+      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
       if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
          safeSL = NormalizeDouble(sendPrice - rawSLDist, Digits);
       else
@@ -23841,7 +24023,7 @@ void CheckReverse100OppositeOrders()
    RefreshRates();
    int    recType    = (bestParentType == OP_BUY) ? OP_SELL : OP_BUY;
    double entryPrice = (recType == OP_BUY) ? Ask : Bid;
-   double slDist     = (InpReverse100StopLossRaw > 0.0)   ? InpReverse100StopLossRaw   : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
+   double slDist     = (InpReverse100StopLossRaw > 0.0)   ? InpReverse100StopLossRaw   : GetDynamicStopLossRawPriceGap();
    double tpDist     = (InpReverse100TakeProfitRaw > 0.0) ? InpReverse100TakeProfitRaw : 500.0;
 
    double recSL      = (recType == OP_BUY) ? NormalizeDouble(entryPrice - slDist, Digits) : NormalizeDouble(entryPrice + slDist, Digits);
@@ -24437,7 +24619,7 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    Lots = NormalizeLots(Lots);
    if(Lots <= 0.0)
       return false;
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
+   double slDistance = GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0.0)
       return false;
@@ -24574,12 +24756,19 @@ void CheckForProfitableClosedOrder(DailyProtectionState &state)
       return;
      }
 
-   if(EnableTrading && !IsDailyTradingStopped(state))
+   if(EnableTrading && !IsDailyTradingStopped(state) && LastLiveSignalCandle != Time[0])
      {
-      if(GetTotalBuyOrders() == 0 && IsBuySignal(0))
+      if(GetTotalBuyOrders() == 0 && !HasPendingProfitReEntry(OP_BUYSTOP) && IsBuySignal(0))
+        {
+         LastLiveSignalCandle = Time[0];
          OpenBuy();
-      if(GetTotalSellOrders() == 0 && IsSellSignal(0))
-         OpenSell();
+        }
+      else
+         if(GetTotalSellOrders() == 0 && !HasPendingProfitReEntry(OP_SELLSTOP) && IsSellSignal(0))
+           {
+            LastLiveSignalCandle = Time[0];
+            OpenSell();
+           }
      }
   }
 
@@ -24700,7 +24889,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
          ChangeLots(GlobalBuyPL, "SSL Profit ReEntry Sell Stop", OP_SELL,0);
      }
    int requestedReEntryNumber = reEntryCounter + 1;
-   double slDistance = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0;
+   double slDistance = GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0)
       return;
@@ -24844,6 +25033,8 @@ void OpenBuy(string MOMorder="")
          Print("Order Blocked IsOneCandleOrderAllowed");
          return;
         }
+      if(!IsSslPendingOrderCreationAllowed(OP_BUY, MOMorder))
+         return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
          RecordLastOrderCreationBlock("BUY BLOCKED | MAX OPEN ORDERS REACHED", StringFormat("EA Orders=%d >= MaxOpenOrders=%d", GetTotalEAOrders(), MaxOpenOrders), OP_BUY);
@@ -24879,8 +25070,8 @@ void OpenBuy(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap (4000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
+   // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -24911,6 +25102,7 @@ void OpenBuy(string MOMorder="")
         {
          if(isSpikeOrder)
             RecordType3SpikeWaveOrderCreated(1);
+         MarkSslPendingOrderCreated(OP_BUY, MOMorder);
          OrderCreatedThisCandle = true;
          LastOrderCandleTime = Time[0];
          Print(buyComment, " PENDING ORDER CREATED: BUY STOP Ticket #", ticket, " Lots=", DoubleToString(Lots, 2),
@@ -24984,6 +25176,8 @@ void OpenSell(string MOMorder="")
          Print("IsOneCandleOrderAllowed ");
          return;
         }
+      if(!IsSslPendingOrderCreationAllowed(OP_SELL, MOMorder))
+         return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
          RecordLastOrderCreationBlock("SELL BLOCKED | MAX OPEN ORDERS REACHED", StringFormat("EA Orders=%d >= MaxOpenOrders=%d", GetTotalEAOrders(), MaxOpenOrders), OP_SELL);
@@ -25019,8 +25213,8 @@ void OpenSell(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap (4000) intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : ((StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 4000.0);
+   // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;
@@ -25051,6 +25245,7 @@ void OpenSell(string MOMorder="")
         {
          if(isSpikeOrder)
             RecordType3SpikeWaveOrderCreated(-1);
+         MarkSslPendingOrderCreated(OP_SELL, MOMorder);
          OrderCreatedThisCandle = true;
          LastOrderCandleTime = Time[0];
          Print(sellComment, " PENDING ORDER CREATED: SELL STOP Ticket #", ticket, " Lots=", DoubleToString(Lots, 2),
