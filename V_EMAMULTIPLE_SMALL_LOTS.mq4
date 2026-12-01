@@ -15613,15 +15613,29 @@ bool IsRetryableTradeError(int err)
 bool IsInvalidStopError(int err) { return (err == 130); }
 
 //+------------------------------------------------------------------+
-//|                                                                  |
+//| GetRequiredStopDistance                                          |
+//| Combines broker StopLevel/FreezeLevel with live spread cushion   |
+//| so rapid quote ticks during transmission do not trigger Err 130. |
 //+------------------------------------------------------------------+
-double GetRequiredStopDistance()
+double GetRequiredStopDistance(double extraSafetyMultiplier = 1.0)
   {
-   double stopPts = MarketInfo(Symbol(),MODE_STOPLEVEL);
+   if(Point <= 0.0)
+      return 0.0;
+   double stopPts = MarketInfo(Symbol(), MODE_STOPLEVEL);
    double freezePts = 0.0;
    if(EnableFreezeLevelProtection)
-      freezePts = MarketInfo(Symbol(),MODE_FREEZELEVEL);
-   double requiredPts = MathMax(stopPts,freezePts) + SLProtectionSafetyBufferPoints;
+      freezePts = MarketInfo(Symbol(), MODE_FREEZELEVEL);
+   double spreadPts = MarketInfo(Symbol(), MODE_SPREAD);
+   double liveSpreadPts = (Ask > Bid) ? ((Ask - Bid) / Point) : 0.0;
+   double effectiveSpreadPts = MathMax(spreadPts, liveSpreadPts);
+
+   // Keep at least 1.25x live spread + safety buffer above market so sub-second
+   // BTCUSDm ticks in flight do not cross SL/TP and trigger Invalid S/L or T/P (130).
+   double brokerPts = MathMax(stopPts, freezePts);
+   double spreadFloorPts = effectiveSpreadPts * 1.25;
+   double requiredPts = MathMax(brokerPts, spreadFloorPts) + MathMax(0.0, (double)SLProtectionSafetyBufferPoints);
+   if(extraSafetyMultiplier > 1.0)
+      requiredPts *= extraSafetyMultiplier;
    if(requiredPts < 1.0)
       requiredPts = 1.0;
    return requiredPts * Point;
@@ -15630,48 +15644,52 @@ double GetRequiredStopDistance()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-bool PrepareStopLossForOrder(int orderType,double referencePrice,double &stopLoss)
+bool PrepareStopLossForOrder(int orderType, double referencePrice, double &stopLoss, double extraSafetyMultiplier = 1.0)
   {
    if(stopLoss <= 0.0)
       return true;
    RefreshRates();
-   double minDistance=GetRequiredStopDistance();
-   if(orderType==OP_BUY || orderType==OP_BUYSTOP || orderType==OP_BUYLIMIT)
+   double minDistance = GetRequiredStopDistance(extraSafetyMultiplier);
+   if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
      {
-      double maxSL=Bid-minDistance;
-      if(orderType==OP_BUYSTOP || orderType==OP_BUYLIMIT)
-         maxSL=MathMin(maxSL,referencePrice-minDistance);
-      if(maxSL<=0.0)
+      double maxSL = Bid - minDistance;
+      if(orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
+         maxSL = MathMin(maxSL, referencePrice - minDistance);
+      if(maxSL <= 0.0)
          return false;
-      if(stopLoss>maxSL)
-         stopLoss=maxSL;
+      if(stopLoss > maxSL)
+         stopLoss = maxSL;
      }
    else
-      if(orderType==OP_SELL || orderType==OP_SELLSTOP || orderType==OP_SELLLIMIT)
+      if(orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
         {
-         double minSL=Ask+minDistance;
-         if(orderType==OP_SELLSTOP || orderType==OP_SELLLIMIT)
-            minSL=MathMax(minSL,referencePrice+minDistance);
-         if(minSL<=0.0)
+         double minSL = Ask + minDistance;
+         if(orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
+            minSL = MathMax(minSL, referencePrice + minDistance);
+         if(minSL <= 0.0)
             return false;
-         if(stopLoss<minSL)
-            stopLoss=minSL;
+         if(stopLoss < minSL)
+            stopLoss = minSL;
         }
       else
          return true;
-   stopLoss=NormalizeDouble(stopLoss,Digits);
-   if(orderType==OP_BUY || orderType==OP_BUYSTOP || orderType==OP_BUYLIMIT)
+   stopLoss = NormalizeDouble(stopLoss, Digits);
+   if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
      {
-      if(stopLoss<=0.0 || stopLoss>=Bid)
+      if(Point > 0.0 && (Bid - stopLoss) < (minDistance - Point * 0.1))
+         stopLoss = NormalizeDouble(stopLoss - Point, Digits);
+      if(stopLoss <= 0.0 || stopLoss >= Bid)
          return false;
-      if((orderType==OP_BUYSTOP || orderType==OP_BUYLIMIT) && stopLoss>=referencePrice)
+      if((orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) && stopLoss >= referencePrice)
          return false;
      }
    else
      {
-      if(stopLoss<=Ask)
+      if(Point > 0.0 && (stopLoss - Ask) < (minDistance - Point * 0.1))
+         stopLoss = NormalizeDouble(stopLoss + Point, Digits);
+      if(stopLoss <= Ask)
          return false;
-      if((orderType==OP_SELLSTOP || orderType==OP_SELLLIMIT) && stopLoss<=referencePrice)
+      if((orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) && stopLoss <= referencePrice)
          return false;
      }
    return true;
@@ -16532,9 +16550,7 @@ void ProcessPostOrderSLTPVerification()
          PostOrderSLTPVerifyStatus[i]="FAILED";
          continue;
         }
-      RefreshRates();
-      ResetLastError();
-      if(OrderModify(ticket,openPrice,expectedSL,expectedTP,OrderExpiration(),CLR_NONE))
+      if(SafeOrderModify(ticket,openPrice,expectedSL,expectedTP,OrderExpiration(),CLR_NONE,"PostOrderSLTPVerify"))
          PostOrderSLTPVerifyStatus[i]="VERIFIED";
       else
          PostOrderSLTPVerifyStatus[i]="FAILED";
@@ -19942,32 +19958,110 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
    bool modified = false;
    int err = 0;
-   int maxAttempts = 3;
+   int maxAttempts = 4;
+   double safetyMult = 1.0;
 
    for(int attempt = 0; attempt < maxAttempts; attempt++)
      {
+      // Sync live quotes and re-select order right before every attempt (including attempt 0)
+      RefreshRates();
+      if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+         return true; // Order closed/filled in the interim; nothing left to modify
+
+      orderType = OrderType();
+      double liveOpenPrice = (orderType == OP_BUY || orderType == OP_SELL) ? OrderOpenPrice() : openPrice;
+      double curLiveSL = OrderStopLoss();
+      double curLiveTP = OrderTakeProfit();
+
+      // Guard against broker freeze zone on already-active SL/TP
+      if(EnableFreezeLevelProtection)
+        {
+         double freezeDist = MarketInfo(Symbol(), MODE_FREEZELEVEL) * Point;
+         if(freezeDist > 0.0)
+           {
+            if(orderType == OP_BUY && ((curLiveSL > 0.0 && (Bid - curLiveSL) <= freezeDist) || (curLiveTP > 0.0 && (curLiveTP - Bid) <= freezeDist)))
+              {
+               BlockTradeErrorUntilNextTick(key);
+               return false;
+              }
+            if(orderType == OP_SELL && ((curLiveSL > 0.0 && (curLiveSL - Ask) <= freezeDist) || (curLiveTP > 0.0 && (Ask - curLiveTP) <= freezeDist)))
+              {
+               BlockTradeErrorUntilNextTick(key);
+               return false;
+              }
+           }
+        }
+
+      // Re-validate SL against freshest Bid/Ask right before transmission
+      double attemptSL = requestedSL;
+      if(attemptSL > 0.0)
+        {
+         if(!PrepareStopLossForOrder(orderType, liveOpenPrice, attemptSL, safetyMult))
+           {
+            // On retry after market moved against proposed tighter SL, keep existing SL instead of panic-closing
+            if(attempt > 0)
+               return false;
+            err = 130;
+            break;
+           }
+
+         // Never allow adaptive clamping on retry to downgrade an existing SL (except emergency SL widening callers)
+         bool allowEmergencyWiden = (callerName == "Emergency90PercentSLCutPlus500SL" || callerName == "Emergency90PercentSLCutDoubleSL");
+         if(!allowEmergencyWiden && curLiveSL > 0.0 && (orderType == OP_BUY || orderType == OP_SELL))
+           {
+            bool wouldDowngrade = (orderType == OP_BUY && attemptSL <= NormalizeDouble(curLiveSL, Digits)) ||
+                                  (orderType == OP_SELL && attemptSL >= NormalizeDouble(curLiveSL, Digits));
+            if(wouldDowngrade)
+               return false;
+           }
+         requestedSL = attemptSL;
+        }
+
+      sameSL = (requestedSL <= 0.0 && curLiveSL <= 0.0) || (requestedSL > 0.0 && MathAbs(curLiveSL - requestedSL) < slGapMin);
+      sameTP = (requestedTP <= 0.0 && curLiveTP <= 0.0) || (requestedTP > 0.0 && MathAbs(curLiveTP - requestedTP) <= Point);
+      if(sameSL && sameTP)
+         return true;
+
+      if(requestedTP > 0.0)
+        {
+         double tpCheckDist = GetRequiredStopDistance(1.0);
+         if((orderType == OP_BUY && requestedTP <= NormalizeDouble(Bid + tpCheckDist, Digits)) ||
+            (orderType == OP_SELL && requestedTP >= NormalizeDouble(Ask - tpCheckDist, Digits)))
+           {
+            err = 130;
+            break;
+           }
+        }
+
       ResetLastError();
       if(!CanSendTradeRequest("OrderModify", "Ticket=" + IntegerToString(ticket)))
          return false;
 
-      modified = OrderModify(ticket, openPrice, requestedSL, requestedTP, expiration, arrowColor);
+      modified = OrderModify(ticket, liveOpenPrice, requestedSL, requestedTP, expiration, arrowColor);
       if(modified)
          return true;
 
       err = GetLastError();
-
-      // Retry on transient broker quote errors (136 Off Quotes, 138 Requote, 135 Price Changed, 137 Broker Busy, 146 Context Busy)
-      if(err == 136 || err == 138 || err == 135 || err == 137 || err == 146)
+      if(err == 1) // ERR_NO_RESULT: server already matches requested SL/TP
+         return true;
+      if(err == 145) // ERR_TRADE_MODIFY_DENIED: order in freeze level
         {
-         Sleep(100);
-         RefreshRates();
+         BlockTradeErrorUntilNextTick(key);
+         return false;
+        }
 
-         // Re-validate and adapt SL distance if live price moved
-         if(requestedSL > 0.0)
-           {
-            if(!PrepareStopLossForOrder(orderType, OrderOpenPrice(), requestedSL))
-               break;
-           }
+      // Retry transient quote/context errors with progressive backoff so Exness quotes settle
+      if(IsRetryableTradeError(err))
+        {
+         Sleep(150 + attempt * 150);
+         continue;
+        }
+
+      // Retry Err 130 (Invalid S/L or T/P) up to twice with wider safety cushion before fallback close
+      if(err == 130 && attempt < (maxAttempts - 1))
+        {
+         safetyMult = (safetyMult < 1.5) ? 1.75 : (safetyMult + 0.75);
+         Sleep(120 + attempt * 100);
          continue;
         }
 
@@ -19977,6 +20071,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
    if(!modified)
      {
+      BlockTradeErrorUntilNextTick(key);
       Print("ORDER MODIFY FAILED with server error ", err, " on Ticket #", ticket, " (Type=", GetOrderTypeText(orderType), ")");
 
       if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
