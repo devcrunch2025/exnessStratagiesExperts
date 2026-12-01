@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "11.85"
-#property description "V-SMALL-1185 | Optional wait for GREEN/RED circle at day start (InpWaitCircleOnDayStart) + 2x chart circle size"
+#property version     "11.86"
+#property description "V-SMALL-1186 | Show ALL RED/GREEN circles (no $500 filter) + keep ALL active EQH/EQL levels & distances visible"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-1185 - Wait for GREEN/RED circle on day start toggle + double chart circle size";
-string glbVersionShort = "V-SMALL-1185";
+string glbVersion      = "FINAL V-SMALL-1186 - Show ALL RED/GREEN circles (no $500 limit) & all active EQH/EQL levels with distances";
+string glbVersionShort = "V-SMALL-1186";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -367,8 +367,8 @@ int    InpSweepExtendBars              = 15;     // Extend Liquidity Levels (bar
 double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance (multiplier of ATR 14)
 bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH / EQL lines)
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
-bool   InpShowLiquidityPivotCircles    = true;   // Show only confirmed EQH/EQL pivot circles
-double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles only within this raw price gap of live price; 0 = no distance filter
+bool   InpShowLiquidityPivotCircles    = true;   // Display only RED and GREEN confirmed circle icons
+double InpLiquidityPivotCircleMaxDistanceRaw = 0.0; // Removed $500 filter (0 = show ALL RED & GREEN circle icons across chart)
 color  InpLiquidityPivotCircleColor    = clrGray;
 int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;
@@ -11701,6 +11701,10 @@ int LastTrackedEmaDirection = 0;
 string   g_lastSweepType                     = "None"; // Last detected sweep ("BSLS", "SSLS", or "None")
 double   g_lastEqHighPrice                   = 0.0;    // Active Equal High level
 double   g_lastEqLowPrice                    = 0.0;    // Active Equal Low level
+double   g_nearestEqhAbovePrice              = 0.0;    // Nearest active unswept EQH-R price above live market
+double   g_nearestEqhAboveDist               = 0.0;    // Raw distance above live price to nearest active EQH-R
+double   g_nearestEqlBelowPrice              = 0.0;    // Nearest active unswept EQL-G price below live market
+double   g_nearestEqlBelowDist               = 0.0;    // Raw distance below live price to nearest active EQL-G
 datetime g_lastSweepBarTime                  = 0;      // Timestamp of last detected sweep
 bool     g_forceSweepRecalc                  = false;  // Immediate recalculation flag on EMA flip
 
@@ -18420,19 +18424,11 @@ void UpdateEmaAlignedSslGateDisplay()
            {
             detailMessage = "RED EQH " + DoubleToString(g_sslBuyCircleGateRedPrice, Digits) +
                             " | started " + TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES);
-            if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
-               MathAbs(g_sslBuyCircleGateRedPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
-               detailMessage += " | circle hidden: beyond " +
-                                DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
            }
          if(sellCirclePaused && g_sslSellCircleGateGreenLineStart > 0 && g_sslSellCircleGateGreenPrice > 0.0)
            {
             string greenDetail = "GREEN EQL " + DoubleToString(g_sslSellCircleGateGreenPrice, Digits) +
                                  " | started " + TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES);
-            if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
-               MathAbs(g_sslSellCircleGateGreenPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
-               greenDetail += " | circle hidden: beyond " +
-                              DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
             if(detailMessage != "")
                detailMessage += " || ";
             detailMessage += greenDetail;
