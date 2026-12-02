@@ -1497,7 +1497,7 @@ bool ShowTopCenterRequiredGap        = false;  // Display Required Gap Panel on 
 bool ShowDashboardToggleButton      = true;   // Display SHOW/HIDE Dashboard button on chart
 bool g_dashboardsUserHidden         = false;  // Runtime toggle state for SHOW/HIDE Dashboard (true = hidden)
 bool ShowSslMomIconsToggleButton    = true;   // Display HIDE/SHOW SSL+MOM Icons button on chart
-bool g_sslMomIconsUserHidden        = false;  // Runtime toggle state for HIDE/SHOW SSL Signal & MOM Icons (true = hidden)
+bool g_sslMomIconsUserHidden        = true;   // Default HIDDEN on chart/testing startup; click SHOW SSL/MOM to reveal
 enum ENUM_NO_MANUAL_WARN_POS
   {
    WARN_POS_RIGHT_SIDE         = 0, // Right Side (Next to Right Dashboard)
@@ -11528,6 +11528,7 @@ int OnInit()
    g_lastSslDirectionFlipCandleTime  = 0;
    if(ShowHistoricalSignals || ShowSSLLines)
       DrawHistoricalSignals();
+   SyncAllSslMomIconsVisibility();
    UpdateEMALineOnChart();
    UpdateLiquiditySweepDetectorOnChart();
 // (Red/Green line orders evaluated on tick)
@@ -27198,9 +27199,8 @@ bool IsSslSignalOrMomIconObject(string objName)
            StringFind(objName, "MOM_MARKER_", 0) == 0);
   }
 
-void ToggleSslMomIconsVisibility()
+void SyncAllSslMomIconsVisibility()
   {
-   g_sslMomIconsUserHidden = !g_sslMomIconsUserHidden;
    int total = ObjectsTotal(0, -1, -1);
    for(int i = total - 1; i >= 0; i--)
      {
@@ -27208,6 +27208,12 @@ void ToggleSslMomIconsVisibility()
       if(IsSslSignalOrMomIconObject(name))
          ApplySslMomIconVisibility(name);
      }
+  }
+
+void ToggleSslMomIconsVisibility()
+  {
+   g_sslMomIconsUserHidden = !g_sslMomIconsUserHidden;
+   SyncAllSslMomIconsVisibility();
    PrintFormat(">>> [UI] HIDE/SHOW SSL+MOM Icons: User clicked %s. SSL Signal & MOM icons %s.",
                (g_sslMomIconsUserHidden ? "HIDE" : "SHOW"),
                (g_sslMomIconsUserHidden ? "HIDDEN (trading signals unchanged)" : "VISIBLE"));
