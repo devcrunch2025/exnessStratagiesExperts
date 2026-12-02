@@ -52,8 +52,8 @@ int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples 
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     = 5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquityTrailStepUSD     = 5;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquitySafetyFloor      = 2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -1153,7 +1153,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
 double InpStopLossLowAngleRawPriceGap      = 1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
@@ -1289,7 +1289,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 200.0; // Fixed fallback when ATR stop is unavailable
+ double InpSpikeOrderStopLossRawPriceGap       = 5000;//200.0; // Fixed fallback when ATR stop is unavailable
  bool   InpSpikeUseAtrStop                      = true;  // Spike Orders: use volatility-based M1 ATR stop
  int    InpSpikeAtrPeriod                      = 14;
  double InpSpikeAtrMultiplier                  = 1.75;
@@ -14036,14 +14036,14 @@ void ManageProfitFundedCycle()
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
-   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 500.0;
+   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
 
    double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
    if(MathAbs(emaAngle) < threshold)
-      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 5000.0;
 
    return defaultGap;
   }
