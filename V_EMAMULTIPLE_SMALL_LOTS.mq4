@@ -307,7 +307,7 @@ bool EnableBounceBackDetection = false;
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =4000;// 3000;//200.0; // Raw price gap ($200) for FLIPBasketSupport order StopLoss
+double FLIPBasketSupportStopLossRaw =4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
 double FlipBaksetOrderStopLossRaw = 200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -7786,6 +7786,15 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
 //| in SafeOrderSend (loss thresholds, counter-trend gates, etc.)    |
 //| while ensuring lot normalization and retry resilience on error.  |
 //+------------------------------------------------------------------+
+double GetFLIPBasketSupportStopLossDistanceRaw()
+  {
+   if(FLIPBasketSupportStopLossRaw > 0.0)
+      return FLIPBasketSupportStopLossRaw;
+   if(StopLossRawPriceGap > 0.0)
+      return StopLossRawPriceGap;
+   return 5000.0;
+  }
+
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
   {
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true))
@@ -7795,8 +7804,34 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
 
    lots       = NormalizeLots(lots);
    price      = NormalizeDouble(price, Digits);
+
+   // Always attach an initial stop-loss. Use the regular default order SL
+   // distance when this caller did not provide one.
+   if(stopLoss <= 0.0)
+     {
+      double defaultSLDistance = GetFLIPBasketSupportStopLossDistanceRaw();
+      if(pendingType == OP_BUY || pendingType == OP_BUYSTOP || pendingType == OP_BUYLIMIT)
+         stopLoss = price - defaultSLDistance;
+      else if(pendingType == OP_SELL || pendingType == OP_SELLSTOP || pendingType == OP_SELLLIMIT)
+         stopLoss = price + defaultSLDistance;
+     }
+
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(pendingType, price, stopLoss))
+     {
+      PrintFormat("FLIPBasketSupport order blocked: could not prepare required stop-loss. Type=%d Entry=%s SL=%s",
+                  pendingType, DoubleToString(price, Digits), DoubleToString(stopLoss, Digits));
+      return -1;
+     }
+
    stopLoss   = (stopLoss > 0.0) ? NormalizeDouble(stopLoss, Digits) : 0.0;
    takeProfit = (takeProfit > 0.0) ? NormalizeDouble(takeProfit, Digits) : 0.0;
+
+   if(stopLoss <= 0.0)
+     {
+      PrintFormat("FLIPBasketSupport order blocked: no stop-loss available. Type=%d Entry=%s",
+                  pendingType, DoubleToString(price, Digits));
+      return -1;
+     }
 
    UpdateEmaAlignedSslGateState();
    if(IsBlockedByEmaAlignedSslEqhEqlGate(pendingType, comment))
@@ -7845,20 +7880,21 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
          break;
         }
 
-      // Fallback: If opening failed with SL/TP, immediately open order without SL/TP
-      if(stopLoss > 0.0 || takeProfit > 0.0)
+      // A rejected TP can be dropped, but never open a FLIP support order naked.
+      if(err == 130 && stopLoss > 0.0 && takeProfit > 0.0)
         {
-         Print("FLIPBasketSupport OrderSend failed with Err=", err, ". Immediately retrying WITHOUT SL/TP...");
+         Print("FLIPBasketSupport OrderSend failed with invalid stops. Retrying WITHOUT TP while keeping SL=",
+               DoubleToString(stopLoss, Digits));
          ResetLastError();
-         ticket = OrderSend(Symbol(), pendingType, lots, price, Slippage, 0.0, 0.0, comment, MagicNumber, 0, arrowColor);
+         ticket = OrderSend(Symbol(), pendingType, lots, price, Slippage, stopLoss, 0.0, comment, MagicNumber, 0, arrowColor);
          if(ticket > 0)
            {
-            Print("FLIPBasketSupport Order #", ticket, " successfully opened WITHOUT SL/TP!");
+            Print("FLIPBasketSupport Order #", ticket, " opened with SL and no TP after invalid TP/SL settings.");
             InvalidateTotalEAOrdersCache();
             return ticket;
            }
          err = GetLastError();
-         LogEAError(err, "OrderSend(FLIPSupport-NoSL)", -1, StringFormat("Attempt=%d Lots=%.2f Px=%s Cmt=%s", (attempt + 1), lots, DoubleToString(price, Digits), comment));
+         LogEAError(err, "OrderSend(FLIPSupport-SLOnly)", -1, StringFormat("Attempt=%d Lots=%.2f Px=%s SL=%s Cmt=%s", (attempt + 1), lots, DoubleToString(price, Digits), DoubleToString(stopLoss, Digits), comment));
         }
 
       // Retry on transient quote/busy errors
@@ -8302,7 +8338,7 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
          entryPrice = Ask + minimumGap;
       entryPrice = NormalizeDouble(entryPrice, Digits);
 
-      double slDistance = (FLIPBasketSupportStopLossRaw > 0.0) ? FLIPBasketSupportStopLossRaw : 200.0;
+      double slDistance = GetFLIPBasketSupportStopLossDistanceRaw();
       double stopLoss = (slDistance > 0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
       double takeProfit = (tpDist > 0) ? NormalizeDouble(entryPrice + tpDist, Digits) : 0.0;
 
@@ -8324,7 +8360,7 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
             entryPrice = Bid - minimumGap;
          entryPrice = NormalizeDouble(entryPrice, Digits);
 
-         double slDistance = (FLIPBasketSupportStopLossRaw > 0.0) ? FLIPBasketSupportStopLossRaw : 200.0;
+         double slDistance = GetFLIPBasketSupportStopLossDistanceRaw();
          double stopLoss = (slDistance > 0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;
          double takeProfit = (tpDist > 0) ? NormalizeDouble(entryPrice - tpDist, Digits) : 0.0;
 
@@ -8361,9 +8397,8 @@ void ManageFLIPBasketSupportTrailingStopLoss()
   {
    if(!EAStartupComplete)
       return;
-   if(FLIPBasketSupportTakeProfitDistanceStopLossStep <= 0.0)
-      return;
 
+   bool enableStepTrailing = (FLIPBasketSupportTakeProfitDistanceStopLossStep > 0.0);
    double stepSize = FLIPBasketSupportTakeProfitDistanceStopLossStep;
    if(stepSize <= 0.0)
       stepSize = 100.0;
@@ -8396,6 +8431,45 @@ void ManageFLIPBasketSupportTrailingStopLoss()
       double openPrice = OrderOpenPrice();
       double curSL     = OrderStopLoss();
       double curTP     = OrderTakeProfit();
+
+      // Repair legacy FLIPBasketSupport orders that were opened without an SL.
+      // This also covers an already-active position after the EA is reloaded.
+      if(isFlipSupport && curSL <= 0.0 &&
+         (oType == OP_BUY || oType == OP_SELL || oType == OP_BUYSTOP || oType == OP_SELLSTOP ||
+          oType == OP_BUYLIMIT || oType == OP_SELLLIMIT))
+        {
+         double initialSLDistance = GetFLIPBasketSupportStopLossDistanceRaw();
+         double initialSL = (oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT)
+                            ? openPrice - initialSLDistance
+                            : openPrice + initialSLDistance;
+         if(PrepareStopLossForOrder(oType, openPrice, initialSL))
+           {
+            ResetLastError();
+            SafeOrderModify(ticket, openPrice, initialSL, curTP, 0,
+                            (oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? clrLimeGreen : clrTomato);
+            if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+               curSL = OrderStopLoss();
+
+            if(curSL > 0.0)
+               PrintFormat("[FLIP_SUPPORT DEFAULT SL] Applied to ticket #%d: SL=%s (distance=%s)",
+                           ticket, DoubleToString(curSL, Digits), DoubleToString(initialSLDistance, 2));
+            else
+              {
+               PrintFormat("[FLIP_SUPPORT DEFAULT SL] Could not apply to ticket #%d. Error=%d RequestedSL=%s",
+                           ticket, GetLastError(), DoubleToString(initialSL, Digits));
+               continue;
+              }
+           }
+         else
+           {
+            PrintFormat("[FLIP_SUPPORT DEFAULT SL] Could not prepare SL for ticket #%d. Entry=%s Distance=%s",
+                        ticket, DoubleToString(openPrice, Digits), DoubleToString(initialSLDistance, 2));
+            continue;
+           }
+        }
+
+      if(!enableStepTrailing)
+         continue;
 
       if(oType == OP_BUY)
         {
