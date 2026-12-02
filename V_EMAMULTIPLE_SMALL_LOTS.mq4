@@ -11643,45 +11643,72 @@ void OnDeinit(const int reason)
   }
 
 //+------------------------------------------------------------------+
+//| Shared Button Action + Strategy Tester OBJPROP_STATE Polling     |
+//| MT4 Strategy Tester does not dispatch CHARTEVENT_OBJECT_CLICK,   |
+//| so OnTick polls OBJPROP_STATE to trigger button clicks in Tester.|
+//+------------------------------------------------------------------+
+bool HandleChartButtonClick(const string btnName)
+  {
+   if(btnName == BTN_TOP_DASHBOARD_TOGGLE)
+     {
+      ObjectSetInteger(0, btnName, OBJPROP_STATE, false);
+      ToggleDashboardsVisibility();
+      ChartRedraw(0);
+      return true;
+     }
+
+   if(btnName == BTN_TOP_SSL_MOM_TOGGLE)
+     {
+      ObjectSetInteger(0, btnName, OBJPROP_STATE, false);
+      ToggleSslMomIconsVisibility();
+      ChartRedraw(0);
+      return true;
+     }
+
+   if(btnName == (DASH_PREFIX + "BTN_RESUME_DAY") || btnName == BTN_TOP_RESUME_DAY || btnName == BTN_TOP_PAUSE_DAY)
+     {
+      ObjectSetInteger(0, btnName, OBJPROP_STATE, false);
+      bool isCurrentlyPausedOrStopped = (g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped ||
+                                         TradingHaltedUntilNextFlip || g_dailyEquityAdverseLossHitToday ||
+                                         !EnableTrading || g_manualTradingPaused);
+      if(isCurrentlyPausedOrStopped)
+         ResumeDailyEquityTradingManual();
+      else
+         PauseDailyEquityTradingManual();
+      ChartRedraw(0);
+      return true;
+     }
+
+   return false;
+  }
+
+void PollTesterChartButtonClicks()
+  {
+   if(!IsTesting())
+      return;
+
+   string buttons[5];
+   buttons[0] = BTN_TOP_DASHBOARD_TOGGLE;
+   buttons[1] = BTN_TOP_SSL_MOM_TOGGLE;
+   buttons[2] = BTN_TOP_RESUME_DAY;
+   buttons[3] = BTN_TOP_PAUSE_DAY;
+   buttons[4] = DASH_PREFIX + "BTN_RESUME_DAY";
+   for(int i = 0; i < 5; i++)
+     {
+      if(ObjectFind(0, buttons[i]) >= 0 && (bool)ObjectGetInteger(0, buttons[i], OBJPROP_STATE))
+         HandleChartButtonClick(buttons[i]);
+     }
+  }
+
+//+------------------------------------------------------------------+
 //| Chart Event Handler: Dynamic Redraw on Window Resize             |
 //+------------------------------------------------------------------+
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
   {
    if(id == CHARTEVENT_OBJECT_CLICK)
      {
-      if(sparam == BTN_TOP_DASHBOARD_TOGGLE)
-        {
-         ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
-         ToggleDashboardsVisibility();
-         ChartRedraw(0);
+      if(HandleChartButtonClick(sparam))
          return;
-        }
-
-      if(sparam == BTN_TOP_SSL_MOM_TOGGLE)
-        {
-         ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
-         ToggleSslMomIconsVisibility();
-         ChartRedraw(0);
-         return;
-        }
-
-      if(sparam == (DASH_PREFIX + "BTN_RESUME_DAY") || sparam == BTN_TOP_RESUME_DAY || sparam == BTN_TOP_PAUSE_DAY)
-        {
-         ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
-         bool isCurrentlyPausedOrStopped = (g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped ||
-                                            TradingHaltedUntilNextFlip || g_dailyEquityAdverseLossHitToday ||
-                                            !EnableTrading || g_manualTradingPaused);
-         if(isCurrentlyPausedOrStopped)
-           {
-            ResumeDailyEquityTradingManual();
-           }
-         else
-           {
-            PauseDailyEquityTradingManual();
-           }
-         ChartRedraw(0);
-         return;
-        }
      }
 
    if(id == CHARTEVENT_CHART_CHANGE)
@@ -14373,6 +14400,7 @@ void ProcessDirectHLineStartOrders()
 
 void OnTick()
   {
+   PollTesterChartButtonClicks();
    RefreshRates();
 
 if(AccountEquity()-AccountBalance()>10)

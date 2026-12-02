@@ -108,7 +108,6 @@ void CreateDashboardButton(string name, string text, int x, int y, int width, in
       ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bgColor);
    if((color)ObjectGetInteger(0, name, OBJPROP_BORDER_COLOR) != borderColor)
       ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, borderColor);
-   ObjectSetInteger(0, name, OBJPROP_STATE, false);
   }
 
 
