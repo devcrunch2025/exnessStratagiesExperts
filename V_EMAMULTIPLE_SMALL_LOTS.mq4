@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.02"
-#property description "V-SMALL-2002 | $500 min price gap between drawn Red/Green chart circles + 2x circle size + Keep H-Lines on chart"
+#property version     "20.04"
+#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2002 - $500 circle-to-circle gap + 2x circle size + Keep H-Lines on chart";
-string glbVersionShort = "V-SMALL-2002";
+string glbVersion      = "FINAL V-SMALL-2004 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
+string glbVersionShort = "V-SMALL-2004";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -384,6 +384,7 @@ int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;
 bool   InpUseScaledTextCircleMarker    = true;   // Render RED/GREEN circles via Wingdings OBJ_TEXT so 2x size scales beyond OBJ_ARROW width 5
 int    InpEqualPivotCircleFontSize     = 20;     // 2x chart circle size in pt (~10pt is standard OBJ_ARROW width 5)
+bool   InpShowBlueYellowPatternCircles = false;  // Show Blue & Yellow structural PATTERN_MARKER circles (false = hidden)
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -21405,6 +21406,8 @@ bool IsDoubleTop(int shift, int lookback, double tolerancePrice)
 //+------------------------------------------------------------------+
 void DrawPatternMarker(datetime time, double price, color color1, string tooltipText="CIRCLE_REVERSE")
   {
+   if(!InpShowBlueYellowPatternCircles)
+      return;
    string objName = "PATTERN_MARKER_" + IntegerToString((int)time);
    if(ObjectFind(0, objName) < 0)
      {
@@ -21426,6 +21429,22 @@ void DrawPatternMarker(datetime time, double price, color color1, string tooltip
 //+------------------------------------------------------------------+
 void ScanAndMarkStructuralPatterns()
   {
+   if(!InpShowBlueYellowPatternCircles)
+     {
+      static bool s_cleanedPatternMarkers = false;
+      if(!s_cleanedPatternMarkers)
+        {
+         for(int k = ObjectsTotal(0, -1, -1) - 1; k >= 0; k--)
+           {
+            string oName = ObjectName(0, k, -1, -1);
+            if(StringFind(oName, "PATTERN_MARKER_", 0) == 0)
+               ObjectDelete(0, oName);
+           }
+         s_cleanedPatternMarkers = true;
+        }
+      return;
+     }
+
    int shift = 5;
    int patternLookback = 30;
    double priceTolerance = 50.0;
