@@ -1496,6 +1496,8 @@ bool ShowTopCenterDubaiTime          = true;   // Display Dubai Time centered at
 bool ShowTopCenterRequiredGap        = false;  // Display Required Gap Panel on top center bar [Default: false = HIDDEN]
 bool ShowDashboardToggleButton      = true;   // Display SHOW/HIDE Dashboard button on chart
 bool g_dashboardsUserHidden         = false;  // Runtime toggle state for SHOW/HIDE Dashboard (true = hidden)
+bool ShowSslMomIconsToggleButton    = true;   // Display HIDE/SHOW SSL+MOM Icons button on chart
+bool g_sslMomIconsUserHidden        = false;  // Runtime toggle state for HIDE/SHOW SSL Signal & MOM Icons (true = hidden)
 enum ENUM_NO_MANUAL_WARN_POS
   {
    WARN_POS_RIGHT_SIDE         = 0, // Right Side (Next to Right Dashboard)
@@ -1578,6 +1580,7 @@ string DASH_PREFIX = "SSL_DASHBOARD_";
 #define BTN_TOP_RESUME_DAY "SSL_TOP_DUBAI_BTN_RESUME"
 #define BTN_TOP_PAUSE_DAY  "SSL_TOP_DUBAI_BTN_PAUSE"
 #define BTN_TOP_DASHBOARD_TOGGLE "SSL_TOP_DUBAI_BTN_DASH_TOGGLE"
+#define BTN_TOP_SSL_MOM_TOGGLE   "SSL_TOP_DUBAI_BTN_ICONS_TOGGLE"
 datetime LastProcessedBar = 0;
 datetime LastProcessedClosedOrderTime = 0;
 datetime DailyProtectionStartTime = 0;
@@ -3294,6 +3297,7 @@ void HideAllVisualsAndIconsInTestingPaused()
    DeleteTopCenterGapObjects();
    ObjectDelete(0, BTN_TOP_RESUME_DAY);
    ObjectDelete(0, BTN_TOP_DASHBOARD_TOGGLE);
+   ObjectDelete(0, BTN_TOP_SSL_MOM_TOGGLE);
    ObjectDelete(0, NO_MANUAL_WARN_NAME);
    ObjectDelete(0, TOP_CENTER_DUBAI_PREFIX + "NO_MANUAL");
    RemoveDubaiTradingPauseDashboard();
@@ -11648,6 +11652,14 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
         {
          ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
          ToggleDashboardsVisibility();
+         ChartRedraw(0);
+         return;
+        }
+
+      if(sparam == BTN_TOP_SSL_MOM_TOGGLE)
+        {
+         ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
+         ToggleSslMomIconsVisibility();
          ChartRedraw(0);
          return;
         }
@@ -27174,6 +27186,36 @@ void DrawTrendSegment(string name, datetime time1, double price1, datetime time2
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+void ApplySslMomIconVisibility(string objName)
+  {
+   ObjectSetInteger(0, objName, OBJPROP_TIMEFRAMES, (g_sslMomIconsUserHidden ? OBJ_NO_PERIODS : OBJ_ALL_PERIODS));
+  }
+
+bool IsSslSignalOrMomIconObject(string objName)
+  {
+   return (StringFind(objName, PREFIX + "BUY_", 0) == 0 ||
+           StringFind(objName, PREFIX + "SELL_", 0) == 0 ||
+           StringFind(objName, "MOM_MARKER_", 0) == 0);
+  }
+
+void ToggleSslMomIconsVisibility()
+  {
+   g_sslMomIconsUserHidden = !g_sslMomIconsUserHidden;
+   int total = ObjectsTotal(0, -1, -1);
+   for(int i = total - 1; i >= 0; i--)
+     {
+      string name = ObjectName(0, i, -1, -1);
+      if(IsSslSignalOrMomIconObject(name))
+         ApplySslMomIconVisibility(name);
+     }
+   PrintFormat(">>> [UI] HIDE/SHOW SSL+MOM Icons: User clicked %s. SSL Signal & MOM icons %s.",
+               (g_sslMomIconsUserHidden ? "HIDE" : "SHOW"),
+               (g_sslMomIconsUserHidden ? "HIDDEN (trading signals unchanged)" : "VISIBLE"));
+   if(ShowTopCenterDubaiTime)
+      UpdateTopCenterDubaiTimeDisplay(true);
+   ChartRedraw(0);
+  }
+
 void DrawHistoricalSignal(int shift, bool isBuy)
   {
    string type = isBuy ? "BUY" : "SELL";
@@ -27190,6 +27232,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       ObjectSetInteger(0, arrowName, OBJPROP_COLOR, isBuy ? BuyColor : SellColor);
       ObjectSetInteger(0, arrowName, OBJPROP_WIDTH, SignalArrowWidth);
       ObjectSetInteger(0, arrowName, OBJPROP_SELECTABLE, false);
+      ApplySslMomIconVisibility(arrowName);
      }
    if(ShowSignalText)
      {
@@ -27204,6 +27247,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       ObjectSetInteger(0, textName, OBJPROP_FONTSIZE, SignalFontSize);
       ObjectSetString(0, textName, OBJPROP_FONT, "Arial");
       ObjectSetInteger(0, textName, OBJPROP_SELECTABLE, false);
+      ApplySslMomIconVisibility(textName);
      }
   }
 
@@ -27270,6 +27314,7 @@ void DrawMomentumMarkers()
             ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 233); // Wingdings Up Arrow
             ObjectSetInteger(0, objName, OBJPROP_COLOR, clrLime);
             ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
+            ApplySslMomIconVisibility(objName);
            }
 
          // USER RULE (VMULTI-1232): Trigger MOM BUY order only for the newly closed bar (i == 1) when marker is fresh
@@ -27302,6 +27347,7 @@ void DrawMomentumMarkers()
                ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 234); // Wingdings Down Arrow
                ObjectSetInteger(0, objName, OBJPROP_COLOR, clrRed);
                ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
+               ApplySslMomIconVisibility(objName);
               }
 
             // USER RULE (VMULTI-1232): Trigger MOM SELL order only for the newly closed bar (i == 1) when marker is fresh

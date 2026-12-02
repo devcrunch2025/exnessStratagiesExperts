@@ -447,6 +447,23 @@ void UpdateNoManualWarningDisplay(int chartWidth, int leftEnd, int rightStart)
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+void UpsertSslMomIconsToggleButton(int btnX, int btnY, int btnW, int btnH)
+  {
+   if(!ShowSslMomIconsToggleButton)
+     {
+      ObjectDelete(0, BTN_TOP_SSL_MOM_TOGGLE);
+      return;
+     }
+
+   string iconText = g_sslMomIconsUserHidden ? "SHOW SSL/MOM" : "HIDE SSL/MOM";
+   color  iconBg   = g_sslMomIconsUserHidden ? C'18,105,175' : C'35,50,75';
+   color  iconBrd  = g_sslMomIconsUserHidden ? clrAqua       : C'85,125,175';
+   string iconTip  = g_sslMomIconsUserHidden
+                     ? "SSL Signal & MOM Icons are HIDDEN. Click to SHOW them on chart."
+                     : "SSL Signal & MOM Icons are VISIBLE. Click to HIDE them (trading signals remain active).";
+   CreateTopCenterButton(BTN_TOP_SSL_MOM_TOGGLE, iconText, btnX, btnY, btnW, btnH, iconBg, clrWhite, iconBrd, iconTip);
+  }
+
 void UpdateTopCenterDubaiTimeDisplay(bool force = false)
   {
    int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
@@ -492,16 +509,21 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(!ShowTopCenterDubaiTime)
      {
       DeleteTopCenterDubaiTimeObjects();
+      int fbW = 145, fbH = 32;
+      int fbX = MathMax(10, (chartWidth - fbW) / 2);
+      int fbY = 20;
       if(ShowDashboardToggleButton)
         {
-         int fbW = 145, fbH = 32;
-         int fbX = MathMax(10, (chartWidth - fbW) / 2);
-         int fbY = 20;
          string fbText = g_dashboardsUserHidden ? "SHOW DASHBOARD" : "HIDE DASHBOARD";
          color  fbBg   = g_dashboardsUserHidden ? C'18,105,175' : C'35,50,75';
          color  fbBrd  = g_dashboardsUserHidden ? clrAqua : C'85,125,175';
          string fbTip  = g_dashboardsUserHidden ? "Dashboards are HIDDEN. Click to SHOW Left & Right Dashboards." : "Dashboards are VISIBLE. Click to HIDE Left & Right Dashboards.";
          CreateTopCenterButton(BTN_TOP_DASHBOARD_TOGGLE, fbText, fbX, fbY, fbW, fbH, fbBg, clrWhite, fbBrd, fbTip);
+         UpsertSslMomIconsToggleButton(fbX, fbY + fbH + 4, fbW, 28);
+        }
+      else
+        {
+         UpsertSslMomIconsToggleButton(fbX, fbY, fbW, fbH);
         }
       return;
      }
@@ -705,6 +727,12 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
      {
       ObjectDelete(0, BTN_TOP_DASHBOARD_TOGGLE);
      }
+
+// --- BUTTON 3: HIDE/SHOW SSL SIGNAL & MOM ICONS BUTTON ---
+   int iconBtnX = ShowDashboardToggleButton ? toggleX : btnX;
+   int iconBtnW = ShowDashboardToggleButton ? toggleWidth : btnWidth;
+   int iconBtnY = toggleY + toggleHeight + 4;
+   UpsertSslMomIconsToggleButton(iconBtnX, iconBtnY, iconBtnW, 28);
 
 // Clean up obsolete second button from chart if it exists
    ObjectDelete(0, BTN_TOP_PAUSE_DAY);
