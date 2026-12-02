@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.07"
-#property description "V-SMALL-2007 | Spike DayProfit Pause (Opp-Loss Priority 1) + Losing M7_ Offset in Method 6"
+#property version     "20.04"
+#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2007 - Spike DayProfit Pause + Losing M7 Offset";
+string glbVersion      = "FINAL V-SMALL-2007 -  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference ";
 string glbVersionShort = "V-SMALL-2007";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -164,8 +164,7 @@ bool   InpEnableSingleOrderReverseShield  = false;//true;  // Protect one normal
 double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
 double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
 double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
-bool   InpEnablePartialLossCut            = false; // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
-bool   InpAllowLosingM7OrdersInLossCut    =false;// true;  // Allow losing M7_ Waterfall/Rebound orders to be offset/partially closed in Method 6
+bool   InpEnablePartialLossCut            =false;// true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
@@ -529,7 +528,7 @@ bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orde
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
 double InpTwoWayWaterfallLotTier2          = 0.02;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
-double InpTwoWayWaterfallLotTier3          = 0.03;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
+double InpTwoWayWaterfallLotTier3          = 0.02;//0.03;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
 double InpTwoWayWaterfallLotTier4          = 0.04;     // Waterfall Tier 4 max lot base (when 5m momentum >= $500)
 double InpTwoWayMomentumSpeedT2            = 200.0;    // 5m EMA-distance speed ($200) to step up to Tier 2 (0.02)
 double InpTwoWayMomentumSpeedT3            = 350.0;    // 5m EMA-distance speed ($350) to step up to Tier 3 (0.03)
@@ -538,7 +537,7 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 1000.0;   // Initial StopLoss offset ($1000) for Waterfall M7_ orders
+double InpTwoWayWaterfallInitialSL         = 1000;//5000;//250.0;    // Initial StopLoss offset ($250) for Waterfall orders
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
 double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
@@ -1167,7 +1166,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
 double InpStopLossLowAngleRawPriceGap      = 5000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
@@ -1252,6 +1251,7 @@ bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
+double InpProfitReEntryStopLossRaw = 1000.0; // Initial StopLoss raw distance ($1000) for SSL Profit ReEntry orders
 double SSLLongShortPendingGapRaw =30;//100;//50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
 bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap when directional basket loss <= -$10 * mult
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
@@ -8797,7 +8797,7 @@ bool     IsType2GradualTrendActive();
 void     ManageType2ProfitBooking();
 void     RecordType2ClosedOrder(int ticket, double netPL);
 bool     IsType3ManagedOrder(int ticket, string comment = "");
-bool     ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "", bool allowLosingM7 = false);
+bool     ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "");
 bool     ShouldShieldSpikeOrderFromExit(int ticket, string comment = "", bool checkActiveWave = true);
 bool     IsType3SpikeActive(bool includeOpenOrders = true);
 int      GetOrderTypeCategoryForCreation(string comment = "");
@@ -13262,8 +13262,7 @@ bool SyncDayProfitSpikePauseState()
      {
       double spikeDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (curEquity - g_dayProfitSpikePauseStartEquity) : 0.0;
 
-      // Only shift baselines UP on positive spike profit; never lower DayBase on drawdown (avoids fake profit & premature Retrace Floor stops)
-      if(spikeDelta > 0.0001)
+      if(MathAbs(spikeDelta) > 0.0001)
         {
          if(g_dayOpeningBalance > 0.0)
             g_dayOpeningBalance += spikeDelta;
@@ -14442,7 +14441,9 @@ double GetDynamicStopLossRawPriceGap()
   {
   
  InpStopLossLowAngleRawPriceGap= StopLossRawPriceGap;
-  InpStopLossLowAngleRawPriceGap= StopLossRawPriceGap;
+  InpStopLossLowAngleThreshold= StopLossRawPriceGap;
+  
+   
   
    double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
    if(!InpEnableDynamicStopLossRawPriceGap)
@@ -25756,7 +25757,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
          ChangeLots(GlobalBuyPL, "SSL Profit ReEntry Sell Stop", OP_SELL,0);
      }
    int requestedReEntryNumber = reEntryCounter + 1;
-   double slDistance = GetDynamicStopLossRawPriceGap();
+   double slDistance = (InpProfitReEntryStopLossRaw > 0.0) ? InpProfitReEntryStopLossRaw : GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0)
       return;
@@ -26656,8 +26657,8 @@ void ManagePartialClosesLoss()
       if(orderType == OP_SELL && !sellTriggerReady)
          continue;
 
-      // Exclude recovery and isolated Type 3 orders, while allowing losing multi-lot M7_ orders to be partial-cut
-      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment(), true))
+      // Exclude recovery and isolated Type 3 orders from regular partial loss cuts
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
          continue;
 
       double orderLots     = OrderLots();

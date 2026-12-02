@@ -1014,8 +1014,8 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
       string cmt = OrderComment();
       int tkt    = OrderTicket();
 
-      // Exclude recovery and isolated Type 3 orders (allow losing M7_ orders into Method 6 loss-cutting while keeping profitable M7_ runners protected)
-      if(IsAnyRecoveryOrder(tkt, cmt) || IsRecoveryOrderWithActiveParent(tkt, cmt) || ShouldExcludeType3OrderFromStandardExit(tkt, cmt, true) || ShouldShieldSpikeOrderFromExit(tkt, cmt, true))
+      // Exclude recovery and isolated Type 3 orders (M7_ always dedicated; SPIKE allowed in #1090 Method 6 when InpIsolateSpikeFromStandardExits=false & not shielded)
+      if(IsAnyRecoveryOrder(tkt, cmt) || IsRecoveryOrderWithActiveParent(tkt, cmt) || ShouldExcludeType3OrderFromStandardExit(tkt, cmt) || ShouldShieldSpikeOrderFromExit(tkt, cmt, true))
          continue;
 
       // Exclude FLIPBasketSupport orders
