@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.04"
-#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
+#property version     "20.05"
+#property description "V-SMALL-2005 | Option 1: M5 (PERIOD_M5) Circle/H-Line PivotLen=2 + Hide Blue/Yellow markers + $500 circle gap"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2004 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
-string glbVersionShort = "V-SMALL-2004";
+string glbVersion      = "FINAL V-SMALL-2005 - M5 Circle confirmation (PivotLen=2) + $500 circle gap + Hide Blue/Yellow markers";
+string glbVersionShort = "V-SMALL-2005";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -369,8 +369,9 @@ string EMA_PREFIX = "SSL_EMA_LINE_";
 bool EnableTrading = true;
 
 // ===== LIQUIDITY SWEEP DETECTOR PRO SETTINGS (SMC ANALYTICAL MARKERS) =====
-bool   InpShowLiquiditySweeps          = true;   // Show Liquidity Sweep Markers on Chart (BSL / SSL)
-int    InpSweepPivotLen                = 3;      // Pivot Strength (bars each side, min 1)
+bool            InpShowLiquiditySweeps          = true;       // Show Liquidity Sweep Markers on Chart (BSL / SSL)
+ENUM_TIMEFRAMES InpSweepTimeframe               = PERIOD_M5;  // Timeframe for Circle / H-Line / Sweep structure confirmation (PERIOD_M5 skips M1 chop)
+int             InpSweepPivotLen                = 2;          // Pivot Strength (2 M5 bars each side = ~10 min confirmation)
 int    InpLsdSweepMaxDisplayMinutes    = 0;      // LSD Line Max Display Minutes (0 = Real-Time from Pivot 1 until Swept/Mitigated)
 int    InpSweepExtendBars              = 15;     // Extend Liquidity Levels (bars forward on M1 = 15 min)
 double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance (multiplier of ATR 14)

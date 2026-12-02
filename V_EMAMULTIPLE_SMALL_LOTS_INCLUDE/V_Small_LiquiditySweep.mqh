@@ -4448,24 +4448,33 @@ void UpdateLiquiditySweepDetectorOnChart()
       return;
      }
 
-   if(Bars < (InpSweepPivotLen * 2 + 15))
+   ENUM_TIMEFRAMES sweepTf = (InpSweepTimeframe > 0) ? InpSweepTimeframe : (ENUM_TIMEFRAMES)Period();
+   int sweepTfSec = PeriodSeconds(sweepTf);
+   if(sweepTfSec <= 0)
+      sweepTfSec = MathMax(60, Period() * 60);
+
+   int tfBars = iBars(Symbol(), sweepTf);
+   if(tfBars < (InpSweepPivotLen * 2 + 15))
       return;
 
    static datetime lastSweepBar = 0;
    static uint lastSweepCalcMs = 0;
-   bool rebuild = (lastSweepBar != Time[0]);
+   datetime tfTime0 = iTime(Symbol(), sweepTf, 0);
+   if(tfTime0 <= 0)
+      return;
+   bool rebuild = (lastSweepBar != tfTime0);
    uint nowMs = GetTickCount();
 
-// Throttle calculation: run on every new bar OR forced on EMA flip OR once every 1000ms
+// Throttle calculation: run on every new sweep-TF bar OR forced on EMA flip OR once every 1000ms
    if(!rebuild && !g_forceSweepRecalc && lastSweepCalcMs != 0 && (uint)(nowMs - lastSweepCalcMs) < 1000)
       return;
 
    g_forceSweepRecalc = false;
    lastSweepCalcMs = nowMs;
-   lastSweepBar = Time[0];
+   lastSweepBar = tfTime0;
 
    int maxLookbackBars = 1000;
-   int limit = Bars - (InpSweepPivotLen * 2 + 2);
+   int limit = tfBars - (InpSweepPivotLen * 2 + 2);
    if(limit > maxLookbackBars)
       limit = maxLookbackBars;
    if(limit <= 0)
@@ -4497,36 +4506,42 @@ void UpdateLiquiditySweepDetectorOnChart()
    datetime flipTime = GetActualEmaFlipTime(EMADirection);
    if(flipTime == 0 && EmaFlipTime > 0)
       flipTime = EmaFlipTime;
-   if(flipTime <= 0 && Bars > 0)
-      flipTime = Time[MathMin(Bars - 1, limit)];
+   if(flipTime <= 0 && tfBars > 0)
+      flipTime = iTime(Symbol(), sweepTf, MathMin(tfBars - 1, limit));
 
-   double lastDrawnRedCirclePrice   = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(true, Time[limit]) : 0.0;
-   double lastDrawnGreenCirclePrice = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(false, Time[limit]) : 0.0;
+   datetime limitBarTime = iTime(Symbol(), sweepTf, limit);
+   double lastDrawnRedCirclePrice   = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(true, limitBarTime) : 0.0;
+   double lastDrawnGreenCirclePrice = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(false, limitBarTime) : 0.0;
 
 // Forward chronological iteration from oldest bar (limit) down to current bar (0)
    for(int i = limit; i >= 0; i--)
      {
-      double atr = iATR(Symbol(), Period(), 14, i);
+      double   atr    = iATR(Symbol(), sweepTf, 14, i);
+      datetime barT   = iTime(Symbol(), sweepTf, i);
+      double   barH   = iHigh(Symbol(), sweepTf, i);
+      double   barL   = iLow(Symbol(), sweepTf, i);
+      double   barC   = iClose(Symbol(), sweepTf, i);
+      datetime extendEndTime = (i == 0) ? (tfTime0 + sweepTfSec) : barT;
 
       // ================================================================
       // A. Active High Line (EQH-R) Check: Sweep, Mitigation, or Timeout
       // ================================================================
       if(curHighLineName != "" && activeEqHighPrice > 0.0)
         {
-         bool bslSweep = (High[i] > activeEqHighPrice && Close[i] < activeEqHighPrice);
-         bool bslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] >= activeEqHighPrice + atr * 0.15);
-         bool timeout = (sweepDurationSec > 0 && (Time[i] - activeEqHighStart) >= sweepDurationSec);
+         bool bslSweep = (barH > activeEqHighPrice && barC < activeEqHighPrice);
+         bool bslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && barC >= activeEqHighPrice + atr * 0.15);
+         bool timeout = (sweepDurationSec > 0 && (barT - activeEqHighStart) >= sweepDurationSec);
 
          if(bslSweep)
            {
             // FREEZE LINE AT EXACT SWEEP CANDLE
-            ObjectSet(curHighLineName, OBJPROP_TIME2, Time[i]);
+            ObjectSet(curHighLineName, OBJPROP_TIME2, barT);
 
             if(InpShowLiquiditySweeps)
               {
                // Red down arrow marker above bar (Bearish SWEEP sell signal)
-               string arrName = LSD_PREFIX + "BSL_ARR_" + IntegerToString((int)Time[i]);
-               ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], High[i] + atr * 0.25);
+               string arrName = LSD_PREFIX + "BSL_ARR_" + IntegerToString((int)barT);
+               ObjectCreate(0, arrName, OBJ_ARROW, 0, barT, barH + atr * 0.25);
                ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 242);
                ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpBslSweepColor);
                ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
@@ -4536,8 +4551,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                if(InpShowSweepLabels)
                  {
                   // Red badge text: BSLS
-                  string lblName = LSD_PREFIX + "BSL_LBL_" + IntegerToString((int)Time[i]);
-                  ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], High[i] + atr * 0.45);
+                  string lblName = LSD_PREFIX + "BSL_LBL_" + IntegerToString((int)barT);
+                  ObjectCreate(0, lblName, OBJ_TEXT, 0, barT, barH + atr * 0.45);
                   ObjectSetString(0, lblName, OBJPROP_TEXT, "BSLS");
                   ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
                   ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
@@ -4548,13 +4563,13 @@ void UpdateLiquiditySweepDetectorOnChart()
               }
 
             g_lastSweepType = "BSLS";
-            g_lastSweepBarTime = Time[i];
+            g_lastSweepBarTime = barT;
 
-            if(flipTime > 0 && Time[i] >= flipTime)
+            if(flipTime > 0 && barT >= flipTime)
               {
                sweepFoundInCurrentFlip = true;
                sweepTypeInCurrentFlip   = "BSLS";
-               sweepTimeInCurrentFlip   = Time[i];
+               sweepTimeInCurrentFlip   = barT;
               }
 
             // Completed line is preserved on chart from Pivot 1 to Sweep Candle
@@ -4575,7 +4590,7 @@ void UpdateLiquiditySweepDetectorOnChart()
             if(bslMitigated || timeout)
               {
                // Line broken by strong candle body or timed out: freeze at this candle
-               ObjectSet(curHighLineName, OBJPROP_TIME2, Time[i]);
+               ObjectSet(curHighLineName, OBJPROP_TIME2, barT);
                if(!InpKeepHistoricalSweepLines)
                  {
                   ObjectDelete(0, curHighLineName);
@@ -4590,7 +4605,7 @@ void UpdateLiquiditySweepDetectorOnChart()
             else
               {
                // Still active: extend to current bar (or live future bar if i == 0)
-               ObjectSet(curHighLineName, OBJPROP_TIME2, (i == 0) ? (Time[0] + Period() * 60) : Time[i]);
+               ObjectSet(curHighLineName, OBJPROP_TIME2, extendEndTime);
               }
         }
 
@@ -4599,20 +4614,20 @@ void UpdateLiquiditySweepDetectorOnChart()
       // ================================================================
       if(curLowLineName != "" && activeEqLowPrice > 0.0)
         {
-         bool sslSweep = (Low[i] < activeEqLowPrice && Close[i] > activeEqLowPrice);
-         bool sslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && Close[i] <= activeEqLowPrice - atr * 0.15);
-         bool timeout = (sweepDurationSec > 0 && (Time[i] - activeEqLowStart) >= sweepDurationSec);
+         bool sslSweep = (barL < activeEqLowPrice && barC > activeEqLowPrice);
+         bool sslMitigated = ((!InpSweepMitigationWaitCandleClose || i >= 1) && barC <= activeEqLowPrice - atr * 0.15);
+         bool timeout = (sweepDurationSec > 0 && (barT - activeEqLowStart) >= sweepDurationSec);
 
          if(sslSweep)
            {
             // FREEZE LINE AT EXACT SWEEP CANDLE
-            ObjectSet(curLowLineName, OBJPROP_TIME2, Time[i]);
+            ObjectSet(curLowLineName, OBJPROP_TIME2, barT);
 
             if(InpShowLiquiditySweeps)
               {
                // Lime up arrow marker below bar (Bullish SWEEP buy signal)
-               string arrName = LSD_PREFIX + "SSL_ARR_" + IntegerToString((int)Time[i]);
-               ObjectCreate(0, arrName, OBJ_ARROW, 0, Time[i], Low[i] - atr * 0.25);
+               string arrName = LSD_PREFIX + "SSL_ARR_" + IntegerToString((int)barT);
+               ObjectCreate(0, arrName, OBJ_ARROW, 0, barT, barL - atr * 0.25);
                ObjectSetInteger(0, arrName, OBJPROP_ARROWCODE, 241);
                ObjectSetInteger(0, arrName, OBJPROP_COLOR, InpSslSweepColor);
                ObjectSetInteger(0, arrName, OBJPROP_WIDTH, 3);
@@ -4622,8 +4637,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                if(InpShowSweepLabels)
                  {
                   // Lime badge text: SSLS
-                  string lblName = LSD_PREFIX + "SSL_LBL_" + IntegerToString((int)Time[i]);
-                  ObjectCreate(0, lblName, OBJ_TEXT, 0, Time[i], Low[i] - atr * 0.45);
+                  string lblName = LSD_PREFIX + "SSL_LBL_" + IntegerToString((int)barT);
+                  ObjectCreate(0, lblName, OBJ_TEXT, 0, barT, barL - atr * 0.45);
                   ObjectSetString(0, lblName, OBJPROP_TEXT, "SSLS");
                   ObjectSetString(0, lblName, OBJPROP_FONT, "Arial Bold");
                   ObjectSetInteger(0, lblName, OBJPROP_FONTSIZE, 8);
@@ -4634,13 +4649,13 @@ void UpdateLiquiditySweepDetectorOnChart()
               }
 
             g_lastSweepType = "SSLS";
-            g_lastSweepBarTime = Time[i];
+            g_lastSweepBarTime = barT;
 
-            if(flipTime > 0 && Time[i] >= flipTime)
+            if(flipTime > 0 && barT >= flipTime)
               {
                sweepFoundInCurrentFlip = true;
                sweepTypeInCurrentFlip   = "SSLS";
-               sweepTimeInCurrentFlip   = Time[i];
+               sweepTimeInCurrentFlip   = barT;
               }
 
             // Completed line is preserved on chart from Pivot 1 to Sweep Candle
@@ -4661,7 +4676,7 @@ void UpdateLiquiditySweepDetectorOnChart()
             if(sslMitigated || timeout)
               {
                // Line broken by strong candle body or timed out: freeze at this candle
-               ObjectSet(curLowLineName, OBJPROP_TIME2, Time[i]);
+               ObjectSet(curLowLineName, OBJPROP_TIME2, barT);
                if(!InpKeepHistoricalSweepLines)
                  {
                   ObjectDelete(0, curLowLineName);
@@ -4676,7 +4691,7 @@ void UpdateLiquiditySweepDetectorOnChart()
             else
               {
                // Still active: extend to current bar (or live future bar if i == 0)
-               ObjectSet(curLowLineName, OBJPROP_TIME2, (i == 0) ? (Time[0] + Period() * 60) : Time[i]);
+               ObjectSet(curLowLineName, OBJPROP_TIME2, extendEndTime);
               }
         }
 
@@ -4684,18 +4699,18 @@ void UpdateLiquiditySweepDetectorOnChart()
       // C. Pivot High Detection at bar (i + InpSweepPivotLen)
       // ================================================================
       int phBar = i + InpSweepPivotLen;
-      if(phBar < Bars - InpSweepPivotLen)
+      if(phBar < tfBars - InpSweepPivotLen)
         {
          bool isPh = true;
-         double candidateH = High[phBar];
+         double candidateH = iHigh(Symbol(), sweepTf, phBar);
          for(int j = 1; j <= InpSweepPivotLen; j++)
            {
-            if(candidateH <= High[phBar + j])
+            if(candidateH <= iHigh(Symbol(), sweepTf, phBar + j))
               {
                isPh = false;
                break;
               }
-            if(candidateH < High[phBar - j])
+            if(candidateH < iHigh(Symbol(), sweepTf, phBar - j))
               {
                isPh = false;
                break;
@@ -4704,32 +4719,32 @@ void UpdateLiquiditySweepDetectorOnChart()
 
          if(isPh)
            {
-            double ph = candidateH;
-            DrawLiquidityPivotCircle(Time[phBar], ph, true, false);
+            double   ph     = candidateH;
+            datetime phTime = iTime(Symbol(), sweepTf, phBar);
+            DrawLiquidityPivotCircle(phTime, ph, true, false);
             if(lastPhPrice > 0.0)
               {
-               double phAtr = iATR(Symbol(), Period(), 14, phBar);
+               double phAtr = iATR(Symbol(), sweepTf, 14, phBar);
                if(MathAbs(ph - lastPhPrice) <= phAtr * InpSweepToleranceATR)
                  {
                   // MATCH CONFIRMED! Equal Highs (EQH-R)
                   double confirmedEqHigh = (lastPhPrice + ph) * 0.5;
                   DrawLiquidityPivotCircleWithMinGap(lastPhTime, lastPhPrice, true, lastDrawnRedCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[phBar], ph, true, lastDrawnRedCirclePrice);
+                  DrawLiquidityPivotCircleWithMinGap(phTime, ph, true, lastDrawnRedCirclePrice);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curHighLineName != "")
-                     ObjectSet(curHighLineName, OBJPROP_TIME2, Time[phBar]);
+                     ObjectSet(curHighLineName, OBJPROP_TIME2, phTime);
 
                   if(InpShowSweepLevels)
                     {
                      curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
-                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
+                     string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)phTime);
                      curHighMarkerName = eqhMarker;
-                     UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, initEndTime, confirmedEqHigh,
-                                                        eqhMarker, Time[phBar], confirmedEqHigh + phAtr * 0.25,
+                     UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, extendEndTime, confirmedEqHigh,
+                                                        eqhMarker, phTime, confirmedEqHigh + phAtr * 0.25,
                                                         "EQH-R", InpBslSweepColor);
                     }
                   activeEqHighPrice = confirmedEqHigh;
@@ -4738,7 +4753,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                  }
               }
             lastPhPrice = ph;
-            lastPhTime = Time[phBar];
+            lastPhTime  = phTime;
            }
         }
 
@@ -4746,18 +4761,18 @@ void UpdateLiquiditySweepDetectorOnChart()
       // D. Pivot Low Detection at bar (i + InpSweepPivotLen)
       // ================================================================
       int plBar = i + InpSweepPivotLen;
-      if(plBar < Bars - InpSweepPivotLen)
+      if(plBar < tfBars - InpSweepPivotLen)
         {
          bool isPl = true;
-         double candidateL = Low[plBar];
+         double candidateL = iLow(Symbol(), sweepTf, plBar);
          for(int j = 1; j <= InpSweepPivotLen; j++)
            {
-            if(candidateL >= Low[plBar + j])
+            if(candidateL >= iLow(Symbol(), sweepTf, plBar + j))
               {
                isPl = false;
                break;
               }
-            if(candidateL > Low[plBar - j])
+            if(candidateL > iLow(Symbol(), sweepTf, plBar - j))
               {
                isPl = false;
                break;
@@ -4766,32 +4781,32 @@ void UpdateLiquiditySweepDetectorOnChart()
 
          if(isPl)
            {
-            double pl = candidateL;
-            DrawLiquidityPivotCircle(Time[plBar], pl, false, false);
+            double   pl     = candidateL;
+            datetime plTime = iTime(Symbol(), sweepTf, plBar);
+            DrawLiquidityPivotCircle(plTime, pl, false, false);
             if(lastPlPrice > 0.0)
               {
-               double plAtr = iATR(Symbol(), Period(), 14, plBar);
+               double plAtr = iATR(Symbol(), sweepTf, 14, plBar);
                if(MathAbs(pl - lastPlPrice) <= plAtr * InpSweepToleranceATR)
                  {
                   // MATCH CONFIRMED! Equal Lows (EQH-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
                   DrawLiquidityPivotCircleWithMinGap(lastPlTime, lastPlPrice, false, lastDrawnGreenCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[plBar], pl, false, lastDrawnGreenCirclePrice);
+                  DrawLiquidityPivotCircleWithMinGap(plTime, pl, false, lastDrawnGreenCirclePrice);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curLowLineName != "")
-                     ObjectSet(curLowLineName, OBJPROP_TIME2, Time[plBar]);
+                     ObjectSet(curLowLineName, OBJPROP_TIME2, plTime);
 
                   if(InpShowSweepLevels)
                     {
                      curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
 
                      // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
-                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
+                     string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)plTime);
                      curLowMarkerName = eqlMarker;
-                     UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, initEndTime, confirmedEqLow,
-                                                        eqlMarker, Time[plBar], confirmedEqLow - plAtr * 0.25,
+                     UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, extendEndTime, confirmedEqLow,
+                                                        eqlMarker, plTime, confirmedEqLow - plAtr * 0.25,
                                                         "EQL-G", InpSslSweepColor);
                     }
                   activeEqLowPrice = confirmedEqLow;
@@ -4800,7 +4815,7 @@ void UpdateLiquiditySweepDetectorOnChart()
                  }
               }
             lastPlPrice = pl;
-            lastPlTime = Time[plBar];
+            lastPlTime  = plTime;
            }
         }
      }
