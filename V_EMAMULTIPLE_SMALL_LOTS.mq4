@@ -44,16 +44,16 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2006 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
-string glbVersionShort = "V-SMALL-2006";
+string glbVersion      = "FINAL V-SMALL-2007 - $5000 $2 horizontal";
+string glbVersionShort = "V-SMALL-2007";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     = 5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquityTrailStepUSD     = 2;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquitySafetyFloor      = 2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -14232,7 +14232,7 @@ double GetDynamicStopLossRawPriceGap()
    double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
    if(MathAbs(emaAngle) < threshold)
      {
-      double lowAngleGap = (InpStopLossLowAngleRawPriceGap >= minFloor) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+      double lowAngleGap = (InpStopLossLowAngleRawPriceGap >= minFloor) ? InpStopLossLowAngleRawPriceGap : minFloor;//1000.0;
       return MathMax(defaultGap, lowAngleGap);
      }
 
