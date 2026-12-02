@@ -449,7 +449,8 @@ bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
 bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
 bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
-bool InpEnableGreenOrVBottomOverrideRed    = true;          // Confirmed Green EQL-G or Deep V-Bottom Surge unlocks BUY + stops SELL even while Red EQH-R stays active; new Red EQH-R stops BUY + allows SELL
+bool InpEnableStrictHLineDirectionMode     = true;          // Active H-Line Rule: GREEN EQL-G -> BUY w/ SSL BUY (ignore EMA); RED EQH-R -> SELL w/ SSL SELL (ignore EMA); NO line -> follow EMA w/ SSL
+bool InpEnableGreenOrVBottomOverrideRed    = false;         // Legacy V-Bottom override (used only when InpEnableStrictHLineDirectionMode is false)
 double InpBearishGreenConfirmBounceUSD     = 150.0;         // Bearish EMA + Red EQH-R: min rebound (+$150) above EQL-G (or Higher Low) to confirm Green bottom
 double InpVBottomMinDropUSD                = 700.0;         // Deep V-Bottom: min drop ($700) below EMA200 or active Red EQH-R before V-Bottom BUY can arm
 double InpVBottomMinSurgeUpUSD             = 300.0;         // Deep V-Bottom: min sudden rebound (+$300) off deepest low to trigger V-Bottom BUY + stop SELL
@@ -1877,6 +1878,41 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| IsDirectionAllowedByHLineOrEmaRule                               |
+//| GREEN active -> allow BUY (ignore EMA).                          |
+//| RED active   -> allow SELL (ignore EMA).                         |
+//| Both active  -> allow BUY (Green) & SELL (Red), ignore EMA.      |
+//| No H-Line    -> follow EMADirection (+1=BUY, -1=SELL).           |
+//+------------------------------------------------------------------+
+bool IsDirectionAllowedByHLineOrEmaRule(int requestedDirection, bool &outMatchedByHLine)
+  {
+   outMatchedByHLine = false;
+   bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                          g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreen = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
+                          g_endedEqLowStart  != g_lastEqLowLineStart);
+
+   if(hasActiveGreen || hasActiveRed)
+     {
+      if(requestedDirection == 1 && hasActiveGreen)
+        {
+         outMatchedByHLine = true;
+         return true;
+        }
+      if(requestedDirection == -1 && hasActiveRed)
+        {
+         outMatchedByHLine = true;
+         return true;
+        }
+      return false;
+     }
+
+   if(EMADirection == 0)
+      return true;
+   return (EMADirection == requestedDirection);
+  }
+
 bool PassesUserRules(int orderType)
   {
    if(!InpEnableCustomRules)
@@ -1926,7 +1962,25 @@ bool PassesUserRules(int orderType)
    bool isBullishSpikeOrder = (InpEnableSpikeOrderCreation && requestedDirection == 1 && EMADirection == 1 && emaAngle < 0.0);
    bool isBearishSpikeOrder = (InpEnableSpikeOrderCreation && requestedDirection == -1 && EMADirection == -1 && emaAngle > 0.0);
 
-   if(InpFollowEmaIgnoreSsl)
+   if(InpEnableStrictHLineDirectionMode)
+     {
+      bool matchedHLine = false;
+      if(!IsDirectionAllowedByHLineOrEmaRule(requestedDirection, matchedHLine))
+        {
+         string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
+         RecordLastOrderCreationBlock(sDir + " BLOCKED | H-LINE / EMA RULE",
+                                      (matchedHLine ? "Blocked by H-Line" : StringFormat("Expected active %s line or matching EMA=%+d", sDir, EMADirection)), orderType);
+         return false;
+        }
+      if(!isBullishSpikeOrder && !isBearishSpikeOrder && currentSSL != requestedDirection)
+        {
+         string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
+         RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
+                                      StringFormat("SSL Dir (%+d) != %s Dir (%+d)", currentSSL, sDir, requestedDirection), orderType);
+         return false;
+        }
+     }
+   else if(InpFollowEmaIgnoreSsl)
      {
       // USER RULE: "if EMAdirection is bullush create buy order, if EMAdirection bearish create sell order ignore SSL signal"
       if(EMADirection == 1)
@@ -15710,7 +15764,15 @@ void OnTickCore()
 
    // Regular SSL entries are triggered by a crossover event only. Do not
    // synthesize another entry just because an earlier pending order is gone.
-   if(InpFollowEmaIgnoreSsl)
+   if(InpEnableStrictHLineDirectionMode)
+     {
+      bool dummyHLine = false;
+      if(buySignal && !counterEmaBuySignal && !IsDirectionAllowedByHLineOrEmaRule(1, dummyHLine))
+         buySignal = false;
+      if(sellSignal && !counterEmaSellSignal && !IsDirectionAllowedByHLineOrEmaRule(-1, dummyHLine))
+         sellSignal = false;
+     }
+   else if(InpFollowEmaIgnoreSsl)
      {
       if(EMADirection == 1)
         {
@@ -18238,16 +18300,26 @@ void UpdateEmaAlignedSslGateState()
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
 
-   bool buyUnlockedOverride = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
-   bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
-                                 hasActiveRedLine && hasActiveGreenLine &&
-                                 g_lastEqHighLineStart > g_lastEqLowLineStart &&
-                                 !g_sslBuyUnlockedByGreenOrVBottom && !g_vBottomBuyOverrideActive);
+   if(InpEnableStrictHLineDirectionMode)
+     {
+      g_sslBuyBlockedUntilEmaFlip        = false;
+      g_sslSellBlockedUntilEmaFlip       = false;
+      g_sslBuyBlockedByActiveRedLine     = (InpEnableEqhEqlSslOppositeBlock && hasActiveRedLine && !hasActiveGreenLine);
+      g_sslSellBlockedByActiveGreenLine  = (InpEnableEqhEqlSslOppositeBlock && hasActiveGreenLine && !hasActiveRedLine);
+     }
+   else
+     {
+      bool buyUnlockedOverride = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
+      bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
+                                    hasActiveRedLine && hasActiveGreenLine &&
+                                    g_lastEqHighLineStart > g_lastEqLowLineStart &&
+                                    !g_sslBuyUnlockedByGreenOrVBottom && !g_vBottomBuyOverrideActive);
 
-   g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                     EMADirection == 1 && hasActiveRedLine && !buyUnlockedOverride);
-   g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                        EMADirection == -1 && hasActiveGreenLine && !newRedSupersedesGreen);
+      g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
+                                        EMADirection == 1 && hasActiveRedLine && !buyUnlockedOverride);
+      g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
+                                           EMADirection == -1 && hasActiveGreenLine && !newRedSupersedesGreen);
+     }
 
    if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
      {
@@ -18632,7 +18704,7 @@ void UpdateEmaAlignedSslGateDisplay()
             else if(buyCirclePaused)
                message = "SSL BUY PAUSED | NEW RED EQH CIRCLE GATE | UNTIL EMA FLIP";
             else
-               message = "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
+               message = InpEnableStrictHLineDirectionMode ? "SSL BUY PAUSED | RED EQH-R ACTIVE (SELL ONLY)" : "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
             accent  = clrTomato;
             panelBg = C'76,18,18';
            }
@@ -18643,7 +18715,7 @@ void UpdateEmaAlignedSslGateDisplay()
             else if(sellCirclePaused)
                message = "SSL SELL PAUSED | NEW GREEN EQL CIRCLE GATE | UNTIL EMA FLIP";
             else
-               message = "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
+               message = InpEnableStrictHLineDirectionMode ? "SSL SELL PAUSED | GREEN EQL-G ACTIVE (BUY ONLY)" : "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
             accent  = clrLime;
             panelBg = C'12,62,28';
            }
@@ -19151,6 +19223,9 @@ void ProcessEmaAlignedEqhEqlSslEntries()
    if(!EAStartupComplete)
       return;
 
+   if(InpEnableStrictHLineDirectionMode)
+      return; // Require real SSL BUY / SSL SELL signals governed by active Green/Red H-Line or EMA rule
+
    bool hasActiveRedCircle   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
                                 g_endedEqHighStart != g_lastEqHighLineStart);
    bool hasActiveGreenCircle = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
@@ -19481,8 +19556,11 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
 
+      bool matchedByHLineRule = false;
+      if(InpEnableStrictHLineDirectionMode)
+         IsDirectionAllowedByHLineOrEmaRule(requestedDirection, matchedByHLineRule);
       if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 && !allowCounterEmaExhaustion &&
-         !(requestedDirection == 1 && StringFind(comment, "VBOTTOM") >= 0))
+         !matchedByHLineRule && !(requestedDirection == 1 && StringFind(comment, "VBOTTOM") >= 0))
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | STRONG OPPOSITE EMA (>4 DEG)",
@@ -25363,7 +25441,15 @@ void CheckForProfitableClosedOrder(DailyProtectionState &state)
       int currentSSL = GlobalSSLDirection;
       int closedDirection = (latestType == OP_BUY) ? 1 : -1;
 
-      if(InpFollowEmaIgnoreSsl)
+      if(InpEnableStrictHLineDirectionMode)
+        {
+         bool dummyReentryHLine = false;
+         if(!IsDirectionAllowedByHLineOrEmaRule(closedDirection, dummyReentryHLine))
+            return;
+         if(currentSSL != 0 && currentSSL != closedDirection)
+            return;
+        }
+      else if(InpFollowEmaIgnoreSsl)
         {
          // USER RULE: Follow EMADirection, ignore SSL signal
          if(EMADirection != 0 && closedDirection != EMADirection)
@@ -27561,7 +27647,11 @@ void DrawMomentumMarkers()
          // USER RULE (VMULTI-1232): Trigger MOM BUY order only for the newly closed bar (i == 1) when marker is fresh
          if(i == 1 && isNew)
            {
-            if(InpFollowEmaIgnoreSsl && EMADirection == -1)
+            bool dummyMomBuy = false;
+            bool momBuyBlocked = InpEnableStrictHLineDirectionMode
+                                 ? !IsDirectionAllowedByHLineOrEmaRule(1, dummyMomBuy)
+                                 : (InpFollowEmaIgnoreSsl && EMADirection == -1);
+            if(momBuyBlocked)
               {
                Print(">>> [MOM BUY SUPPRESSED] Green MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bearish (-1) -> Ignored");
               }
@@ -27594,7 +27684,11 @@ void DrawMomentumMarkers()
             // USER RULE (VMULTI-1232): Trigger MOM SELL order only for the newly closed bar (i == 1) when marker is fresh
             if(i == 1 && isNew)
               {
-               if(InpFollowEmaIgnoreSsl && EMADirection == 1)
+               bool dummyMomSell = false;
+               bool momSellBlocked = InpEnableStrictHLineDirectionMode
+                                     ? !IsDirectionAllowedByHLineOrEmaRule(-1, dummyMomSell)
+                                     : (InpFollowEmaIgnoreSsl && EMADirection == 1);
+               if(momSellBlocked)
                  {
                   Print(">>> [MOM SELL SUPPRESSED] Red MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bullish (+1) -> Ignored");
                  }

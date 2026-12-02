@@ -59,6 +59,22 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
    bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
                           g_endedEqLowStart != g_lastEqLowLineStart);
 
+   if(InpEnableStrictHLineDirectionMode)
+     {
+      bool dummyRule = false;
+      if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && !IsDirectionAllowedByHLineOrEmaRule(1, dummyRule))
+        {
+         PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked (requires active GREEN EQL-G or Bullish EMA with no RED line).", orderComment);
+         return true;
+        }
+      if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && !IsDirectionAllowedByHLineOrEmaRule(-1, dummyRule))
+        {
+         PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked (requires active RED EQH-R or Bearish EMA with no GREEN line).", orderComment);
+         return true;
+        }
+      return false;
+     }
+
    bool buyUnlockedOverride   = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
    bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
                                  hasActiveRed && hasActiveGreen &&
