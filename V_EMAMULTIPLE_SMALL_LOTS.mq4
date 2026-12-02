@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.06"
-#property description "V-SMALL-2006 | $1000 Circle Range + Middle Speedbreaker Buffered Pending + Dynamic Extra Gap"
+#property version     "20.04"
+#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2006 - $1000 Circle Range + Middle Speedbreaker Pending + Extra Gap";
-string glbVersionShort = "V-SMALL-2006";
+string glbVersion      = "FINAL V-SMALL-2004 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
+string glbVersionShort = "V-SMALL-2004";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -253,10 +253,8 @@ datetime g_dailyEquityPauseBaselineRedCircleStart   = 0;     // Snapshot of acti
 datetime g_dailyEquityPauseBaselineGreenCircleStart = 0;     // Snapshot of active Green EQL circle start when pause began
 bool     g_directHLineOrdersInitialized             = false; // True once startup chart H-Lines have been seeded
 datetime g_directHLineRedSeenStarts[64];                     // Tracked Red H-Line starts (strictly 1 order per 1 line)
-double   g_directHLineRedSeenPrices[64];                     // Tracked Red H-Line prices for $1000 range High
 int      g_directHLineRedSeenCount                  = 0;
 datetime g_directHLineGreenSeenStarts[64];                   // Tracked Green H-Line starts (strictly 1 order per 1 line)
-double   g_directHLineGreenSeenPrices[64];                   // Tracked Green H-Line prices for $1000 range Low
 int      g_directHLineGreenSeenCount                = 0;
 datetime g_pendingRedHLineStarts[32];                        // Pending queue of newly started Red H-Lines awaiting order send
 double   g_pendingRedHLinePrices[32];
@@ -266,18 +264,6 @@ datetime g_pendingGreenHLineStarts[32];                      // Pending queue of
 double   g_pendingGreenHLinePrices[32];
 int      g_pendingGreenHLineTries[32];
 int      g_pendingGreenHLineCount                   = 0;
-// Circle $1000 Range & Speedbreaker Pending State (V-SMALL-2006)
-double   g_circleRangeHighPrice                     = 0.0;   // Highest recent Red EQH circle price in range window
-double   g_circleRangeLowPrice                      = 0.0;   // Lowest recent Green EQL circle price in range window
-datetime g_lastCircleDetectedAt                     = 0;     // Timestamp when latest live M5 circle was detected
-datetime g_lastCircleSpeedbreakerAt                 = 0;     // Timestamp when latest middle-circle speedbreaker was detected
-bool     g_lastCircleSpeedbreakerIsMiddle           = false; // True if latest circle extra-gap trigger was a middle circle
-datetime g_pendingCircleStarts[32];                          // Pending queue for CIRCLE_RANGE / CIRCLE_MID stop orders
-double   g_pendingCirclePrices[32];
-int      g_pendingCircleTypes[32];
-string   g_pendingCircleTags[32];
-int      g_pendingCircleTries[32];
-int      g_pendingCircleCount                       = 0;
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
@@ -383,9 +369,8 @@ string EMA_PREFIX = "SSL_EMA_LINE_";
 bool EnableTrading = true;
 
 // ===== LIQUIDITY SWEEP DETECTOR PRO SETTINGS (SMC ANALYTICAL MARKERS) =====
-bool            InpShowLiquiditySweeps          = true;       // Show Liquidity Sweep Markers on Chart (BSL / SSL)
-ENUM_TIMEFRAMES InpSweepTimeframe               = PERIOD_M5;  // Timeframe for Circle / H-Line / Sweep structure confirmation (PERIOD_M5 skips M1 chop)
-int             InpSweepPivotLen                = 2;          // Pivot Strength (2 M5 bars each side = ~10 min confirmation)
+bool   InpShowLiquiditySweeps          = true;   // Show Liquidity Sweep Markers on Chart (BSL / SSL)
+int    InpSweepPivotLen                = 3;      // Pivot Strength (bars each side, min 1)
 int    InpLsdSweepMaxDisplayMinutes    = 0;      // LSD Line Max Display Minutes (0 = Real-Time from Pivot 1 until Swept/Mitigated)
 int    InpSweepExtendBars              = 15;     // Extend Liquidity Levels (bars forward on M1 = 15 min)
 double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance (multiplier of ATR 14)
@@ -459,17 +444,6 @@ bool   InpCreateSellOnRedHLineStarted             = true;   // Create SELL order
 bool   InpCreateBuyOnGreenHLineStarted            = true;   // Create BUY order when GREEN horizontal line (EQL-G) starts
 double InpDirectHLineOrderLotBase                 = 0.01;   // Base lot (scaled by balancelomultipler) for direct H-Line orders
 double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($1000 raw price gap) for direct H-Line orders
-// --- Circle $1000 Range Extreme + Middle Speedbreaker Pending Gap (V-SMALL-2006) ---
-bool   InpEnableCircleRangePendingOrders          = true;   // Place buffered pending stop orders for $1000 circle range extremes & middle circles
-double InpCircleRangeMinWidthUSD                  = 1000.0; // Minimum Red-Green circle range span ($) for highest/lowest extreme orders
-double InpCircleRangeExtremeZoneUSD               = 250.0;  // Zone width ($) near range High/Low counted as highest/lowest place
-double InpCircleRangeLookbackHours                = 24.0;   // Rolling window (hours) of Red/Green circles used to measure High-Low range
-double InpCirclePendingBufferRaw                  = 50.0;   // Extra pending order buffer ($50 or $100) from CirclePrice +/- Buffer
-double InpCircleRangeLotBase                      = 0.01;   // Base lot (scaled by balancelomultipler) for circle range/mid pending orders
-double InpCircleRangeStopLossRaw                  = 1000.0; // Fixed StopLoss ($1000 raw price gap) for circle range/mid pending orders
-bool   InpEnableCircleExtraPendingGap             = true;   // Add extra dynamic pending gap to opening orders on circle detection (no order block)
-double InpCircleExtraPendingGapUSD                = 50.0;   // Extra pending order gap (+$50 or +$100) added when circle/speedbreaker is active
-int    InpCircleExtraPendingGapMinutes            = 15;     // Duration (minutes) extra pending gap stays active after circle detection
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
@@ -8729,8 +8703,6 @@ bool     CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart
 bool     IsDirectHLineStartOrder(string comment);
 void     OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLine);
 void     ProcessDirectHLineStartOrders();
-void     UpdateCircleRangeBounds(datetime refTime);
-double   GetCircleSpeedbreakerExtraPendingGapRaw(bool logMessage = false);
 void     PurgeTwoWayPendingStopsOnHLine(int sideToPurge);
 void     CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir);
 void     ResetTwoWayWaterfallState(int dir = 0);
@@ -10880,25 +10852,13 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_pendingRedHLineCount                     = 0;
    g_pendingGreenHLineCount                   = 0;
    ArrayInitialize(g_directHLineRedSeenStarts, 0);
-   ArrayInitialize(g_directHLineRedSeenPrices, 0.0);
    ArrayInitialize(g_directHLineGreenSeenStarts, 0);
-   ArrayInitialize(g_directHLineGreenSeenPrices, 0.0);
    ArrayInitialize(g_pendingRedHLineStarts, 0);
    ArrayInitialize(g_pendingRedHLinePrices, 0.0);
    ArrayInitialize(g_pendingRedHLineTries, 0);
    ArrayInitialize(g_pendingGreenHLineStarts, 0);
    ArrayInitialize(g_pendingGreenHLinePrices, 0.0);
    ArrayInitialize(g_pendingGreenHLineTries, 0);
-   g_circleRangeHighPrice           = 0.0;
-   g_circleRangeLowPrice            = 0.0;
-   g_lastCircleDetectedAt           = 0;
-   g_lastCircleSpeedbreakerAt       = 0;
-   g_lastCircleSpeedbreakerIsMiddle = false;
-   g_pendingCircleCount             = 0;
-   ArrayInitialize(g_pendingCircleStarts, 0);
-   ArrayInitialize(g_pendingCirclePrices, 0.0);
-   ArrayInitialize(g_pendingCircleTypes, 0);
-   ArrayInitialize(g_pendingCircleTries, 0);
 
 // 3. Dubai Night Close & Rollover
    g_dubaiNightCloseDayKey       = -1;
@@ -14155,20 +14115,17 @@ bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, do
 //+------------------------------------------------------------------+
 //| IsDirectHLineStartOrder                                          |
 //| Returns true for direct H-Line orders ("HLINE_RED SELL" /        |
-//| "HLINE_GREEN BUY") and Circle Range / Speedbreaker pending       |
-//| orders ("CIRCLE_RANGE*" / "CIRCLE_MID*"), bypassing gates.       |
+//| "HLINE_GREEN BUY") bypassing gap, EMA, angle, and SSL gates.     |
 //+------------------------------------------------------------------+
 bool IsDirectHLineStartOrder(string comment)
   {
    return (StringFind(comment, "HLINE_RED") == 0 ||
-           StringFind(comment, "HLINE_GREEN") == 0 ||
-           StringFind(comment, "CIRCLE_RANGE") == 0 ||
-           StringFind(comment, "CIRCLE_MID") == 0);
+           StringFind(comment, "HLINE_GREEN") == 0);
   }
 
 //+------------------------------------------------------------------+
 //| HasSeenHLineStart / RecordSeenHLineStart                         |
-//| Tracks seen horizontal line timestamps & prices (1 order/line).  |
+//| Tracks seen horizontal line timestamps (strictly 1 order/line).  |
 //+------------------------------------------------------------------+
 bool HasSeenHLineStart(datetime lineStart, bool isRedLine)
   {
@@ -14186,7 +14143,7 @@ bool HasSeenHLineStart(datetime lineStart, bool isRedLine)
    return false;
   }
 
-void RecordSeenHLineStart(datetime lineStart, double linePrice, bool isRedLine)
+void RecordSeenHLineStart(datetime lineStart, bool isRedLine)
   {
    if(lineStart <= 0 || HasSeenHLineStart(lineStart, isRedLine))
       return;
@@ -14195,95 +14152,21 @@ void RecordSeenHLineStart(datetime lineStart, double linePrice, bool isRedLine)
       if(g_directHLineRedSeenCount >= 64)
         {
          for(int i = 0; i < 63; i++)
-           {
             g_directHLineRedSeenStarts[i] = g_directHLineRedSeenStarts[i + 1];
-            g_directHLineRedSeenPrices[i] = g_directHLineRedSeenPrices[i + 1];
-           }
          g_directHLineRedSeenCount = 63;
         }
-      g_directHLineRedSeenStarts[g_directHLineRedSeenCount] = lineStart;
-      g_directHLineRedSeenPrices[g_directHLineRedSeenCount] = linePrice;
-      g_directHLineRedSeenCount++;
+      g_directHLineRedSeenStarts[g_directHLineRedSeenCount++] = lineStart;
      }
    else
      {
       if(g_directHLineGreenSeenCount >= 64)
         {
          for(int i = 0; i < 63; i++)
-           {
             g_directHLineGreenSeenStarts[i] = g_directHLineGreenSeenStarts[i + 1];
-            g_directHLineGreenSeenPrices[i] = g_directHLineGreenSeenPrices[i + 1];
-           }
          g_directHLineGreenSeenCount = 63;
         }
-      g_directHLineGreenSeenStarts[g_directHLineGreenSeenCount] = lineStart;
-      g_directHLineGreenSeenPrices[g_directHLineGreenSeenCount] = linePrice;
-      g_directHLineGreenSeenCount++;
+      g_directHLineGreenSeenStarts[g_directHLineGreenSeenCount++] = lineStart;
      }
-  }
-
-//+------------------------------------------------------------------+
-//| UpdateCircleRangeBounds                                          |
-//| Computes rolling Red (High) and Green (Low) circle range bounds. |
-//+------------------------------------------------------------------+
-void UpdateCircleRangeBounds(datetime refTime)
-  {
-   datetime anchor = (refTime > 0) ? refTime : TimeCurrent();
-   int lookbackSec = (int)MathMax(3600.0, InpCircleRangeLookbackHours * 3600.0);
-   datetime cutoff = anchor - lookbackSec;
-
-   double hiPrice = 0.0, loPrice = 0.0;
-   int rCnt = MathMin(g_directHLineRedSeenCount, 64);
-   for(int i = 0; i < rCnt; i++)
-     {
-      if(g_directHLineRedSeenStarts[i] >= cutoff && g_directHLineRedSeenPrices[i] > 0.0)
-         if(hiPrice <= 0.0 || g_directHLineRedSeenPrices[i] > hiPrice)
-            hiPrice = g_directHLineRedSeenPrices[i];
-     }
-   if(hiPrice <= 0.0 && rCnt > 0)
-      hiPrice = g_directHLineRedSeenPrices[rCnt - 1];
-
-   int gCnt = MathMin(g_directHLineGreenSeenCount, 64);
-   for(int j = 0; j < gCnt; j++)
-     {
-      if(g_directHLineGreenSeenStarts[j] >= cutoff && g_directHLineGreenSeenPrices[j] > 0.0)
-         if(loPrice <= 0.0 || g_directHLineGreenSeenPrices[j] < loPrice)
-            loPrice = g_directHLineGreenSeenPrices[j];
-     }
-   if(loPrice <= 0.0 && gCnt > 0)
-      loPrice = g_directHLineGreenSeenPrices[gCnt - 1];
-
-   g_circleRangeHighPrice = hiPrice;
-   g_circleRangeLowPrice  = loPrice;
-  }
-
-//+------------------------------------------------------------------+
-//| EnqueueCircleRangePendingOrder                                   |
-//| Queues a buffered OP_BUYSTOP / OP_SELLSTOP for range extremes    |
-//| or middle-circle speedbreakers without blocking any EA orders.   |
-//+------------------------------------------------------------------+
-void EnqueueCircleRangePendingOrder(datetime lineStart, double linePrice, int orderType, string orderTag)
-  {
-   if(lineStart <= 0 || linePrice <= 0.0)
-      return;
-   if(g_pendingCircleCount >= 32)
-     {
-      for(int i = 0; i < 31; i++)
-        {
-         g_pendingCircleStarts[i] = g_pendingCircleStarts[i + 1];
-         g_pendingCirclePrices[i] = g_pendingCirclePrices[i + 1];
-         g_pendingCircleTypes[i]  = g_pendingCircleTypes[i + 1];
-         g_pendingCircleTags[i]   = g_pendingCircleTags[i + 1];
-         g_pendingCircleTries[i]  = g_pendingCircleTries[i + 1];
-        }
-      g_pendingCircleCount = 31;
-     }
-   g_pendingCircleStarts[g_pendingCircleCount] = lineStart;
-   g_pendingCirclePrices[g_pendingCircleCount] = linePrice;
-   g_pendingCircleTypes[g_pendingCircleCount]  = orderType;
-   g_pendingCircleTags[g_pendingCircleCount]   = orderTag;
-   g_pendingCircleTries[g_pendingCircleCount]  = 0;
-   g_pendingCircleCount++;
   }
 
 //+------------------------------------------------------------------+
@@ -14297,39 +14180,11 @@ void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLi
    if(lineStart <= 0 || linePrice <= 0.0 || HasSeenHLineStart(lineStart, isRedLine))
       return;
 
-   RecordSeenHLineStart(lineStart, linePrice, isRedLine);
-   UpdateCircleRangeBounds(lineStart);
+   RecordSeenHLineStart(lineStart, isRedLine);
 
    // Seed pre-existing historical lines during the initial startup scan without firing orders
    if(!g_directHLineOrdersInitialized || !EAStartupComplete)
       return;
-
-   // Track live circle detection for dynamic extra pending gap & classify inside $1000 range
-   g_lastCircleDetectedAt = TimeCurrent();
-   double rangeWidth = (g_circleRangeHighPrice > 0.0 && g_circleRangeLowPrice > 0.0 &&
-                        g_circleRangeHighPrice > g_circleRangeLowPrice)
-                       ? (g_circleRangeHighPrice - g_circleRangeLowPrice) : 0.0;
-   double minRange   = (InpCircleRangeMinWidthUSD > 0.0) ? InpCircleRangeMinWidthUSD : 1000.0;
-   double zoneWidth  = (InpCircleRangeExtremeZoneUSD >= 0.0) ? InpCircleRangeExtremeZoneUSD : 250.0;
-
-   bool   isExtremeHigh = (isRedLine  && rangeWidth >= minRange && linePrice >= (g_circleRangeHighPrice - zoneWidth));
-   bool   isExtremeLow  = (!isRedLine && rangeWidth >= minRange && linePrice <= (g_circleRangeLowPrice  + zoneWidth));
-   bool   isMiddle      = (!isExtremeHigh && !isExtremeLow);
-
-   if(isMiddle)
-      g_lastCircleSpeedbreakerAt = TimeCurrent();
-   g_lastCircleSpeedbreakerIsMiddle = isMiddle;
-
-   if(InpEnableCircleRangePendingOrders)
-     {
-      int    pendType = isRedLine ? OP_SELLSTOP : OP_BUYSTOP;
-      string pendTag  = isMiddle ? (isRedLine ? "CIRCLE_MID SELL"  : "CIRCLE_MID BUY")
-                                 : (isRedLine ? "CIRCLE_RANGE SELL" : "CIRCLE_RANGE BUY");
-      PrintFormat(">>> [%s] Circle=%.2f | Range=[%.2f .. %.2f] (Span=$%.0f) | PendingBuf=$%.0f | ExtraGap=+$%.0f",
-                  pendTag, linePrice, g_circleRangeLowPrice, g_circleRangeHighPrice, rangeWidth,
-                  InpCirclePendingBufferRaw, (InpEnableCircleExtraPendingGap ? InpCircleExtraPendingGapUSD : 0.0));
-      EnqueueCircleRangePendingOrder(lineStart, linePrice, pendType, pendTag);
-     }
 
    if(!InpEnableDirectHLineStartOrders)
       return;
@@ -14375,11 +14230,11 @@ void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLi
   }
 
 //+------------------------------------------------------------------+
-//| PrepareDirectOrCircleOrderParams                                 |
-//| Shared readiness, lot sizing, and SL/TP computation helper.      |
+//| SendDirectHLineStartOrder                                        |
+//| Opens 1 market order per H-Line start with $1000 StopLoss.       |
+//| No OrderGap, EMA direction, EMA angle, or SSL signal required.   |
 //+------------------------------------------------------------------+
-bool PrepareDirectOrCircleOrderParams(string orderTag, double baseLotCfg, double slDistanceCfg,
-                                      double &outLots, double &outSlDist, double &outTpDist)
+bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStart, double linePrice)
   {
    if(!EAStartupComplete || !EnableTrading || g_manualTradingPaused ||
       g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped || g_dailyEquityTradingBlocked)
@@ -14387,37 +14242,23 @@ bool PrepareDirectOrCircleOrderParams(string orderTag, double baseLotCfg, double
 
    if(GetTotalEAOrders() >= MaxOpenOrders)
      {
-      PrintFormat(">>> [%s SKIPPED] MaxOpenOrders (%d) reached.", orderTag, MaxOpenOrders);
+      PrintFormat(">>> [DIRECT %s SKIPPED] MaxOpenOrders (%d) reached.", orderTag, MaxOpenOrders);
       return false;
      }
 
    RefreshRates();
-   double baseLots = (baseLotCfg > 0.0) ? baseLotCfg : 0.01;
+   double baseLots = (InpDirectHLineOrderLotBase > 0.0) ? InpDirectHLineOrderLotBase : 0.01;
    double mult     = (balancelomultipler > 0.0) ? balancelomultipler : 1.0;
-   outLots         = NormalizeLots(baseLots * mult);
-   if(outLots <= 0.0)
-      outLots = NormalizeLots(MarketInfo(Symbol(), MODE_MINLOT));
-   if(outLots <= 0.0)
-      return false;
-
-   outSlDist = (slDistanceCfg > 0.0) ? slDistanceCfg : 1000.0;
-   outTpDist = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
-   return true;
-  }
-
-//+------------------------------------------------------------------+
-//| SendDirectHLineStartOrder                                        |
-//| Opens 1 market order per H-Line start with $1000 StopLoss.       |
-//| No OrderGap, EMA direction, EMA angle, or SSL signal required.   |
-//+------------------------------------------------------------------+
-bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStart, double linePrice)
-  {
-   double lots = 0.0, slDistance = 0.0, tpDistance = 0.0;
-   if(!PrepareDirectOrCircleOrderParams("DIRECT " + orderTag, InpDirectHLineOrderLotBase, InpDirectHLineStopLossRaw,
-                                        lots, slDistance, tpDistance))
+   double lots     = NormalizeLots(baseLots * mult);
+   if(lots <= 0.0)
+      lots = NormalizeLots(MarketInfo(Symbol(), MODE_MINLOT));
+   if(lots <= 0.0)
       return false;
 
    double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
+   double slDistance = (InpDirectHLineStopLossRaw > 0.0) ? InpDirectHLineStopLossRaw : 1000.0;
+   double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+
    double stopLoss   = NormalizeDouble((orderType == OP_BUY) ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits);
    double takeProfit = NormalizeDouble((orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits);
    color  arrowClr   = (orderType == OP_BUY) ? BuyColor : SellColor;
@@ -14436,96 +14277,6 @@ bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStar
      }
 
    return false;
-  }
-
-//+------------------------------------------------------------------+
-//| SendCircleRangePendingOrder                                      |
-//| Opens buffered OP_BUYSTOP / OP_SELLSTOP at CirclePrice +/-       |
-//| InpCirclePendingBufferRaw (never crossing live stop safety).     |
-//+------------------------------------------------------------------+
-bool SendCircleRangePendingOrder(int orderType, string orderTag, datetime lineStart, double circlePrice)
-  {
-   if(!InpEnableCircleRangePendingOrders)
-      return false;
-
-   double lots = 0.0, slDistance = 0.0, tpDistance = 0.0;
-   if(!PrepareDirectOrCircleOrderParams(orderTag, InpCircleRangeLotBase, InpCircleRangeStopLossRaw,
-                                        lots, slDistance, tpDistance))
-      return false;
-
-   double buf         = (InpCirclePendingBufferRaw > 0.0) ? InpCirclePendingBufferRaw : 50.0;
-   double minStopDist = GetRequiredStopDistance();
-   double entryPrice  = 0.0;
-   double stopLoss    = 0.0;
-   double takeProfit  = 0.0;
-   color  arrowClr    = clrNONE;
-
-   if(orderType == OP_BUYSTOP)
-     {
-      double rawTarget  = circlePrice + buf;
-      double minAllowed = Ask + minStopDist;
-      entryPrice = NormalizeDouble((rawTarget >= minAllowed) ? rawTarget : (Ask + MathMax(minStopDist, buf)), Digits);
-      stopLoss   = NormalizeDouble(entryPrice - slDistance, Digits);
-      takeProfit = NormalizeDouble(entryPrice + tpDistance, Digits);
-      arrowClr   = BuyColor;
-     }
-   else
-     {
-      double rawTarget  = circlePrice - buf;
-      double maxAllowed = Bid - minStopDist;
-      entryPrice = NormalizeDouble((rawTarget <= maxAllowed) ? rawTarget : (Bid - MathMax(minStopDist, buf)), Digits);
-      stopLoss   = NormalizeDouble(entryPrice + slDistance, Digits);
-      takeProfit = NormalizeDouble(entryPrice - tpDistance, Digits);
-      arrowClr   = SellColor;
-     }
-
-   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                              orderTag, MagicNumber, arrowClr);
-   if(ticket > 0)
-     {
-      OrderCreatedThisCandle = true;
-      LastOrderCandleTime    = Time[0];
-      PrintFormat(">>> [%s PENDING CREATED] Ticket #%d | %s %.2f lots @ %.2f (Circle=%.2f +/- $%.0f) | SL=%.2f (-$%.0f) | TP=%.2f | Start=%s",
-                  orderTag, ticket, ((orderType == OP_BUYSTOP) ? "BUYSTOP" : "SELLSTOP"),
-                  lots, entryPrice, circlePrice, buf, stopLoss, slDistance, takeProfit,
-                  TimeToString(lineStart, TIME_DATE|TIME_MINUTES));
-      return true;
-     }
-
-   return false;
-  }
-
-//+------------------------------------------------------------------+
-//| FlushCircleRangePendingQueue                                     |
-//| Attempts pending order send for each queued circle event.        |
-//+------------------------------------------------------------------+
-void FlushCircleRangePendingQueue()
-  {
-   int idx = 0;
-   while(idx < g_pendingCircleCount)
-     {
-      bool removeItem = false;
-      if(SendCircleRangePendingOrder(g_pendingCircleTypes[idx], g_pendingCircleTags[idx],
-                                     g_pendingCircleStarts[idx], g_pendingCirclePrices[idx]))
-         removeItem = true;
-      else if(++g_pendingCircleTries[idx] >= 20)
-         removeItem = true;
-
-      if(removeItem)
-        {
-         for(int k = idx; k < g_pendingCircleCount - 1; k++)
-           {
-            g_pendingCircleStarts[k] = g_pendingCircleStarts[k + 1];
-            g_pendingCirclePrices[k] = g_pendingCirclePrices[k + 1];
-            g_pendingCircleTypes[k]  = g_pendingCircleTypes[k + 1];
-            g_pendingCircleTags[k]   = g_pendingCircleTags[k + 1];
-            g_pendingCircleTries[k]  = g_pendingCircleTries[k + 1];
-           }
-         g_pendingCircleCount--;
-        }
-      else
-         idx++;
-     }
   }
 
 //+------------------------------------------------------------------+
@@ -14591,10 +14342,7 @@ void FlushDirectHLineQueue(bool isRedLine)
 //+------------------------------------------------------------------+
 void ProcessDirectHLineStartOrders()
   {
-   if(!EAStartupComplete || !g_directHLineOrdersInitialized)
-      return;
-
-   if(!InpEnableDirectHLineStartOrders && !InpEnableCircleRangePendingOrders && !InpEnableCircleExtraPendingGap)
+   if(!InpEnableDirectHLineStartOrders || !EAStartupComplete || !g_directHLineOrdersInitialized)
       return;
 
    if(g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 && g_endedEqHighStart != g_lastEqHighLineStart)
@@ -14602,12 +14350,6 @@ void ProcessDirectHLineStartOrders()
 
    if(g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 && g_endedEqLowStart != g_lastEqLowLineStart)
       OnDetectedLiquidityHLine(g_lastEqLowLineStart, g_lastEqLowPrice, false);
-
-   if(InpEnableCircleRangePendingOrders && g_pendingCircleCount > 0)
-      FlushCircleRangePendingQueue();
-
-   if(!InpEnableDirectHLineStartOrders)
-      return;
 
    if(g_pendingRedHLineCount > 0 && InpCreateSellOnRedHLineStarted)
       FlushDirectHLineQueue(true);
@@ -25600,46 +25342,11 @@ void InvalidateTotalEAOrdersCache() { InvalidateOrderCache(); }
 //| USER RULE: If directional basket loss <= -$10 * mult:            |
 //| BUY pending gap is doubled, SELL pending gap is doubled.         |
 //+------------------------------------------------------------------+
-//+------------------------------------------------------------------+
-//| GetCircleSpeedbreakerExtraPendingGapRaw                          |
-//| Adds +$50 / +$100 extra dynamic pending gap on recent/active     |
-//| M5 circle detection (without blocking any order creation).       |
-//+------------------------------------------------------------------+
-double GetCircleSpeedbreakerExtraPendingGapRaw(bool logMessage = false)
-  {
-   if(!InpEnableCircleExtraPendingGap || InpCircleExtraPendingGapUSD <= 0.0)
-      return 0.0;
-   if(!EAStartupComplete || !g_directHLineOrdersInitialized)
-      return 0.0;
-
-   datetime nowTime   = TimeCurrent();
-   int      windowSec = MathMax(1, InpCircleExtraPendingGapMinutes) * 60;
-   bool     active    = (g_lastCircleDetectedAt > 0 && (nowTime - g_lastCircleDetectedAt) <= windowSec);
-
-   if(!active)
-      return 0.0;
-
-   if(logMessage)
-     {
-      static datetime s_lastCircleExtraGapLog = 0;
-      if((nowTime - s_lastCircleExtraGapLog) >= 60)
-        {
-         s_lastCircleExtraGapLog = nowTime;
-         PrintFormat(">>> [%s EXTRA PENDING GAP] Adding +$%.0f safety buffer to pending order gap (%d min window)",
-                     (g_lastCircleSpeedbreakerIsMiddle ? "MID-CIRCLE SPEEDBREAKER" : "CIRCLE DETECTED"),
-                     InpCircleExtraPendingGapUSD, InpCircleExtraPendingGapMinutes);
-        }
-     }
-
-   return InpCircleExtraPendingGapUSD;
-  }
-
 double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
   {
-   double baseGap        = (SSLLongShortPendingGapRaw > 0.0) ? SSLLongShortPendingGapRaw : 20.0;
-   double extraCircleGap = GetCircleSpeedbreakerExtraPendingGapRaw(logMessage);
+   double baseGap = (SSLLongShortPendingGapRaw > 0.0) ? SSLLongShortPendingGapRaw : 20.0;
    if(!InpEnablePendingGapDoubleOnLoss)
-      return (baseGap + extraCircleGap);
+      return baseGap;
 
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double lossThreshold = InpPendingGapDoubleLossThresholdUSD * mult;
@@ -25649,7 +25356,7 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
       double buyPL = GetOpenPL(OP_BUY);
       if(buyPL <= -lossThreshold)
         {
-         double doubledGap = baseGap * InpPendingGapLossMultiplier + extraCircleGap;
+         double doubledGap = baseGap * InpPendingGapLossMultiplier;
          if(logMessage)
            {
             PrintFormat(">>> [PENDING GAP DOUBLED] BUY Basket Loss=$%.2f <= -$%.2f | Doubled pending order gap from $%.0f to $%.0f",
@@ -25664,7 +25371,7 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
          double sellPL = GetOpenPL(OP_SELL);
          if(sellPL <= -lossThreshold)
            {
-            double doubledGap = baseGap * InpPendingGapLossMultiplier + extraCircleGap;
+            double doubledGap = baseGap * InpPendingGapLossMultiplier;
             if(logMessage)
               {
                PrintFormat(">>> [PENDING GAP DOUBLED] SELL Basket Loss=$%.2f <= -$%.2f | Doubled pending order gap from $%.0f to $%.0f",
@@ -25674,7 +25381,7 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
            }
         }
 
-   return (baseGap + extraCircleGap);
+   return baseGap;
   }
 
 //+------------------------------------------------------------------+
