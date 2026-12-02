@@ -380,7 +380,7 @@ bool IsType3ManagedOrder(int ticket, string comment = "")
 //| - Allows SPIKE/T3_ in #1090 exits (Method 1/4/6, HLine SL, Table |
 //|   A/B, Daily SL lock) unless InpIsolateSpikeFromStandardExits=on |
 //+------------------------------------------------------------------+
-bool ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "")
+bool ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "", bool allowLosingM7 = false)
   {
    string cmt = comment;
    if(cmt == "" && ticket > 0 && OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
@@ -389,7 +389,15 @@ bool ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "")
       return false;
 //venu
    if(StringFind(cmt, "M7_") == 0)
+     {
+      if(allowLosingM7 && InpAllowLosingM7OrdersInLossCut && ticket > 0 && OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+        {
+         double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+         if(netPL < 0.0)
+            return false;
+        }
       return true;
+     }
 
      // if(StringFind(cmt, "SPIKE") == 0)
      // return true;

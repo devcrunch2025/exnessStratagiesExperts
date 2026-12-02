@@ -164,7 +164,8 @@ bool   InpEnableSingleOrderReverseShield  = false;//true;  // Protect one normal
 double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
 double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
 double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
-bool   InpEnablePartialLossCut            =false;// true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
+bool   InpEnablePartialLossCut            = true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
+bool   InpAllowLosingM7OrdersInLossCut    = true;  // Allow losing M7_ Waterfall/Rebound orders to be partially closed by Method 6 & Partial Loss Cut
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
@@ -8796,7 +8797,7 @@ bool     IsType2GradualTrendActive();
 void     ManageType2ProfitBooking();
 void     RecordType2ClosedOrder(int ticket, double netPL);
 bool     IsType3ManagedOrder(int ticket, string comment = "");
-bool     ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "");
+bool     ShouldExcludeType3OrderFromStandardExit(int ticket, string comment = "", bool allowLosingM7 = false);
 bool     ShouldShieldSpikeOrderFromExit(int ticket, string comment = "", bool checkActiveWave = true);
 bool     IsType3SpikeActive(bool includeOpenOrders = true);
 int      GetOrderTypeCategoryForCreation(string comment = "");
@@ -13261,7 +13262,8 @@ bool SyncDayProfitSpikePauseState()
      {
       double spikeDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (curEquity - g_dayProfitSpikePauseStartEquity) : 0.0;
 
-      if(MathAbs(spikeDelta) > 0.0001)
+      // Only shift baselines UP on positive spike profit; never lower DayBase on drawdown (avoids fake profit & premature Retrace Floor stops)
+      if(spikeDelta > 0.0001)
         {
          if(g_dayOpeningBalance > 0.0)
             g_dayOpeningBalance += spikeDelta;
@@ -26654,8 +26656,8 @@ void ManagePartialClosesLoss()
       if(orderType == OP_SELL && !sellTriggerReady)
          continue;
 
-      // Exclude recovery and isolated Type 3 orders from regular partial loss cuts
-      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
+      // Exclude recovery and isolated Type 3 orders, while allowing losing multi-lot M7_ orders to be partial-cut
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment(), true))
          continue;
 
       double orderLots     = OrderLots();
