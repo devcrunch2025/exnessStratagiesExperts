@@ -460,6 +460,8 @@ double InpHLinePeakPendingBufferUSD          = 50.0;          // Confirmation bu
 double InpHLinePeakLotBase                   = 0.01;          // Base lot (scaled by balancelomultipler) for HL_PEAK special orders
 double InpHLinePeakStopLossRaw               = 0.0;           // StopLoss raw gap (0 = use GetDynamicStopLossRawPriceGap $500/$1000)
 bool   InpHLinePeakDeleteOppositeOnFill      = true;          // Delete opposite unfilled HL_PEAK pending stop once one triggers or H-Line ends
+bool   InpEnableRedHLineSteepAngleBuyBlock   = true;          // Active Red H-Line + |EMA Angle| > 4: close BUY orders & block BUYs until HL_PEAK RET BUY confirms pullback
+double InpRedHLineSteepAngleThreshold        = 4.0;           // |EMA Angle| threshold (degrees) for Red H-Line BUY close & block
 bool InpEnableGreenOrVBottomOverrideRed    = false;         // Legacy V-Bottom override (used only when InpEnableStrictHLineDirectionMode is false)
 double InpBearishGreenConfirmBounceUSD     = 150.0;         // Bearish EMA + Red EQH-R: min rebound (+$150) above EQL-G (or Higher Low) to confirm Green bottom
 double InpVBottomMinDropUSD                = 700.0;         // Deep V-Bottom: min drop ($700) below EMA200 or active Red EQH-R before V-Bottom BUY can arm
@@ -1898,6 +1900,9 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
 bool IsDirectionAllowedByHLineOrEmaRule(int requestedDirection, bool &outMatchedByHLine)
   {
    outMatchedByHLine = false;
+   if(requestedDirection == 1 && InpEnableRedHLineSteepAngleBuyBlock && g_redHLineSteepAngleBuyBlocked)
+      return false;
+
    bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
                           g_endedEqHighStart != g_lastEqHighLineStart);
    bool hasActiveGreen = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
@@ -11857,6 +11862,9 @@ bool     g_hlPeakContSent[2];
 bool     g_hlPeakRetSent[2];
 int      g_hlPeakContTicket[2];
 int      g_hlPeakRetTicket[2];
+bool     g_redHLineSteepAngleBuyBlocked        = false; // Active Red EQH-R + |EMA Angle| > 4 closed BUYs & blocks new BUYs until pullback confirms
+datetime g_redHLineSteepBlockedRedStart        = 0;     // Red EQH-R start that triggered steep-angle BUY lock
+datetime g_redHLineSteepRetConfirmedForStart   = 0;     // Red EQH-R start unlocked after HL_PEAK RET BUY pullback filled
 bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
 bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
 datetime g_sslBuyCircleGateRedLineStart        = 0;
@@ -14444,6 +14452,88 @@ bool IsHLinePeakTicketFilledOpen(int ticket)
    return false;
   }
 
+void CloseNonPullbackBuyOrdersOnSteepRedLine()
+  {
+   int closedCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int tkt   = OrderTicket();
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_BUYSTOP && oType != OP_BUYLIMIT)
+         continue;
+      if(tkt == g_hlPeakRetTicket[0] || StringFind(OrderComment(), "HL_PEAK RET BUY") == 0)
+         continue;
+
+      if(oType == OP_BUY)
+        {
+         if(SafeOrderClose(tkt, OrderLots(), OP_BUY, Slippage, clrOrangeRed))
+            closedCount++;
+        }
+      else
+        {
+         if(SafeOrderDelete(tkt, clrOrange))
+            closedCount++;
+        }
+     }
+   if(closedCount > 0)
+      PrintFormat(">>> [RED HLINE + |ANGLE|>%.1f CLOSE BUYs] Closed/deleted %d BUY order(s); BUY blocked until HL_PEAK RET BUY confirms pullback.",
+                  InpRedHLineSteepAngleThreshold, closedCount);
+  }
+
+void SyncRedHLineSteepAngleBuyBlockState()
+  {
+   if(!InpEnableRedHLineSteepAngleBuyBlock)
+     {
+      g_redHLineSteepAngleBuyBlocked     = false;
+      g_redHLineSteepBlockedRedStart     = 0;
+      g_redHLineSteepRetConfirmedForStart = 0;
+      return;
+     }
+
+   bool redActive = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                     g_endedEqHighStart != g_lastEqHighLineStart);
+   if(!redActive)
+     {
+      if(g_redHLineSteepAngleBuyBlocked)
+         Print(">>> [RED HLINE STEEP-ANGLE BUY UNLOCKED] Red EQH-R line ended -> BUY block cleared.");
+      g_redHLineSteepAngleBuyBlocked      = false;
+      g_redHLineSteepBlockedRedStart      = 0;
+      g_redHLineSteepRetConfirmedForStart = 0;
+      return;
+     }
+
+   if(g_redHLineSteepBlockedRedStart != g_lastEqHighLineStart)
+      g_redHLineSteepRetConfirmedForStart = 0;
+
+   // Check special pullback order confirmation (HL_PEAK RET BUY filled into live OP_BUY)
+   if(g_redHLineSteepAngleBuyBlocked && IsHLinePeakTicketFilledOpen(g_hlPeakRetTicket[0]))
+     {
+      g_redHLineSteepAngleBuyBlocked      = false;
+      g_redHLineSteepRetConfirmedForStart = g_lastEqHighLineStart;
+      PrintFormat(">>> [RED HLINE STEEP-ANGLE BUY UNLOCKED] Special pullback order HL_PEAK RET BUY #%d filled -> BUY orders unlocked!",
+                  g_hlPeakRetTicket[0]);
+      return;
+     }
+
+   double minAngle = (InpRedHLineSteepAngleThreshold > 0.0) ? InpRedHLineSteepAngleThreshold : 4.0;
+   double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if(MathAbs(curAngle) > minAngle && g_redHLineSteepRetConfirmedForStart != g_lastEqHighLineStart)
+     {
+      if(!g_redHLineSteepAngleBuyBlocked)
+         PrintFormat(">>> [RED HLINE STEEP-ANGLE BUY LOCKED] Red EQH-R %.2f active & |EMA Angle|=%.2f > %.1f -> closing BUYs & blocking until pullback!",
+                     g_lastEqHighPrice, MathAbs(curAngle), minAngle);
+      g_redHLineSteepAngleBuyBlocked = true;
+      g_redHLineSteepBlockedRedStart = g_lastEqHighLineStart;
+     }
+
+   if(g_redHLineSteepAngleBuyBlocked)
+      CloseNonPullbackBuyOrdersOnSteepRedLine();
+  }
+
 int SendHLinePeakPendingOrder(int pendingType, string orderTag, datetime lineStart, double linePrice,
                               double peakExtreme, bool isReturnOrder)
   {
@@ -14635,6 +14725,7 @@ void ProcessHLinePeakSide(int slot, bool isRedLine, bool isActive, datetime line
 
 void CheckHLinePeakTravelSpecialOrders()
   {
+   SyncRedHLineSteepAngleBuyBlockState();
    if(!InpEnableHLinePeakTravelOrders || !EAStartupComplete || !g_directHLineOrdersInitialized)
       return;
 
@@ -18560,11 +18651,14 @@ void UpdateEmaAlignedSslGateState()
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
 
+   SyncRedHLineSteepAngleBuyBlockState();
+
    if(InpEnableStrictHLineDirectionMode)
      {
       g_sslBuyBlockedUntilEmaFlip        = false;
       g_sslSellBlockedUntilEmaFlip       = false;
-      g_sslBuyBlockedByActiveRedLine     = (InpEnableEqhEqlSslOppositeBlock && hasActiveRedLine && !hasActiveGreenLine);
+      g_sslBuyBlockedByActiveRedLine     = ((InpEnableEqhEqlSslOppositeBlock && hasActiveRedLine && !hasActiveGreenLine) ||
+                                            (InpEnableRedHLineSteepAngleBuyBlock && g_redHLineSteepAngleBuyBlocked));
       g_sslSellBlockedByActiveGreenLine  = (InpEnableEqhEqlSslOppositeBlock && hasActiveGreenLine && !hasActiveRedLine);
      }
    else
@@ -18964,7 +19058,9 @@ void UpdateEmaAlignedSslGateDisplay()
             else if(buyCirclePaused)
                message = "SSL BUY PAUSED | NEW RED EQH CIRCLE GATE | UNTIL EMA FLIP";
             else
-               message = InpEnableStrictHLineDirectionMode ? "SSL BUY PAUSED | RED EQH-R ACTIVE (SELL ONLY)" : "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
+               message = (InpEnableRedHLineSteepAngleBuyBlock && g_redHLineSteepAngleBuyBlocked)
+                         ? "BUY CLOSED & BLOCKED | RED H-LINE + |ANGLE|>4 (WAIT PULLBACK)"
+                         : (InpEnableStrictHLineDirectionMode ? "SSL BUY PAUSED | RED EQH-R ACTIVE (SELL ONLY)" : "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE");
             accent  = clrTomato;
             panelBg = C'76,18,18';
            }
@@ -19360,6 +19456,9 @@ void ResetGreenOrVBottomOverrideState()
    g_hlPeakRetSent[0]      = false; g_hlPeakRetSent[1]    = false;
    g_hlPeakContTicket[0]   = 0;   g_hlPeakContTicket[1]   = 0;
    g_hlPeakRetTicket[0]    = 0;   g_hlPeakRetTicket[1]    = 0;
+   g_redHLineSteepAngleBuyBlocked      = false;
+   g_redHLineSteepBlockedRedStart      = 0;
+   g_redHLineSteepRetConfirmedForStart = 0;
    g_sslBuyUnlockedByGreenOrVBottom = false;
    g_sslGreenUnlockLineStart        = 0;
    g_redTrackStartTime              = 0;
@@ -19658,6 +19757,15 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
+   if(InpEnableRedHLineSteepAngleBuyBlock && g_redHLineSteepAngleBuyBlocked &&
+      (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) &&
+      StringFind(comment, "HL_PEAK RET BUY") != 0)
+     {
+      RecordLastOrderCreationBlock("BUY BLOCKED | RED LINE + |ANGLE|>4",
+                                   StringFormat("Waiting HL_PEAK RET BUY pullback confirmation (Red=%.2f, Angle=%.1f deg)",
+                                                g_lastEqHighPrice, GlobalEmaAngle30), orderType);
+      return -1;
+     }
    if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
