@@ -462,6 +462,12 @@ double InpHLinePeakStopLossRaw               = 0.0;           // StopLoss raw ga
 bool   InpHLinePeakDeleteOppositeOnFill      = true;          // Delete opposite unfilled HL_PEAK pending stop once one triggers or H-Line ends
 bool   InpEnableRedHLineSteepAngleBuyBlock   = true;          // Active Red H-Line + |EMA Angle| > 4: close BUY orders & block BUYs until HL_PEAK RET BUY confirms pullback
 double InpRedHLineSteepAngleThreshold        = 4.0;           // |EMA Angle| threshold (degrees) for Red H-Line BUY close & block
+// --- Profit Optimization Controls (#1 Strict 0.01 Lot Cap, #2/#3 Delay SL Tightening) ---
+bool   InpEnforceStrictMinLotCap             = true;          // #1: Cap ALL new order lots strictly to 0.01 * balancelomultipler
+bool   InpProtectOrdersFromEarlySLTighten    = true;          // #2/#3: Do not tighten losing orders or early winners (< +$1.00*mult) or within < $50 live gap
+double InpMinOrderProfitToTightenSLUSD       = 1.00;          // #2: Minimum order net profit ($1.00 * mult) required before tightening SL
+int    InpMinOrderAgeSecToTightenSL          = 300;           // #3: Minimum order age (300s = 5m) guard for tight SL modifications below 2x min profit
+double InpMinLiveSLDistanceEarlyUSD          = 50.0;          // #3: Minimum live price distance ($50) when tightening early winners (< $2.00*mult)
 bool InpEnableGreenOrVBottomOverrideRed    = false;         // Legacy V-Bottom override (used only when InpEnableStrictHLineDirectionMode is false)
 double InpBearishGreenConfirmBounceUSD     = 150.0;         // Bearish EMA + Red EQH-R: min rebound (+$150) above EQL-G (or Higher Low) to confirm Green bottom
 double InpVBottomMinDropUSD                = 700.0;         // Deep V-Bottom: min drop ($700) below EMA200 or active Red EQH-R before V-Bottom BUY can arm
@@ -482,19 +488,19 @@ bool   InpModifyOppositeOrderSLToLinePrice        = true;          // On new/act
 bool   InpModifyLinePriceSLOnlyFirstOrder         = true;          // Modify SL with Line Price ONLY for the FIRST (oldest) open order
 double InpLinePriceSLOffsetRaw                    = 200;//3000;//1000;//200;//100;//50.0;          // Offset in USD ($50) added to Line Price for StopLoss modification (Line Price + 50)
 bool   InpEnableHLineProfitLiveSLModify   = true;  // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
-double InpHLineModifyProfitThresholdUSD   = 0.50;  // Minimum order profit in USD ($0.50) to modify SL to live price on opposite horizontal line
-bool   InpHLineModifyUsesMultiplier       = true;  // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
-bool   InpEnableHLineEndedProfitLiveSLModify      = true;          // USER RULE: When ANY horizontal line ends (Red or Green): modify open order SL to live price if profit > $0.50
-double InpHLineEndedProfitThresholdUSD            = 0.50;          // Minimum individual order profit in USD ($0.50) to modify SL to live price on horizontal line ended
-bool   InpHLineEndedModifyUsesMultiplier          = true;          // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
+double InpHLineModifyProfitThresholdUSD   = 1.00;  // Minimum order profit in USD ($1.00) to modify SL to live price on opposite horizontal line
+bool   InpHLineModifyUsesMultiplier       = true;  // USER RULE: Multiply profit threshold by balancelomultipler ($1.00 * balancelomultipler)
+bool   InpEnableHLineEndedProfitLiveSLModify      = true;          // USER RULE: When ANY horizontal line ends (Red or Green): modify open order SL to live price if profit > $1.00
+double InpHLineEndedProfitThresholdUSD            = 1.00;          // Minimum individual order profit in USD ($1.00) to modify SL to live price on horizontal line ended
+bool   InpHLineEndedModifyUsesMultiplier          = true;          // USER RULE: Multiply profit threshold by balancelomultipler ($1.00 * balancelomultipler)
 int    InpHLineEndedActiveWindowSeconds           = 300;           // Window in seconds (default: 300s = 5min) after line ends to keep protecting orders with live price SL
 // ===== 1-HOUR HORIZONTAL LINE PENDING ORDER SETTINGS =====
 bool   InpEnable1HourHLinePendingOrder            = true;          // USER RULE: If horizontal line is live > 1 hour & live price near $50: create pending order
 bool   InpHLine1HourIgnoreEmaAngle                = true;          // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
 int    InpHLine1HourMinDurationSeconds            = 3600;          // Minimum line active duration in seconds (3600s = 1 hour)
 double InpHLine1HourNearPriceUSD                  = 50.0;          // Price proximity threshold ($50 raw gap) between live price and horizontal line
-double InpHLine1HourSellLotBase                   = 0.03;          // Base lot for 1-hour Red line Sell pending order (0.03 * multiplier)
-double InpHLine1HourBuyLotBase                    = 0.03;          // Base lot for 1-hour Green line Buy pending order (0.03 * multiplier)
+double InpHLine1HourSellLotBase                   = 0.01;          // Base lot for 1-hour Red line Sell pending order (0.01 * multiplier)
+double InpHLine1HourBuyLotBase                    = 0.01;          // Base lot for 1-hour Green line Buy pending order (0.01 * multiplier)
 double InpHLine1HourSLOffsetUSD                   = 50.0;          // StopLoss offset in USD ($50) from Line price (Red: Line+50, Green: Line-50)
 double InpHLine1HourTPRawUSD                      = 500.0;         // TakeProfit distance in raw USD ($500)
 bool   InpDelete1HourPendingOnLineEnded           = true;          // Delete unfilled 1-hour horizontal pending orders when the line ends
@@ -1344,7 +1350,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  // ===== SPIKE $2 MINIMUM PROFIT LADDER & TIERED 50/65/75% PROTECT =====
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Enable Step Profit Ladder with Tiered Profit Protection
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 0.50;//2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
+ double InpSpikeMinProfitToProtectUSD          = 1.00;//0.50;   // Spike Ladder: Minimum profit to start protecting ($1.00 * multiplier)
  double InpSpikeLadderStepUSD                  = 2;//5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
  double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($2..$50): Base protected profit % (50% early breathing room)
  bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($2-$50) -> 65% ($50-$100) -> 75% ($100+)
@@ -20217,7 +20223,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-   lots = NormalizeLots(lots);
+   lots = CapToStrictMinOrderLot(lots);
 
 // ... [Rest of your standard execution logic below remains exactly the same] ...
 
@@ -21043,9 +21049,34 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
       // Proportional Profit Ladder Universal Alignment:
       // If an order is in profit and any method is modifying its SL above openPrice (BUY) or below openPrice (SELL),
       // ensure the SL aligns with the Proportional Profit Ladder schedule instead of choking the trade directly off live price!
-      double oOpen = OrderOpenPrice();
-      double oLots = OrderLots();
-      double curNetPL = OrderProfit() + OrderSwap() + OrderCommission();
+      double oOpen               = OrderOpenPrice();
+      double oLots               = OrderLots();
+      double curNetPL            = OrderProfit() + OrderSwap() + OrderCommission();
+      double curModifyExistingSL = OrderStopLoss();
+      bool   isTighteningSL      = (curModifyExistingSL > 0.0) &&
+                                   ((orderType == OP_BUY  && requestedSL > curModifyExistingSL) ||
+                                    (orderType == OP_SELL && requestedSL < curModifyExistingSL));
+
+      // Rule #2 & #3: Never tighten losing orders, or tighten early (< +$1.00*mult profit),
+      // or tighten within <= 5 min / < $50 live distance on early wins (< +$2.00*mult).
+      if(InpProtectOrdersFromEarlySLTighten && isTighteningSL &&
+         (orderType == OP_BUY || orderType == OP_SELL) &&
+         callerName != "EquityTargetHit_LossTighten")
+        {
+         int    pMult        = (balancelomultipler > 0) ? balancelomultipler : 1;
+         double minProfitReq = InpMinOrderProfitToTightenSLUSD * pMult;
+         int    ageSec       = (int)(TimeCurrent() - OrderOpenTime());
+         double curPrice     = (orderType == OP_BUY) ? Bid : Ask;
+         double liveDist     = (orderType == OP_BUY) ? (curPrice - requestedSL) : (requestedSL - curPrice);
+
+         if(curNetPL < minProfitReq)
+            return false;
+         if(ageSec < InpMinOrderAgeSecToTightenSL && curNetPL < (minProfitReq * 2.0))
+            return false;
+         if(liveDist < InpMinLiveSLDistanceEarlyUSD && curNetPL < (minProfitReq * 2.0))
+            return false;
+        }
+
       bool isMethodCaller = (StringFind(callerName, "Method") >= 0 || callerName == "Emergency90PercentSLCutPlus500SL" || callerName == "Emergency90PercentSLCutDoubleSL" || callerName == "BasketDeRisk_BE_SL" || StringFind(callerName, "Spike") >= 0 || StringFind(callerName, "HLineLiveSL") >= 0);
 
       // USER RULE (VMULTI-1095 & VMULTI-1105): EMA angle calculation & Breakeven Breathing Floor
@@ -23742,7 +23773,7 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
         }
      }
 
-   Lots = NormalizeLots(Lots);
+   Lots = CapToStrictMinOrderLot(Lots);
 
    StopLossUSD = OriginalStopLossUSD * Lots * 100;
 
@@ -25726,7 +25757,7 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    else
       ChangeLots(GlobalBuyPL, "SSL Short", OP_SELL, 0);
 
-   Lots = NormalizeLots(Lots);
+   Lots = CapToStrictMinOrderLot(Lots);
    if(Lots <= 0.0)
       return false;
    double slDistance = GetDynamicStopLossRawPriceGap();
@@ -25997,7 +26028,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
                   Lots = re_bLot;
               }
         }
-      Lots = NormalizeLots(Lots);
+      Lots = CapToStrictMinOrderLot(Lots);
      }
    else
      {
@@ -26235,6 +26266,18 @@ void OpenBuy(string MOMorder="")
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+double CapToStrictMinOrderLot(double lotVal)
+  {
+   double normalized = NormalizeLots(lotVal);
+   if(!InpEnforceStrictMinLotCap)
+      return normalized;
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double capLot = NormalizeLots(0.01 * mult);
+   if(capLot > 0.0 && normalized > capLot)
+      normalized = capLot;
+   return normalized;
+  }
+
 double NormalizeLots(double lots)
   {
    double minLot  = MarketInfo(Symbol(), MODE_MINLOT);
