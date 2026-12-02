@@ -1670,6 +1670,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_SELL, Bid, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
+   sellLot = CapToStrictMinOrderLot(sellLot, OP_SELL);
    double slDistance  = GetDynamicStopLossRawPriceGap();
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
@@ -2453,6 +2454,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_BUY, Ask, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
+   buyLot = CapToStrictMinOrderLot(buyLot, OP_BUY);
    double slDistance  = GetDynamicStopLossRawPriceGap();
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
@@ -3175,7 +3177,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice - tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourSellLotBase > 0.0) ? InpHLine1HourSellLotBase : 0.03;
-               double sellLot = NormalizeLots(baseLot * mult);
+               double sellLot = CapToStrictMinOrderLot(baseLot * mult, pendingType);
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3277,7 +3279,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice + tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourBuyLotBase > 0.0) ? InpHLine1HourBuyLotBase : 0.03;
-               double buyLot = NormalizeLots(baseLot * mult);
+               double buyLot = CapToStrictMinOrderLot(baseLot * mult, pendingType);
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);

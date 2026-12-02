@@ -44,16 +44,16 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2006 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
-string glbVersionShort = "V-SMALL-2006";
+string glbVersion      = "FINAL V-SMALL-5000 with  only 0.01 LOT";
+string glbVersionShort = "V-SMALL-5000";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     = 5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquityTrailStepUSD     = 2;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquitySafetyFloor      = 2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -466,6 +466,7 @@ bool   InpEnableCounterEmaSteepAngleBlock    = true;          // Block counter-E
 double InpCounterEmaSteepAngleThreshold      = 3.0;           // |EMA Angle| threshold (degrees) blocking counter-EMA BUY (Bearish) / SELL (Bullish)
 // --- Profit Optimization Controls (#1 Strict 0.01 Lot Cap, #2/#3 Delay SL Tightening) ---
 bool   InpEnforceStrictMinLotCap             = true;          // #1: Cap ALL new order lots strictly to 0.01 * balancelomultipler
+bool   InpEnableAlignedHLineBoostLot002      = true;          // If order lot is 0.01*mult & EMA Bullish + Green H-Line (or Bearish + Red H-Line) -> set lot = 0.02*mult
 bool   InpProtectOrdersFromEarlySLTighten    = true;          // #2/#3: Do not tighten losing orders or early winners (< +$1.00*mult) or within < $50 live gap
 double InpMinOrderProfitToTightenSLUSD       = 1.00;          // #2: Minimum order net profit ($1.00 * mult) required before tightening SL
 int    InpMinOrderAgeSecToTightenSL          = 300;           // #3: Minimum order age (300s = 5m) guard for tight SL modifications below 2x min profit
@@ -830,6 +831,8 @@ void     CreateDeepDrawdownClampedChartIcon(double curEq, double recTarget, doub
 void     CreateDeepDrawdownEndChartIcon(double finalBal);
 void     DeleteDeepDrawdownChartIcons();
 void     CreateEqSepTriggerChartIcon(double sepPt, double peakEq, double floorEq, double curEq);
+void     CreateDailyEquitySafetyFloorHitIcon(double curEq, double floorEq, double baseEq, bool isTieredFloor = false);
+double   CapToStrictMinOrderLot(double lotVal, int orderType = -1);
 void     CheckEquitySeparationBounceProtection();
 void     CheckBasketLossDeRiskAndBreakevenProtection();
 double   GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false);
@@ -7851,7 +7854,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
    if(IsBlockedByCounterEmaSteepAngle(flipDir, pendingType, true))
       return -1;
 
-   lots       = NormalizeLots(lots);
+   lots       = CapToStrictMinOrderLot(lots, pendingType);
    price      = NormalizeDouble(price, Digits);
    stopLoss   = (stopLoss > 0.0) ? NormalizeDouble(stopLoss, Digits) : 0.0;
    takeProfit = (takeProfit > 0.0) ? NormalizeDouble(takeProfit, Digits) : 0.0;
@@ -12358,6 +12361,57 @@ void CreateEqSepTriggerChartIcon(double sepPt, double peakEq, double floorEq, do
   }
 
 //+------------------------------------------------------------------+
+//| CreateDailyEquitySafetyFloorHitIcon                              |
+//| Marks on chart where DailyEquitySafetyFloor (or Daily Equity     |
+//| retrace floor) triggered, closed orders, and paused trading.     |
+//+------------------------------------------------------------------+
+void CreateDailyEquitySafetyFloorHitIcon(double curEq, double floorEq, double baseEq, bool isTieredFloor = false)
+  {
+   datetime barTime = Time[0];
+   double atr = iATR(Symbol(), Period(), 14, 0);
+   if(atr <= 0.0)
+      atr = 50.0 * Point;
+
+   double markerPrice = High[0] + (atr * 0.35);
+   double labelPrice  = markerPrice + (atr * 0.45);
+
+   static int safetyFloorIconSeq = 0;
+   safetyFloorIconSeq++;
+   string baseName = PREFIX + "DAY_SAFETY_FLOOR_" + IntegerToString(TimeCurrent()) + "_" + IntegerToString(safetyFloorIconSeq);
+   string txtName  = baseName + "_TXT";
+
+   color iconColor = isTieredFloor ? clrGold : clrOrangeRed;
+   int   iconCode  = 251; // Wingdings 251 = X stop mark
+
+   ObjectCreate(0, baseName, OBJ_ARROW, 0, barTime, markerPrice);
+   ObjectSetInteger(0, baseName, OBJPROP_ARROWCODE, iconCode);
+   ObjectSetInteger(0, baseName, OBJPROP_COLOR, iconColor);
+   ObjectSetInteger(0, baseName, OBJPROP_WIDTH, 4);
+   ObjectSetInteger(0, baseName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, baseName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, baseName, OBJPROP_HIDDEN, false);
+
+   string tag     = isTieredFloor ? "DAY EQ FLOOR HIT" : "SAFETY FLOOR HIT";
+   string tooltip = StringFormat("%s | Base=$%.2f | Floor=$%.2f | Triggered Eq=$%.2f | Closed orders & paused | Time: %s",
+                                 tag, baseEq, floorEq, curEq,
+                                 TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES|TIME_SECONDS));
+   ObjectSetString(0, baseName, OBJPROP_TOOLTIP, tooltip);
+
+   string labelText = StringFormat("%s (Eq $%.2f <= Flr $%.2f)", tag, curEq, floorEq);
+   ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, labelPrice);
+   ObjectSetString(0, txtName, OBJPROP_TEXT, labelText);
+   ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Black");
+   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, txtName, OBJPROP_COLOR, iconColor);
+   ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, false);
+   ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tooltip);
+
+   ChartRedraw(0);
+  }
+
+//+------------------------------------------------------------------+
 //| DeleteDeepDrawdownChartIcons                                     |
 //| Removes all V-Equity Armed, Clamped, End and Line objects.       |
 //+------------------------------------------------------------------+
@@ -13220,6 +13274,8 @@ bool IsDailyEquityStopReached()
          PrintFormat(">>> [DAILY EQUITY RETRACE STOP (RESUMED LEG)] Maximum peak profit collected was $%.2f (%d steps). Equity dropped to floor ($%.2f <= $%.2f). Closing all orders and pausing until next day Dubai reset (%s).",
                      profitInResumedLeg, g_dailyEquityStepCount, curEquity, resumedFloorEquity, GetNextSessionWaitHourStr(dubaiTime));
 
+         CreateDailyEquitySafetyFloorHitIcon(curEquity, resumedFloorEquity, g_dailyEquityResumeEquity, g_dailyEquityResumedStepHit);
+
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
 
          return true;
@@ -13293,6 +13349,8 @@ bool IsDailyEquityStopReached()
 
             Print(StringFormat("[DAILY EQUITY RETRACE STOP] Maximum peak profit collected was $%.2f (Daily target + %d x $5 steps). Equity dropped to %.0f%% floor ($%.2f <= $%.2f). Closing all orders and pausing until next day Dubai reset (%s).",
                                totalPeakProfit, g_dailyEquityStepCount, currentFloorPct, curEquity, floorEquity, GetNextSessionWaitHourStr(dubaiTime)));
+
+            CreateDailyEquitySafetyFloorHitIcon(curEquity, floorEquity, g_dayOpeningBalance, true);
 
             CloseAndDeleteAllEAOrdersOnTradingStop(false);
 
@@ -14232,7 +14290,7 @@ double GetDynamicStopLossRawPriceGap()
    double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
    if(MathAbs(emaAngle) < threshold)
      {
-      double lowAngleGap = (InpStopLossLowAngleRawPriceGap >= minFloor) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+      double lowAngleGap = (InpStopLossLowAngleRawPriceGap >= minFloor) ? InpStopLossLowAngleRawPriceGap : minFloor;//1000.0;
       return MathMax(defaultGap, lowAngleGap);
      }
 
@@ -20272,7 +20330,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-   lots = CapToStrictMinOrderLot(lots);
+   lots = CapToStrictMinOrderLot(lots, orderType);
 
 // ... [Rest of your standard execution logic below remains exactly the same] ...
 
@@ -23822,7 +23880,7 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
         }
      }
 
-   Lots = CapToStrictMinOrderLot(Lots);
+   Lots = CapToStrictMinOrderLot(Lots, orderType);
 
    StopLossUSD = OriginalStopLossUSD * Lots * 100;
 
@@ -25806,7 +25864,7 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    else
       ChangeLots(GlobalBuyPL, "SSL Short", OP_SELL, 0);
 
-   Lots = CapToStrictMinOrderLot(Lots);
+   Lots = CapToStrictMinOrderLot(Lots, orderType);
    if(Lots <= 0.0)
       return false;
    double slDistance = GetDynamicStopLossRawPriceGap();
@@ -26077,7 +26135,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
                   Lots = re_bLot;
               }
         }
-      Lots = CapToStrictMinOrderLot(Lots);
+      Lots = CapToStrictMinOrderLot(Lots, pendingType);
      }
    else
      {
@@ -26315,13 +26373,31 @@ void OpenBuy(string MOMorder="")
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-double CapToStrictMinOrderLot(double lotVal)
+double CapToStrictMinOrderLot(double lotVal, int orderType = -1)
   {
    double normalized = NormalizeLots(lotVal);
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double baseOneLot  = NormalizeLots(0.01 * mult);
+   double boostTwoLot = NormalizeLots(0.02 * mult);
+
+   bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                          g_endedEqHighStart != g_lastEqHighLineStart);
+   bool hasActiveGreen = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
+                          g_endedEqLowStart  != g_lastEqLowLineStart);
+
+   bool isBuyType  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSellType = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   bool alignedHLineBoost = (InpEnableAlignedHLineBoostLot002 &&
+                             ((EMADirection == 1  && hasActiveGreen && (orderType < 0 || isBuyType)) ||
+                              (EMADirection == -1 && hasActiveRed   && (orderType < 0 || isSellType))));
+
+   if(alignedHLineBoost && baseOneLot > 0.0 && MathAbs(normalized - baseOneLot) <= 1e-6 && boostTwoLot > 0.0)
+      normalized = boostTwoLot;
+
    if(!InpEnforceStrictMinLotCap)
       return normalized;
-   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
-   double capLot = NormalizeLots(0.01 * mult);
+
+   double capLot = (alignedHLineBoost && boostTwoLot > 0.0) ? boostTwoLot : baseOneLot;
    if(capLot > 0.0 && normalized > capLot)
       normalized = capLot;
    return normalized;
