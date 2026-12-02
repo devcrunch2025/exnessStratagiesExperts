@@ -450,6 +450,16 @@ bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle
 bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
 bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
 bool InpEnableStrictHLineDirectionMode     = true;          // Active H-Line Rule: GREEN EQL-G -> BUY w/ SSL BUY (ignore EMA); RED EQH-R -> SELL w/ SSL SELL (ignore EMA); NO line -> follow EMA w/ SSL
+// --- Special Orders: $500-$1000 Peak Travel From Active Horizontal Line ---
+bool   InpEnableHLinePeakTravelOrders        = true;          // Special Orders: Check $500-$1000 peak travel while H-Line active (Return vs Continuation)
+double InpHLinePeakTravelMinUSD              = 500.0;         // Min peak travel ($) away from active H-Line to arm check
+double InpHLinePeakTravelMaxCapUSD           = 1000.0;        // Max travel ($) window for Continuation push (0 = no cap; Return works >= MinUSD)
+double InpHLinePeakReturnBounceUSD           = 150.0;         // Rebound toward H-Line ($) from peak extreme to arm Return-to-Line pending order
+double InpHLinePeakContinuePushUSD           = 50.0;          // Push ($) past armed peak without returning to arm Continuation pending order
+double InpHLinePeakPendingBufferUSD          = 50.0;          // Confirmation buffer ($) for BUY STOP / SELL STOP entry
+double InpHLinePeakLotBase                   = 0.01;          // Base lot (scaled by balancelomultipler) for HL_PEAK special orders
+double InpHLinePeakStopLossRaw               = 0.0;           // StopLoss raw gap (0 = use GetDynamicStopLossRawPriceGap $500/$1000)
+bool   InpHLinePeakDeleteOppositeOnFill      = true;          // Delete opposite unfilled HL_PEAK pending stop once one triggers or H-Line ends
 bool InpEnableGreenOrVBottomOverrideRed    = false;         // Legacy V-Bottom override (used only when InpEnableStrictHLineDirectionMode is false)
 double InpBearishGreenConfirmBounceUSD     = 150.0;         // Bearish EMA + Red EQH-R: min rebound (+$150) above EQL-G (or Higher Low) to confirm Green bottom
 double InpVBottomMinDropUSD                = 700.0;         // Deep V-Bottom: min drop ($700) below EMA200 or active Red EQH-R before V-Bottom BUY can arm
@@ -11839,6 +11849,14 @@ double   g_lowestLowSinceActiveRed             = 0.0;   // Deepest M1 low record
 datetime g_lowestLowTimeSinceActiveRed         = 0;     // Server time of deepest M1 low under active Red EQH-R
 bool     g_vBottomBuyOverrideActive            = false; // True when Deep V-Bottom Surge armed BUY + stopped SELL
 datetime g_vBottomLastTriggeredLowTime         = 0;     // Prevents duplicate V_BOTTOM BUY order for same low
+// Special $500-$1000 Peak Travel From Active H-Line Tracking ([0]=Red EQH-R, [1]=Green EQL-G)
+datetime g_hlPeakTrackedStart[2];
+double   g_hlPeakExtremePrice[2];
+double   g_hlPeakArmedAnchor[2];
+bool     g_hlPeakContSent[2];
+bool     g_hlPeakRetSent[2];
+int      g_hlPeakContTicket[2];
+int      g_hlPeakRetTicket[2];
 bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
 bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
 datetime g_sslBuyCircleGateRedLineStart        = 0;
@@ -14229,7 +14247,8 @@ bool CheckCircleSignalAutoResume(int &outCircleDir, datetime &outCircleStart, do
 bool IsDirectHLineStartOrder(string comment)
   {
    return (StringFind(comment, "HLINE_RED") == 0 ||
-           StringFind(comment, "HLINE_GREEN") == 0);
+           StringFind(comment, "HLINE_GREEN") == 0 ||
+           StringFind(comment, "HL_PEAK") == 0);
   }
 
 //+------------------------------------------------------------------+
@@ -14386,6 +14405,246 @@ bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStar
      }
 
    return false;
+  }
+
+//+------------------------------------------------------------------+
+//| Special $500-$1000 Peak Travel From Active H-Line Orders         |
+//| Tracks peak excursion while EQH-R / EQL-G is active (>= $500):   |
+//|  - Return-to-Line (RET): Rebounds >= $150 back -> buffered STOP  |
+//|  - Continuation  (CONT): Pushes >= $50 past peak -> buffered STOP|
+//+------------------------------------------------------------------+
+bool DeleteHLinePeakPendingIfWaiting(int &ioTicket, string reason)
+  {
+   if(ioTicket <= 0)
+      return false;
+
+   if(OrderSelect(ioTicket, SELECT_BY_TICKET, MODE_TRADES) && OrderCloseTime() == 0)
+     {
+      int oType = OrderType();
+      if(oType == OP_BUYSTOP || oType == OP_SELLSTOP)
+        {
+         PrintFormat(">>> [HL_PEAK CLEANUP] Deleting pending #%d (%s)", ioTicket, reason);
+         SafeOrderDelete(ioTicket, clrOrange);
+         ioTicket = 0;
+         return true;
+        }
+      return false; // Already filled or closed
+     }
+
+   ioTicket = 0;
+   return false;
+  }
+
+bool IsHLinePeakTicketFilledOpen(int ticket)
+  {
+   if(ticket <= 0)
+      return false;
+   if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) && OrderCloseTime() == 0)
+      return (OrderType() == OP_BUY || OrderType() == OP_SELL);
+   return false;
+  }
+
+int SendHLinePeakPendingOrder(int pendingType, string orderTag, datetime lineStart, double linePrice,
+                              double peakExtreme, bool isReturnOrder)
+  {
+   if(!EAStartupComplete || !EnableTrading || g_manualTradingPaused ||
+      g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped || g_dailyEquityTradingBlocked)
+      return 0;
+
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+      return 0;
+
+   RefreshRates();
+   double baseLots = (InpHLinePeakLotBase > 0.0) ? InpHLinePeakLotBase : 0.01;
+   double mult     = (balancelomultipler > 0.0) ? balancelomultipler : 1.0;
+   double lots     = NormalizeLots(baseLots * mult);
+   if(lots <= 0.0)
+      lots = NormalizeLots(MarketInfo(Symbol(), MODE_MINLOT));
+   if(lots <= 0.0)
+      return 0;
+
+   double buf         = (InpHLinePeakPendingBufferUSD > 0.0) ? InpHLinePeakPendingBufferUSD : 50.0;
+   double minStopDist = GetRequiredStopDistance();
+   double offset      = MathMax(minStopDist, buf);
+   double slDist      = (InpHLinePeakStopLossRaw > 0.0) ? InpHLinePeakStopLossRaw : GetDynamicStopLossRawPriceGap();
+   double tpDist      = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+
+   double entryPrice = 0.0, stopLoss = 0.0, takeProfit = 0.0;
+   color  arrowClr   = clrNONE;
+
+   if(pendingType == OP_BUYSTOP)
+     {
+      entryPrice = NormalizeDouble(Ask + offset, Digits);
+      stopLoss   = NormalizeDouble(entryPrice - slDist, Digits);
+      double rawTp = entryPrice + tpDist;
+      if(isReturnOrder && linePrice > (entryPrice + minStopDist + Point * 10) && linePrice < rawTp)
+         rawTp = linePrice;
+      takeProfit = NormalizeDouble(rawTp, Digits);
+      arrowClr   = BuyColor;
+     }
+   else
+     {
+      entryPrice = NormalizeDouble(Bid - offset, Digits);
+      stopLoss   = NormalizeDouble(entryPrice + slDist, Digits);
+      double rawTp = entryPrice - tpDist;
+      if(isReturnOrder && linePrice < (entryPrice - minStopDist - Point * 10) && linePrice > rawTp)
+         rawTp = linePrice;
+      takeProfit = NormalizeDouble(rawTp, Digits);
+      arrowClr   = SellColor;
+     }
+
+   int ticket = SafeOrderSend(Symbol(), pendingType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderTag, MagicNumber, arrowClr);
+   if(ticket > 0)
+     {
+      OrderCreatedThisCandle = true;
+      LastOrderCandleTime    = Time[0];
+      PrintFormat(">>> [%s CREATED] Ticket #%d | %s %.2f lots @ %.2f | Line=%.2f Peak=%.2f | SL=%.2f TP=%.2f | Start=%s",
+                  orderTag, ticket, ((pendingType == OP_BUYSTOP) ? "BUYSTOP" : "SELLSTOP"),
+                  lots, entryPrice, linePrice, peakExtreme, stopLoss, takeProfit,
+                  TimeToString(lineStart, TIME_DATE|TIME_MINUTES));
+      return ticket;
+     }
+   return 0;
+  }
+
+void ProcessHLinePeakSide(int slot, bool isRedLine, bool isActive, datetime lineStart, double linePrice)
+  {
+   if(!isActive || lineStart <= 0 || linePrice <= 0.0)
+     {
+      if(g_hlPeakTrackedStart[slot] > 0)
+        {
+         if(InpHLinePeakDeleteOppositeOnFill)
+           {
+            DeleteHLinePeakPendingIfWaiting(g_hlPeakContTicket[slot], "H-Line ended");
+            DeleteHLinePeakPendingIfWaiting(g_hlPeakRetTicket[slot], "H-Line ended");
+           }
+         g_hlPeakTrackedStart[slot] = 0;
+         g_hlPeakExtremePrice[slot] = 0.0;
+         g_hlPeakArmedAnchor[slot]  = 0.0;
+         g_hlPeakContSent[slot]     = false;
+         g_hlPeakRetSent[slot]      = false;
+         g_hlPeakContTicket[slot]   = 0;
+         g_hlPeakRetTicket[slot]    = 0;
+        }
+      return;
+     }
+
+   // New horizontal line started -> seed peak extreme from M1 bars since lineStart
+   if(g_hlPeakTrackedStart[slot] != lineStart)
+     {
+      if(InpHLinePeakDeleteOppositeOnFill)
+        {
+         DeleteHLinePeakPendingIfWaiting(g_hlPeakContTicket[slot], "Replaced by new H-Line");
+         DeleteHLinePeakPendingIfWaiting(g_hlPeakRetTicket[slot], "Replaced by new H-Line");
+        }
+      g_hlPeakTrackedStart[slot] = lineStart;
+      g_hlPeakArmedAnchor[slot]  = 0.0;
+      g_hlPeakContSent[slot]     = false;
+      g_hlPeakRetSent[slot]      = false;
+      g_hlPeakContTicket[slot]   = 0;
+      g_hlPeakRetTicket[slot]    = 0;
+      g_hlPeakExtremePrice[slot] = isRedLine ? ((Low[0] > 0.0) ? Low[0] : linePrice)
+                                             : ((High[0] > 0.0) ? High[0] : linePrice);
+
+      int startShift = iBarShift(Symbol(), PERIOD_M1, lineStart, false);
+      if(startShift < 0 || startShift >= Bars)
+         startShift = MathMin(Bars - 1, 300);
+      for(int k = startShift; k >= 0; k--)
+        {
+         double barEx = isRedLine ? iLow(Symbol(), PERIOD_M1, k) : iHigh(Symbol(), PERIOD_M1, k);
+         if(barEx > 0.0)
+           {
+            if((isRedLine && barEx < g_hlPeakExtremePrice[slot]) ||
+               (!isRedLine && barEx > g_hlPeakExtremePrice[slot]))
+               g_hlPeakExtremePrice[slot] = barEx;
+           }
+        }
+     }
+
+   // Update running extreme away from active H-Line
+   double liveEx = isRedLine ? Bid : Ask;
+   if(liveEx > 0.0)
+     {
+      if((isRedLine && liveEx < g_hlPeakExtremePrice[slot]) ||
+         (!isRedLine && liveEx > g_hlPeakExtremePrice[slot]))
+         g_hlPeakExtremePrice[slot] = liveEx;
+     }
+
+   // If one side filled into a live market position, cancel opposite unfilled pending stop
+   if(InpHLinePeakDeleteOppositeOnFill)
+     {
+      if(IsHLinePeakTicketFilledOpen(g_hlPeakContTicket[slot]))
+         DeleteHLinePeakPendingIfWaiting(g_hlPeakRetTicket[slot], "CONT side filled");
+      if(IsHLinePeakTicketFilledOpen(g_hlPeakRetTicket[slot]))
+         DeleteHLinePeakPendingIfWaiting(g_hlPeakContTicket[slot], "RET side filled");
+     }
+
+   double peakTravel = isRedLine ? (linePrice - g_hlPeakExtremePrice[slot])
+                                 : (g_hlPeakExtremePrice[slot] - linePrice);
+   double minTravel  = (InpHLinePeakTravelMinUSD > 0.0) ? InpHLinePeakTravelMinUSD : 500.0;
+   if(peakTravel < minTravel)
+      return;
+
+   if(g_hlPeakArmedAnchor[slot] <= 0.0)
+      g_hlPeakArmedAnchor[slot] = g_hlPeakExtremePrice[slot];
+
+   double buf        = (InpHLinePeakPendingBufferUSD > 0.0) ? InpHLinePeakPendingBufferUSD : 50.0;
+   double bounceNeed = (InpHLinePeakReturnBounceUSD > 0.0) ? InpHLinePeakReturnBounceUSD : 150.0;
+   double pushNeed   = (InpHLinePeakContinuePushUSD > 0.0) ? InpHLinePeakContinuePushUSD : 50.0;
+
+   // A. CHECK COMING BACK TOWARD HORIZONTAL LINE (Return-to-Line)
+   double retraceUSD = isRedLine ? (Ask - g_hlPeakExtremePrice[slot])
+                                 : (g_hlPeakExtremePrice[slot] - Bid);
+   bool stillInsideLine = isRedLine ? (Ask < (linePrice - buf)) : (Bid > (linePrice + buf));
+   bool sslConfirmsRet  = isRedLine ? (GlobalSSLDirection == 1 || Close[0] > Open[0])
+                                    : (GlobalSSLDirection == -1 || Close[0] < Open[0]);
+
+   if(!g_hlPeakRetSent[slot] && retraceUSD >= bounceNeed && stillInsideLine && sslConfirmsRet)
+     {
+      int    retType = isRedLine ? OP_BUYSTOP : OP_SELLSTOP;
+      string retTag  = isRedLine ? "HL_PEAK RET BUY" : "HL_PEAK RET SELL";
+      int tkt = SendHLinePeakPendingOrder(retType, retTag, lineStart, linePrice, g_hlPeakExtremePrice[slot], true);
+      if(tkt > 0)
+        {
+         g_hlPeakRetSent[slot]   = true;
+         g_hlPeakRetTicket[slot] = tkt;
+         if(InpHLinePeakDeleteOppositeOnFill)
+            DeleteHLinePeakPendingIfWaiting(g_hlPeakContTicket[slot], "Price returning to H-Line");
+        }
+     }
+
+   // B. CHECK CONTINUATION AWAY ($500-$1000 window, not returning yet)
+   bool withinContCap = (InpHLinePeakTravelMaxCapUSD <= 0.0 || peakTravel <= InpHLinePeakTravelMaxCapUSD);
+   bool pushedBeyond  = isRedLine ? (Bid <= (g_hlPeakArmedAnchor[slot] - pushNeed))
+                                  : (Ask >= (g_hlPeakArmedAnchor[slot] + pushNeed));
+   bool sslConfirmsCont = isRedLine ? (GlobalSSLDirection == -1) : (GlobalSSLDirection == 1);
+
+   if(!g_hlPeakRetSent[slot] && !g_hlPeakContSent[slot] && withinContCap && pushedBeyond && sslConfirmsCont)
+     {
+      int    contType = isRedLine ? OP_SELLSTOP : OP_BUYSTOP;
+      string contTag  = isRedLine ? "HL_PEAK CONT SELL" : "HL_PEAK CONT BUY";
+      int tkt = SendHLinePeakPendingOrder(contType, contTag, lineStart, linePrice, g_hlPeakExtremePrice[slot], false);
+      if(tkt > 0)
+        {
+         g_hlPeakContSent[slot]   = true;
+         g_hlPeakContTicket[slot] = tkt;
+        }
+     }
+  }
+
+void CheckHLinePeakTravelSpecialOrders()
+  {
+   if(!InpEnableHLinePeakTravelOrders || !EAStartupComplete || !g_directHLineOrdersInitialized)
+      return;
+
+   bool redActive = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                     g_endedEqHighStart != g_lastEqHighLineStart);
+   bool greenActive = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+                       g_endedEqLowStart != g_lastEqLowLineStart);
+
+   ProcessHLinePeakSide(0, true, redActive, g_lastEqHighLineStart, g_lastEqHighPrice);
+   ProcessHLinePeakSide(1, false, greenActive, g_lastEqLowLineStart, g_lastEqLowPrice);
   }
 
 //+------------------------------------------------------------------+
@@ -14885,6 +15144,7 @@ if(AccountEquity()-AccountBalance()>10)
    ManageHorizontalLineProfitLiveStopLoss(); // USER RULE: Opposite horizontal line active + order profit >= $0.50 -> modify SL to live price
    ManageHorizontalLineEndedProfitLiveStopLoss(); // USER RULE: When ANY horizontal line ends: modify open orders (profit > $0.50) SL to live price
    Check1HourHorizontalLinePendingOrders(); // USER RULE: If horizontal line live > 1 hour & live price near $50 -> create pending order (Red: SELL, Green: BUY)
+   CheckHLinePeakTravelSpecialOrders();     // Special Orders: $500-$1000 peak travel while H-Line active -> buffered Return vs Continuation stop orders
 
    CleanupType1StallPendingAndArmedOrders();
 
@@ -19093,6 +19353,13 @@ bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
 //+------------------------------------------------------------------+
 void ResetGreenOrVBottomOverrideState()
   {
+   g_hlPeakTrackedStart[0] = 0;   g_hlPeakTrackedStart[1] = 0;
+   g_hlPeakExtremePrice[0] = 0.0; g_hlPeakExtremePrice[1] = 0.0;
+   g_hlPeakArmedAnchor[0]  = 0.0; g_hlPeakArmedAnchor[1]  = 0.0;
+   g_hlPeakContSent[0]     = false; g_hlPeakContSent[1]   = false;
+   g_hlPeakRetSent[0]      = false; g_hlPeakRetSent[1]    = false;
+   g_hlPeakContTicket[0]   = 0;   g_hlPeakContTicket[1]   = 0;
+   g_hlPeakRetTicket[0]    = 0;   g_hlPeakRetTicket[1]    = 0;
    g_sslBuyUnlockedByGreenOrVBottom = false;
    g_sslGreenUnlockLineStart        = 0;
    g_redTrackStartTime              = 0;
