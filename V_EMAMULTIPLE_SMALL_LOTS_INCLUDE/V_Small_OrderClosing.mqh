@@ -2657,7 +2657,7 @@ void CloseOppositeOrdersOnEmaDistance()
 //| current live market price (with minimum stop distance buffer).   |
 //| Called on DailyEquityStopUSD target hit and on each +$5 step hit.|
 //+------------------------------------------------------------------+
-void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1)
+void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1, string safeModifyCaller = "")
   {
    RefreshRates();
    double minDistance = GetRequiredStopDistance();
@@ -2739,7 +2739,7 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
       if(shouldModify && proposedSL > 0.0)
         {
          ResetLastError();
-         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato));
+         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), safeModifyCaller);
          if(modified)
            {
             modifiedCount++;

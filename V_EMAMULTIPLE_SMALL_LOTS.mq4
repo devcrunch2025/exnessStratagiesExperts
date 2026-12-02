@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2007 -  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference ";
-string glbVersionShort = "V-SMALL-2007";
+string glbVersion      = "FINAL V-SMALL-2008 - CLOSE ORDERS ON CIRCLE  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference ";
+string glbVersionShort = "V-SMALL-2008";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -453,6 +453,7 @@ double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
+bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
  bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
@@ -8615,7 +8616,7 @@ void   ManageFlipProfitLadder();
 void   CheckDynamicStepLadder();
 void   CheckEquityBalanceProfitTarget();
 void   CloseAllOrders();
-void   ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1);
+void   ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1, string safeModifyCaller = "");
 void   CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection", bool forceAllOrders = false);
 void   CloseOppositeOrdersOnEmaDistance();
 void   CloseOppositeProfitableOrdersIndependent(int newSignalType);
@@ -19476,6 +19477,8 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslBuyCircleGateRedPrice = g_lastEqHighPrice;
          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> regular SSL BUY orders paused until EMA flips.",
                      (wasBuyCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqHighPrice);
+         if(InpModifyAllOrdersSLOnNewCirclePause)
+            ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL", true, OP_BUY, "HLineLiveSL_CirclePauseBuy");
         }
 
       if(newGreenCircle && EMADirection == -1)
@@ -19486,6 +19489,8 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslSellCircleGateGreenPrice = g_lastEqLowPrice;
          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> regular SSL SELL orders paused until EMA flips.",
                      (wasSellCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqLowPrice);
+         if(InpModifyAllOrdersSLOnNewCirclePause)
+            ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL", true, OP_SELL, "HLineLiveSL_CirclePauseSell");
         }
      }
 
