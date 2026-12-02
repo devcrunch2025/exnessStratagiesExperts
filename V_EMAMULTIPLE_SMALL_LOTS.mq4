@@ -570,7 +570,7 @@ bool   InpEnableMaxLossCap001Lots          = false;//true;   // Close 0.01 lot o
 double InpMaxLoss001LotsUSD                = 10.0;   // Maximum allowed dollar loss ($10.00 * multiplier) on 0.01 lot orders
 
 // ===== 90% STOPLOSS ADVERSE DISTANCE 50% LOT CUT & +$500 SL CUSHION =====
-bool   InpEnable90PctSLAdverseCutDoubleSL   = true;   // When adverse move reaches 90% of StopLoss (>1000 pts): close 50% LOT and widen SL by $500
+bool   InpEnable90PctSLAdverseCutDoubleSL   = false;  // Disabled: keep dynamic StopLoss ($500 or $1000); do not close 50% LOT or expand SL to $2000
 double Inp90PctSLMinStopLossDistanceUSD     = 1000.0; // Minimum StopLoss distance in USD ($1000) to qualify for 90% partial cut
 double Inp90PctSLAdversePercent             = 0.90;   // Adverse distance percentage towards SL to trigger (90% = 0.90)
 double Inp90PctSLExpansionGapUSD            = 1000;//500.0;  // StopLoss expansion in raw USD ($500) instead of doubling (ONE TIME ONLY)
