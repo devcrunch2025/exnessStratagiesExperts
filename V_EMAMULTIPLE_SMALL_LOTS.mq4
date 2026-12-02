@@ -447,8 +447,13 @@ double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
- bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
- bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
+bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
+bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
+bool InpEnableGreenOrVBottomOverrideRed    = true;          // Confirmed Green EQL-G or Deep V-Bottom Surge unlocks BUY + stops SELL even while Red EQH-R stays active; new Red EQH-R stops BUY + allows SELL
+double InpBearishGreenConfirmBounceUSD     = 150.0;         // Bearish EMA + Red EQH-R: min rebound (+$150) above EQL-G (or Higher Low) to confirm Green bottom
+double InpVBottomMinDropUSD                = 700.0;         // Deep V-Bottom: min drop ($700) below EMA200 or active Red EQH-R before V-Bottom BUY can arm
+double InpVBottomMinSurgeUpUSD             = 300.0;         // Deep V-Bottom: min sudden rebound (+$300) off deepest low to trigger V-Bottom BUY + stop SELL
+int    InpVBottomMaxMinutesFromLow         = 15;            // Deep V-Bottom: max minutes from deepest low to +$300 rebound surge
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
  int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
@@ -10190,7 +10195,8 @@ bool PassesEMAFilter(int orderType)
    RefreshRates();
    double price = (shift == 0) ? ((orderType == OP_BUY) ? Ask : Bid) : Close[shift];
    bool passesEma = (orderType == OP_BUY) ? (price > ema) : (price < ema);
-   if(!passesEma && !IsCounterEmaExhaustionSetup(orderType))
+   if(!passesEma && !IsCounterEmaExhaustionSetup(orderType) &&
+      !(orderType == OP_BUY && g_vBottomBuyOverrideActive && GlobalSSLDirection == 1))
      {
       if(orderType == OP_BUY)
          RecordLastOrderCreationBlock("BUY BLOCKED | PRICE BELOW 200 EMA",
@@ -11116,6 +11122,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_sslBuyBlockedByActiveRedLine   = false;
    g_sslSellBlockedByActiveGreenLine = false;
    g_sslCircleEntryTrackingInitialized = false;
+   ResetGreenOrVBottomOverrideState();
    g_profitLadderRedCircleSeenInBullish   = false;
    g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
@@ -11514,6 +11521,7 @@ int OnInit()
    g_sslBuyBlockedByActiveRedLine   = false;
    g_sslSellBlockedByActiveGreenLine = false;
    g_sslCircleEntryTrackingInitialized = false;
+   ResetGreenOrVBottomOverrideState();
    g_profitLadderRedCircleSeenInBullish   = false;
    g_profitLadderGreenCircleSeenInBearish = false;
    ResetSweepOppositeBlockState();
@@ -11768,8 +11776,15 @@ int      g_lastEqlBuyOrderTicket             = -1;     // Ticket of BUY order cr
 bool     g_sslBuyBlockedByActiveRedLine       = false; // Bullish EMA + active red EQH line blocks regular SSL BUYs
 bool     g_sslSellBlockedByActiveGreenLine    = false; // Bearish EMA + active green EQL line blocks regular SSL SELLs
 int      g_sslCircleGateEmaDirection           = 0;     // Last non-zero EMA direction observed by the new-circle gate
-bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bullish EMA blocks SSL BUY until EMA flips
-bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL during bearish EMA blocks SSL SELL until EMA flips
+bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bullish EMA blocks SSL BUY until EMA flips or new confirmed Green/V-bottom
+bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL or V-Bottom blocks SSL SELL until EMA flips or new Red circle
+bool     g_sslBuyUnlockedByGreenOrVBottom      = false; // Confirmed Green EQL-G or V-Bottom Surge unlocked BUY despite active Red EQH-R
+datetime g_sslGreenUnlockLineStart             = 0;     // Green EQL-G start or V-Bottom low time that unlocked BUY
+datetime g_redTrackStartTime                   = 0;     // Tracked Red EQH-R start for deepest low tracking
+double   g_lowestLowSinceActiveRed             = 0.0;   // Deepest M1 low recorded while active Red EQH-R runs
+datetime g_lowestLowTimeSinceActiveRed         = 0;     // Server time of deepest M1 low under active Red EQH-R
+bool     g_vBottomBuyOverrideActive            = false; // True when Deep V-Bottom Surge armed BUY + stopped SELL
+datetime g_vBottomLastTriggeredLowTime         = 0;     // Prevents duplicate V_BOTTOM BUY order for same low
 bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
 bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
 datetime g_sslBuyCircleGateRedLineStart        = 0;
@@ -18183,6 +18198,12 @@ void UpdateEmaAlignedSslGateState()
          int previousDirection = g_sslCircleGateEmaDirection;
          g_sslBuyBlockedUntilEmaFlip       = false;
          g_sslSellBlockedUntilEmaFlip      = false;
+         if(previousDirection == 1 && EMADirection == -1)
+           {
+            g_vBottomBuyOverrideActive       = false;
+            g_sslBuyUnlockedByGreenOrVBottom = false;
+            g_sslGreenUnlockLineStart        = 0;
+           }
          g_profitLadderRedCircleSeenInBullish   = false;
          g_profitLadderGreenCircleSeenInBearish = false;
          g_sslBuyCircleGateRedLineStart    = 0;
@@ -18217,10 +18238,16 @@ void UpdateEmaAlignedSslGateState()
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
 
+   bool buyUnlockedOverride = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
+   bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
+                                 hasActiveRedLine && hasActiveGreenLine &&
+                                 g_lastEqHighLineStart > g_lastEqLowLineStart &&
+                                 !g_sslBuyUnlockedByGreenOrVBottom && !g_vBottomBuyOverrideActive);
+
    g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                     EMADirection == 1 && hasActiveRedLine);
+                                     EMADirection == 1 && hasActiveRedLine && !buyUnlockedOverride);
    g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                        EMADirection == -1 && hasActiveGreenLine);
+                                        EMADirection == -1 && hasActiveGreenLine && !newRedSupersedesGreen);
 
    if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
      {
@@ -18992,6 +19019,133 @@ bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
 //| confirmed in the EMA-aligned direction. Existing line handlers   |
 //| remain responsible for their separate close/reverse behavior.    |
 //+------------------------------------------------------------------+
+void ResetGreenOrVBottomOverrideState()
+  {
+   g_sslBuyUnlockedByGreenOrVBottom = false;
+   g_sslGreenUnlockLineStart        = 0;
+   g_redTrackStartTime              = 0;
+   g_lowestLowSinceActiveRed        = 0.0;
+   g_lowestLowTimeSinceActiveRed    = 0;
+   g_vBottomBuyOverrideActive       = false;
+   g_vBottomLastTriggeredLowTime    = 0;
+  }
+
+void SyncActiveRedLineLowTracker(bool hasActiveRedCircle)
+  {
+   if(!hasActiveRedCircle || g_lastEqHighLineStart <= 0)
+     {
+      g_redTrackStartTime           = 0;
+      g_lowestLowSinceActiveRed     = 0.0;
+      g_lowestLowTimeSinceActiveRed = 0;
+      return;
+     }
+
+   if(g_redTrackStartTime != g_lastEqHighLineStart)
+     {
+      g_redTrackStartTime           = g_lastEqHighLineStart;
+      g_lowestLowSinceActiveRed     = (Low[0] > 0.0) ? Low[0] : 0.0;
+      g_lowestLowTimeSinceActiveRed = Time[0];
+
+      int startShift = iBarShift(Symbol(), PERIOD_M1, g_lastEqHighLineStart, false);
+      if(startShift < 0 || startShift >= Bars)
+         startShift = MathMin(Bars - 1, 300);
+      for(int k = startShift; k >= 0; k--)
+        {
+         double lo = iLow(Symbol(), PERIOD_M1, k);
+         if(lo > 0.0 && (g_lowestLowSinceActiveRed <= 0.0 || lo < g_lowestLowSinceActiveRed))
+           {
+            g_lowestLowSinceActiveRed     = lo;
+            g_lowestLowTimeSinceActiveRed = iTime(Symbol(), PERIOD_M1, k);
+           }
+        }
+     }
+   else if(Low[0] > 0.0 && (g_lowestLowSinceActiveRed <= 0.0 || Low[0] < g_lowestLowSinceActiveRed))
+     {
+      g_lowestLowSinceActiveRed     = Low[0];
+      g_lowestLowTimeSinceActiveRed = Time[0];
+     }
+  }
+
+bool IsGreenEqlConfirmedToUnlockBuy(bool hasActiveGreenCircle, bool newGreenCircle)
+  {
+   if(!hasActiveGreenCircle || g_lastEqLowLineStart <= 0 || g_lastEqLowPrice <= 0.0)
+      return false;
+
+   // Bullish EMA: any new Green EQL-G (or one started after the Red gate) unlocks BUY immediately
+   if(EMADirection == 1)
+      return (newGreenCircle || g_lastEqLowLineStart > g_sslBuyCircleGateRedLineStart);
+
+   // Bearish EMA with active Red EQH-R: confirm floor so mid-drop EQL-G traps do not stop SELL prematurely
+   double bounceNeed = (InpBearishGreenConfirmBounceUSD > 0.0) ? InpBearishGreenConfirmBounceUSD : 150.0;
+   if(Bid >= (g_lastEqLowPrice + bounceNeed) && GlobalSSLDirection == 1)
+      return true;
+
+   double hlOffset = (InpVBottomMinSurgeUpUSD > 0.0) ? InpVBottomMinSurgeUpUSD : 300.0;
+   if(g_lowestLowSinceActiveRed > 0.0 && g_lastEqLowPrice >= (g_lowestLowSinceActiveRed + hlOffset) &&
+      GlobalSSLDirection == 1)
+      return true;
+
+   if(Bars > 1 && Low[1] < g_lastEqLowPrice && Close[1] > g_lastEqLowPrice && Close[1] > Open[1])
+      return true;
+
+   return false;
+  }
+
+bool TryDetectDeepVBottomBuySurge(bool hasActiveRedCircle)
+  {
+   if(!hasActiveRedCircle || g_vBottomBuyOverrideActive ||
+      g_lowestLowSinceActiveRed <= 0.0 || g_lowestLowTimeSinceActiveRed <= 0)
+      return false;
+
+   double liveEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   double dropFromEma = (liveEma > 0.0) ? (liveEma - g_lowestLowSinceActiveRed) : 0.0;
+   double dropFromRed = (g_lastEqHighPrice > 0.0) ? (g_lastEqHighPrice - g_lowestLowSinceActiveRed) : 0.0;
+   double minDrop     = (InpVBottomMinDropUSD > 0.0) ? InpVBottomMinDropUSD : 700.0;
+   if(MathMax(dropFromEma, dropFromRed) < minDrop)
+      return false;
+
+   double minSurge = (InpVBottomMinSurgeUpUSD > 0.0) ? InpVBottomMinSurgeUpUSD : 300.0;
+   double bounceUp = (Ask > 0.0) ? (Ask - g_lowestLowSinceActiveRed) : 0.0;
+   int    maxSec   = MathMax(60, InpVBottomMaxMinutesFromLow * 60);
+   if(bounceUp < minSurge || (TimeCurrent() - g_lowestLowTimeSinceActiveRed) > maxSec)
+      return false;
+
+   if(GlobalSSLDirection != 1 && EMADirection != 1)
+      return false;
+
+   return true;
+  }
+
+void DrawVBottomBuySignalIcon(double lowAnchorPrice)
+  {
+   string iconName = PREFIX + "VBOTTOM_" + IntegerToString((int)Time[0]);
+   if(ObjectFind(0, iconName) < 0)
+     {
+      ObjectCreate(0, iconName, OBJ_ARROW, 0, Time[0], lowAnchorPrice - (40 * Point));
+      ObjectSetInteger(0, iconName, OBJPROP_ARROWCODE, 233);
+      ObjectSetInteger(0, iconName, OBJPROP_COLOR, clrLime);
+      ObjectSetInteger(0, iconName, OBJPROP_WIDTH, 3);
+      ObjectSetInteger(0, iconName, OBJPROP_SELECTABLE, false);
+     }
+  }
+
+void ActivateBuyAllowStopSellOverride(datetime triggerTime, double refPrice, bool isVBottomSurge)
+  {
+   g_sslBuyUnlockedByGreenOrVBottom   = true;
+   g_sslGreenUnlockLineStart          = triggerTime;
+   g_sslBuyBlockedUntilEmaFlip        = false;
+   g_sslBuyCircleGateRedLineStart     = 0;
+   g_sslBuyCircleGateRedPrice         = 0.0;
+   if(InpEnableNewCircleSslOppositeBlock)
+     {
+      g_sslSellBlockedUntilEmaFlip      = true;
+      g_sslSellCircleGateGreenLineStart = triggerTime;
+      g_sslSellCircleGateGreenPrice     = refPrice;
+     }
+   if(isVBottomSurge)
+      g_vBottomBuyOverrideActive = true;
+  }
+
 void ProcessEmaAlignedEqhEqlSslEntries()
   {
    if(!EAStartupComplete)
@@ -19001,6 +19155,9 @@ void ProcessEmaAlignedEqhEqlSslEntries()
                                 g_endedEqHighStart != g_lastEqHighLineStart);
    bool hasActiveGreenCircle = (g_lastEqLowPrice  > 0.0 && g_lastEqLowLineStart  > 0 &&
                                 g_endedEqLowStart  != g_lastEqLowLineStart);
+
+   if(InpEnableGreenOrVBottomOverrideRed)
+      SyncActiveRedLineLowTracker(hasActiveRedCircle);
 
    if(!g_sslCircleEntryTrackingInitialized)
      {
@@ -19013,7 +19170,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
       return;
      }
 
-   bool newRedCircle = (hasActiveRedCircle && g_lastEqHighLineStart != g_sslEntryLastObservedRedStart);
+   bool newRedCircle   = (hasActiveRedCircle && g_lastEqHighLineStart != g_sslEntryLastObservedRedStart);
    bool newGreenCircle = (hasActiveGreenCircle && g_lastEqLowLineStart != g_sslEntryLastObservedGreenStart);
    g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
    g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
@@ -19032,8 +19189,52 @@ void ProcessEmaAlignedEqhEqlSslEntries()
                   g_lastEqLowPrice);
      }
 
-   // This new-circle latch is independent of the active-horizontal-line gate.
-   if(InpEnableNewCircleSslOppositeBlock)
+   // New RED EQH-R: always stops BUY and allows SELL (clears prior Green/V-Bottom BUY override)
+   if(newRedCircle && InpEnableGreenOrVBottomOverrideRed)
+     {
+      g_sslBuyUnlockedByGreenOrVBottom   = false;
+      g_vBottomBuyOverrideActive         = false;
+      g_sslGreenUnlockLineStart          = 0;
+      g_sslSellBlockedUntilEmaFlip       = false;
+      g_sslSellCircleGateGreenLineStart  = 0;
+      g_sslSellCircleGateGreenPrice      = 0.0;
+      if(InpEnableNewCircleSslOppositeBlock)
+        {
+         g_sslBuyBlockedUntilEmaFlip    = true;
+         g_sslBuyCircleGateRedLineStart = g_lastEqHighLineStart;
+         g_sslBuyCircleGateRedPrice     = g_lastEqHighPrice;
+        }
+      PrintFormat(">>> [NEW RED EQH -> SELL ONLY] RED circle at %.2f -> BUY paused & SELL unlocked.",
+                  g_lastEqHighPrice);
+     }
+
+   // Confirmed GREEN EQL-G (even while RED EQH-R stays active): unlocks BUY & stops SELL
+   if(InpEnableGreenOrVBottomOverrideRed &&
+      IsGreenEqlConfirmedToUnlockBuy(hasActiveGreenCircle, newGreenCircle) &&
+      g_sslGreenUnlockLineStart != g_lastEqLowLineStart)
+     {
+      ActivateBuyAllowStopSellOverride(g_lastEqLowLineStart, g_lastEqLowPrice, false);
+      PrintFormat(">>> [GREEN EQL -> BUY ONLY] Confirmed GREEN EQL-G at %.2f (EMA=%+d) -> BUY unlocked & SELL stopped.",
+                  g_lastEqLowPrice, EMADirection);
+     }
+
+   // Deep V-Bottom Surge while RED EQH-R active (no bottom EQL-G required): unlocks BUY + stops SELL + opens BUY
+   if(InpEnableGreenOrVBottomOverrideRed && TryDetectDeepVBottomBuySurge(hasActiveRedCircle))
+     {
+      ActivateBuyAllowStopSellOverride(g_lowestLowTimeSinceActiveRed, g_lowestLowSinceActiveRed, true);
+      DrawVBottomBuySignalIcon(g_lowestLowSinceActiveRed);
+      PrintFormat(">>> [DEEP V-BOTTOM SURGE -> BUY ONLY] Low=%.2f Rebound=+$%.0f (Red=%.2f) -> BUY unlocked, SELL stopped, triggering BUY!",
+                  g_lowestLowSinceActiveRed, (Ask - g_lowestLowSinceActiveRed), g_lastEqHighPrice);
+      UpdateEmaAlignedSslGateState();
+      if(g_vBottomLastTriggeredLowTime != g_lowestLowTimeSinceActiveRed)
+        {
+         g_vBottomLastTriggeredLowTime = g_lowestLowTimeSinceActiveRed;
+         OpenBuy("V_BOTTOM");
+        }
+     }
+
+   // Legacy fallback when InpEnableGreenOrVBottomOverrideRed is disabled
+   if(!InpEnableGreenOrVBottomOverrideRed && InpEnableNewCircleSslOppositeBlock)
      {
       if(newRedCircle && EMADirection == 1)
         {
@@ -19056,38 +19257,42 @@ void ProcessEmaAlignedEqhEqlSslEntries()
         }
      }
 
+   UpdateEmaAlignedSslGateState();
+
    if(!InpEnableEmaAlignedEqhEqlSslEntries)
       return;
 
-   if(newGreenCircle && EMADirection == 1 && g_sslEntryLastHandledGreenStart != g_lastEqLowLineStart)
+   if(hasActiveGreenCircle && g_sslEntryLastHandledGreenStart != g_lastEqLowLineStart &&
+      ((EMADirection == 1 && newGreenCircle) || (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom && g_sslGreenUnlockLineStart == g_lastEqLowLineStart)))
      {
       datetime greenStart = g_lastEqLowLineStart;
       g_sslEntryLastHandledGreenStart = greenStart;
       if(g_sslBuyBlockedByActiveRedLine ||
          (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip))
         {
-         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY SKIPPED] New GREEN EQL circle at %.2f while EMA is BULLISH; an independent RED EQH circle or horizontal-line gate pauses SSL BUY orders.",
+         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY SKIPPED] New GREEN EQL circle at %.2f; an active RED EQH gate pauses SSL BUY orders.",
                      g_lastEqLowPrice);
         }
       else
         {
-         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY] New GREEN EQL circle at %.2f with BULLISH EMA -> requesting standard SSL BUY (line start %s).",
+         PrintFormat(">>> [EMA-ALIGNED EQL SSL ENTRY] GREEN EQL circle at %.2f -> requesting standard SSL BUY (line start %s).",
                      g_lastEqLowPrice, TimeToString(greenStart, TIME_DATE|TIME_MINUTES));
          OpenBuy();
         }
      }
 
-   if(newRedCircle && EMADirection == -1 && g_sslEntryLastHandledRedStart != g_lastEqHighLineStart)
+   if(newRedCircle && (EMADirection == -1 || InpEnableGreenOrVBottomOverrideRed) &&
+      g_sslEntryLastHandledRedStart != g_lastEqHighLineStart)
      {
       datetime redStart = g_lastEqHighLineStart;
       g_sslEntryLastHandledRedStart = redStart;
       if(g_sslSellBlockedByActiveGreenLine ||
          (InpEnableNewCircleSslOppositeBlock && g_sslSellBlockedUntilEmaFlip))
         {
-         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY SKIPPED] New RED EQH circle at %.2f while EMA is BEARISH; an independent GREEN EQL circle or horizontal-line gate pauses SSL SELL orders.",
+         PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY SKIPPED] New RED EQH circle at %.2f; an active GREEN EQL gate pauses SSL SELL orders.",
                      g_lastEqHighPrice);
         }
-      else
+      else if(EMADirection == -1)
         {
          PrintFormat(">>> [EMA-ALIGNED EQH SSL ENTRY] New RED EQH circle at %.2f with BEARISH EMA -> requesting standard SSL SELL (line start %s).",
                      g_lastEqHighPrice, TimeToString(redStart, TIME_DATE|TIME_MINUTES));
@@ -19276,7 +19481,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
 
-      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 && !allowCounterEmaExhaustion)
+      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 && !allowCounterEmaExhaustion &&
+         !(requestedDirection == 1 && StringFind(comment, "VBOTTOM") >= 0))
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | STRONG OPPOSITE EMA (>4 DEG)",
@@ -25431,8 +25637,9 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
 void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
-   bool isCounterEmaExhaustion = (!isSpikeOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
-   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long"));
+   bool isVBottomOrder = (MOMorder == "V_BOTTOM");
+   bool isCounterEmaExhaustion = (!isSpikeOrder && !isVBottomOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
+   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isVBottomOrder ? "SSL Long VBOTTOM" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
       return;
    if(isSpikeOrder && g_blockBuySpikeUntilNewSpike)

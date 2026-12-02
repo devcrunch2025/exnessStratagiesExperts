@@ -59,14 +59,20 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
    bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
                           g_endedEqLowStart != g_lastEqLowLineStart);
 
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed)
+   bool buyUnlockedOverride   = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
+   bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
+                                 hasActiveRed && hasActiveGreen &&
+                                 g_lastEqHighLineStart > g_lastEqLowLineStart &&
+                                 !g_sslBuyUnlockedByGreenOrVBottom && !g_vBottomBuyOverrideActive);
+
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed && !buyUnlockedOverride)
      {
       PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked by active RED EQH line at %.2f.",
                   orderComment, g_lastEqHighPrice);
       return true;
      }
 
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen)
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen && !newRedSupersedesGreen)
      {
       PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked by active GREEN EQL line at %.2f.",
                   orderComment, g_lastEqLowPrice);
