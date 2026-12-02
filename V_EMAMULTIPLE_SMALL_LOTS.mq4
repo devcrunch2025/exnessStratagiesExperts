@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.04"
-#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
+#property version     "20.07"
+#property description "V-SMALL-2007 | Spike DayProfit Pause (Opp-Loss Priority 1) + Losing M7_ Offset in Method 6"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2006 - SPIKE FULL PROFIT without OPPOSITE ORDERS ";
-string glbVersionShort = "V-SMALL-2006";
+string glbVersion      = "FINAL V-SMALL-2007 - Spike DayProfit Pause + Losing M7 Offset";
+string glbVersionShort = "V-SMALL-2007";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -164,8 +164,8 @@ bool   InpEnableSingleOrderReverseShield  = false;//true;  // Protect one normal
 double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
 double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
 double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
-bool   InpEnablePartialLossCut            = true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
-bool   InpAllowLosingM7OrdersInLossCut    = true;  // Allow losing M7_ Waterfall/Rebound orders to be partially closed by Method 6 & Partial Loss Cut
+bool   InpEnablePartialLossCut            = false; // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
+bool   InpAllowLosingM7OrdersInLossCut    =false;// true;  // Allow losing M7_ Waterfall/Rebound orders to be offset/partially closed in Method 6
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
@@ -538,7 +538,7 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 5000;//250.0;    // Initial StopLoss offset ($250) for Waterfall orders
+double InpTwoWayWaterfallInitialSL         = 1000.0;   // Initial StopLoss offset ($1000) for Waterfall M7_ orders
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
 double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
