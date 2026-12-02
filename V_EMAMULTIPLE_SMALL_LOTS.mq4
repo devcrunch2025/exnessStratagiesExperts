@@ -377,13 +377,13 @@ double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance
 bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH / EQL lines)
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
 bool   InpShowLiquidityPivotCircles    = true;   // Show only confirmed EQH/EQL pivot circles
-double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles only within this raw price gap of live price; 0 = no distance filter
-double InpLiquidityPivotCircleMinGapRaw      = 500.0; // Minimum $500 price gap between drawn same-color chart circles (prevents clustered circles)
+double InpLiquidityPivotCircleMaxDistanceRaw = 0.0;   // 0 = keep all confirmed circles visible (previously 500 hid circles >$500 away)
+double InpLiquidityPivotCircleMinGapRaw      = 0.0;   // 0 = show every confirmed EQH/EQL circle (previously 500 suppressed nearby circles)
 color  InpLiquidityPivotCircleColor    = clrGray;
-int    InpLiquidityPivotCircleWidth    = 4;
-int    InpEqualPivotCircleWidth        = 5;
-bool   InpUseScaledTextCircleMarker    = true;   // Render RED/GREEN circles via Wingdings OBJ_TEXT so 2x size scales beyond OBJ_ARROW width 5
-int    InpEqualPivotCircleFontSize     = 20;     // 2x chart circle size in pt (~10pt is standard OBJ_ARROW width 5)
+int    InpLiquidityPivotCircleWidth    = 2;
+int    InpEqualPivotCircleWidth        = 2;
+bool   InpUseScaledTextCircleMarker    = true;   // Render RED/GREEN circles via Wingdings OBJ_TEXT
+int    InpEqualPivotCircleFontSize     = 12;     // Small crisp chart circle size in pt (purely visual)
 bool   InpShowBlueYellowPatternCircles = false;  // Show Blue & Yellow structural PATTERN_MARKER circles (false = hidden)
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
@@ -1155,7 +1155,7 @@ double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 double StopLossRawPriceGap = 5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
-double InpStopLossLowAngleRawPriceGap      = 1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
+double InpStopLossLowAngleRawPriceGap      = 5000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
 double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
@@ -1496,6 +1496,8 @@ bool ShowTopCenterDubaiTime          = true;   // Display Dubai Time centered at
 bool ShowTopCenterRequiredGap        = false;  // Display Required Gap Panel on top center bar [Default: false = HIDDEN]
 bool ShowDashboardToggleButton      = true;   // Display SHOW/HIDE Dashboard button on chart
 bool g_dashboardsUserHidden         = false;  // Runtime toggle state for SHOW/HIDE Dashboard (true = hidden)
+bool ShowSslMomToggleButton         = true;   // Display SHOW/HIDE SSL/MOM Icons button on chart
+bool g_sslMomIconsUserHidden        = true;   // Default: Hide all SSL & MOM icons on chart (toggle via button)
 enum ENUM_NO_MANUAL_WARN_POS
   {
    WARN_POS_RIGHT_SIDE         = 0, // Right Side (Next to Right Dashboard)
@@ -1578,6 +1580,7 @@ string DASH_PREFIX = "SSL_DASHBOARD_";
 #define BTN_TOP_RESUME_DAY "SSL_TOP_DUBAI_BTN_RESUME"
 #define BTN_TOP_PAUSE_DAY  "SSL_TOP_DUBAI_BTN_PAUSE"
 #define BTN_TOP_DASHBOARD_TOGGLE "SSL_TOP_DUBAI_BTN_DASH_TOGGLE"
+#define BTN_TOP_SSL_MOM_TOGGLE   "SSL_TOP_DUBAI_BTN_SSL_MOM_TOGGLE"
 datetime LastProcessedBar = 0;
 datetime LastProcessedClosedOrderTime = 0;
 datetime DailyProtectionStartTime = 0;
@@ -3267,6 +3270,12 @@ string FormatBrokerErrorShortDesc(int err);
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false);
 void UpdateMomentumBackground();
 void ToggleDashboardsVisibility();
+void DeleteSslAndMomChartIcons();
+void ToggleSslMomIconsVisibility();
+void PollTesterChartButtonClicks();
+void DrawHistoricalSignals();
+void DrawLiveSignal(int shift, bool isBuy);
+void DrawMomentumMarkers(bool forceVisualRedraw = false);
 void DeleteTopCenterGapObjects();
 void DeleteDashboardObjects();
 void DeleteLeftLiveOrdersDashboardObjects(bool keepDayEqTarget = false);
@@ -3294,6 +3303,7 @@ void HideAllVisualsAndIconsInTestingPaused()
    DeleteTopCenterGapObjects();
    ObjectDelete(0, BTN_TOP_RESUME_DAY);
    ObjectDelete(0, BTN_TOP_DASHBOARD_TOGGLE);
+   ObjectDelete(0, BTN_TOP_SSL_MOM_TOGGLE);
    ObjectDelete(0, NO_MANUAL_WARN_NAME);
    ObjectDelete(0, TOP_CENTER_DUBAI_PREFIX + "NO_MANUAL");
    RemoveDubaiTradingPauseDashboard();
@@ -11524,6 +11534,8 @@ int OnInit()
    g_lastSslDirectionFlipCandleTime  = 0;
    if(ShowHistoricalSignals || ShowSSLLines)
       DrawHistoricalSignals();
+   if(g_sslMomIconsUserHidden)
+      DeleteSslAndMomChartIcons();
    UpdateEMALineOnChart();
    UpdateLiquiditySweepDetectorOnChart();
 // (Red/Green line orders evaluated on tick)
@@ -11637,6 +11649,94 @@ void OnDeinit(const int reason)
      }
   }
 
+void DeleteSslAndMomChartIcons()
+  {
+   int total = ObjectsTotal(0, -1, -1);
+   for(int i = total - 1; i >= 0; i--)
+     {
+      string name = ObjectName(0, i, -1, -1);
+      if(StringFind(name, PREFIX + "BUY_", 0) == 0 ||
+         StringFind(name, PREFIX + "SELL_", 0) == 0 ||
+         StringFind(name, "MOM_MARKER_", 0) == 0)
+        {
+         ObjectDelete(0, name);
+        }
+     }
+  }
+
+void ToggleSslMomIconsVisibility()
+  {
+   g_sslMomIconsUserHidden = !g_sslMomIconsUserHidden;
+   if(g_sslMomIconsUserHidden)
+     {
+      DeleteSslAndMomChartIcons();
+      Print(">>> [UI] SHOW/HIDE SSL/MOM: User clicked HIDE. All SSL and MOM icons hidden from chart.");
+     }
+   else
+     {
+      Print(">>> [UI] SHOW/HIDE SSL/MOM: User clicked SHOW. Redrawing SSL and MOM icons on chart.");
+      if(ShowHistoricalSignals || ShowSSLLines)
+         DrawHistoricalSignals();
+      if(ShowSignalArrows || ShowSignalText)
+        {
+         if(IsLiveBuySignal())
+            DrawLiveSignal(0, true);
+         else if(IsLiveSellSignal())
+            DrawLiveSignal(0, false);
+        }
+      DrawMomentumMarkers(true);
+     }
+
+   if(ShowTopCenterDubaiTime)
+      UpdateTopCenterDubaiTimeDisplay(true);
+   ChartRedraw(0);
+  }
+
+void PollTesterChartButtonClicks()
+  {
+   if(!IsTesting() && !IsOptimization())
+      return;
+
+   if(ShowDashboardToggleButton && ObjectFind(0, BTN_TOP_DASHBOARD_TOGGLE) >= 0)
+     {
+      if(ObjectGetInteger(0, BTN_TOP_DASHBOARD_TOGGLE, OBJPROP_STATE))
+        {
+         ObjectSetInteger(0, BTN_TOP_DASHBOARD_TOGGLE, OBJPROP_STATE, false);
+         ToggleDashboardsVisibility();
+        }
+     }
+
+   if(ShowSslMomToggleButton && ObjectFind(0, BTN_TOP_SSL_MOM_TOGGLE) >= 0)
+     {
+      if(ObjectGetInteger(0, BTN_TOP_SSL_MOM_TOGGLE, OBJPROP_STATE))
+        {
+         ObjectSetInteger(0, BTN_TOP_SSL_MOM_TOGGLE, OBJPROP_STATE, false);
+         ToggleSslMomIconsVisibility();
+        }
+     }
+
+   string clickedPauseBtn = "";
+   if(ObjectFind(0, BTN_TOP_RESUME_DAY) >= 0 && ObjectGetInteger(0, BTN_TOP_RESUME_DAY, OBJPROP_STATE))
+      clickedPauseBtn = BTN_TOP_RESUME_DAY;
+   else if(ObjectFind(0, BTN_TOP_PAUSE_DAY) >= 0 && ObjectGetInteger(0, BTN_TOP_PAUSE_DAY, OBJPROP_STATE))
+      clickedPauseBtn = BTN_TOP_PAUSE_DAY;
+   else if(ObjectFind(0, DASH_PREFIX + "BTN_RESUME_DAY") >= 0 && ObjectGetInteger(0, DASH_PREFIX + "BTN_RESUME_DAY", OBJPROP_STATE))
+      clickedPauseBtn = DASH_PREFIX + "BTN_RESUME_DAY";
+
+   if(clickedPauseBtn != "")
+     {
+      ObjectSetInteger(0, clickedPauseBtn, OBJPROP_STATE, false);
+      bool isCurrentlyPausedOrStopped = (g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped ||
+                                         TradingHaltedUntilNextFlip || g_dailyEquityAdverseLossHitToday ||
+                                         !EnableTrading || g_manualTradingPaused);
+      if(isCurrentlyPausedOrStopped)
+         ResumeDailyEquityTradingManual();
+      else
+         PauseDailyEquityTradingManual();
+      ChartRedraw(0);
+     }
+  }
+
 //+------------------------------------------------------------------+
 //| Chart Event Handler: Dynamic Redraw on Window Resize             |
 //+------------------------------------------------------------------+
@@ -11648,6 +11748,14 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
         {
          ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
          ToggleDashboardsVisibility();
+         ChartRedraw(0);
+         return;
+        }
+
+      if(sparam == BTN_TOP_SSL_MOM_TOGGLE)
+        {
+         ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
+         ToggleSslMomIconsVisibility();
          ChartRedraw(0);
          return;
         }
@@ -14036,6 +14144,10 @@ void ManageProfitFundedCycle()
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
+  
+ InpStopLossLowAngleRawPriceGap= StopLossRawPriceGap;
+  InpStopLossLowAngleRawPriceGap= StopLossRawPriceGap;
+  
    double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
@@ -14361,6 +14473,7 @@ void ProcessDirectHLineStartOrders()
 void OnTick()
   {
    RefreshRates();
+   PollTesterChartButtonClicks();
 
 if(AccountEquity()-AccountBalance()>10)
 {
@@ -27077,7 +27190,7 @@ void DrawHistoricalSignals()
          DrawTrendSegment(PREFIX + "HIST_DOWN_" + IntegerToString(i), Time[i], down1, Time[i - 1], down2, SSLDownColor);
         }
      }
-   if(ShowHistoricalSignals)
+   if(ShowHistoricalSignals && !g_sslMomIconsUserHidden)
      {
       for(int i = barsToProcess; i >= 1; i--)
         {
@@ -27176,6 +27289,8 @@ void DrawTrendSegment(string name, datetime time1, double price1, datetime time2
 //+------------------------------------------------------------------+
 void DrawHistoricalSignal(int shift, bool isBuy)
   {
+   if(g_sslMomIconsUserHidden)
+      return;
    string type = isBuy ? "BUY" : "SELL";
    string baseName = PREFIX + type + "_" + IntegerToString((int)Time[shift]);
    double price = isBuy ? (Low[shift] - SignalDistancePoints * Point) : (High[shift] + SignalDistancePoints * Point);
@@ -27245,12 +27360,15 @@ string TimeframeToString(int timeframe)
 //+------------------------------------------------------------------+
 //| MISSING FUNCTIONS                                                |
 //+------------------------------------------------------------------+
-void DrawMomentumMarkers()
+void DrawMomentumMarkers(bool forceVisualRedraw = false)
   {
    static datetime lastMomentumBar = 0;
-   if(lastMomentumBar == Time[0])
+   static datetime s_lastTriggeredMomBuyBar  = 0;
+   static datetime s_lastTriggeredMomSellBar = 0;
+   if(!forceVisualRedraw && lastMomentumBar == Time[0])
       return;
-   lastMomentumBar = Time[0];
+   if(!forceVisualRedraw)
+      lastMomentumBar = Time[0];
 
    int lookback = 500; // Number of historical bars to scan
    if(lookback > Bars - 1)
@@ -27263,8 +27381,7 @@ void DrawMomentumMarkers()
 
       if(IsStrongMomentum(OP_BUY, i))
         {
-         bool isNew = (ObjectFind(0, objName) < 0);
-         if(isNew) // Only draw if it doesn't already exist
+         if(!g_sslMomIconsUserHidden && ObjectFind(0, objName) < 0)
            {
             ObjectCreate(0, objName, OBJ_ARROW, 0, Time[i], Low[i] - (30 * Point));
             ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 233); // Wingdings Up Arrow
@@ -27273,8 +27390,9 @@ void DrawMomentumMarkers()
            }
 
          // USER RULE (VMULTI-1232): Trigger MOM BUY order only for the newly closed bar (i == 1) when marker is fresh
-         if(i == 1 && isNew)
+         if(i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
+            s_lastTriggeredMomBuyBar = Time[1];
             if(InpFollowEmaIgnoreSsl && EMADirection == -1)
               {
                Print(">>> [MOM BUY SUPPRESSED] Green MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bearish (-1) -> Ignored");
@@ -27295,8 +27413,7 @@ void DrawMomentumMarkers()
       else
          if(IsStrongMomentum(OP_SELL, i))
            {
-            bool isNew = (ObjectFind(0, objName) < 0);
-            if(isNew)
+            if(!g_sslMomIconsUserHidden && ObjectFind(0, objName) < 0)
               {
                ObjectCreate(0, objName, OBJ_ARROW, 0, Time[i], High[i] + (30 * Point));
                ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 234); // Wingdings Down Arrow
@@ -27305,8 +27422,9 @@ void DrawMomentumMarkers()
               }
 
             // USER RULE (VMULTI-1232): Trigger MOM SELL order only for the newly closed bar (i == 1) when marker is fresh
-            if(i == 1 && isNew)
+            if(i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
               {
+               s_lastTriggeredMomSellBar = Time[1];
                if(InpFollowEmaIgnoreSsl && EMADirection == 1)
                  {
                   Print(">>> [MOM SELL SUPPRESSED] Red MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bullish (+1) -> Ignored");

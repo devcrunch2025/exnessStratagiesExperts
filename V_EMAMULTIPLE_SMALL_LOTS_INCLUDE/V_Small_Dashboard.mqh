@@ -445,6 +445,28 @@ void UpdateNoManualWarningDisplay(int chartWidth, int leftEnd, int rightStart)
   }
 
 //+------------------------------------------------------------------+
+//| RenderSslMomToggleButton                                         |
+//| Renders top toolbar SHOW SSL/MOM / HIDE SSL/MOM chart button.    |
+//+------------------------------------------------------------------+
+void RenderSslMomToggleButton(int btnX, int btnY, int btnW, int btnH)
+  {
+   if(!ShowSslMomToggleButton)
+     {
+      ObjectDelete(0, BTN_TOP_SSL_MOM_TOGGLE);
+      return;
+     }
+
+   string txt = g_sslMomIconsUserHidden ? "SHOW SSL/MOM" : "HIDE SSL/MOM";
+   color  bg  = g_sslMomIconsUserHidden ? C'18,105,175' : C'35,50,75';
+   color  brd = g_sslMomIconsUserHidden ? clrAqua : C'85,125,175';
+   string tip = g_sslMomIconsUserHidden
+                ? "SSL & MOM icons are HIDDEN. Click to SHOW SSL and MOM icons on chart."
+                : "SSL & MOM icons are VISIBLE. Click to HIDE SSL and MOM icons on chart.";
+
+   CreateTopCenterButton(BTN_TOP_SSL_MOM_TOGGLE, txt, btnX, btnY, btnW, btnH, bg, clrWhite, brd, tip);
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 void UpdateTopCenterDubaiTimeDisplay(bool force = false)
@@ -492,17 +514,22 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(!ShowTopCenterDubaiTime)
      {
       DeleteTopCenterDubaiTimeObjects();
+      int fbW = 145, fbH = 32, fbGap = 6, sslW = 132;
+      int rowW = (ShowDashboardToggleButton ? fbW : 0) +
+                 ((ShowDashboardToggleButton && ShowSslMomToggleButton) ? fbGap : 0) +
+                 (ShowSslMomToggleButton ? sslW : 0);
+      int rowX = MathMax(10, (chartWidth - MathMax(1, rowW)) / 2);
+      int fbY  = 20;
       if(ShowDashboardToggleButton)
         {
-         int fbW = 145, fbH = 32;
-         int fbX = MathMax(10, (chartWidth - fbW) / 2);
-         int fbY = 20;
          string fbText = g_dashboardsUserHidden ? "SHOW DASHBOARD" : "HIDE DASHBOARD";
          color  fbBg   = g_dashboardsUserHidden ? C'18,105,175' : C'35,50,75';
          color  fbBrd  = g_dashboardsUserHidden ? clrAqua : C'85,125,175';
          string fbTip  = g_dashboardsUserHidden ? "Dashboards are HIDDEN. Click to SHOW Left & Right Dashboards." : "Dashboards are VISIBLE. Click to HIDE Left & Right Dashboards.";
-         CreateTopCenterButton(BTN_TOP_DASHBOARD_TOGGLE, fbText, fbX, fbY, fbW, fbH, fbBg, clrWhite, fbBrd, fbTip);
+         CreateTopCenterButton(BTN_TOP_DASHBOARD_TOGGLE, fbText, rowX, fbY, fbW, fbH, fbBg, clrWhite, fbBrd, fbTip);
+         rowX += fbW + fbGap;
         }
+      RenderSslMomToggleButton(rowX, fbY, sslW, fbH);
       return;
      }
 
@@ -522,6 +549,8 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    int btnHeight    = 38;
    int toggleWidth  = (ShowDashboardToggleButton ? 145 : 0);
    int toggleHeight = 38;
+   int sslMomWidth  = (ShowSslMomToggleButton ? 132 : 0);
+   int sslMomHeight = 38;
    int gapWidth     = 360;
    int gapHeight    = 38;
    int gapSpacing   = 6;
@@ -532,6 +561,8 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    int btnY    = dubaiY;
    int toggleX = 10;
    int toggleY = dubaiY;
+   int sslMomX = 10;
+   int sslMomY = dubaiY;
    int gapX    = 10;
    int gapY    = dubaiY;
 
@@ -549,29 +580,44 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       btnX = toggleX + toggleWidth + gapSpacing;
       btnY = dubaiY;
       toggleY = dubaiY;
+      sslMomWidth  = toggleWidth;
+      sslMomHeight = 28;
+      sslMomX = toggleX;
+      sslMomY = toggleY + toggleHeight + 4;
      }
    else
      {
-      int totalWidth = (ShowDashboardToggleButton ? (toggleWidth + gapSpacing) : 0) + dubaiWidth + gapSpacing + btnWidth;
+      int totalWidth = (ShowDashboardToggleButton ? (toggleWidth + gapSpacing) : 0) +
+                       (ShowSslMomToggleButton ? (sslMomWidth + gapSpacing) : 0) +
+                       dubaiWidth + gapSpacing + btnWidth;
       int startX = 10;
       if(g_dashboardsUserHidden)
          startX = MathMax(10, (chartWidth - totalWidth) / 2);
       else
          startX = leftEnd + MathMax(2, (availGap - totalWidth) / 2);
 
+      int curBtnX = MathMax(10, startX);
       if(ShowDashboardToggleButton)
         {
-         toggleX  = MathMax(10, startX);
-         dubaiX   = toggleX + toggleWidth + gapSpacing;
+         toggleX = curBtnX;
+         curBtnX += toggleWidth + gapSpacing;
         }
       else
+         toggleX = curBtnX;
+
+      if(ShowSslMomToggleButton)
         {
-         toggleX  = MathMax(10, startX);
-         dubaiX   = MathMax(10, startX);
+         sslMomX = curBtnX;
+         curBtnX += sslMomWidth + gapSpacing;
         }
+      else
+         sslMomX = curBtnX;
+
+      dubaiX   = curBtnX;
       btnX     = dubaiX + dubaiWidth + gapSpacing;
       btnY     = dubaiY;
       toggleY  = dubaiY;
+      sslMomY  = dubaiY;
       DeleteTopCenterGapObjects();
 
       int dubaiMidX = dubaiX + (dubaiWidth / 2);
@@ -706,6 +752,9 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       ObjectDelete(0, BTN_TOP_DASHBOARD_TOGGLE);
      }
 
+// --- BUTTON 3: SHOW/HIDE SSL & MOM ICONS BUTTON ---
+   RenderSslMomToggleButton(sslMomX, sslMomY, sslMomWidth, sslMomHeight);
+
 // Clean up obsolete second button from chart if it exists
    ObjectDelete(0, BTN_TOP_PAUSE_DAY);
 
@@ -791,6 +840,239 @@ struct LeftDashOrderSnapshot
   };
 
 //+------------------------------------------------------------------+
+//| FormatDayEquityRetraceFloorBadge                                 |
+//| Returns formatted live Daily Equity Retrace/Safety Floor string. |
+//+------------------------------------------------------------------+
+string FormatDayEquityRetraceFloorBadge(double openBase, double peakProfit, double floorPct)
+  {
+   if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+     {
+      if(!g_dailyEquityResumedStepHit)
+         return StringFormat("SafetyFlr:$%.2f", g_dailyEquityResumeSafetyFloor);
+
+      double legPk  = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
+      double legPct = GetDailyEquityRetraceFloorPct(legPk);
+      double legFlr = MathMax(g_dailyEquityResumeEquity, g_dailyEquityResumeEquity + (legPk * (legPct / 100.0)));
+      return StringFormat("Flr:$%.2f (%.0f%%)", legFlr, legPct);
+     }
+   double floorEq = openBase + (peakProfit * (floorPct / 100.0));
+   return StringFormat("Flr:$%.2f (%.0f%%)", floorEq, floorPct);
+  }
+
+//+------------------------------------------------------------------+
+//| BuildDayEquityTargetBarData                                      |
+//| Shared Daily Equity Target & Retrace Floor formatter for both    |
+//| standalone (hidden dashboard) and expanded dashboard views.      |
+//+------------------------------------------------------------------+
+void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
+                                 string &outLeftTxt, color &outLeftClr,
+                                 string &outRightTxt, color &outRightClr,
+                                 color &outBarClr)
+  {
+   outLeftTxt   = "";
+   outLeftClr   = clrSilver;
+   outRightTxt  = "";
+   outRightClr  = clrSilver;
+   outBarClr    = C'18,22,34';
+
+   double deqOpenBase   = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
+   double deqMult       = (balancelomultipler > 0) ? balancelomultipler : 1;
+   int    deqHoursDecay = 0;
+   double deqDecayUSD   = 0.0;
+   double deqTarget     = GetEffectiveDailyTargetEquity(deqHoursDecay, deqDecayUSD);
+   double deqCurrent    = AccountEquity();
+   double deqProfit     = deqCurrent - deqOpenBase;
+   double deqRemaining  = MathMax(0.0, deqTarget - deqCurrent);
+   double deqTgtProfit  = deqTarget - deqOpenBase;
+   double deqPct        = (deqTgtProfit > 0.0) ? (deqProfit / deqTgtProfit * 100.0) : 0.0;
+   string deqSign       = (deqProfit >= 0.0) ? "+" : "";
+   string deqStatusTxt  = "";
+   double deqPeakProfit = (g_dailyEquityPeakEquity > deqOpenBase) ? (g_dailyEquityPeakEquity - deqOpenBase) : MathMax(0.0, deqTarget - deqOpenBase);
+   double deqFloorPct   = GetDailyEquityRetraceFloorPct(deqPeakProfit);
+   datetime dubaiNow    = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
+
+   string flrBadge = FormatDayEquityRetraceFloorBadge(deqOpenBase, deqPeakProfit, deqFloorPct);
+
+   if(g_dailyEquityTradingBlocked)
+     {
+      deqStatusTxt = "PAUSED";
+      outBarClr    = C'50,15,15';
+      outLeftClr   = clrWhite;
+      if(g_dailyEquityAdverseLossHitToday)
+         outRightTxt = StringFormat("P/L:%s$%.2f  PAUSED -$%.0f LOSS (TILL %s)", deqSign, deqProfit, DailyEquityMaxLossUSD * deqMult, GetNextSessionWaitHourStr(dubaiNow));
+      else
+         outRightTxt = StringFormat("P/L:%s$%.2f  PAUSED %s (TILL %s)", deqSign, deqProfit, flrBadge, GetNextSessionWaitHourStr(dubaiNow));
+      outRightClr  = clrTomato;
+
+      double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
+      double pauseTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
+      string pauseMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
+                                 deqStatusTxt, pauseBaseUSD, pauseTgtUSD, DailyEquityStopUSD * deqMult, pauseMultTag);
+     }
+   else if(includeSpecialOverrides && g_deepDrawdownLiveSlClamped)
+     {
+      deqStatusTxt = "DD-CLAMP";
+      outBarClr    = C'20,45,20';
+      outLeftClr   = clrLime;
+      outRightTxt  = StringFormat("P/L:%s$%.2f  DD CLAMPED | %s", deqSign, deqProfit, flrBadge);
+      outRightClr  = clrLime;
+      outLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, deqOpenBase, deqTarget);
+     }
+   else if(includeSpecialOverrides && g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil)
+     {
+      int remainMin = (int)((g_deepDrawdownCooldownUntil - TimeCurrent()) / 60) + 1;
+      deqStatusTxt = "DD-PAUSE";
+      outBarClr    = C'40,30,10';
+      outLeftClr   = clrYellow;
+      outRightTxt  = StringFormat("P/L:%s$%.2f  DD COOLDOWN (%dm) | %s", deqSign, deqProfit, remainMin, flrBadge);
+      outRightClr  = clrGold;
+      outLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, deqOpenBase, deqTarget);
+     }
+   else if(includeSpecialOverrides && g_deepDrawdownCycleArmed)
+     {
+      double baseThreshold = (g_deepDrawdownCycleStartBalance > 0.0) ? g_deepDrawdownCycleStartBalance : deqOpenBase;
+      double recTarget = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : (baseThreshold - (InpDeepDrawdownRecoveryBufferUSD * deqMult));
+      double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      double effTarget = recTarget;
+      string angTag = "";
+      if(InpDeepDrawdownSteepAngleDeg > 0.0 && MathAbs(curEmaAng) > InpDeepDrawdownSteepAngleDeg)
+        {
+         double armedTgt = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : recTarget;
+         effTarget = armedTgt * (InpDeepDrawdownSteepAngleTargetPct / 100.0);
+         angTag = StringFormat(" [90%%Ang:%.1f°]", curEmaAng);
+        }
+      deqStatusTxt = "DD-ARMED";
+      outBarClr    = C'45,25,10';
+      outLeftClr   = clrGold;
+      string sepBadge = g_eqSepArmed ? StringFormat(" | SEP50:$%.0f->$%.0f", g_eqSepPeakEquity, g_eqSepProtectFloorEquity) : "";
+      outRightTxt  = StringFormat("P/L:%s$%.2f  DD ARMED (TGT:$%.0f%s%s) | %s", deqSign, deqProfit, effTarget, angTag, sepBadge, flrBadge);
+      outRightClr  = clrGold;
+      outLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, baseThreshold, effTarget);
+     }
+   else if(includeSpecialOverrides && g_eqSepArmed)
+     {
+      deqStatusTxt = "SEP-50%";
+      outBarClr    = C'15,45,50';
+      outLeftClr   = clrCyan;
+      outRightTxt  = StringFormat("P/L:%s$%.2f  SEP:$%.0f Pk:$%.0f -> 50%%:$%.1f | %s",
+                                  deqSign, deqProfit, g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity, flrBadge);
+      outRightClr  = clrCyan;
+      outLeftTxt   = StringFormat("DAY: [%s] Sep:$%.0f  Flr:$%.0f", deqStatusTxt, g_eqSepPointEquity, g_eqSepProtectFloorEquity);
+     }
+   else if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+     {
+      double resStepUSD = DailyEquityTrailStepUSD * deqMult;
+      double resProfit  = deqCurrent - g_dailyEquityResumeEquity;
+      string resSign    = (resProfit >= 0.0) ? "+" : "";
+      deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+Step#%d", g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", resStepUSD);
+
+      if(!g_dailyEquityResumedStepHit)
+        {
+         outRightTxt = StringFormat("P/L:%s$%.2f  Step:$%.0f  %s", resSign, resProfit, g_dailyEquityNextStepTarget, flrBadge);
+        }
+      else
+        {
+         double legPeakProfit = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
+         outRightTxt = StringFormat("P/L:%s$%.2f (Pk:$%.2f)  %s", resSign, resProfit, legPeakProfit, flrBadge);
+        }
+
+      if(resProfit > 0.0)
+        {
+         outBarClr   = C'20,40,12';
+         outLeftClr  = clrGold;
+         outRightClr = clrGold;
+        }
+      else if(resProfit < -0.01)
+        {
+         outBarClr   = C'34,16,18';
+         outLeftClr  = clrWhite;
+         outRightClr = clrTomato;
+        }
+      else
+        {
+         outBarClr   = C'18,22,34';
+         outLeftClr  = clrWhite;
+         outRightClr = clrWhite;
+        }
+
+      string resMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      double freshDayTarget = g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult);
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
+                                 deqStatusTxt, g_dailyEquityResumeEquity, freshDayTarget, DailyEquityStopUSD * deqMult, resMultTag);
+     }
+   else if(g_dailyEquityTargetHitToday)
+     {
+      deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$5x%d", g_dailyEquityStepCount) : "TRAIL+$5";
+      outBarClr    = C'20,40,12';
+      outLeftClr   = clrGold;
+      outRightTxt  = StringFormat("P/L:%s$%.2f (Pk:$%.2f)  %s", deqSign, deqProfit, deqPeakProfit, flrBadge);
+      outRightClr  = clrGold;
+     }
+   else if(deqPct >= 90.0)
+     {
+      deqStatusTxt = "NEAR";
+      outBarClr    = C'50,40,10';
+      outLeftClr   = clrGold;
+      outRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f | %s", deqSign, deqProfit, MathMax(0.0, MathMin(deqPct, 100.0)), deqRemaining, flrBadge);
+      outRightClr  = clrGold;
+     }
+   else if(deqProfit > 0.0)
+     {
+      deqStatusTxt = "ACTIVE";
+      outBarClr    = C'12,32,20';
+      outLeftClr   = clrLime;
+      outRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f | %s", deqSign, deqProfit, MathMax(0.0, MathMin(deqPct, 100.0)), deqRemaining, flrBadge);
+      outRightClr  = clrLime;
+     }
+   else if(deqProfit < -0.01)
+     {
+      deqStatusTxt = "WAIT";
+      outBarClr    = C'34,16,18';
+      outLeftClr   = clrWhite;
+      outRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f | %s", deqSign, deqProfit, deqRemaining, flrBadge);
+      outRightClr  = clrTomato;
+     }
+   else
+     {
+      deqStatusTxt = "WAIT";
+      outBarClr    = C'18,22,34';
+      outLeftClr   = clrWhite;
+      outRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f | %s", deqSign, deqProfit, deqRemaining, flrBadge);
+      outRightClr  = clrWhite;
+     }
+
+   if(outLeftTxt == "")
+     {
+      string multTag  = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      string decayTag = (deqHoursDecay > 0) ? StringFormat(" (%dH-Decay)", deqHoursDecay) : "";
+      outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
+                                deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| RenderDayEquityTargetBar                                         |
+//| Dynamically sizes DEQTGT_BAR and positions DEQTGT_R so labels    |
+//| never overlap and Retrace Floor text is never clipped.           |
+//+------------------------------------------------------------------+
+void RenderDayEquityTargetBar(int x, int curY, int width, int deqFontSize, int deqBarHeight,
+                              string leftTxt, color leftClr, string rightTxt, color rightClr, color barClr)
+  {
+   int tx       = x + 12;
+   int deqTextY = curY + ((deqBarHeight - deqFontSize) / 2) - 1;
+   int charPx   = (deqFontSize >= 14) ? 10 : ((deqFontSize >= 12) ? 8 : 7);
+   int leftPx   = (StringLen(leftTxt) * charPx) + 20;
+   int rightPx  = (StringLen(rightTxt) * charPx) + 16;
+   int deqRightX = MathMax(tx + leftPx, x + width - rightPx);
+   int barWidth  = MathMax(width, (deqRightX - x) + rightPx);
+
+   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQTGT_BAR", x, curY, barWidth, deqBarHeight, barClr);
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_L",   leftTxt,  tx,        deqTextY, deqFontSize, leftClr,  InpLeftDashDayEqTargetFont);
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_R",   rightTxt, deqRightX, deqTextY, deqFontSize, rightClr, InpLeftDashDayEqTargetFont);
+  }
+
+//+------------------------------------------------------------------+
 //| UpdateDayEquityTargetBarStandalone                               |
 //| USER RULE: Exclude Day Equity target base info from Hide Dash    |
 //| Draws / refreshes DEQTGT_BAR, DEQTGT_L, DEQTGT_R when hidden     |
@@ -805,171 +1087,19 @@ void UpdateDayEquityTargetBarStandalone()
       return;
      }
 
-   string deqLeftTxt  = "";
-   color  deqTxtClr   = clrSilver;
-   string deqRightTxt = "";
-   color  deqRightClr = clrSilver;
-   color  deqBarClr   = C'18,22,34';
-
-   double deqOpenBase   = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
-   double deqMult       = (balancelomultipler > 0) ? balancelomultipler : 1;
-   int    deqHoursDecay = 0;
-   double deqDecayUSD   = 0.0;
-   double deqTarget     = GetEffectiveDailyTargetEquity(deqHoursDecay, deqDecayUSD);
-   double deqCurrent    = AccountEquity();
-   double deqProfit     = deqCurrent - deqOpenBase;
-   double deqRemaining  = MathMax(0.0, deqTarget - deqCurrent);
-   double deqTgtProfit  = deqTarget - deqOpenBase;
-   double deqPct        = (deqTgtProfit > 0.0) ? (deqProfit / deqTgtProfit * 100.0) : 0.0;
-   string deqSign       = (deqProfit >= 0.0) ? "+" : "";
-   string deqStatusTxt  = "";
-   double deqPeakProfit = (g_dailyEquityPeakEquity > deqOpenBase) ? (g_dailyEquityPeakEquity - deqOpenBase) : (deqTarget - deqOpenBase);
-   double deqFloorPct   = GetDailyEquityRetraceFloorPct(deqPeakProfit);
-   double deqFloorUSD   = deqPeakProfit * (deqFloorPct / 100.0);
-
-   if(g_dailyEquityTradingBlocked)
-     {
-      deqStatusTxt = "PAUSED";
-      deqBarClr    = C'50,15,15';
-      deqTxtClr    = clrWhite;
-      if(g_dailyEquityAdverseLossHitToday)
-         deqRightTxt  = StringFormat("P/L:%s$%.2f  PAUSED AT -$%.0f LOSS (TILL %s)", deqSign, deqProfit, DailyEquityMaxLossUSD * deqMult, GetNextSessionWaitHourStr());
-      else
-         deqRightTxt  = StringFormat("P/L:%s$%.2f  PAUSED AT %.0f%% RETRACE (TILL %s)", deqSign, deqProfit, deqFloorPct, GetNextSessionWaitHourStr());
-      deqRightClr  = clrTomato;
-
-      double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-      double pauseTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
-      string pauseMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-      deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                 deqStatusTxt, pauseBaseUSD, pauseTgtUSD, DailyEquityStopUSD * deqMult, pauseMultTag);
-     }
-   else
-      if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
-        {
-         double resStepUSD = DailyEquityTrailStepUSD * deqMult;
-         double resProfit  = deqCurrent - g_dailyEquityResumeEquity;
-         string resSign    = (resProfit >= 0.0) ? "+" : "";
-         deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+Step#%d", g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", resStepUSD);
-
-         double resFloorEq = 0.0;
-         if(!g_dailyEquityResumedStepHit)
-           {
-            resFloorEq  = g_dailyEquityResumeSafetyFloor;
-            deqRightTxt = StringFormat("P/L:%s$%.2f  StepTgt:$%.0f  SafetyFloor:$%.0f", resSign, resProfit, g_dailyEquityNextStepTarget, resFloorEq);
-           }
-         else
-           {
-            double legPeakProfit = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
-            double legFloorPct   = GetDailyEquityRetraceFloorPct(legPeakProfit);
-            resFloorEq           = g_dailyEquityResumeEquity + (legPeakProfit * (legFloorPct / 100.0));
-            if(resFloorEq < g_dailyEquityResumeEquity)
-               resFloorEq = g_dailyEquityResumeEquity;
-            deqRightTxt = StringFormat("P/L:%s$%.2f (Peak:$%.2f) Floor:$%.0f", resSign, resProfit, legPeakProfit, resFloorEq);
-           }
-
-         if(resProfit > 0.0)
-           {
-            deqBarClr   = C'20,40,12';
-            deqTxtClr   = clrGold;
-            deqRightClr = clrGold;
-           }
-         else
-            if(resProfit < -0.01)
-              {
-               deqBarClr   = C'34,16,18';
-               deqTxtClr   = clrWhite;
-               deqRightClr = clrTomato;
-              }
-            else
-              {
-               deqBarClr   = C'18,22,34';
-               deqTxtClr   = clrWhite;
-               deqRightClr = clrWhite;
-              }
-
-         string resMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-         double freshDayTarget = g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult);
-         deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                    deqStatusTxt, g_dailyEquityResumeEquity, freshDayTarget, DailyEquityStopUSD * deqMult, resMultTag);
-        }
-      else
-         if(g_dailyEquityTargetHitToday)
-           {
-            deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$5x%d", g_dailyEquityStepCount) : "TRAIL+$5";
-            deqBarClr    = C'20,40,12';
-            deqTxtClr    = clrGold;
-            deqRightTxt  = StringFormat("P/L:%s$%.2f (Peak:$%.2f) Floor%.0f%%:$%.2f",
-                                        deqSign, deqProfit, deqPeakProfit, deqFloorPct, deqFloorUSD);
-            deqRightClr  = clrGold;
-           }
-         else
-            if(deqPct >= 90.0)
-              {
-               deqStatusTxt = "NEAR";
-               deqBarClr    = C'50,40,10';
-               deqTxtClr    = clrGold;
-               deqRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f", deqSign, deqProfit, MathMax(0.0,MathMin(deqPct,100.0)), deqRemaining);
-               deqRightClr  = clrGold;
-              }
-            else
-               if(deqProfit > 0.0)
-                 {
-                  deqStatusTxt = "ACTIVE";
-                  deqBarClr    = C'12,32,20';
-                  deqTxtClr    = clrLime;
-                  deqRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f", deqSign, deqProfit, MathMax(0.0,MathMin(deqPct,100.0)), deqRemaining);
-                  deqRightClr  = clrLime;
-                 }
-               else
-                  if(deqProfit < -0.01)
-                    {
-                     deqStatusTxt = "WAIT";
-                     deqBarClr    = C'34,16,18';
-                     deqTxtClr    = clrWhite;
-                     deqRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f", deqSign, deqProfit, deqRemaining);
-                     deqRightClr  = clrTomato;
-                    }
-                  else
-                    {
-                     deqStatusTxt = "WAIT";
-                     deqBarClr    = C'18,22,34';
-                     deqTxtClr    = clrWhite;
-                     deqRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f", deqSign, deqProfit, deqRemaining);
-                     deqRightClr  = clrWhite;
-                    }
-
-   if(!g_dailyEquityIsResumedLeg || InpResumeDayTradingTargetMode != RESUME_MODE_TRAIL_STEP)
-     {
-      string multTag  = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-      string decayTag = (deqHoursDecay > 0) ? StringFormat(" (%dH-Decay)", deqHoursDecay) : "";
-      deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
-                                 deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
-     }
-
-   if(deqLeftTxt == "")
-     {
-      double fbBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-      double fbTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
-      string fbMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-      deqLeftTxt       = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                      deqStatusTxt, fbBaseUSD, fbTgtUSD, DailyEquityStopUSD * deqMult, fbMultTag);
-     }
+   string deqLeftTxt = "", deqRightTxt = "";
+   color  deqTxtClr = clrSilver, deqRightClr = clrSilver, deqBarClr = C'18,22,34';
+   BuildDayEquityTargetBarData(false, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
 
    int deqFontSize  = (InpLeftDashDayEqTargetFontSize > 0) ? InpLeftDashDayEqTargetFontSize : 16;
    int deqBarHeight = (InpShowLeftDashDayEqTargetRow && deqFontSize >= 14) ? 36 : 22;
    int minDashWidth = (InpShowLeftDashDayEqTargetRow && deqFontSize >= 14) ? 740 : 560;
-   int x = LeftDashboardX;
-   int curY = LeftDashboardY + 38;
-   int tx = x + 12;
+   int x     = LeftDashboardX;
+   int curY  = LeftDashboardY + 38;
    int width = MathMax(LeftDashboardWidth + 230, minDashWidth);
-   int deqTextY       = curY + ((deqBarHeight - deqFontSize) / 2) - 1;
-   int deqRightOffset = (deqFontSize >= 14) ? 290 : 248;
-   int deqRightX      = x + width - deqRightOffset;
 
-   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQTGT_BAR", x, curY, width, deqBarHeight, deqBarClr);
-   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_L",   deqLeftTxt,  tx,        deqTextY, deqFontSize, deqTxtClr,   InpLeftDashDayEqTargetFont);
-   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_R",   deqRightTxt, deqRightX, deqTextY, deqFontSize, deqRightClr, InpLeftDashDayEqTargetFont);
+   RenderDayEquityTargetBar(x, curY, width, deqFontSize, deqBarHeight,
+                            deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
   }
 
 //+------------------------------------------------------------------+
@@ -1929,206 +2059,7 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    string deqRightTxt = "";
    color  deqRightClr = clrSilver;
    color  deqBarClr   = C'18,22,34';
-     {
-      double deqOpenBase   = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
-      double deqMult       = (balancelomultipler > 0) ? balancelomultipler : 1;
-      int    deqHoursDecay = 0;
-      double deqDecayUSD   = 0.0;
-      double deqTarget     = GetEffectiveDailyTargetEquity(deqHoursDecay, deqDecayUSD);
-      double deqCurrent    = AccountEquity();
-      double deqProfit     = deqCurrent - deqOpenBase;
-      double deqRemaining  = MathMax(0.0, deqTarget - deqCurrent);
-      double deqTgtProfit  = deqTarget - deqOpenBase;
-      double deqPct        = (deqTgtProfit > 0.0) ? (deqProfit / deqTgtProfit * 100.0) : 0.0;
-      string deqSign       = (deqProfit >= 0.0) ? "+" : "";
-      string deqStatusTxt  = "";
-      double deqPeakProfit = (g_dailyEquityPeakEquity > deqOpenBase) ? (g_dailyEquityPeakEquity - deqOpenBase) : (deqTarget - deqOpenBase);
-      double deqFloorPct   = GetDailyEquityRetraceFloorPct(deqPeakProfit);
-      double deqFloorUSD   = deqPeakProfit * (deqFloorPct / 100.0);
-
-      if(g_dailyEquityTradingBlocked)
-        {
-         deqStatusTxt = "PAUSED";
-         deqBarClr    = C'50,15,15';
-         deqTxtClr    = clrWhite;
-         if(g_dailyEquityAdverseLossHitToday)
-            deqRightTxt  = StringFormat("P/L:%s$%.2f  PAUSED AT -$%.0f LOSS (TILL %s)", deqSign, deqProfit, DailyEquityMaxLossUSD * deqMult, GetNextSessionWaitHourStr(dDubaiTime));
-         else
-            deqRightTxt  = StringFormat("P/L:%s$%.2f  PAUSED AT %.0f%% RETRACE (TILL %s)", deqSign, deqProfit, deqFloorPct, GetNextSessionWaitHourStr(dDubaiTime));
-         deqRightClr  = clrTomato;
-
-         double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-         double pauseTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
-         string pauseMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-         deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                    deqStatusTxt, pauseBaseUSD, pauseTgtUSD, DailyEquityStopUSD * deqMult, pauseMultTag);
-        }
-      else
-         if(g_deepDrawdownLiveSlClamped)
-           {
-            deqStatusTxt = "DD-CLAMP";
-            deqBarClr    = C'20,45,20';
-            deqTxtClr    = clrLime;
-            deqRightTxt  = StringFormat("P/L:%s$%.2f  DD RECOVERY CLAMPED (TRAIL SL)", deqSign, deqProfit);
-            deqRightClr  = clrLime;
-            deqLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, deqOpenBase, deqTarget);
-           }
-         else
-            if(g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil)
-              {
-               int remainMin = (int)((g_deepDrawdownCooldownUntil - TimeCurrent()) / 60) + 1;
-               deqStatusTxt = "DD-PAUSE";
-               deqBarClr    = C'40,30,10';
-               deqTxtClr    = clrYellow;
-               deqRightTxt  = StringFormat("P/L:%s$%.2f  DD COOLDOWN (%dm REMAINING)", deqSign, deqProfit, remainMin);
-               deqRightClr  = clrGold;
-               deqLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, deqOpenBase, deqTarget);
-              }
-            else
-               if(g_deepDrawdownCycleArmed)
-                 {
-                  double baseThreshold = (g_deepDrawdownCycleStartBalance > 0.0) ? g_deepDrawdownCycleStartBalance : deqOpenBase;
-                  double recTarget = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : (baseThreshold - (InpDeepDrawdownRecoveryBufferUSD * deqMult));
-                  double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-                  double effTarget = recTarget;
-                  string angTag = "";
-                  if(InpDeepDrawdownSteepAngleDeg > 0.0 && MathAbs(curEmaAng) > InpDeepDrawdownSteepAngleDeg)
-                    {
-                     double armedTgt = (g_deepDrawdownArmedTarget > 0.0) ? g_deepDrawdownArmedTarget : recTarget;
-                     effTarget = armedTgt * (InpDeepDrawdownSteepAngleTargetPct / 100.0);
-                     angTag = StringFormat(" [90%%Ang:%.1f°]", curEmaAng);
-                    }
-                  deqStatusTxt = "DD-ARMED";
-                  deqBarClr    = C'45,25,10';
-                  deqTxtClr    = clrGold;
-                  string sepBadge = g_eqSepArmed ? StringFormat(" | SEP50:$%.0f->$%.0f", g_eqSepPeakEquity, g_eqSepProtectFloorEquity) : "";
-                  deqRightTxt  = StringFormat("P/L:%s$%.2f  DD ARMED (TGT:$%.0f%s%s)", deqSign, deqProfit, effTarget, angTag, sepBadge);
-                  deqRightClr  = clrGold;
-                  deqLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, baseThreshold, effTarget);
-                 }
-               else
-                  if(g_eqSepArmed)
-                    {
-                     deqStatusTxt = "SEP-50%";
-                     deqBarClr    = C'15,45,50';
-                     deqTxtClr    = clrCyan;
-                     deqRightTxt  = StringFormat("P/L:%s$%.2f  SEP:$%.0f Pk:$%.0f -> 50%% Flr:$%.1f",
-                                                 deqSign, deqProfit, g_eqSepPointEquity, g_eqSepPeakEquity, g_eqSepProtectFloorEquity);
-                     deqRightClr  = clrCyan;
-                     deqLeftTxt   = StringFormat("DAY: [%s] Sep:$%.0f  Flr:$%.0f", deqStatusTxt, g_eqSepPointEquity, g_eqSepProtectFloorEquity);
-                    }
-               else
-                  if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
-                    {
-                     double resStepUSD = DailyEquityTrailStepUSD * deqMult;
-                     double resProfit  = deqCurrent - g_dailyEquityResumeEquity;
-                     string resSign    = (resProfit >= 0.0) ? "+" : "";
-                     deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+Step#%d", g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", resStepUSD);
-
-                     double resFloorEq = 0.0;
-                     if(!g_dailyEquityResumedStepHit)
-                       {
-                        resFloorEq  = g_dailyEquityResumeSafetyFloor;
-                        deqRightTxt = StringFormat("P/L:%s$%.2f  StepTgt:$%.0f  SafetyFloor:$%.0f", resSign, resProfit, g_dailyEquityNextStepTarget, resFloorEq);
-                       }
-                     else
-                       {
-                        double legPeakProfit = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
-                        double legFloorPct   = GetDailyEquityRetraceFloorPct(legPeakProfit);
-                        resFloorEq           = g_dailyEquityResumeEquity + (legPeakProfit * (legFloorPct / 100.0));
-                        if(resFloorEq < g_dailyEquityResumeEquity)
-                           resFloorEq = g_dailyEquityResumeEquity;
-                        deqRightTxt = StringFormat("P/L:%s$%.2f (Peak:$%.2f) Floor:$%.0f", resSign, resProfit, legPeakProfit, resFloorEq);
-                       }
-
-                     if(resProfit > 0.0)
-                       {
-                        deqBarClr   = C'20,40,12';
-                        deqTxtClr   = clrGold;
-                        deqRightClr = clrGold;
-                       }
-                     else
-                        if(resProfit < -0.01)
-                          {
-                           deqBarClr   = C'34,16,18';
-                           deqTxtClr   = clrWhite;
-                           deqRightClr = clrTomato;
-                          }
-                        else
-                          {
-                           deqBarClr   = C'18,22,34';
-                           deqTxtClr   = clrWhite;
-                           deqRightClr = clrWhite;
-                          }
-
-                     string resMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-                     double freshDayTarget = g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult);
-                     deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                                deqStatusTxt, g_dailyEquityResumeEquity, freshDayTarget, DailyEquityStopUSD * deqMult, resMultTag);
-                    }
-                  else
-                     if(g_dailyEquityTargetHitToday)
-                       {
-                        deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$5x%d", g_dailyEquityStepCount) : "TRAIL+$5";
-                        deqBarClr    = C'20,40,12';
-                        deqTxtClr    = clrGold;
-                        deqRightTxt  = StringFormat("P/L:%s$%.2f (Peak:$%.2f) Floor%.0f%%:$%.2f",
-                                                    deqSign, deqProfit, deqPeakProfit, deqFloorPct, deqFloorUSD);
-                        deqRightClr  = clrGold;
-                       }
-                     else
-                        if(deqPct >= 90.0)
-                          {
-                           deqStatusTxt = "NEAR";
-                           deqBarClr    = C'50,40,10';
-                           deqTxtClr    = clrGold;
-                           deqRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f", deqSign, deqProfit, MathMax(0.0,MathMin(deqPct,100.0)), deqRemaining);
-                           deqRightClr  = clrGold;
-                          }
-                        else
-                           if(deqProfit > 0.0)
-                             {
-                              deqStatusTxt = "ACTIVE";
-                              deqBarClr    = C'12,32,20';
-                              deqTxtClr    = clrLime;
-                              deqRightTxt  = StringFormat("P/L:%s$%.2f (%.0f%%)  Rem:$%.2f", deqSign, deqProfit, MathMax(0.0,MathMin(deqPct,100.0)), deqRemaining);
-                              deqRightClr  = clrLime;
-                             }
-                           else
-                              if(deqProfit < -0.01)
-                                {
-                                 deqStatusTxt = "WAIT";
-                                 deqBarClr    = C'34,16,18';
-                                 deqTxtClr    = clrWhite;
-                                 deqRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f", deqSign, deqProfit, deqRemaining);
-                                 deqRightClr  = clrTomato;
-                                }
-                              else
-                                {
-                                 deqStatusTxt = "WAIT";
-                                 deqBarClr    = C'18,22,34';
-                                 deqTxtClr    = clrWhite;
-                                 deqRightTxt  = StringFormat("P/L:%s$%.2f (0%%)  Rem:$%.2f", deqSign, deqProfit, deqRemaining);
-                                 deqRightClr  = clrWhite;
-                                }
-
-      if(!g_dailyEquityIsResumedLeg || InpResumeDayTradingTargetMode != RESUME_MODE_TRAIL_STEP)
-        {
-         string multTag  = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-         string decayTag = (deqHoursDecay > 0) ? StringFormat(" (%dH-Decay)", deqHoursDecay) : "";
-         deqLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
-                                    deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
-        }
-
-      if(deqLeftTxt == "")
-        {
-         double fbBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-         double fbTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
-         string fbMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-         deqLeftTxt       = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                         deqStatusTxt, fbBaseUSD, fbTgtUSD, DailyEquityStopUSD * deqMult, fbMultTag);
-        }
-     }
+   BuildDayEquityTargetBarData(true, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
 
    double pGapLeftMid    = (Bid > 0.0 && Ask > 0.0) ? ((Bid + Ask) * 0.5)
                            : ((Bars > 0 && Close[0] > 0.0) ? Close[0] : Bid);
@@ -2280,13 +2211,8 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
 
    if(InpShowLeftDashDayEqTargetRow)
      {
-      int deqTextY       = curY + ((deqBarHeight - deqFontSize) / 2) - 1;
-      int deqRightOffset = (deqFontSize >= 14) ? 290 : 248;
-      int deqRightX      = x + width - deqRightOffset;
-
-      CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQTGT_BAR", x, curY, width, deqBarHeight, deqBarClr);
-      CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_L",   deqLeftTxt,  tx,        deqTextY, deqFontSize, deqTxtClr,   InpLeftDashDayEqTargetFont);
-      CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQTGT_R",   deqRightTxt, deqRightX, deqTextY, deqFontSize, deqRightClr, InpLeftDashDayEqTargetFont);
+      RenderDayEquityTargetBar(x, curY, width, deqFontSize, deqBarHeight,
+                               deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
       curY += deqBarHeight;
      }
    else
@@ -3138,7 +3064,16 @@ void UpdateDashboard(DailyProtectionState &state)
    CreateDashboardLabel(DASH_PREFIX+"SPECIAL_ORD", "SPECIAL ORDS: " + spcSummary, tx, y+310, 8, spcColor);
 
 // Day Risk Line
-   string dayRiskStr = StringFormat("DAY RISK    : Tgt +$%.0f | MaxLoss -$%.0f | Room $%.2f [%s]", DailyEquityStopUSD * balancelomultipler, DailyEquityMaxLossUSD * balancelomultipler, riskRemaining, (g_dailyEquityTradingBlocked ? "PAUSED" : "OK"));
+   int    drDecayH = 0;
+   double drDecayUSD = 0.0;
+   double drOpenBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
+   double drEffTgt   = GetEffectiveDailyTargetEquity(drDecayH, drDecayUSD);
+   double drPkProfit = (g_dailyEquityPeakEquity > drOpenBase) ? (g_dailyEquityPeakEquity - drOpenBase) : MathMax(0.0, drEffTgt - drOpenBase);
+   double drFlrPct   = GetDailyEquityRetraceFloorPct(drPkProfit);
+   string drFlrTag   = FormatDayEquityRetraceFloorBadge(drOpenBase, drPkProfit, drFlrPct);
+   string dayRiskStr = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",
+                                    DailyEquityStopUSD * balancelomultipler, drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,
+                                    riskRemaining, (g_dailyEquityTradingBlocked ? "PAUSED" : "OK"));
    color dayRiskClr = HasBasketNewOrderLossLimit() ? clrTomato : clrLime;
    CreateDashboardLabel(DASH_PREFIX+"DAY_RISK", dayRiskStr, tx, y+326, 8, dayRiskClr);
 
