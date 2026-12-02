@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2004 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
-string glbVersionShort = "V-SMALL-2004";
+string glbVersion      = "FINAL V-SMALL-2006 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
+string glbVersionShort = "V-SMALL-2006";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -460,8 +460,10 @@ double InpHLinePeakPendingBufferUSD          = 50.0;          // Confirmation bu
 double InpHLinePeakLotBase                   = 0.01;          // Base lot (scaled by balancelomultipler) for HL_PEAK special orders
 double InpHLinePeakStopLossRaw               = 0.0;           // StopLoss raw gap (0 = use GetDynamicStopLossRawPriceGap $500/$1000)
 bool   InpHLinePeakDeleteOppositeOnFill      = true;          // Delete opposite unfilled HL_PEAK pending stop once one triggers or H-Line ends
-bool   InpEnableRedHLineSteepAngleBuyBlock   = true;          // Active Red H-Line + |EMA Angle| > 4: close BUY orders & block BUYs until HL_PEAK RET BUY confirms pullback
+bool   InpEnableRedHLineSteepAngleBuyBlock   = false;//true;          // Active Red H-Line + |EMA Angle| > 4: close BUY orders & block BUYs until HL_PEAK RET BUY confirms pullback
 double InpRedHLineSteepAngleThreshold        = 4.0;           // |EMA Angle| threshold (degrees) for Red H-Line BUY close & block
+bool   InpEnableCounterEmaSteepAngleBlock    = true;          // Block counter-EMA BUY orders in Bearish EMA & SELL orders in Bullish EMA when |EMA Angle| > 3.0
+double InpCounterEmaSteepAngleThreshold      = 3.0;           // |EMA Angle| threshold (degrees) blocking counter-EMA BUY (Bearish) / SELL (Bullish)
 // --- Profit Optimization Controls (#1 Strict 0.01 Lot Cap, #2/#3 Delay SL Tightening) ---
 bool   InpEnforceStrictMinLotCap             = true;          // #1: Cap ALL new order lots strictly to 0.01 * balancelomultipler
 bool   InpProtectOrdersFromEarlySLTighten    = true;          // #2/#3: Do not tighten losing orders or early winners (< +$1.00*mult) or within < $50 live gap
@@ -818,6 +820,8 @@ int      GetCurrentSSLDirection();
 bool     IsBuySignal(int shift);
 bool     IsSellSignal(int shift);
 bool     IsCounterEmaExhaustionSetup(int orderType);
+double   GetEmaAngleDegrees(int lookbackBars = 5);
+bool     IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1, bool recordBlock = false);
 void     UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType);
 void     CreateTradingResumeChartIcon(string reason, double curEq);
 void     DeleteTradingResumeChartIcon();
@@ -1803,6 +1807,36 @@ int CachedPatternDirection = 0;
 datetime LastPatternCalcTime = 0;
 
 //+------------------------------------------------------------------+
+//| IsBlockedByCounterEmaSteepAngle:                                 |
+//| Blocks BUY orders when EMA is Bearish (-1) and |EMA Angle| > 3,  |
+//| and blocks SELL orders when EMA is Bullish (+1) and |Angle| > 3. |
+//+------------------------------------------------------------------+
+bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1, bool recordBlock = false)
+  {
+   if(!InpEnableCounterEmaSteepAngleBlock)
+      return false;
+
+   double maxAngle = (InpCounterEmaSteepAngleThreshold > 0.0) ? InpCounterEmaSteepAngleThreshold : 3.0;
+   double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if(MathAbs(curAngle) <= maxAngle)
+      return false;
+
+   bool blocked = ((requestedDirection == 1 && EMADirection == -1) ||
+                   (requestedDirection == -1 && EMADirection == 1));
+   if(blocked && recordBlock)
+     {
+      string title = (requestedDirection == 1)
+                     ? "BUY BLOCKED | BEARISH EMA & |ANGLE|>3"
+                     : "SELL BLOCKED | BULLISH EMA & |ANGLE|>3";
+      RecordLastOrderCreationBlock(title,
+                                   StringFormat("Counter-EMA blocked (EMA=%+d, Angle=%.2f deg, Limit=%.1f)",
+                                                EMADirection, curAngle, maxAngle),
+                                   orderType);
+     }
+   return blocked;
+  }
+
+//+------------------------------------------------------------------+
 //| Counter-EMA exhaustion entry: deep EMA extension + SSL reversal  |
 //+------------------------------------------------------------------+
 bool IsCounterEmaExhaustionSetup(int orderType)
@@ -1817,6 +1851,8 @@ bool IsCounterEmaExhaustionSetup(int orderType)
 
    int requestedDirection = isBuySide ? 1 : -1;
    if((isBuySide && EMADirection != -1) || (isSellSide && EMADirection != 1))
+      return false;
+   if(IsBlockedByCounterEmaSteepAngle(requestedDirection))
       return false;
 
    // Require an actual opposite SSL crossover on the live bar, not just a countertrend bias.
@@ -1906,6 +1942,8 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
 bool IsDirectionAllowedByHLineOrEmaRule(int requestedDirection, bool &outMatchedByHLine)
   {
    outMatchedByHLine = false;
+   if(IsBlockedByCounterEmaSteepAngle(requestedDirection))
+      return false;
    if(requestedDirection == 1 && InpEnableRedHLineSteepAngleBuyBlock && g_redHLineSteepAngleBuyBlocked)
       return false;
 
@@ -1936,6 +1974,10 @@ bool IsDirectionAllowedByHLineOrEmaRule(int requestedDirection, bool &outMatched
 
 bool PassesUserRules(int orderType)
   {
+   int preCheckDir = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? 1 : -1;
+   if(IsBlockedByCounterEmaSteepAngle(preCheckDir, orderType, true))
+      return false;
+
    if(!InpEnableCustomRules)
       return true;
 
@@ -7804,6 +7846,9 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
   {
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true))
+      return -1;
+   int flipDir = (pendingType == OP_BUY || pendingType == OP_BUYSTOP || pendingType == OP_BUYLIMIT) ? 1 : -1;
+   if(IsBlockedByCounterEmaSteepAngle(flipDir, pendingType, true))
       return -1;
 
    lots       = NormalizeLots(lots);
@@ -14177,7 +14222,8 @@ void ManageProfitFundedCycle()
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
-   double minFloor   = 500.0;
+  //5000
+   double minFloor   = 5000.0;
    double defaultGap = (StopLossRawPriceGap >= minFloor) ? StopLossRawPriceGap : minFloor;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
@@ -19777,6 +19823,9 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
                                                 g_lastEqHighPrice, GlobalEmaAngle30), orderType);
       return -1;
      }
+   int safeReqDir = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? 1 : -1;
+   if(IsBlockedByCounterEmaSteepAngle(safeReqDir, orderType, true))
+      return -1;
    if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
