@@ -14171,14 +14171,18 @@ void ManageProfitFundedCycle()
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
-   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 500.0;
+   double minFloor   = 500.0;
+   double defaultGap = (StopLossRawPriceGap >= minFloor) ? StopLossRawPriceGap : minFloor;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
 
    double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
    if(MathAbs(emaAngle) < threshold)
-      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+     {
+      double lowAngleGap = (InpStopLossLowAngleRawPriceGap >= minFloor) ? InpStopLossLowAngleRawPriceGap : 1000.0;
+      return MathMax(defaultGap, lowAngleGap);
+     }
 
    return defaultGap;
   }
@@ -17547,7 +17551,8 @@ void RegisterPostOrderSLTPVerification(int ticket,double expectedSL,double expec
       if(expectedSL<=0.0)
         {
          bool isSpikeComment = (StringFind(OrderComment(), "SPIKE") >= 0);
-         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+         double rawSLDist = isSpikeComment ? MathMax(GetDynamicStopLossRawPriceGap(), GetSpikeStopLossRawDistance())
+                                           : GetDynamicStopLossRawPriceGap();
          if(orderType==OP_BUY)
             expectedSL=openPrice-Slippage-rawSLDist;
          else
@@ -20236,18 +20241,14 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(safeSL<=0.0)
      {
       bool isSpikeComment = (StringFind(comment, "SPIKE") >= 0);
-      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+      double rawSLDist = isSpikeComment ? MathMax(GetDynamicStopLossRawPriceGap(), GetSpikeStopLossRawDistance())
+                                        : GetDynamicStopLossRawPriceGap();
       if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
          safeSL = NormalizeDouble(sendPrice - rawSLDist, Digits);
       else
          if(orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
             safeSL = NormalizeDouble(sendPrice + rawSLDist, Digits);
      }
-
-
-
-
-
 
 // Validate pending order entry price distance vs live market quotes to prevent broker Error 130 (Invalid S/L or T/P)
    if(orderType == OP_BUYSTOP || orderType == OP_SELLSTOP || orderType == OP_BUYLIMIT || orderType == OP_SELLLIMIT)
@@ -20265,6 +20266,23 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
             else
                if(orderType == OP_SELLLIMIT && sendPrice < (Bid + minStopDist))
                   sendPrice = NormalizeDouble(Bid + minStopDist, Digits);
+     }
+
+// All new orders enforce GetDynamicStopLossRawPriceGap() ($500 default, >= $500 under all conditions)
+   double minDynSLDist = GetDynamicStopLossRawPriceGap();
+   bool   isBuyFamily  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool   isSellFamily = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(isBuyFamily)
+     {
+      double maxAllowedBuySL = NormalizeDouble(sendPrice - minDynSLDist, Digits);
+      if(safeSL <= 0.0 || safeSL > maxAllowedBuySL)
+         safeSL = maxAllowedBuySL;
+     }
+   else if(isSellFamily)
+     {
+      double minAllowedSellSL = NormalizeDouble(sendPrice + minDynSLDist, Digits);
+      if(safeSL <= 0.0 || safeSL < minAllowedSellSL)
+         safeSL = minAllowedSellSL;
      }
 
    if(takeProfit > 0.0)
@@ -26172,7 +26190,8 @@ void OpenBuy(string MOMorder="")
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
    // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+   double slDistance = isSpikeOrder ? MathMax(GetDynamicStopLossRawPriceGap(), GetSpikeStopLossRawDistance())
+                                    : GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -26315,7 +26334,8 @@ void OpenSell(string MOMorder="")
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
    // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+   double slDistance = isSpikeOrder ? MathMax(GetDynamicStopLossRawPriceGap(), GetSpikeStopLossRawDistance())
+                                    : GetDynamicStopLossRawPriceGap();
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;
