@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2004 - Hide Blue/Yellow pattern circles + $500 circle gap + 2x circle size";
-string glbVersionShort = "V-SMALL-2004";
+string glbVersion      = "FINAL V-SMALL-2006 - SPIKE FULL PROFIT without OPPOSITE ORDERS ";
+string glbVersionShort = "V-SMALL-2006";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -63,6 +63,8 @@ double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA
 bool   ResumeDayTradingOnSpikeMismatch      = true;  // Auto-resume ONLY when TYPE 3 Spike is detected (IsType3SpikeActive)
 bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingMinCooldownMin immediately on fresh TYPE 3 Spike detection
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
+bool   InpPauseDayProfitDuringSpike          = true;  // Pause Day Profit calculation when Spike initiates; collect full profit & resume after Spike ends
+bool   InpContinueDayProfitOnOppLossInSpike  = true;  // Priority 1: Continue Day Profit calculation during Spike if any opposite open order is in loss
 bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
 bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
 bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
@@ -272,6 +274,10 @@ bool     g_dailyEquityResumedStepHit         = false; // True once Step 1 has be
 double   g_dailyEquityResumeEquity           = 0.0;   // Equity baseline captured at the moment trading resumed
 double   g_dailyEquityResumeSafetyFloor      = 0.0;   // Safety floor prior to Step 1 hit (ResumeEquity - StepUSD)
 datetime g_dayTargetStartTime                = 0;     // Timestamp of active day target cycle start
+bool     g_dayProfitPausedBySpike            = false; // True while Day Profit calculation is paused during an active Spike
+bool     g_dayProfitSpikeBypassedByOppLoss   = false; // True when Spike is active but Day Profit continues to close opposite losing order(s) first
+double   g_dayProfitSpikePauseStartEquity    = 0.0;   // Equity snapshot when Spike paused Day Profit calculation
+datetime g_dayProfitSpikePauseStartTime      = 0;     // Server timestamp when Spike paused Day Profit calculation
 bool     g_floatingLossLiveSlTriggered       = false; // Latch flag when >$10*mult loss protection triggered
 bool     g_testerPausedVisualsCleaned        = false; // Testing only: Flag when visuals/icons cleaned during pause
 
@@ -531,7 +537,7 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 250.0;    // Initial StopLoss offset ($250) for Waterfall orders
+double InpTwoWayWaterfallInitialSL         = 5000;//250.0;    // Initial StopLoss offset ($250) for Waterfall orders
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
 double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
@@ -545,6 +551,10 @@ bool   InpTwoWayCutOppositeRunnersOnClimax = false;    // Disabled: Do not close
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
 bool   InpEnableSweepOppositeBlock                = true;          // Block opposite orders in SafeOrderSend(): SSLS blocks SELL, BSLS blocks BUY
+bool   InpEnableSweepSignalOrders                 = true;          // Trade on fresh SSLS (BUY) and BSLS (SELL) liquidity sweeps
+bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block counter-EMA BUY when Bearish & |Angle|>3, SELL when Bullish & |Angle|>3
+double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
+bool   InpEnableMomOrderEntries                   = false;         // Open MOM_BUY / MOM_SELL market orders on MOM arrows (false = trade SSL flips + SSLS/BSLS sweeps only)
 int    InpSweepOppositeBlockMinutes               = 5;             // Opposite-order block duration in minutes after SSLS/BSLS (5 min)
 double InpSweepOppositeBlockMinEmaAngle           = 4.0;           // Minimum MathAbs(EMA Angle) to block opposite orders on SSLS/BSLS sweep (Strategy 2 >= 4.0 blocks; Strategy 1 < 4.0 allows)
 bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathAbs(EMA Angle) >= 4.0, only block MOM orders (allow non-MOM orders)
@@ -794,6 +804,9 @@ int      GetCurrentSSLDirection();
 bool     IsBuySignal(int shift);
 bool     IsSellSignal(int shift);
 bool     IsCounterEmaExhaustionSetup(int orderType);
+double   GetEmaAngleDegrees(int lookbackBars = 5);
+int      GetOrderDirectionFromType(int orderType);
+bool     IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1, bool recordBlock = false);
 void     UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType);
 void     CreateTradingResumeChartIcon(string reason, double curEq);
 void     DeleteTradingResumeChartIcon();
@@ -1162,6 +1175,7 @@ double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
 bool     isMOMOrder              = false; // Set to true only during MOM order placement
+bool     g_isSweepSignalOrder    = false; // Set to true only during SSLS/BSLS sweep order placement
 double   InpMomOrderMinGapRaw    = 50.0;  // Minimum price gap in USD for MOM breakout orders (bypasses large drawdown gap)
 int      g_momOverrideDirection  = 0;     // Direction set by MOM marker (+1 Buy, -1 Sell)
 datetime g_momOverrideBarTime    = 0;     // Bar time when MOM marker was created
@@ -1297,7 +1311,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeAtrMaxRaw                      = 400.0;
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
- bool   InpFollowEmaIgnoreSsl                  = true;  // Trade Direction: Follow EMADirection (Bull=BUY, Bear=SELL) & Ignore SSL Signal
+ bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false = trade SSL trend flips + SSLS/BSLS sweeps (guarded by steep angle)
  bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
  double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
@@ -1320,7 +1334,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpType3Spike5MinEndMinStepGap         = 50.0;  // 5-Min Step End: If completed 5-min step expands < $50 (or reverses), mark SPIKE END
  bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary Mode: true = only trigger at 5-min clock boundaries; false = rolling + step check
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
- bool   InpType3LockSpikeCreationOnSpikeEnd    = true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
+ bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
  // ===== SPIKE $2 MINIMUM PROFIT LADDER & TIERED 50/65/75% PROTECT =====
@@ -1779,6 +1793,44 @@ int CachedPatternDirection = 0;
 datetime LastPatternCalcTime = 0;
 
 //+------------------------------------------------------------------+
+//| GetOrderDirectionFromType                                        |
+//+------------------------------------------------------------------+
+int GetOrderDirectionFromType(int orderType)
+  {
+   return (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? 1 : -1;
+  }
+
+//+------------------------------------------------------------------+
+//| IsBlockedByCounterEmaSteepAngle:                                 |
+//| Blocks BUY when EMA is Bearish (-1) & |EMA Angle| > 3.0 deg, and |
+//| blocks SELL when EMA is Bullish (+1) & |EMA Angle| > 3.0 deg.    |
+//+------------------------------------------------------------------+
+bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1, bool recordBlock = false)
+  {
+   if(!InpEnableCounterEmaSteepAngleBlock)
+      return false;
+
+   double maxAngle = (InpCounterEmaSteepAngleThreshold > 0.0) ? InpCounterEmaSteepAngleThreshold : 3.0;
+   double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if(MathAbs(curAngle) <= maxAngle)
+      return false;
+
+   bool blocked = ((requestedDirection == 1 && EMADirection == -1) ||
+                   (requestedDirection == -1 && EMADirection == 1));
+   if(blocked && recordBlock)
+     {
+      string title = (requestedDirection == 1)
+                     ? "BUY BLOCKED | BEARISH EMA & |ANGLE|>3"
+                     : "SELL BLOCKED | BULLISH EMA & |ANGLE|>3";
+      RecordLastOrderCreationBlock(title,
+                                   StringFormat("Counter-EMA blocked (EMA=%+d, Angle=%.2f deg, Limit=%.1f)",
+                                                EMADirection, curAngle, maxAngle),
+                                   orderType);
+     }
+   return blocked;
+  }
+
+//+------------------------------------------------------------------+
 //| Counter-EMA exhaustion entry: deep EMA extension + SSL reversal  |
 //+------------------------------------------------------------------+
 bool IsCounterEmaExhaustionSetup(int orderType)
@@ -1793,6 +1845,8 @@ bool IsCounterEmaExhaustionSetup(int orderType)
 
    int requestedDirection = isBuySide ? 1 : -1;
    if((isBuySide && EMADirection != -1) || (isSellSide && EMADirection != 1))
+      return false;
+   if(IsBlockedByCounterEmaSteepAngle(requestedDirection))
       return false;
 
    // Require an actual opposite SSL crossover on the live bar, not just a countertrend bias.
@@ -1874,6 +1928,9 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
 //+------------------------------------------------------------------+
 bool PassesUserRules(int orderType)
   {
+   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
+      return false;
+
    if(!InpEnableCustomRules)
       return true;
 
@@ -1961,7 +2018,7 @@ bool PassesUserRules(int orderType)
      }
    else
      {
-      if(!isBullishSpikeOrder && !isBearishSpikeOrder && currentSSL != requestedDirection)
+      if(!isBullishSpikeOrder && !isBearishSpikeOrder && !g_isSweepSignalOrder && currentSSL != requestedDirection)
         {
          string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
@@ -7731,6 +7788,8 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
   {
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true))
       return -1;
+   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(pendingType), pendingType, true))
+      return -1;
 
    lots       = NormalizeLots(lots);
    price      = NormalizeDouble(price, Digits);
@@ -8547,6 +8606,8 @@ void   CheckAndDrawMultiOrderClosedIcons();
 //--- ORDER CLOSING & BASKET PROFIT FORWARD DECLARATIONS
 void   ManageOverallBasketProfit();
 void   ManageDayProfitLadder();
+bool   SyncDayProfitSpikePauseState();
+bool   IsDayProfitPausedBySpike();
 void   Manage5PercentLadderReset();
 void   Manage5PercentLadderResetOld();
 void   ManageFlipProfitLadder();
@@ -10854,6 +10915,10 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_dailyEquityResumedStepHit      = false;
    g_dailyEquityResumeEquity        = 0.0;
    g_dailyEquityResumeSafetyFloor   = 0.0;
+   g_dayProfitPausedBySpike         = false;
+   g_dayProfitSpikeBypassedByOppLoss = false;
+   g_dayProfitSpikePauseStartEquity = 0.0;
+   g_dayProfitSpikePauseStartTime   = 0;
    g_dailyEquityPauseBaselineRedCircleStart   = 0;
    g_dailyEquityPauseBaselineGreenCircleStart = 0;
    g_directHLineOrdersInitialized             = false;
@@ -12394,6 +12459,12 @@ void PerformDayTradingResume(string reason)
 
    g_lastTradingResumeTime   = TimeCurrent();
    g_lastTradingResumeReason = reason;
+   if(SyncDayProfitSpikePauseState())
+     {
+      // Keep the freshly resumed baselines intact when resuming inside an active Spike
+      g_dayProfitSpikePauseStartEquity = curEq;
+      g_dayProfitSpikePauseStartTime   = TimeCurrent();
+     }
 
 // Display ICON on chart to understand trading is resumed
    CreateTradingResumeChartIcon(reason, curEq);
@@ -12839,6 +12910,10 @@ void CheckForNewDay()
       g_dailyEquityResumedStepHit      = false;
       g_dailyEquityResumeEquity        = 0.0;
       g_dailyEquityResumeSafetyFloor   = 0.0;
+      g_dayProfitPausedBySpike         = false;
+      g_dayProfitSpikeBypassedByOppLoss = false;
+      g_dayProfitSpikePauseStartEquity = 0.0;
+      g_dayProfitSpikePauseStartTime   = 0;
       g_lastTradingResumeTime          = serverTime;
       g_lastTradingResumeReason        = GetActiveSessionResumeReason(dubaiTime);
 
@@ -12996,10 +13071,11 @@ double GetEffectiveDailyTargetEquity(int &outHoursDecay, double &outDecayUSD)
          g_dayTargetStartTime = activeStart;
      }
 
-   if(openEaOrders <= 0 || activeStart <= 0 || TimeCurrent() <= activeStart)
+   datetime evalTime = (g_dayProfitPausedBySpike && g_dayProfitSpikePauseStartTime > 0) ? g_dayProfitSpikePauseStartTime : TimeCurrent();
+   if(openEaOrders <= 0 || activeStart <= 0 || evalTime <= activeStart)
       return baseTargetEquity;
 
-   int elapsedHours = (int)((TimeCurrent() - activeStart) / 3600);
+   int elapsedHours = (int)((evalTime - activeStart) / 3600);
    if(elapsedHours <= 0)
       return baseTargetEquity;
 
@@ -13011,6 +13087,220 @@ double GetEffectiveDailyTargetEquity(int &outHoursDecay, double &outDecayUSD)
       effTarget = minFloor;
 
    return effTarget;
+  }
+
+//+------------------------------------------------------------------+
+//| ShouldHoldDayProfitForActiveSpike                                |
+//| True once a Type 3 Spike initiates until it stops & orders close |
+//+------------------------------------------------------------------+
+bool ShouldHoldDayProfitForActiveSpike()
+  {
+   if(!InpPauseDayProfitDuringSpike)
+      return false;
+
+   if(s_spikeLifecycleState == 1)
+      return true;
+
+   if(CountOpenType3MarketOrders(true) > 0)
+      return true;
+
+   if(InpEnableType3Orders)
+     {
+      bool   isBull5m = false, isBear5m = false;
+      double distAbove = 0.0, distBelow = 0.0;
+      double deltaAbove = 0.0, deltaBelow = 0.0;
+      Evaluate5MinEmaDistanceStepGap(isBull5m, isBear5m, distAbove, distBelow, deltaAbove, deltaBelow);
+      if((isBull5m && !g_blockBuySpikeUntilNewSpike) ||
+         (isBear5m && !g_blockSellSpikeUntilNewSpike))
+         return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| GetActiveSpikeDirectionForDayProfitPause                         |
+//| Resolves active Spike direction (+1=BUY, -1=SELL) to check       |
+//| whether any opposite-direction open order is currently in loss.  |
+//+------------------------------------------------------------------+
+int GetActiveSpikeDirectionForDayProfitPause()
+  {
+   if(InpEnableType3Orders)
+     {
+      bool   isBull5m = false, isBear5m = false;
+      double distAbove = 0.0, distBelow = 0.0;
+      double deltaAbove = 0.0, deltaBelow = 0.0;
+      Evaluate5MinEmaDistanceStepGap(isBull5m, isBear5m, distAbove, distBelow, deltaAbove, deltaBelow);
+      bool bullLive = (isBull5m && !g_blockBuySpikeUntilNewSpike);
+      bool bearLive = (isBear5m && !g_blockSellSpikeUntilNewSpike);
+      if(bullLive && !bearLive)
+         return 1;
+      if(bearLive && !bullLive)
+         return -1;
+     }
+
+   if(s_spikeLifecycleState == 1 && (s_lastSpikeSignalDir == 1 || s_lastSpikeSignalDir == -1))
+      return s_lastSpikeSignalDir;
+
+   int type3Buy = 0, type3Sell = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      string cmt = OrderComment();
+      if(!IsType3ManagedOrder(OrderTicket(), cmt))
+         continue;
+      if(oType == OP_BUY)
+         type3Buy++;
+      else
+         type3Sell++;
+     }
+   if(type3Buy > 0 && type3Sell == 0)
+      return 1;
+   if(type3Sell > 0 && type3Buy == 0)
+      return -1;
+
+   if(EMADirection == 1 || EMADirection == -1)
+      return EMADirection;
+   return 0;
+  }
+
+//+------------------------------------------------------------------+
+//| HasOppositeLosingOrderDuringSpike                                |
+//| Priority 1: Returns true if any open EA market order opposite    |
+//| the active Spike direction currently has net floating P/L < 0.   |
+//+------------------------------------------------------------------+
+bool HasOppositeLosingOrderDuringSpike(int spikeDir, double &outOppLossUSD)
+  {
+   outOppLossUSD = 0.0;
+   if(spikeDir != 1 && spikeDir != -1)
+      return false;
+
+   int  oppType = (spikeDir == 1) ? OP_SELL : OP_BUY;
+   bool found   = false;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != oppType)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL < 0.0)
+        {
+         found = true;
+         outOppLossUSD += netPL;
+        }
+     }
+   return found;
+  }
+
+//+------------------------------------------------------------------+
+//| SyncDayProfitSpikePauseState                                     |
+//| Priority 1: If Spike is active AND opposite order(s) are in loss |
+//|             -> keep Day Profit running to close losing orders.   |
+//| Priority 2: Once no opposite losing orders remain during Spike   |
+//|             -> pause Day Profit, collect full spike profit, then |
+//|             shift baselines & resume cleanly after Spike ends.   |
+//+------------------------------------------------------------------+
+bool SyncDayProfitSpikePauseState()
+  {
+   if(!InpPauseDayProfitDuringSpike)
+     {
+      g_dayProfitPausedBySpike          = false;
+      g_dayProfitSpikeBypassedByOppLoss = false;
+      g_dayProfitSpikePauseStartEquity  = 0.0;
+      g_dayProfitSpikePauseStartTime    = 0;
+      return false;
+     }
+
+   bool     spikeDetected = ShouldHoldDayProfitForActiveSpike();
+   bool     oppInLoss     = false;
+   double   oppLossUSD    = 0.0;
+   int      spkDir        = 0;
+
+   if(spikeDetected && InpContinueDayProfitOnOppLossInSpike)
+     {
+      spkDir    = GetActiveSpikeDirectionForDayProfitPause();
+      oppInLoss = HasOppositeLosingOrderDuringSpike(spkDir, oppLossUSD);
+     }
+
+   bool     prevOppBypass = g_dayProfitSpikeBypassedByOppLoss;
+   g_dayProfitSpikeBypassedByOppLoss = (spikeDetected && oppInLoss);
+
+   if(g_dayProfitSpikeBypassedByOppLoss && !prevOppBypass)
+     {
+      PrintFormat(">>> [DAY PROFIT PRIORITY 1: CLOSE OPPOSITE LOSS] Active %s Spike with open opposite losing orders ($%.2f) -> Continuing Day Profit calculation to close loss first!",
+                  (spkDir == 1 ? "BULL" : "BEAR"), oppLossUSD);
+      LogEAEvent("INFO", "DAY_PROFIT_SPIKE_OPP_LOSS",
+                 StringFormat("Continuing DayProfit for opposite loss ($%.2f, SpikeDir=%+d)", oppLossUSD, spkDir));
+     }
+
+   bool     spikeActive = (spikeDetected && !oppInLoss);
+   double   curEquity   = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
+   datetime nowTime     = TimeCurrent();
+
+   if(spikeActive && !g_dayProfitPausedBySpike)
+     {
+      g_dayProfitPausedBySpike         = true;
+      g_dayProfitSpikePauseStartEquity = curEquity;
+      g_dayProfitSpikePauseStartTime   = nowTime;
+      PrintFormat(">>> [DAY PROFIT PAUSED BY SPIKE] Priority 2: No opposite losing orders -> Paused at Equity=$%.2f to collect full spike profit.",
+                  curEquity);
+      LogEAEvent("INFO", "DAY_PROFIT_SPIKE_PAUSE",
+                 StringFormat("Paused DayProfit at Eq=$%.2f (SpikeState=%d)", curEquity, s_spikeLifecycleState));
+     }
+   else if(!spikeActive && g_dayProfitPausedBySpike)
+     {
+      double spikeDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (curEquity - g_dayProfitSpikePauseStartEquity) : 0.0;
+
+      if(MathAbs(spikeDelta) > 0.0001)
+        {
+         if(g_dayOpeningBalance > 0.0)
+            g_dayOpeningBalance += spikeDelta;
+         if(g_dubaiDayOpeningEquity > 0.0)
+            g_dubaiDayOpeningEquity += spikeDelta;
+         if(g_dailyEquityPeakEquity > 0.0)
+            g_dailyEquityPeakEquity += spikeDelta;
+         if(g_dailyEquityNextStepTarget > 0.0)
+            g_dailyEquityNextStepTarget += spikeDelta;
+         if(g_dailyEquityResumeEquity > 0.0)
+            g_dailyEquityResumeEquity += spikeDelta;
+         if(g_dailyEquityResumeSafetyFloor > 0.0)
+            g_dailyEquityResumeSafetyFloor += spikeDelta;
+        }
+
+      if(g_dayTargetStartTime > 0 && g_dayProfitSpikePauseStartTime > 0 && nowTime > g_dayProfitSpikePauseStartTime)
+         g_dayTargetStartTime += (nowTime - g_dayProfitSpikePauseStartTime);
+
+      g_dayProfitPausedBySpike         = false;
+      g_dayProfitSpikePauseStartEquity = 0.0;
+      g_dayProfitSpikePauseStartTime   = 0;
+
+      PrintFormat(">>> [DAY PROFIT RESUMED AFTER SPIKE] %s | SpikeDelta=%s$%.2f | ResumeEq=$%.2f | Adjusted DayBase=$%.2f | NextStep=$%.2f",
+                  (oppInLoss ? "Opposite losing order opened (closing loss first)" : "Spike stopped!"),
+                  (spikeDelta >= 0.0 ? "+" : ""), spikeDelta, curEquity, g_dayOpeningBalance, g_dailyEquityNextStepTarget);
+      LogEAEvent("INFO", "DAY_PROFIT_SPIKE_RESUME",
+                 StringFormat("Resumed DayProfit (%s) | SpikeDelta=%+.2f CurEq=$%.2f DayBase=$%.2f",
+                              (oppInLoss ? "OppLoss" : "SpikeEnd"), spikeDelta, curEquity, g_dayOpeningBalance));
+     }
+
+   return g_dayProfitPausedBySpike;
+  }
+
+//+------------------------------------------------------------------+
+//| IsDayProfitPausedBySpike                                         |
+//+------------------------------------------------------------------+
+bool IsDayProfitPausedBySpike()
+  {
+   return SyncDayProfitSpikePauseState();
   }
 
 //+------------------------------------------------------------------+
@@ -13073,6 +13363,10 @@ bool IsDailyEquityStopReached()
          return true;
         }
      }
+
+   // Pause Day Profit calculation (Target, Steps, Retrace/Safety Floor) while Spike is active
+   if(IsDayProfitPausedBySpike())
+      return g_dailyEquityTradingBlocked;
 
    int hoursDecay = 0;
    double decayUSD = 0.0;
@@ -15104,8 +15398,10 @@ void UpdateSslPendingSignalLockOnNewBar()
 
 bool IsSslPendingOrderCreationAllowed(int orderType, string momOrder)
   {
-   // Only enforce on standard SSL signal entries (never block SPIKE or MOM)
-   if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" || momOrder == "MOM_BUY" || momOrder == "MOM_SELL" || isMOMOrder)
+   // Only enforce on standard SSL signal entries (never block SPIKE, MOM, or SWEEP)
+   if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" ||
+      momOrder == "MOM_BUY"   || momOrder == "MOM_SELL"   || isMOMOrder ||
+      momOrder == "SWEEP_BUY" || momOrder == "SWEEP_SELL" || g_isSweepSignalOrder)
       return true;
    if(EquityResetReEntryPending)
       return true;
@@ -15987,8 +16283,70 @@ void OnTickCore()
            }
         }
 
+   ProcessLiquiditySweepSignalEntries(dailyState);
+
    if(Bars >= SSLPeriod + 20 && !TradeResetThisTick)
       CheckForProfitableClosedOrder(dailyState);
+  }
+
+//+------------------------------------------------------------------+
+//| ProcessLiquiditySweepSignalEntries:                              |
+//| Opens BUY on fresh SSLS sweep and SELL on fresh BSLS sweep,      |
+//| blocked if EMA angle is steeply against the trade (>3 deg).      |
+//+------------------------------------------------------------------+
+void ProcessLiquiditySweepSignalEntries(DailyProtectionState &dailyState)
+  {
+   static datetime s_lastHandledSweepBar = 0;
+   static bool     s_sweepSeeded         = false;
+
+   if(!s_sweepSeeded)
+     {
+      s_sweepSeeded = true;
+      if(g_lastSweepBarTime > 0 && Bars > 1 && g_lastSweepBarTime < Time[1])
+         s_lastHandledSweepBar = g_lastSweepBarTime;
+     }
+
+   if(!InpEnableSweepSignalOrders || !EAStartupComplete)
+      return;
+   if(!EnableTrading || IsDailyTradingStopped(dailyState))
+      return;
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+   if(g_lastSweepType != "SSLS" && g_lastSweepType != "BSLS")
+      return;
+   if(g_lastSweepBarTime <= 0 || Bars < 2 || g_lastSweepBarTime < Time[1])
+      return;
+   if(g_lastSweepBarTime == s_lastHandledSweepBar)
+      return;
+   if(LastLiveSignalCandle == Time[0])
+      return;
+
+   s_lastHandledSweepBar = g_lastSweepBarTime;
+
+   if(g_lastSweepType == "SSLS")
+     {
+      if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
+         return;
+      if(!PassesEMAFilter(OP_BUY))
+         return;
+      g_isSweepSignalOrder = true;
+      PrintFormat(">>> [SWEEP SIGNAL ENTRY] Fresh SSLS bullish sweep @ %s -> Opening SSL Long SWEEP BUY",
+                  TimeToString(g_lastSweepBarTime, TIME_DATE|TIME_MINUTES));
+      OpenBuy("SWEEP_BUY");
+      g_isSweepSignalOrder = false;
+     }
+   else if(g_lastSweepType == "BSLS")
+     {
+      if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
+         return;
+      if(!PassesEMAFilter(OP_SELL))
+         return;
+      g_isSweepSignalOrder = true;
+      PrintFormat(">>> [SWEEP SIGNAL ENTRY] Fresh BSLS bearish sweep @ %s -> Opening SSL Short SWEEP SELL",
+                  TimeToString(g_lastSweepBarTime, TIME_DATE|TIME_MINUTES));
+      OpenSell("SWEEP_SELL");
+      g_isSweepSignalOrder = false;
+     }
   }
 //+------------------------------------------------------------------+
 //| Evaluate Stored Missed Signals for Market Follow-Through         |
@@ -19174,6 +19532,8 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor)
   {
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true))
+      return -1;
+   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
       return -1;
 
    bool isFlipBasketSupport = IsFLIPBasketSupportOrder(-1, comment);
@@ -25503,8 +25863,9 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
 void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
-   bool isCounterEmaExhaustion = (!isSpikeOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
-   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long"));
+   bool isSweepSignal = (MOMorder == "SWEEP_BUY" || g_isSweepSignalOrder);
+   bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
+   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
       return;
    if(isSpikeOrder && g_blockBuySpikeUntilNewSpike)
@@ -25646,8 +26007,9 @@ double NormalizeLots(double lots)
 void OpenSell(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_SELL");
-   bool isCounterEmaExhaustion = (!isSpikeOrder && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
-   string sellComment = isSpikeOrder ? "SSL Short SPIKE" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short"));
+   bool isSweepSignal = (MOMorder == "SWEEP_SELL" || g_isSweepSignalOrder);
+   bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
+   string sellComment = isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short")));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
       return;
    if(isSpikeOrder && g_blockSellSpikeUntilNewSpike)
@@ -27389,8 +27751,8 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
            }
 
-         // USER RULE (VMULTI-1232): Trigger MOM BUY order only for the newly closed bar (i == 1) when marker is fresh
-         if(i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
+         // USER RULE (VMULTI-1232): Trigger MOM BUY order only when InpEnableMomOrderEntries is true
+         if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
             s_lastTriggeredMomBuyBar = Time[1];
             if(InpFollowEmaIgnoreSsl && EMADirection == -1)
@@ -27421,8 +27783,8 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
               }
 
-            // USER RULE (VMULTI-1232): Trigger MOM SELL order only for the newly closed bar (i == 1) when marker is fresh
-            if(i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
+            // USER RULE (VMULTI-1232): Trigger MOM SELL order only when InpEnableMomOrderEntries is true
+            if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
               {
                s_lastTriggeredMomSellBar = Time[1];
                if(InpFollowEmaIgnoreSsl && EMADirection == 1)

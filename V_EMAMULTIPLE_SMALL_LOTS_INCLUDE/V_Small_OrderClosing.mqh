@@ -4443,7 +4443,7 @@ bool CreateDayProfitLadderPending(int direction)
 //+------------------------------------------------------------------+
 void ManageDayProfitLadder()
   {
-   if(!EnableDayProfitLadder)
+   if(!EnableDayProfitLadder || IsDayProfitPausedBySpike())
       return;
 
    double equity = AccountEquity();

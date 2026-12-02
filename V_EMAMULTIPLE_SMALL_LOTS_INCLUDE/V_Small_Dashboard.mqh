@@ -910,6 +910,19 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
                                  deqStatusTxt, pauseBaseUSD, pauseTgtUSD, DailyEquityStopUSD * deqMult, pauseMultTag);
      }
+   else if(g_dayProfitPausedBySpike)
+     {
+      deqStatusTxt = "SPIKE PAUSE";
+      outBarClr    = C'45,28,10';
+      outLeftClr   = clrGold;
+      double spkDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (deqCurrent - g_dayProfitSpikePauseStartEquity) : 0.0;
+      string spkSign  = (spkDelta >= 0.0) ? "+" : "";
+      double spkBase  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
+      double spkTgt   = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
+      outLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, spkBase, spkTgt);
+      outRightTxt  = StringFormat("DayProfit PAUSED (Collecting Spike) | Spk:%s$%.2f", spkSign, spkDelta);
+      outRightClr  = clrOrange;
+     }
    else if(includeSpecialOverrides && g_deepDrawdownLiveSlClamped)
      {
       deqStatusTxt = "DD-CLAMP";
@@ -1049,6 +1062,8 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
                                 deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
      }
+   if(g_dayProfitSpikeBypassedByOppLoss && !g_dailyEquityTradingBlocked && !g_dayProfitPausedBySpike)
+      outRightTxt = outRightTxt + " [OPP-LOSS]";
   }
 
 //+------------------------------------------------------------------+
@@ -3071,10 +3086,11 @@ void UpdateDashboard(DailyProtectionState &state)
    double drPkProfit = (g_dailyEquityPeakEquity > drOpenBase) ? (g_dailyEquityPeakEquity - drOpenBase) : MathMax(0.0, drEffTgt - drOpenBase);
    double drFlrPct   = GetDailyEquityRetraceFloorPct(drPkProfit);
    string drFlrTag   = FormatDayEquityRetraceFloorBadge(drOpenBase, drPkProfit, drFlrPct);
-   string dayRiskStr = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",
-                                    DailyEquityStopUSD * balancelomultipler, drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,
-                                    riskRemaining, (g_dailyEquityTradingBlocked ? "PAUSED" : "OK"));
-   color dayRiskClr = HasBasketNewOrderLossLimit() ? clrTomato : clrLime;
+   string dayRiskStatus = g_dailyEquityTradingBlocked ? "PAUSED" : (g_dayProfitPausedBySpike ? "SPIKE PAUSE" : (g_dayProfitSpikeBypassedByOppLoss ? "OPP-LOSS FOCUS" : "OK"));
+   color  dayRiskClr    = (g_dayProfitPausedBySpike || g_dayProfitSpikeBypassedByOppLoss) ? clrGold : (HasBasketNewOrderLossLimit() ? clrTomato : clrLime);
+   string dayRiskStr    = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",
+                                       DailyEquityStopUSD * balancelomultipler, drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,
+                                       riskRemaining, dayRiskStatus);
    CreateDashboardLabel(DASH_PREFIX+"DAY_RISK", dayRiskStr, tx, y+326, 8, dayRiskClr);
 
 // ==========================================================

@@ -791,6 +791,7 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
          g_sellSpikeBlockedSinceEndTime = 0;
          PrintFormat(">>> [NEW SPIKE SIGNAL STARTED] Cleared BUY/SELL-spike locks on new SPIKE_START (Dir=%+d).", dir);
         }
+      SyncDayProfitSpikePauseState();
      }
    else if(stage == "SPIKE_END")
      {

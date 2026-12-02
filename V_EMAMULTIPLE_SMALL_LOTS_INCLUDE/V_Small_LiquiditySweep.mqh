@@ -1624,6 +1624,8 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
       return -1;
+   if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
+      return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
    // EXCEPTION (V-SMALL-1151): Ignore EMAangle when EMAdirection is BULLISH + RED H-line started + live EMA dist > $500
@@ -1811,6 +1813,8 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    RefreshRates();
    double livePrice = (orderType == OP_BUY) ? Ask : Bid;
    string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
+   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
+      return -1;
    if(IsBlockedByActiveHorizontalLines(orderType, livePrice, recComment))
       return -1;
    double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 4000.0;
@@ -2402,6 +2406,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
+      return -1;
+   if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
       return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
@@ -3116,7 +3122,9 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingRedPending && IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true))
+            if(!hasExistingRedPending &&
+               IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true) &&
+               !IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
               {
                int pendingType = OP_SELLLIMIT;
                double targetPrice = NormalizeDouble(g_lastEqHighPrice, Digits);
@@ -3216,7 +3224,9 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingGreenPending && IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true))
+            if(!hasExistingGreenPending &&
+               IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true) &&
+               !IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
               {
                int pendingType = OP_BUYLIMIT;
                double targetPrice = NormalizeDouble(g_lastEqLowPrice, Digits);
