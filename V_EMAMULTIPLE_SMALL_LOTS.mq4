@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.01"
-#property description "V-SMALL-2001 | Double Green & Red circle chart size (20pt scaled Wingdings) + Keep H-Lines on chart"
+#property version     "20.02"
+#property description "V-SMALL-2002 | $500 min price gap between drawn Red/Green chart circles + 2x circle size + Keep H-Lines on chart"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2001 - Double Green & Red circle size (20pt) + Keep H-Lines on chart";
-string glbVersionShort = "V-SMALL-2001";
+string glbVersion      = "FINAL V-SMALL-2002 - $500 circle-to-circle gap + 2x circle size + Keep H-Lines on chart";
+string glbVersionShort = "V-SMALL-2002";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -378,6 +378,7 @@ bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH /
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
 bool   InpShowLiquidityPivotCircles    = true;   // Show only confirmed EQH/EQL pivot circles
 double InpLiquidityPivotCircleMaxDistanceRaw = 500.0; // Show confirmed circles only within this raw price gap of live price; 0 = no distance filter
+double InpLiquidityPivotCircleMinGapRaw      = 500.0; // Minimum $500 price gap between drawn same-color chart circles (prevents clustered circles)
 color  InpLiquidityPivotCircleColor    = clrGray;
 int    InpLiquidityPivotCircleWidth    = 4;
 int    InpEqualPivotCircleWidth        = 5;

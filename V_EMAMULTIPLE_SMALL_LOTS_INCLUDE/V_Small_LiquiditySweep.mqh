@@ -4311,11 +4311,68 @@ void CheckLsdSweepFlipBasketSupportOrder()
      }
   }
 //+------------------------------------------------------------------+
-void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, bool isEqual)
+//+------------------------------------------------------------------+
+//| GetLatestLiquidityCirclePriceBefore                              |
+//| Finds price of the latest persisted chart circle (strictly       |
+//| before beforeTime) on the requested side for $500 circle gap.    |
+//+------------------------------------------------------------------+
+double GetLatestLiquidityCirclePriceBefore(bool isHigh, datetime beforeTime)
+  {
+   string sidePrefix = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_");
+   int    prefixLen  = StringLen(sidePrefix);
+   datetime latestT  = 0;
+   double   latestPx = 0.0;
+   int total = ObjectsTotal();
+   for(int idx = 0; idx < total; idx++)
+     {
+      string objName = ObjectName(idx);
+      if(StringFind(objName, sidePrefix) != 0)
+         continue;
+      datetime objT = (datetime)StringToInteger(StringSubstr(objName, prefixLen));
+      if(objT <= 0 || (beforeTime > 0 && objT >= beforeTime))
+         continue;
+      if(objT > latestT)
+        {
+         double px = ObjectGetDouble(0, objName, OBJPROP_PRICE, 0);
+         if(px > 0.0)
+           {
+            latestT  = objT;
+            latestPx = px;
+           }
+        }
+     }
+   return latestPx;
+  }
+
+//+------------------------------------------------------------------+
+//| DrawLiquidityPivotCircleWithMinGap                               |
+//| Draws confirmed circle only if >= InpLiquidityPivotCircleMinGap  |
+//| ($500) away from lastDrawnPrice on that side.                    |
+//+------------------------------------------------------------------+
+void DrawLiquidityPivotCircleWithMinGap(datetime pivotTime, double price, bool isHigh, double &lastDrawnPrice)
+  {
+   if(pivotTime <= 0 || price <= 0.0)
+      return;
+
+   if(InpLiquidityPivotCircleMinGapRaw <= 0.0 || lastDrawnPrice <= 0.0 ||
+      MathAbs(price - lastDrawnPrice) >= InpLiquidityPivotCircleMinGapRaw)
+     {
+      if(DrawLiquidityPivotCircle(pivotTime, price, isHigh, true))
+         lastDrawnPrice = price;
+      return;
+     }
+
+   string skipName = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_") + IntegerToString((int)pivotTime);
+   if(ObjectFind(0, skipName) >= 0)
+      ObjectDelete(0, skipName);
+  }
+
+//+------------------------------------------------------------------+
+bool DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, bool isEqual)
   {
    // Keep the chart clean: draw bright markers only after an EQH/EQL match.
    if(!InpShowLiquidityPivotCircles || !isEqual || pivotTime <= 0 || price <= 0.0)
-      return;
+      return false;
 
    string name = LSD_PREFIX + "PIVOT_" + (isHigh ? "H_" : "L_") + IntegerToString((int)pivotTime);
    double livePrice = (Bid > 0.0) ? Bid : ((Bars > 0) ? Close[0] : 0.0);
@@ -4324,7 +4381,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
      {
       if(ObjectFind(0, name) >= 0)
          ObjectDelete(0, name);
-      return;
+      return false;
      }
 
    color markerColor = isEqual ? (isHigh ? InpBslSweepColor : InpSslSweepColor) : InpLiquidityPivotCircleColor;
@@ -4337,7 +4394,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       if(ObjectFind(0, name) < 0)
         {
          if(!ObjectCreate(0, name, OBJ_TEXT, 0, pivotTime, price))
-            return;
+            return false;
         }
       else
         {
@@ -4352,7 +4409,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       ObjectSetInteger(0, name, OBJPROP_BACK, false);
       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
-      return;
+      return true;
      }
 
    if(ObjectFind(0, name) >= 0 && ObjectType(name) != OBJ_ARROW)
@@ -4360,7 +4417,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
    if(ObjectFind(0, name) < 0)
      {
       if(!ObjectCreate(0, name, OBJ_ARROW, 0, pivotTime, price))
-         return;
+         return false;
      }
    else
      {
@@ -4379,6 +4436,7 @@ void DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
    ObjectSetInteger(0, name, OBJPROP_BACK, false);
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+   return true;
   }
 
 void UpdateLiquiditySweepDetectorOnChart()
@@ -4441,6 +4499,9 @@ void UpdateLiquiditySweepDetectorOnChart()
       flipTime = EmaFlipTime;
    if(flipTime <= 0 && Bars > 0)
       flipTime = Time[MathMin(Bars - 1, limit)];
+
+   double lastDrawnRedCirclePrice   = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(true, Time[limit]) : 0.0;
+   double lastDrawnGreenCirclePrice = (InpLiquidityPivotCircleMinGapRaw > 0.0) ? GetLatestLiquidityCirclePriceBefore(false, Time[limit]) : 0.0;
 
 // Forward chronological iteration from oldest bar (limit) down to current bar (0)
    for(int i = limit; i >= 0; i--)
@@ -4652,8 +4713,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Highs (EQH-R)
                   double confirmedEqHigh = (lastPhPrice + ph) * 0.5;
-                  DrawLiquidityPivotCircle(lastPhTime, lastPhPrice, true, true);
-                  DrawLiquidityPivotCircle(Time[phBar], ph, true, true);
+                  DrawLiquidityPivotCircleWithMinGap(lastPhTime, lastPhPrice, true, lastDrawnRedCirclePrice);
+                  DrawLiquidityPivotCircleWithMinGap(Time[phBar], ph, true, lastDrawnRedCirclePrice);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curHighLineName != "")
@@ -4714,8 +4775,8 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Lows (EQH-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
-                  DrawLiquidityPivotCircle(lastPlTime, lastPlPrice, false, true);
-                  DrawLiquidityPivotCircle(Time[plBar], pl, false, true);
+                  DrawLiquidityPivotCircleWithMinGap(lastPlTime, lastPlPrice, false, lastDrawnGreenCirclePrice);
+                  DrawLiquidityPivotCircleWithMinGap(Time[plBar], pl, false, lastDrawnGreenCirclePrice);
 
                   // If an older unswept line was running, freeze it at this pivot
                   if(curLowLineName != "")
