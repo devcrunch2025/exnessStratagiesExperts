@@ -59,36 +59,14 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
    bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
                           g_endedEqLowStart != g_lastEqLowLineStart);
 
-   if(InpEnableStrictHLineDirectionMode)
-     {
-      bool dummyRule = false;
-      if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && !IsDirectionAllowedByHLineOrEmaRule(1, dummyRule))
-        {
-         PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked (requires active GREEN EQL-G or Bullish EMA with no RED line).", orderComment);
-         return true;
-        }
-      if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && !IsDirectionAllowedByHLineOrEmaRule(-1, dummyRule))
-        {
-         PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked (requires active RED EQH-R or Bearish EMA with no GREEN line).", orderComment);
-         return true;
-        }
-      return false;
-     }
-
-   bool buyUnlockedOverride   = (InpEnableGreenOrVBottomOverrideRed && g_sslBuyUnlockedByGreenOrVBottom);
-   bool newRedSupersedesGreen = (InpEnableGreenOrVBottomOverrideRed &&
-                                 hasActiveRed && hasActiveGreen &&
-                                 g_lastEqHighLineStart > g_lastEqLowLineStart &&
-                                 !g_sslBuyUnlockedByGreenOrVBottom && !g_vBottomBuyOverrideActive);
-
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed && !buyUnlockedOverride)
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed)
      {
       PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked by active RED EQH line at %.2f.",
                   orderComment, g_lastEqHighPrice);
       return true;
      }
 
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen && !newRedSupersedesGreen)
+   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen)
      {
       PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked by active GREEN EQL line at %.2f.",
                   orderComment, g_lastEqLowPrice);
@@ -1646,8 +1624,6 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
       return -1;
-   if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
-      return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
    // EXCEPTION (V-SMALL-1151): Ignore EMAangle when EMAdirection is BULLISH + RED H-line started + live EMA dist > $500
@@ -1670,7 +1646,6 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_SELL, Bid, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   sellLot = CapToStrictMinOrderLot(sellLot, OP_SELL);
    double slDistance  = GetDynamicStopLossRawPriceGap();
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
@@ -1836,8 +1811,6 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    RefreshRates();
    double livePrice = (orderType == OP_BUY) ? Ask : Bid;
    string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
-   if(IsBlockedByCounterEmaSteepAngle((orderType == OP_BUY ? 1 : -1), orderType, true))
-      return -1;
    if(IsBlockedByActiveHorizontalLines(orderType, livePrice, recComment))
       return -1;
    double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 4000.0;
@@ -2430,8 +2403,6 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
       return -1;
-   if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
-      return -1;
 
    // USER RULE: "do not create any horizontal order when mathabs emaangle is more than >=4"
    // EXCEPTION (V-SMALL-1151): Ignore EMAangle when EMAdirection is BEARISH + GREEN H-line started + live EMA dist > $500
@@ -2454,7 +2425,6 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_BUY, Ask, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   buyLot = CapToStrictMinOrderLot(buyLot, OP_BUY);
    double slDistance  = GetDynamicStopLossRawPriceGap();
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
@@ -3146,9 +3116,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingRedPending &&
-               IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true) &&
-               !IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
+            if(!hasExistingRedPending && IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true))
               {
                int pendingType = OP_SELLLIMIT;
                double targetPrice = NormalizeDouble(g_lastEqHighPrice, Digits);
@@ -3177,7 +3145,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice - tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourSellLotBase > 0.0) ? InpHLine1HourSellLotBase : 0.03;
-               double sellLot = CapToStrictMinOrderLot(baseLot * mult, pendingType);
+               double sellLot = NormalizeLots(baseLot * mult);
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3248,9 +3216,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingGreenPending &&
-               IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true) &&
-               !IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
+            if(!hasExistingGreenPending && IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true))
               {
                int pendingType = OP_BUYLIMIT;
                double targetPrice = NormalizeDouble(g_lastEqLowPrice, Digits);
@@ -3279,7 +3245,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice + tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourBuyLotBase > 0.0) ? InpHLine1HourBuyLotBase : 0.03;
-               double buyLot = CapToStrictMinOrderLot(baseLot * mult, pendingType);
+               double buyLot = NormalizeLots(baseLot * mult);
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);
