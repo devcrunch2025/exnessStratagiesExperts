@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3001  - BLOCK EMA+1 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3001";
+string glbVersion      = "LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3002";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -67,10 +67,10 @@ bool   InpPauseDayProfitDuringSpike          = true;  // Pause Day Profit calcul
 bool   InpContinueDayProfitOnOppLossInSpike  = true;  // Priority 1: Continue Day Profit calculation during Spike if any opposite open order is in loss
 bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
 bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
-bool   InpResumeOnHLineEmaDist               = false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
-double InpHLineResumeMinEmaDistRaw           = 500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
+bool   InpResumeOnHLineEmaDist               = false;//true;//false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
+double InpHLineResumeMinEmaDistRaw           = 100;//500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
 bool   InpPauseAfterHLineEmaDistCycleEnd     = false; // Deprecated: H-line cycles no longer pause or suppress unrelated orders
-double ResumeDayTradingMinEmaAngle          = 4.0;   // Legacy fallback (Default: 4.0 deg)
+double ResumeDayTradingMinEmaAngle          = 1;//4.0;   // Legacy fallback (Default: 4.0 deg)
 int    ResumeDayTradingMinCooldownMin      = 30;//10;   // Minimum cooldown buffer minutes after Retrace Floor Stop (e.g. 10m)
 enum ENUM_RESUME_DAY_MODE
   {
@@ -539,9 +539,9 @@ bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL or
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
-double InpTwoWayWaterfallLotTier2          = 0.02;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
-double InpTwoWayWaterfallLotTier3          = 0.02;//0.03;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
-double InpTwoWayWaterfallLotTier4          = 0.04;     // Waterfall Tier 4 max lot base (when 5m momentum >= $500)
+double InpTwoWayWaterfallLotTier2          = 0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
+double InpTwoWayWaterfallLotTier3          = 0.20;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
+double InpTwoWayWaterfallLotTier4          = 0.01;     // Waterfall Tier 4 lot base; continue at 0.01
 double InpTwoWayMomentumSpeedT2            = 200.0;    // 5m EMA-distance speed ($200) to step up to Tier 2 (0.02)
 double InpTwoWayMomentumSpeedT3            = 350.0;    // 5m EMA-distance speed ($350) to step up to Tier 3 (0.03)
 double InpTwoWayMomentumSpeedT4            = 500.0;    // 5m EMA-distance speed ($500) to step up to Tier 4 (0.04)
@@ -549,7 +549,7 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 1000;//5000;//250.0;    // Initial StopLoss offset ($250) for Waterfall orders
+double InpTwoWayWaterfallInitialSL         = 2000.0;   // Initial StopLoss offset for Waterfall orders
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
 double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
@@ -572,6 +572,10 @@ double InpSweepOppositeBlockMinEmaAngle           = 4.0;           // Minimum Ma
 bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathAbs(EMA Angle) >= 4.0, only block MOM orders (allow non-MOM orders)
 bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset active SSLS/BSLS opposite-order block when a new horizontal signal (EQH-R/EQH-G) is detected
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
+bool   InpDeleteOppositePendingOnEmaFlip          = true;          // Delete opposite pending orders when EMA direction flips
+bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
+double InpOppositeEmaMinProfitUSD                 = 1.0;           // Close opposite market orders below this profit
+double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders at/worse than this loss
 bool   InpSweepMitigationWaitCandleClose          = true;          // Wait for closed candle (i >= 1) before mitigating/ending active EQH-R / EQH-G horizontal lines
 bool   InpDeleteOppositePendingOnSweep            = true;          // Delete open opposite pending orders when SSLS (SELL pending) or BSLS (BUY pending) arms
 bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete only regular SSL pending orders when the matching EMA-aligned circle/line gate activates
@@ -1326,6 +1330,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false = trade SSL trend flips + SSLS/BSLS sweeps (guarded by steep angle)
+ bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction as the requested order
  bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
  double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
@@ -8830,6 +8835,8 @@ void     SyncHorizontalLineActivationTimers();
 int      GetHorizontalLineActiveWaitElapsedSeconds(bool isRedLine);
 bool     IsHorizontalLineActivationWaitSatisfied(bool isRedLine);
 void     ResetSweepOppositeBlockState(string reason = "");
+int      DeleteOppositePendingOrdersOnEmaFlip(int newDirection);
+void     MonitorOppositeEmaOrders();
 int      DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bool onlyMom = false, bool onlyRegularSsl = false);
 void     SyncHorizontalLineStartPendingCleanup();
 void     SyncSweepOppositeBlockState();
@@ -10696,6 +10703,107 @@ void DrawLadderHaltCircle(datetime time, double price)
      }
   }
 //+------------------------------------------------------------------+
+//| Delete opposite pending orders when EMA direction flips          |
+//| Market positions are intentionally preserved.                    |
+//+------------------------------------------------------------------+
+int DeleteOppositePendingOrdersOnEmaFlip(int newDirection)
+  {
+   if(!InpDeleteOppositePendingOnEmaFlip || (newDirection != 1 && newDirection != -1))
+      return 0;
+
+   int deleted = 0;
+   int oppositeMarketType = (newDirection == 1) ? OP_SELL : OP_BUY;
+   string newDirText = (newDirection == 1) ? "BULLISH" : "BEARISH";
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int orderType = OrderType();
+      bool isOppositePending =
+         ((oppositeMarketType == OP_BUY) && (orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)) ||
+         ((oppositeMarketType == OP_SELL) && (orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT));
+      if(!isOppositePending)
+         continue;
+
+      int ticket = OrderTicket();
+      string comment = OrderComment();
+      if(SafeOrderDelete(ticket, clrOrange))
+        {
+         deleted++;
+         string pendingTypeText = (orderType == OP_BUYSTOP) ? "BUY STOP" :
+                                  ((orderType == OP_BUYLIMIT) ? "BUY LIMIT" :
+                                  ((orderType == OP_SELLSTOP) ? "SELL STOP" : "SELL LIMIT"));
+         PrintFormat(">>> [EMA FLIP PENDING DELETE] %s EMA: deleted opposite %s ticket #%d (%s)",
+                     newDirText, pendingTypeText, ticket, comment);
+        }
+     }
+
+   if(deleted > 0)
+      InvalidateTotalEAOrdersCache();
+   return deleted;
+  }
+
+//+------------------------------------------------------------------+
+//| Continuously remove/close orders against the live EMA direction |
+//| Pending orders are deleted immediately. Market orders are closed |
+//| while their net result is below the configured safe profit or at |
+//| the configured maximum loss.                                  |
+//+------------------------------------------------------------------+
+void MonitorOppositeEmaOrders()
+  {
+   if(!InpMonitorOppositeEmaOrders || (EMADirection != 1 && EMADirection != -1))
+      return;
+
+   double minProfit = MathMax(0.0, InpOppositeEmaMinProfitUSD);
+   double maxLoss   = MathMax(0.0, InpOppositeEmaMaxLossUSD);
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int orderType = OrderType();
+      bool isBuy = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+      bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+      bool isOpposite = (EMADirection == 1 && isSell) || (EMADirection == -1 && isBuy);
+      if(!isOpposite)
+         continue;
+
+      int ticket = OrderTicket();
+      string comment = OrderComment();
+      bool isPending = (orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT ||
+                        orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+      if(isPending)
+        {
+         if(SafeOrderDelete(ticket, clrOrange))
+            PrintFormat(">>> [OPPOSITE EMA PENDING DELETED] EMADirection=%+d | Ticket #%d | %s",
+                        EMADirection, ticket, comment);
+         continue;
+        }
+
+      if(orderType != OP_BUY && orderType != OP_SELL)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      bool belowMinimumProfit = (netPL >= 0.0 && netPL < minProfit);
+      bool beyondMaximumLoss  = (netPL < 0.0 && netPL <= -maxLoss);
+      if(!belowMinimumProfit && !beyondMaximumLoss)
+         continue;
+
+      if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrOrangeRed))
+         PrintFormat(">>> [OPPOSITE EMA MARKET CLOSED] EMADirection=%+d | Ticket #%d | NetPL=$%.2f | %s",
+                     EMADirection, ticket, netPL,
+                     (beyondMaximumLoss ? "loss limit" : "profit below minimum"));
+     }
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 void TrackEmaFlip()
@@ -10766,6 +10874,11 @@ void TrackEmaFlip()
         {
          ApplyEmaFlipWideBreathingProtection(LastTrackedEmaDirection, currentDirection);
         }
+
+      // Remove stale pending orders that point against the newly flipped EMA direction.
+      // This does not close or modify already-open market positions.
+      DeleteOppositePendingOrdersOnEmaFlip(currentDirection);
+
       EmaFlipTime = TimeCurrent();
       g_emaFlipPrice = (currentDirection == 1 ? Ask : Bid);
 
@@ -12900,11 +13013,8 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
 
 //+------------------------------------------------------------------+
 //| CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend            |
-//| Additional resume situations:                                    |
-//| 9. Balance multiplier > 1, bullish EMA direction, active GREEN   |
-//|    horizontal line, and EMA angle > +4 degrees.                  |
-//| 10. Balance multiplier > 1, bearish EMA direction, active RED    |
-//|     horizontal line, and EMA angle < -4 degrees.                 |
+//| Resume immediately when EMA direction and active H-line agree.   |
+//| Bullish + GREEN line resumes; bearish + RED line resumes.        |
 //+------------------------------------------------------------------+
 void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
   {
@@ -12914,23 +13024,11 @@ void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
    if(!(g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip))
       return;
 
-   if(balancelomultipler <= 1)
+   // EMADirection is refreshed immediately before this check on every tick.
+   int liveEmaDir = EMADirection;
+   if(liveEmaDir != 1 && liveEmaDir != -1)
       return;
 
-   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
-   if(ema <= 0.0)
-      return;
-
-   int liveEmaDir = 0;
-   if(Close[0] > ema)
-      liveEmaDir = 1;
-   else if(Close[0] < ema)
-      liveEmaDir = -1;
-
-   if(liveEmaDir == 0)
-      return;
-
-   double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    bool activeGreenLine = (g_lastEqLowPrice > 0.0 &&
                            g_lastEqLowLineStart > 0 &&
                            g_endedEqLowStart != g_lastEqLowLineStart);
@@ -12938,17 +13036,15 @@ void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
                            g_lastEqHighLineStart > 0 &&
                            g_endedEqHighStart != g_lastEqHighLineStart);
 
-   if(liveEmaDir == 1 && activeGreenLine && emaAngle > 4.0)
+   if(liveEmaDir == 1 && activeGreenLine)
      {
-      PerformDayTradingResume(StringFormat("BALANCE MULTIPLIER >1 + BULLISH EMA + GREEN H-LINE + EMA ANGLE=%+.1f",
-                                           emaAngle));
+      PerformDayTradingResume("BULLISH EMA + GREEN H-LINE STARTED");
       return;
      }
 
-   if(liveEmaDir == -1 && activeRedLine && emaAngle < -4.0)
+   if(liveEmaDir == -1 && activeRedLine)
      {
-      PerformDayTradingResume(StringFormat("BALANCE MULTIPLIER >1 + BEARISH EMA + RED H-LINE + EMA ANGLE=%+.1f",
-                                           emaAngle));
+      PerformDayTradingResume("BEARISH EMA + RED H-LINE STARTED");
      }
   }
 
@@ -14943,6 +15039,9 @@ if(AccountEquity()-AccountBalance()>10)
    if(tickEma200 > 0.0)
       EMADirection = (Bid > tickEma200) ? 1 : ((Bid < tickEma200) ? -1 : 0);
    UpdateReverseTradeAllowedChartLabel(false, -1);
+
+   // Enforce live EMA direction before any new-order processing on this tick.
+   MonitorOppositeEmaOrders();
 
    ResetTradeErrorRetryGuards();
    TradeOperationFailedThisTick = false;
@@ -18808,6 +18907,30 @@ void UpdateEmaAlignedSslGateState()
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
 
+   // A newer aligned horizontal line is a fresh directional signal.  It clears
+   // the opposite-circle latch so a later RED line can resume SELL SSL orders
+   // after a GREEN-circle SELL pause (and vice versa for BUY orders).
+   if(EMADirection == -1 && hasActiveRedLine && g_sslSellBlockedUntilEmaFlip &&
+      g_sslSellCircleGateGreenLineStart > 0 &&
+      g_lastEqHighLineStart > g_sslSellCircleGateGreenLineStart)
+     {
+      g_sslSellBlockedUntilEmaFlip = false;
+      g_sslSellCircleGateGreenLineStart = 0;
+      g_sslSellCircleGateGreenPrice = 0.0;
+      PrintFormat(">>> [SSL CIRCLE GATE CLEARED] New RED EQH line started at %s while EMA is bearish; SELL SSL orders resumed.",
+                  TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES));
+     }
+   else if(EMADirection == 1 && hasActiveGreenLine && g_sslBuyBlockedUntilEmaFlip &&
+           g_sslBuyCircleGateRedLineStart > 0 &&
+           g_lastEqLowLineStart > g_sslBuyCircleGateRedLineStart)
+     {
+      g_sslBuyBlockedUntilEmaFlip = false;
+      g_sslBuyCircleGateRedLineStart = 0;
+      g_sslBuyCircleGateRedPrice = 0.0;
+      PrintFormat(">>> [SSL CIRCLE GATE CLEARED] New GREEN EQL line started at %s while EMA is bullish; BUY SSL orders resumed.",
+                  TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
+     }
+
    g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
                                      EMADirection == 1 && hasActiveRedLine);
    g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
@@ -19885,6 +20008,21 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart)
      {
+      // USER RULE: Block SSL entries whenever the EMA is weak in the same direction.
+      // This SSL-specific gate intentionally does not require an EMA angle threshold.
+      if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
+         IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
+         EMADirection == requestedDirection)
+        {
+         string sslReq = (requestedDirection == 1) ? "BUY" : "SELL";
+         RecordLastOrderCreationBlock(sslReq + " BLOCKED | SSL ORDER EMA WEAK SAME DIRECTION",
+                                      StringFormat("EMA=%+d is weak in the requested direction | Blocked '%s'",
+                                                   EMADirection, comment), orderType);
+         PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction",
+                     sslReq);
+         return -1;
+        }
+
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection && MathAbs(GlobalEmaAngle30)>4 )
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
@@ -26215,6 +26353,14 @@ void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
    bool isSweepSignal = (MOMorder == "SWEEP_BUY" || g_isSweepSignalOrder);
+   bool isMomBuy = (MOMorder == "MOM_BUY" || isMOMOrder);
+   if(isMomBuy && EMADirection != 1)
+     {
+      RecordLastOrderCreationBlock("MOM BUY BLOCKED | EMA NOT BULLISH",
+                                   StringFormat("MOM BUY requires EMADirection=+1, current=%d", EMADirection), OP_BUY);
+      Print(">>> [MOM BUY BLOCKED] EMADirection is not bullish (+1).");
+      return;
+     }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
    string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
@@ -26359,6 +26505,14 @@ void OpenSell(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_SELL");
    bool isSweepSignal = (MOMorder == "SWEEP_SELL" || g_isSweepSignalOrder);
+   bool isMomSell = (MOMorder == "MOM_SELL" || isMOMOrder);
+   if(isMomSell && EMADirection != -1)
+     {
+      RecordLastOrderCreationBlock("MOM SELL BLOCKED | EMA NOT BEARISH",
+                                   StringFormat("MOM SELL requires EMADirection=-1, current=%d", EMADirection), OP_SELL);
+      Print(">>> [MOM SELL BLOCKED] EMADirection is not bearish (-1).");
+      return;
+     }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
    string sellComment = isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short")));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true))
@@ -28106,9 +28260,9 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
          if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
             s_lastTriggeredMomBuyBar = Time[1];
-            if(InpFollowEmaIgnoreSsl && EMADirection == -1)
+            if(EMADirection != 1)
               {
-               Print(">>> [MOM BUY SUPPRESSED] Green MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bearish (-1) -> Ignored");
+               Print(">>> [MOM BUY SUPPRESSED] Green MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is not bullish (+1) -> Ignored");
               }
             else
               {
@@ -28117,7 +28271,7 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                g_momOverrideBarTime   = Time[0];
 
                isMOMOrder = true;
-               Print(">>> [MOM BUY TRIGGER] Green MOM marker on Bar ", TimeToString(Time[1]), " -> GlobalSSLDirection set to BUY (+1)");
+               Print(">>> [MOM BUY TRIGGER] Green MOM marker on Bar ", TimeToString(Time[1]), " with bullish EMADirection -> GlobalSSLDirection set to BUY (+1)");
                OpenBuy("MOM_BUY");
                isMOMOrder = false;
               }
@@ -28138,9 +28292,9 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
               {
                s_lastTriggeredMomSellBar = Time[1];
-               if(InpFollowEmaIgnoreSsl && EMADirection == 1)
+               if(EMADirection != -1)
                  {
-                  Print(">>> [MOM SELL SUPPRESSED] Red MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is Bullish (+1) -> Ignored");
+                 Print(">>> [MOM SELL SUPPRESSED] Red MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is not bearish (-1) -> Ignored");
                  }
                else
                  {
@@ -28149,7 +28303,7 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                   g_momOverrideBarTime   = Time[0];
 
                   isMOMOrder = true;
-                  Print(">>> [MOM SELL TRIGGER] Red MOM marker on Bar ", TimeToString(Time[1]), " -> GlobalSSLDirection set to SELL (-1)");
+                  Print(">>> [MOM SELL TRIGGER] Red MOM marker on Bar ", TimeToString(Time[1]), " with bearish EMADirection -> GlobalSSLDirection set to SELL (-1)");
                   OpenSell("MOM_SELL");
                   isMOMOrder = false;
                  }
