@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3002";
+string glbVersion      = "LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3003";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -57,6 +57,7 @@ double DailyEquitySafetyFloor      = 2;//5;//2;//20;//10;//5;//5.0; // Dedicated
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
+bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
 double ResumeDayTradingHighEmaAngle         = 4.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
 double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA Angle) < 2.0 with Horizontal Lines Started (Default: <= 2.0 deg)
@@ -813,6 +814,7 @@ void     ResumeDailyEquityTradingManual();
 void     PauseDailyEquityTradingManual();
 void     PerformDayTradingResume(string reason);
 void     ResumeDailyEquityTradingOnEmaChange(int prevDir, int newDir);
+void     CheckAndResumeDayTradingOnEmaFlipSslAngle2();
 void     CheckAndResumeDayTradingOnEmaDirectionChange();
 void     CheckAndResumeDayTradingOnStrongAngleAndSSL();
 void     CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend();
@@ -10756,6 +10758,11 @@ void MonitorOppositeEmaOrders()
    if(!InpMonitorOppositeEmaOrders || (EMADirection != 1 && EMADirection != -1))
       return;
 
+   double liveEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift,
+                        MODE_EMA, PRICE_CLOSE, 0);
+   if(liveEma <= 0.0)
+      return;
+
    double maxLoss = MathMax(0.0, InpOppositeEmaMaxLossUSD);
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -10770,6 +10777,15 @@ void MonitorOppositeEmaOrders()
       bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
       bool isOpposite = (EMADirection == 1 && isSell) || (EMADirection == -1 && isBuy);
       if(!isOpposite)
+         continue;
+
+      // Only handle the specific positional mismatch:
+      // bearish EMA + BUY below EMA, or bullish EMA + SELL above EMA.
+      double orderPrice = OrderOpenPrice();
+      bool isPositionalMismatch =
+         ((EMADirection == -1 && isBuy  && orderPrice < liveEma) ||
+          (EMADirection ==  1 && isSell && orderPrice > liveEma));
+      if(!isPositionalMismatch)
          continue;
 
       int ticket = OrderTicket();
@@ -12783,6 +12799,38 @@ void ResumeDailyEquityTradingOnEmaChange(int prevDir, int newDir)
    string strNew  = (newDir == 1)  ? "BULLISH(+1)" : ((newDir == -1)  ? "BEARISH(-1)" : IntegerToString(newDir));
    string reason  = StringFormat("EMA DIRECTION CHANGED (%s -> %s)", strPrev, strNew);
    PerformDayTradingResume(reason);
+  }
+
+//+------------------------------------------------------------------+
+//| Resume after EMA flip + SSL confirmation + abs angle > 2 degrees |
+//+------------------------------------------------------------------+
+void CheckAndResumeDayTradingOnEmaFlipSslAngle2()
+  {
+   if(!InpResumeOnEmaFlipSslAngle2)
+      return;
+
+   if(g_manualTradingPaused || g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped)
+      return;
+
+   if(!(g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip))
+      return;
+
+   if(EmaFlipTime <= 0 ||
+      (g_dailyEquityPauseTime > 0 && EmaFlipTime <= g_dailyEquityPauseTime))
+      return;
+
+   int emaDir = EMADirection;
+   int sslDir = GetCurrentSSLDirection();
+   if(emaDir == 0 || sslDir == 0 || emaDir != sslDir)
+      return;
+
+   double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if(MathAbs(emaAngle) <= 2.0)
+      return;
+
+   PerformDayTradingResume(StringFormat("EMA FLIP + SSL CONFIRMED + ABS EMA ANGLE=%.1f > 2.0 (%s)",
+                                        MathAbs(emaAngle),
+                                        (emaDir == 1 ? "BULLISH/BUY" : "BEARISH/SELL")));
   }
 
 //+------------------------------------------------------------------+
@@ -15046,6 +15094,7 @@ if(AccountEquity()-AccountBalance()>10)
    CheckAndDeleteRemainingSamePendingOnOpen();
 
    CheckForNewDay();
+   CheckAndResumeDayTradingOnEmaFlipSslAngle2();
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
    CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend();
