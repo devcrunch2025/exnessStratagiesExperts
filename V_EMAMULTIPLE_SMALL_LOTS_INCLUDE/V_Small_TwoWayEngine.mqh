@@ -360,6 +360,31 @@ void ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, 
      }
   }
 
+void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
+  {
+   if(!InpCloseOppositeLossOnSpikeOrM7 || (activeDir != 1 && activeDir != -1))
+      return;
+
+   int oppositeType = (activeDir > 0) ? OP_SELL : OP_BUY;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != oppositeType)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL >= 0.0)
+         continue;
+
+      int ticket = OrderTicket();
+      double lots = OrderLots();
+      PrintFormat(">>> [SPIKE/M7 OPPOSITE LOSS CLOSE] ActiveDir=%+d | Closing opposite %s #%d | NetPL=$%.2f | Lots=%.2f",
+                  activeDir, (oppositeType == OP_BUY ? "BUY" : "SELL"), ticket, netPL, lots);
+      SafeOrderCloseMarket(ticket, lots, Slippage, clrOrangeRed);
+     }
+  }
+
 //+------------------------------------------------------------------+
 //| CheckTwoWayFallingAndRisingOrders: The Waterfall Cascade Engine  |
 //| Creates orders as distance from EMA INCREASES during drops/surges|
@@ -373,6 +398,13 @@ void CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDi
    double startDist = (InpTwoWayWaterfallStartDist > 0.0) ? InpTwoWayWaterfallStartDist : 150.0;
    double stepDist  = (InpTwoWayWaterfallStepRaw   > 0.0) ? InpTwoWayWaterfallStepRaw   : 150.0;
    double initSL    = (InpTwoWayWaterfallInitialSL > 0.0) ? InpTwoWayWaterfallInitialSL : 250.0;
+
+   // This function is called for both active Spike and regular M7 distance
+   // expansion. Only close opposite losers once the M7 distance trigger is
+   // actually reached, before adding new exposure.
+   double directionalDist = (emaDir > 0) ? (Ask - liveEma) : (liveEma - Bid);
+   if(directionalDist >= startDist)
+      CloseOppositeLossOrdersOnSpikeOrM7(emaDir);
 
    if(InpTwoWayEnableFallingOrders)
       ProcessTwoWayWaterfallDirection(-1, liveEma, startDist, stepDist, maxOrders, initSL);

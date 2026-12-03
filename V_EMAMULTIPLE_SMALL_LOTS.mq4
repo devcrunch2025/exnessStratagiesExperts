@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3003";
+string glbVersion      = "LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3004";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -466,7 +466,7 @@ bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green 
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
- bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
+ bool InpHoldProfitLadderUntilEmaCircle      = false;//true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
  int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
@@ -541,7 +541,7 @@ bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orde
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
 double InpTwoWayWaterfallLotTier2          = 0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
-double InpTwoWayWaterfallLotTier3          = 0.20;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
+double InpTwoWayWaterfallLotTier3          = 0.02;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
 double InpTwoWayWaterfallLotTier4          = 0.01;     // Waterfall Tier 4 lot base; continue at 0.01
 double InpTwoWayMomentumSpeedT2            = 200.0;    // 5m EMA-distance speed ($200) to step up to Tier 2 (0.02)
 double InpTwoWayMomentumSpeedT3            = 350.0;    // 5m EMA-distance speed ($350) to step up to Tier 3 (0.03)
@@ -576,6 +576,7 @@ bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset acti
 bool   InpDeleteOppositePendingOnEmaFlip          = true;          // Delete opposite pending orders when EMA direction flips
 bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
 double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders only in the 0 to -$1 loss band
+double InpOppositeEmaMonitorMaxDistanceRaw       = 50.0;          // Exclude accidental-order monitoring when order/EMA gap exceeds $50
 bool   InpSweepMitigationWaitCandleClose          = true;          // Wait for closed candle (i >= 1) before mitigating/ending active EQH-R / EQH-G horizontal lines
 bool   InpDeleteOppositePendingOnSweep            = true;          // Delete open opposite pending orders when SSLS (SELL pending) or BSLS (BUY pending) arms
 bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete only regular SSL pending orders when the matching EMA-aligned circle/line gate activates
@@ -1341,6 +1342,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpFastSpikeMinAngle                   = 1.5;   // [Legacy Unused for Spike] EMA angle parameter kept for compatibility
  int    InpFastSpikeLookbackBars               = 5;     // Fast Spike: Lookback bars for slope telemetry (default 5 bars)
  bool   InpFastSpikeCloseOppositeOrders        = false; // Disabled (#1090): Do not force-close opposite orders at market loss on spike detect
+ bool   InpCloseOppositeLossOnSpikeOrM7        = true;  // Close losing opposite market orders while Spike/M7 is active
  bool   InpFastSpikeMarketOrder                = true;  // Fast Spike: Open direct market order without waiting for pending fill
  bool   InpEnableType3SpikeVelocityFilter      = true;  // Type 3 Spike Velocity: Confirm Spike on true 5-min distance expansion or 1-bar flash burst
  double InpType3Spike5MinDistanceChange        = 500.0; // Type 3 Spike Velocity: Min net 5-min EMA distance expansion ($500 in 5m beats normal $300 waves)
@@ -10788,6 +10790,12 @@ void MonitorOppositeEmaOrders()
       if(!isPositionalMismatch)
          continue;
 
+      // Do not interfere with intentionally distant EMA-extension orders.
+      double orderEmaDistance = MathAbs(orderPrice - liveEma);
+      double monitorMaxDistance = MathMax(0.0, InpOppositeEmaMonitorMaxDistanceRaw);
+      if(monitorMaxDistance > 0.0 && orderEmaDistance > monitorMaxDistance)
+         continue;
+
       int ticket = OrderTicket();
       string comment = OrderComment();
       bool isPending = (orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT ||
@@ -19060,6 +19068,10 @@ void RecordLastOrderCreationBlock(string headline, string detail = "", int order
    g_lastOrderBlockDetail   = detail;
    g_lastOrderBlockTime     = TimeCurrent();
    g_lastOrderBlockType     = orderType;
+
+   // Refresh the chart banner immediately when an entry gate rejects an
+   // order, rather than waiting for a later display/update pass.
+   UpdateEmaAlignedSslGateDisplay();
   }
 
 void ClearLastOrderCreationBlock()
@@ -20078,7 +20090,14 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
 
-      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 && !allowCounterEmaExhaustion)
+      // Type 1 exception: a weak EMA pullback is allowed to take the
+      // opposite-side order at the small fixed 0.02 lot size.
+      bool allowType1WeakOpposite = (IsType1OscillationActive() &&
+                                     IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
+                                     EMADirection != requestedDirection);
+
+      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 &&
+         !allowCounterEmaExhaustion && !allowType1WeakOpposite)
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | STRONG OPPOSITE EMA (>4 DEG)",
@@ -23794,7 +23813,16 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
 
      }
 
+if(GetOpenPL(OP_BUY)<0 && EMADirection==requestedDirection && requestedDirection==-1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+{
+Lots = 0.02;
 
+}
+if(GetOpenPL(OP_SELL)<0 && EMADirection==requestedDirection && requestedDirection==1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+{
+Lots = 0.02;
+
+}
 
 
 
@@ -24030,6 +24058,20 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
          PrintFormat(">>> [TYPE 3 SPIKE LOT] Dir=%s | FinalLots=%.2f | %s",
                      (isBuyOrder ? "BUY" : "SELL"), Lots, spikeLotReason);
         }
+     }
+
+   // TYPE 1 USER RULE: weak-EMA opposite orders are permitted and fixed at
+   // exactly 0.02 lots.  Apply this after all generic multipliers/caps so
+   // recovery, LSD, and momentum sizing cannot change the requested size.
+   bool type1WeakOpposite = (IsType1OscillationActive() &&
+                             IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
+                             EMADirection != requestedDirection &&
+                             (isBuyOrder || isSellOrder));
+   if(type1WeakOpposite)
+     {
+      Lots = 0.02;
+      PrintFormat(">>> [TYPE 1 WEAK OPPOSITE] EMA=%+d | Requested=%+d | Lots fixed to 0.02 | Reason=%s",
+                  EMADirection, requestedDirection, reason);
      }
 
    Lots = NormalizeLots(Lots);
