@@ -374,6 +374,17 @@ int EMALineBars = 500;
 string EMA_PREFIX = "SSL_EMA_LINE_";
 bool EnableTrading = true;
 
+// ===== VISUAL-ONLY RANGE BLOCK PREVIEW (DOES NOT CONTROL TRADING) =====
+  bool   InpShowRangeBlockPreviewOnly          = false;//true;  // Draw preview zones only; no orders are blocked or closed
+  int    InpRangeBlockPreviewLookbackBars      = 240;   // Rolling range bars (240 bars = 4 hours on M1)
+  double InpRangeBlockPreviewSellFloorPercent  = 35.0;  // Lower range zone labelled BLOCKED SELL orders
+  double InpRangeBlockPreviewBuyCeilingPercent = 65.0;  // Upper range zone labelled BLOCKED BUY orders
+  double InpRangeBlockPreviewMinRangeRaw       = 0.0;   // Hide boxes below this raw price range; 0 = always show
+  double InpRangeBlockPreviewMaxZoneDepthRaw   = 150.0; // Cap each preview zone's depth in raw price units; 0 = no cap
+  int    InpRangeBlockPreviewForwardBars       = 20;    // Project preview boxes this many bars to the right
+  color  InpRangeBlockPreviewSellColor         = clrRed;
+  color  InpRangeBlockPreviewBuyColor          = clrDodgerBlue;
+
 // ===== LIQUIDITY SWEEP DETECTOR PRO SETTINGS (SMC ANALYTICAL MARKERS) =====
 bool   InpShowLiquiditySweeps          = true;   // Show Liquidity Sweep Markers on Chart (BSL / SSL)
 int    InpSweepPivotLen                = 3;      // Pivot Strength (bars each side, min 1)
@@ -436,7 +447,7 @@ bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: 
 bool   InpEnableV1020EmaTrendSupport              = true;//false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
  bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
 
-// ===== NEW RED LINE BUY-CLOSE & REVERSE SELL SETTINGS =====
+// ===== NEW RED RECTANGLES BUY-CLOSE & REVERSE SELL SETTINGS =====
 bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
 bool   InpCloseBuyMarketOrdersOnNewEqhRedLine     = false;         // Close open BUY market orders on a new red EQH line
 double InpCloseBuyMaxLossUSD                      = 1.0;           // Max loss in USD ($1.00 * multiplier) to close BUY order
@@ -8972,6 +8983,12 @@ double GetCurrentOscillationRange(double &outHigh, double &outLow, double &outRe
 string GetOscillationRegimeName(double rangeWidth);
 double GetDynamicBasketProfitTarget();
 bool   PassesOscillationBoundaryFilter(int orderType);
+void   UpdateRangeBlockPreviewOnly();
+void   DeleteRangeBlockPreviewOnlyObjects();
+void   SetRangeBlockPreviewOnlyRectangle(string objectName, datetime leftTime, double topPrice,
+                                         datetime rightTime, double bottomPrice, color zoneColor);
+void   SetRangeBlockPreviewOnlyLabel(string objectName, string labelText, datetime labelTime,
+                                     double labelPrice, color textColor);
 
 // Tester / Live Order Logger Prototypes
 void   InitTesterOrderLogger();
@@ -11695,6 +11712,7 @@ int OnInit()
    InitReverse100TriggeredRegistry();
    CheckAndDrawMultiOrderClosedIcons(); // Scan history on load and display past multi-order closed icons (+2, +3...)
    RefreshTrackedPendingOrdersSnapshot();
+    UpdateRangeBlockPreviewOnly();
 
    return INIT_SUCCEEDED;
   }
@@ -11730,6 +11748,7 @@ bool IsOneCandleOrderAllowed()
 void OnDeinit(const int reason)
   {
    PrintFormat(">>> [EA ONDEINIT] Version=%s | Shutdown/Reload (Reason=%d) | Resetting all runtime variables & cleaning chart...", glbVersion, reason);
+    DeleteRangeBlockPreviewOnlyObjects();
    DeleteEmaAlignedSslGateDisplay();
    LogLoggerDeinit(reason);
    ResetAllRuntimeVariablesOnFreshStart();
@@ -14845,6 +14864,7 @@ void ProcessDirectHLineStartOrders()
 void OnTick()
   {
    RefreshRates();
+    UpdateRangeBlockPreviewOnly();
    PollTesterChartButtonClicks();
 
 if(AccountEquity()-AccountBalance()>10)
@@ -22255,6 +22275,171 @@ void modifyOnlySellOrders()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Visual-only rolling-range BUY/SELL block preview                 |
+//| This code only draws chart objects; it never gates or sends trades.|
+//+------------------------------------------------------------------+
+string RANGE_BLOCK_PREVIEW_SELL_BOX   = "V_EMA_RANGE_BLOCK_PREVIEW_SELL_BOX";
+string RANGE_BLOCK_PREVIEW_SELL_LABEL = "V_EMA_RANGE_BLOCK_PREVIEW_SELL_LABEL";
+string RANGE_BLOCK_PREVIEW_BUY_BOX    = "V_EMA_RANGE_BLOCK_PREVIEW_BUY_BOX";
+string RANGE_BLOCK_PREVIEW_BUY_LABEL  = "V_EMA_RANGE_BLOCK_PREVIEW_BUY_LABEL";
+
+void DeleteRangeBlockPreviewOnlyObjects()
+  {
+   ObjectDelete(0, RANGE_BLOCK_PREVIEW_SELL_BOX);
+   ObjectDelete(0, RANGE_BLOCK_PREVIEW_SELL_LABEL);
+   ObjectDelete(0, RANGE_BLOCK_PREVIEW_BUY_BOX);
+   ObjectDelete(0, RANGE_BLOCK_PREVIEW_BUY_LABEL);
+  }
+
+void SetRangeBlockPreviewOnlyRectangle(string objectName, datetime leftTime, double topPrice,
+                                       datetime rightTime, double bottomPrice, color zoneColor)
+  {
+   if(ObjectFind(0, objectName) < 0)
+     {
+      if(!ObjectCreate(0, objectName, OBJ_RECTANGLE, 0, leftTime, topPrice, rightTime, bottomPrice))
+         return;
+     }
+   else
+     {
+      ObjectMove(0, objectName, 0, leftTime, topPrice);
+      ObjectMove(0, objectName, 1, rightTime, bottomPrice);
+     }
+
+   ObjectSetInteger(0, objectName, OBJPROP_COLOR, zoneColor);
+   ObjectSetInteger(0, objectName, OBJPROP_STYLE, STYLE_SOLID);
+   ObjectSetInteger(0, objectName, OBJPROP_WIDTH, 1);
+   ObjectSetInteger(0, objectName, OBJPROP_BACK, true);
+   ObjectSetInteger(0, objectName, OBJPROP_FILL, true);
+   ObjectSetInteger(0, objectName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, objectName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, objectName, OBJPROP_HIDDEN, true);
+  }
+
+void SetRangeBlockPreviewOnlyLabel(string objectName, string labelText, datetime labelTime,
+                                   double labelPrice, color textColor)
+  {
+   if(ObjectFind(0, objectName) < 0)
+     {
+      if(!ObjectCreate(0, objectName, OBJ_TEXT, 0, labelTime, labelPrice))
+         return;
+     }
+   else
+     {
+      ObjectMove(0, objectName, 0, labelTime, labelPrice);
+     }
+
+   ObjectSetText(objectName, labelText, 10, "Arial", textColor);
+   ObjectSetInteger(0, objectName, OBJPROP_ANCHOR, ANCHOR_CENTER);
+   ObjectSetInteger(0, objectName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, objectName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, objectName, OBJPROP_HIDDEN, true);
+  }
+
+void UpdateRangeBlockPreviewOnly()
+  {
+   static datetime lastPreviewBarTime = 0;
+   static int lastPreviewPeriod = -1;
+   static string lastPreviewSymbol = "";
+
+   if(!InpShowRangeBlockPreviewOnly)
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      lastPreviewBarTime = 0;
+      return;
+     }
+
+   if(Bars < 12 || Time[0] <= 0)
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      return;
+     }
+
+   if(lastPreviewBarTime == Time[0] && lastPreviewPeriod == Period() && lastPreviewSymbol == Symbol())
+      return;
+
+   lastPreviewBarTime = Time[0];
+   lastPreviewPeriod = Period();
+   lastPreviewSymbol = Symbol();
+
+   int lookbackBars = InpRangeBlockPreviewLookbackBars;
+   if(lookbackBars < 10)
+      lookbackBars = 10;
+   if(lookbackBars >= Bars)
+      lookbackBars = Bars - 1;
+   if(lookbackBars < 10)
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      return;
+     }
+
+   int highShift = iHighest(Symbol(), Period(), MODE_HIGH, lookbackBars, 1);
+   int lowShift  = iLowest(Symbol(), Period(), MODE_LOW, lookbackBars, 1);
+   if(highShift < 0 || lowShift < 0)
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      return;
+     }
+
+   double rangeHigh  = High[highShift];
+   double rangeLow   = Low[lowShift];
+   double rangeWidth = rangeHigh - rangeLow;
+   if(rangeWidth <= 0.0 || rangeWidth < MathMax(0.0, InpRangeBlockPreviewMinRangeRaw))
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      return;
+     }
+
+   double sellFloorPct = MathMax(1.0, MathMin(49.0, InpRangeBlockPreviewSellFloorPercent));
+   double buyCeilingPct = MathMax(51.0, MathMin(99.0, InpRangeBlockPreviewBuyCeilingPercent));
+   if(sellFloorPct >= buyCeilingPct)
+     {
+      DeleteRangeBlockPreviewOnlyObjects();
+      return;
+     }
+
+   double maxZoneDepth = MathMax(0.0, InpRangeBlockPreviewMaxZoneDepthRaw);
+   double sellZoneDepth = rangeWidth * sellFloorPct / 100.0;
+   double buyZoneDepth  = rangeWidth * (100.0 - buyCeilingPct) / 100.0;
+   if(maxZoneDepth > 0.0)
+     {
+      sellZoneDepth = MathMin(sellZoneDepth, maxZoneDepth);
+      buyZoneDepth  = MathMin(buyZoneDepth, maxZoneDepth);
+     }
+
+   double sellZoneTop    = NormalizeDouble(rangeLow + sellZoneDepth, Digits);
+   double buyZoneBottom  = NormalizeDouble(rangeHigh - buyZoneDepth, Digits);
+   double sellZoneBottom = NormalizeDouble(rangeLow, Digits);
+   double buyZoneTop     = NormalizeDouble(rangeHigh, Digits);
+
+   int secondsPerBar = PeriodSeconds();
+   if(secondsPerBar <= 0)
+      secondsPerBar = 60;
+   int forwardBars = InpRangeBlockPreviewForwardBars;
+   if(forwardBars < 1)
+      forwardBars = 1;
+
+   datetime leftTime  = Time[lookbackBars];
+   datetime rightTime = Time[0] + (datetime)secondsPerBar * (datetime)forwardBars;
+   datetime labelTime = leftTime + (rightTime - leftTime) / 2;
+
+   SetRangeBlockPreviewOnlyRectangle(RANGE_BLOCK_PREVIEW_SELL_BOX, leftTime, sellZoneTop,
+                                    rightTime, sellZoneBottom, InpRangeBlockPreviewSellColor);
+   SetRangeBlockPreviewOnlyLabel(RANGE_BLOCK_PREVIEW_SELL_LABEL,
+                                 "BLOCKED SELL orders - PREVIEW ONLY",
+                                 labelTime, (sellZoneTop + sellZoneBottom) / 2.0,
+                                 clrWhite);
+
+   SetRangeBlockPreviewOnlyRectangle(RANGE_BLOCK_PREVIEW_BUY_BOX, leftTime, buyZoneTop,
+                                    rightTime, buyZoneBottom, InpRangeBlockPreviewBuyColor);
+   SetRangeBlockPreviewOnlyLabel(RANGE_BLOCK_PREVIEW_BUY_LABEL,
+                                 "BLOCKED BUY orders - PREVIEW ONLY",
+                                 labelTime, (buyZoneTop + buyZoneBottom) / 2.0,
+                                 clrWhite);
+
+   ChartRedraw(0);
+  }
+
 //+------------------------------------------------------------------+
 // Global tracking counters for oscillation boundary filter
 int g_oscillationBlockedBuys  = 0;
