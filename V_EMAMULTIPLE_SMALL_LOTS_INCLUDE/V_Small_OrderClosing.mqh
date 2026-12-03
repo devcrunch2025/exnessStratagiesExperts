@@ -2657,7 +2657,7 @@ void CloseOppositeOrdersOnEmaDistance()
 //| current live market price (with minimum stop distance buffer).   |
 //| Called on DailyEquityStopUSD target hit and on each +$5 step hit.|
 //+------------------------------------------------------------------+
-void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1, string safeModifyCaller = "")
+void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit", bool forceAllOrders = false, int orderTypeFilter = -1, string safeModifyCaller = "", double minNetProfitUSD = -999999999.0)
   {
    RefreshRates();
    double minDistance = GetRequiredStopDistance();
@@ -2696,6 +2696,11 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
       double curSL = OrderStopLoss();
       double curTP = OrderTakeProfit();
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+
+      // Circle protection is profit-gated per order. Losing orders remain open
+      // and are checked again on later ticks until they reach the threshold.
+      if(netPL < minNetProfitUSD)
+         continue;
 
       RefreshRates();
       curBid = MarketInfo(Symbol(), MODE_BID);
@@ -2748,6 +2753,17 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
            }
         }
      }
+  }
+
+// Keep checking orders covered by a circle pause. An order that was losing
+// when the circle appeared is modified once its net profit reaches $0.50.
+void MonitorCirclePausedOrdersLiveSL()
+  {
+   if(g_sslBuyBlockedUntilEmaFlip)
+      ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL_MONITOR", true, OP_BUY, "HLineLiveSL_CirclePauseBuy", 0.50);
+
+   if(g_sslSellBlockedUntilEmaFlip)
+      ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL_MONITOR", true, OP_SELL, "HLineLiveSL_CirclePauseSell", 0.50);
   }
 
 //+------------------------------------------------------------------+
