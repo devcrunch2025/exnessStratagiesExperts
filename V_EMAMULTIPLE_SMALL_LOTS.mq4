@@ -574,8 +574,7 @@ bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset acti
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
 bool   InpDeleteOppositePendingOnEmaFlip          = true;          // Delete opposite pending orders when EMA direction flips
 bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
-double InpOppositeEmaMinProfitUSD                 = 1.0;           // Close opposite market orders below this profit
-double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders at/worse than this loss
+double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders only in the 0 to -$1 loss band
 bool   InpSweepMitigationWaitCandleClose          = true;          // Wait for closed candle (i >= 1) before mitigating/ending active EQH-R / EQH-G horizontal lines
 bool   InpDeleteOppositePendingOnSweep            = true;          // Delete open opposite pending orders when SSLS (SELL pending) or BSLS (BUY pending) arms
 bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete only regular SSL pending orders when the matching EMA-aligned circle/line gate activates
@@ -10750,16 +10749,14 @@ int DeleteOppositePendingOrdersOnEmaFlip(int newDirection)
 //+------------------------------------------------------------------+
 //| Continuously remove/close orders against the live EMA direction |
 //| Pending orders are deleted immediately. Market orders are closed |
-//| while their net result is below the configured safe profit or at |
-//| the configured maximum loss.                                  |
+//| only when their net loss is between $0 and the configured limit. |
 //+------------------------------------------------------------------+
 void MonitorOppositeEmaOrders()
   {
    if(!InpMonitorOppositeEmaOrders || (EMADirection != 1 && EMADirection != -1))
       return;
 
-   double minProfit = MathMax(0.0, InpOppositeEmaMinProfitUSD);
-   double maxLoss   = MathMax(0.0, InpOppositeEmaMaxLossUSD);
+   double maxLoss = MathMax(0.0, InpOppositeEmaMaxLossUSD);
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -10791,15 +10788,15 @@ void MonitorOppositeEmaOrders()
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
-      bool belowMinimumProfit = (netPL >= 0.0 && netPL < minProfit);
-      bool beyondMaximumLoss  = (netPL < 0.0 && netPL <= -maxLoss);
-      if(!belowMinimumProfit && !beyondMaximumLoss)
+      // Close only a small accidental opposite-direction loss: 0 > P/L >= -$1.
+      // Profitable opposite orders and losses worse than -$1 are left untouched.
+      bool smallOppositeLoss = (netPL < 0.0 && netPL >= -maxLoss);
+      if(!smallOppositeLoss)
          continue;
 
       if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrOrangeRed))
-         PrintFormat(">>> [OPPOSITE EMA MARKET CLOSED] EMADirection=%+d | Ticket #%d | NetPL=$%.2f | %s",
-                     EMADirection, ticket, netPL,
-                     (beyondMaximumLoss ? "loss limit" : "profit below minimum"));
+         PrintFormat(">>> [OPPOSITE EMA MARKET CLOSED] EMADirection=%+d | Ticket #%d | NetPL=$%.2f | Small accidental loss",
+                     EMADirection, ticket, netPL);
      }
   }
 
