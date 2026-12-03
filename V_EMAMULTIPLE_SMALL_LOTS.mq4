@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3000  - SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersion      = "LIVE  V-SMALL -3001  - BLOCK EMA+1 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
 string glbVersionShort = "V-SMALL-3001";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -812,6 +812,7 @@ void     PerformDayTradingResume(string reason);
 void     ResumeDailyEquityTradingOnEmaChange(int prevDir, int newDir);
 void     CheckAndResumeDayTradingOnEmaDirectionChange();
 void     CheckAndResumeDayTradingOnStrongAngleAndSSL();
+void     CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend();
 int      GetCurrentSSLDirection();
 bool     IsBuySignal(int shift);
 bool     IsSellSignal(int shift);
@@ -1178,7 +1179,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 3000;//2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
 double InpStopLossLowAngleRawPriceGap      = 5000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
@@ -12898,6 +12899,60 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
   }
 
 //+------------------------------------------------------------------+
+//| CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend            |
+//| Additional resume situations:                                    |
+//| 9. Balance multiplier > 1, bullish EMA direction, active GREEN   |
+//|    horizontal line, and EMA angle > +4 degrees.                  |
+//| 10. Balance multiplier > 1, bearish EMA direction, active RED    |
+//|     horizontal line, and EMA angle < -4 degrees.                 |
+//+------------------------------------------------------------------+
+void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
+  {
+   if(g_manualTradingPaused || g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped)
+      return;
+
+   if(!(g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip))
+      return;
+
+   if(balancelomultipler <= 1)
+      return;
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   if(ema <= 0.0)
+      return;
+
+   int liveEmaDir = 0;
+   if(Close[0] > ema)
+      liveEmaDir = 1;
+   else if(Close[0] < ema)
+      liveEmaDir = -1;
+
+   if(liveEmaDir == 0)
+      return;
+
+   double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   bool activeGreenLine = (g_lastEqLowPrice > 0.0 &&
+                           g_lastEqLowLineStart > 0 &&
+                           g_endedEqLowStart != g_lastEqLowLineStart);
+   bool activeRedLine   = (g_lastEqHighPrice > 0.0 &&
+                           g_lastEqHighLineStart > 0 &&
+                           g_endedEqHighStart != g_lastEqHighLineStart);
+
+   if(liveEmaDir == 1 && activeGreenLine && emaAngle > 4.0)
+     {
+      PerformDayTradingResume(StringFormat("BALANCE MULTIPLIER >1 + BULLISH EMA + GREEN H-LINE + EMA ANGLE=%+.1f",
+                                           emaAngle));
+      return;
+     }
+
+   if(liveEmaDir == -1 && activeRedLine && emaAngle < -4.0)
+     {
+      PerformDayTradingResume(StringFormat("BALANCE MULTIPLIER >1 + BEARISH EMA + RED H-LINE + EMA ANGLE=%+.1f",
+                                           emaAngle));
+     }
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 void CheckForNewDay()
@@ -14897,6 +14952,7 @@ if(AccountEquity()-AccountBalance()>10)
    CheckForNewDay();
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
+   CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend();
    CheckDeepDrawdownRecoveryShield(); // Choice B: V-Shape Deep Drawdown Recovery Breakeven Shield
    CheckEquitySeparationBounceProtection(); // Balance-Equity Separation 50% Bounce Protection
    CheckBasketLossDeRiskAndBreakevenProtection(); // Basket Loss >= $10: Below order BE SL at +$50 raw & Older order BE exit
@@ -19644,6 +19700,27 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
       return -1;
+
+   // Directional EMA-angle vetoes:
+   // - Bullish EMA direction with a strongly bearish angle: do not allow BUYs.
+   // - Bearish EMA direction with a strongly bullish angle: do not allow SELLs.
+   bool isBuyOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   bool isSslOrder = (StringFind(comment, "SSL Long", 0) >= 0 ||
+                      StringFind(comment, "SSL Short", 0) >= 0 ||
+                      StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
+   bool blockBuyOnBullishMismatch = (isSslOrder && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < -1.0);
+   bool blockSellOnBearishMismatch = (isSslOrder && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 1.0);
+   if(blockBuyOnBullishMismatch || blockSellOnBearishMismatch)
+     {
+      string side = isBuyOrder ? "BUY" : "SELL";
+      string reason = blockBuyOnBullishMismatch
+                      ? StringFormat("EMA bullish (+1) but angle %.1f < -4", GlobalEmaAngle30)
+                      : StringFormat("EMA bearish (-1) but angle %.1f > +4", GlobalEmaAngle30);
+      RecordLastOrderCreationBlock(side + " BLOCKED | EMA DIRECTION/ANGLE MISMATCH", reason, orderType);
+      PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s order '%s' | %s", side, comment, reason);
+      return -1;
+     }
 
    bool isFlipBasketSupport = IsFLIPBasketSupportOrder(-1, comment);
    bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
