@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "FINAL V-SMALL-2009 - Moify only profit ORDERS ON CIRCLE  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference ";
-string glbVersionShort = "V-SMALL-2009";
+string glbVersion      = "LIVE  V-SMALL -3000  - SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3001";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -14534,13 +14534,18 @@ void ManageProfitFundedCycle()
 //+------------------------------------------------------------------+
 double GetDynamicStopLossRawPriceGap()
   {
-  
- InpStopLossLowAngleRawPriceGap= StopLossRawPriceGap;
+  // Widen the regular stop-loss gap for accounts with more than $400 equity
+  // or a balance multiplier above 1X.
+  double effectiveStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
+  if(AccountEquity() > 400.0 || balancelomultipler > 1)
+     effectiveStopLossRawPriceGap = 4000.0;
+
+  InpStopLossLowAngleRawPriceGap = effectiveStopLossRawPriceGap;
   InpStopLossLowAngleThreshold= StopLossRawPriceGap;
   
    
   
-   double defaultGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
+   double defaultGap = effectiveStopLossRawPriceGap;
    if(!InpEnableDynamicStopLossRawPriceGap)
       return defaultGap;
 
