@@ -546,8 +546,8 @@ bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL or
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
-double InpTwoWayWaterfallLotTier2          = 0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
-double InpTwoWayWaterfallLotTier3          = 0.02;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
+double InpTwoWayWaterfallLotTier2          = 0.01;//0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
+double InpTwoWayWaterfallLotTier3          = 0.03;//0.02;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
 double InpTwoWayWaterfallLotTier4          = 0.01;     // Waterfall Tier 4 lot base; continue at 0.01
 double InpTwoWayMomentumSpeedT2            = 200.0;    // 5m EMA-distance speed ($200) to step up to Tier 2 (0.02)
 double InpTwoWayMomentumSpeedT3            = 350.0;    // 5m EMA-distance speed ($350) to step up to Tier 3 (0.03)
