@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3005";
+string glbVersion      = "LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3006";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1274,7 +1274,7 @@ bool InpLockSslSignalChangesToOncePerCandle = true; // Prevent intra-candle M1 S
 bool InpBlockSslReopenAfterDeleteSameCandle = true; // Never open a new SSL pending order on the same M1 candle where one was deleted
 bool DeleteOppositePendingOnSignal = true;
 bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
-bool EnableProfitReEntryStop = true;
+bool EnableProfitReEntryStop =false;// true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
@@ -11705,6 +11705,9 @@ void ResetAllRuntimeVariablesOnFreshStart()
 //+------------------------------------------------------------------+
 int OnInit()
   {
+  
+  
+  InpProfitReEntryStopLossRaw=StopLossUSD;
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
    DeleteEmaAlignedSslGateDisplay();
    ObjectDelete(0, g_recoveringStrengthLabelObjectName);
