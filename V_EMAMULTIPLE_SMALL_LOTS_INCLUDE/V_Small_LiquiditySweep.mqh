@@ -44,32 +44,69 @@ bool IsRegularSslOrderForLineGate(int orderType, string orderComment)
 
 //+------------------------------------------------------------------+
 //| IsBlockedByActiveHorizontalLines:                                |
-//| Horizontal-line entry gate for regular SSL orders only.          |
-//| Other order types, including Spike/M7 and horizontal orders, pass.|
+//| Active RED/green H-Lines block Type 1 orders directionally, and   |
+//| regular SSL orders only inside the configured live-price zone.    |
 //+------------------------------------------------------------------+
 bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string orderComment = "")
   {
+   bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isRegularSslBuy  = IsRegularSslOrderForLineGate(orderType, orderComment) &&
-                           (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+                           isBuySideOrder;
    bool isRegularSslSell = IsRegularSslOrderForLineGate(orderType, orderComment) &&
-                           (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+                           isSellSideOrder;
 
    bool hasActiveRed = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
                         g_endedEqHighStart != g_lastEqHighLineStart);
    bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
                           g_endedEqLowStart != g_lastEqLowLineStart);
 
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslBuy && EMADirection == 1 && hasActiveRed)
+   string normalizedComment = orderComment;
+   StringToUpper(normalizedComment);
+   bool isSslProfitReentryBuy = (isBuySideOrder && StringFind(normalizedComment, "SSL PROFIT REENTRY", 0) == 0);
+   bool isSslProfitReentrySell = (isSellSideOrder && StringFind(normalizedComment, "SSL PROFIT REENTRY", 0) == 0);
+   bool isSslBuyForNearLineGate = (isRegularSslBuy || isSslProfitReentryBuy);
+   bool isSslSellForNearLineGate = (isRegularSslSell || isSslProfitReentrySell);
+   bool isRecoveryOrder = (StringFind(normalizedComment, "RECOVERY_", 0) == 0);
+   bool isHorizontalOrder = (StringFind(normalizedComment, "EQH", 0) >= 0 ||
+                             StringFind(normalizedComment, "EQL", 0) >= 0 ||
+                             StringFind(normalizedComment, "HLINE", 0) >= 0 ||
+                             StringFind(normalizedComment, "HORIZONTAL", 0) >= 0 ||
+                             IsDirectHLineStartOrder(orderComment));
+   bool isType1NonSslOrder = (!isSslBuyForNearLineGate && !isSslSellForNearLineGate &&
+                              !isHorizontalOrder && !isRecoveryOrder &&
+                              GetOrderTypeCategoryForCreation(orderComment) == 1);
+
+   bool type1BuyBlockedByRed = (isType1NonSslOrder && isBuySideOrder && hasActiveRed);
+   bool type1SellBlockedByGreen = (isType1NonSslOrder && isSellSideOrder && hasActiveGreen);
+   if(type1BuyBlockedByRed || type1SellBlockedByGreen)
      {
-      PrintFormat(">>> [SSL HORIZONTAL GATE] BUY '%s' blocked by active RED EQH line at %.2f.",
-                  orderComment, g_lastEqHighPrice);
+      string side = type1BuyBlockedByRed ? "BUY" : "SELL";
+      string lineName = type1BuyBlockedByRed ? "RED EQH" : "GREEN EQL";
+      double linePrice = type1BuyBlockedByRed ? g_lastEqHighPrice : g_lastEqLowPrice;
+      string reason = StringFormat("TYPE 1 %s blocked by active %s line at %.2f", side, lineName, linePrice);
+      RecordLastOrderCreationBlock(side + " TYPE 1 BLOCKED | ACTIVE H-LINE", reason, orderType);
+      PrintFormat(">>> [ACTIVE H-LINE TYPE 1 BLOCK] %s '%s' | active %s line at %.2f.",
+                  side, orderComment, lineName, linePrice);
       return true;
      }
 
-   if(InpEnableEqhEqlSslOppositeBlock && isRegularSslSell && EMADirection == -1 && hasActiveGreen)
+   bool sslBuyNearRed = (InpEnableEqhEqlSslOppositeBlock && isSslBuyForNearLineGate && hasActiveRed &&
+                         IsLiveSignalWithinActiveHLineDistance(orderType, g_lastEqHighPrice, reqPrice));
+   bool sslSellNearGreen = (InpEnableEqhEqlSslOppositeBlock && isSslSellForNearLineGate && hasActiveGreen &&
+                            IsLiveSignalWithinActiveHLineDistance(orderType, g_lastEqLowPrice, reqPrice));
+   if(sslBuyNearRed || sslSellNearGreen)
      {
-      PrintFormat(">>> [SSL HORIZONTAL GATE] SELL '%s' blocked by active GREEN EQL line at %.2f.",
-                  orderComment, g_lastEqLowPrice);
+      string side = sslBuyNearRed ? "BUY" : "SELL";
+      string lineName = sslBuyNearRed ? "RED EQH" : "GREEN EQL";
+      double linePrice = sslBuyNearRed ? g_lastEqHighPrice : g_lastEqLowPrice;
+      double livePrice = sslBuyNearRed ? Ask : Bid;
+      double lineDistance = MathAbs(livePrice - linePrice);
+      double maxDistance = GetActiveHLineSslBlockDistanceRaw();
+      string reason = StringFormat("live quote %.2f is %.2f from active %s line %.2f (limit %.2f)",
+                                   livePrice, lineDistance, lineName, linePrice, maxDistance);
+      RecordLastOrderCreationBlock(side + " SSL BLOCKED | NEAR ACTIVE H-LINE", reason, orderType);
+      PrintFormat(">>> [ACTIVE H-LINE SSL NEAR-ZONE BLOCK] %s '%s' | %s.", side, orderComment, reason);
       return true;
      }
 

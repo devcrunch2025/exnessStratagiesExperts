@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3004";
+string glbVersion      = "LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3005";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -373,6 +373,11 @@ color EMALineColor = clrGold;
 int EMALineWidth = 2;
 int EMALineBars = 500;
 string EMA_PREFIX = "SSL_EMA_LINE_";
+bool   InpShowRecoveringStrengthLabel       = true; // Draw confirmed recovery events at their candle time/price; keep prior markers
+int    InpRecoveringStrengthPeakLookbackBars = 200;  // Bars searched for the prior EMA-distance peak/trough
+int    InpRecoveringStrengthMaxPullbackAgeBars = 100; // Ignore a pullback older than this many bars
+double InpRecoveringStrengthMinPeakExtensionATR = 1.0; // Ignore peaks/troughs less than this many ATR from EMA200
+double InpRecoveringStrengthBufferATR       = 0.10; // Noise buffer as a fraction of ATR(14)
 bool EnableTrading = true;
 
 // ===== VISUAL-ONLY RANGE BLOCK PREVIEW (DOES NOT CONTROL TRADING) =====
@@ -463,8 +468,9 @@ bool   InpCreateBuyOnGreenHLineStarted            = true;   // Create BUY order 
 double InpDirectHLineOrderLotBase                 = 0.01;   // Base lot (scaled by balancelomultipler) for direct H-Line orders
 double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($1000 raw price gap) for direct H-Line orders
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
-bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: bullish EMA + active red EQH blocks SSL BUY; bearish EMA + active green EQL blocks SSL SELL
-bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate: bullish EMA + new red EQH blocks SSL BUY until EMA flips; bearish EMA + new green EQL blocks SSL SELL until EMA flips
+bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: active opposing line blocks aligned SSL near that level
+double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
+bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip or qualifying opposite-line-ended SSL signal
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
  bool InpHoldProfitLadderUntilEmaCircle      = false;//true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
@@ -567,7 +573,8 @@ bool   InpEnableSweepOppositeBlock                = true;          // Block oppo
 bool   InpEnableSweepSignalOrders                 = true;          // Trade on fresh SSLS (BUY) and BSLS (SELL) liquidity sweeps
 bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block counter-EMA BUY when Bearish & |Angle|>3, SELL when Bullish & |Angle|>3
 double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
-bool   InpEnableMomOrderEntries                   = false;         // Open MOM_BUY / MOM_SELL market orders on MOM arrows (false = trade SSL flips + SSLS/BSLS sweeps only)
+bool   InpEnableMomOrderEntries                   = false;         // Trade every MOM arrow when enabled; recovery-strength continuation is controlled separately below
+bool   InpEnableMomOrdersAfterRecoveringStrength  = true;          // Allow later matching MOM signals after confirmed recovery strength, until EMA direction flips
 int    InpSweepOppositeBlockMinutes               = 5;             // Opposite-order block duration in minutes after SSLS/BSLS (5 min)
 double InpSweepOppositeBlockMinEmaAngle           = 4.0;           // Minimum MathAbs(EMA Angle) to block opposite orders on SSLS/BSLS sweep (Strategy 2 >= 4.0 blocks; Strategy 1 < 4.0 allows)
 bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathAbs(EMA Angle) >= 4.0, only block MOM orders (allow non-MOM orders)
@@ -882,6 +889,7 @@ void     UpdateOrderCacheIfNeeded();
 void     InvalidateOrderCache();
 bool     IsSslOrderInLoss(int orderType, double lossThresholdUSD = 0.0);
 void     CancelPendingReEntryOnLoss(int checkDirection = 0);
+void     CancelPendingProfitReEntryOnEmaMismatch();
 
 
 // ===== CUSTOM USER RULES SETTINGS =====
@@ -1342,7 +1350,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpFastSpikeMinAngle                   = 1.5;   // [Legacy Unused for Spike] EMA angle parameter kept for compatibility
  int    InpFastSpikeLookbackBars               = 5;     // Fast Spike: Lookback bars for slope telemetry (default 5 bars)
  bool   InpFastSpikeCloseOppositeOrders        = false; // Disabled (#1090): Do not force-close opposite orders at market loss on spike detect
- bool   InpCloseOppositeLossOnSpikeOrM7        = true;  // Close losing opposite market orders while Spike/M7 is active
+bool   InpCloseOppositeLossOnSpikeOrM7        = true;  // Close only losing opposite SSL market orders while Spike/M7 is active
  bool   InpFastSpikeMarketOrder                = true;  // Fast Spike: Open direct market order without waiting for pending fill
  bool   InpEnableType3SpikeVelocityFilter      = true;  // Type 3 Spike Velocity: Confirm Spike on true 5-min distance expansion or 1-bar flash burst
  double InpType3Spike5MinDistanceChange        = 500.0; // Type 3 Spike Velocity: Min net 5-min EMA distance expansion ($500 in 5m beats normal $300 waves)
@@ -1513,6 +1521,7 @@ int SignalArrowWidth = 2;
 int SignalFontSize = 9;
 color BuyColor = clrBlue;
 color SellColor = clrRed;
+color SSLSignalSellColor = clrMagenta; // SSL SELL arrows/text; MOM SELL markers remain red
 color SSLUpColor = clrLime;
 color SSLDownColor = clrRed;
 int SSLLineWidth = 2;
@@ -1809,6 +1818,10 @@ int    GlobalBUYSELLdashboardScore = 0;
 int    g_reverseTradeAllowedLastEmaDirection = 0;
 int    g_reverseTradeAllowedObservedEmaDirection = 0;
 string g_reverseTradeAllowedLabelObjectName = "V_REVERSE_TRADE_ALLOWED_LABEL";
+string g_recoveringStrengthLabelObjectName  = "V_EMA_RECOVERING_STRENGTH_LABEL";
+int      g_recoveringStrengthMomDirection   = 0;  // Confirmed recovery side that unlocks later same-direction MOM orders
+datetime g_recoveringStrengthMomConfirmTime = 0;  // MOM orders require a signal on a later closed candle
+string   g_recoveringStrengthMomEventKey    = ""; // Prevent repeated confirmation-time refreshes for the same marker
 
 // Global cache variable for patterns
 int CachedPatternDirection = 0;
@@ -1943,6 +1956,197 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
    g_reverseTradeAllowedLastEmaDirection = EMADirection;
    PrintFormat("[REVERSE TRADE LABEL] Displayed once for EMA direction %s: SSL %s setup qualified.",
                emaText, sideText);
+  }
+
+//+------------------------------------------------------------------+
+//| Chart-only diagnostic: 50% pullback from the prior peak/trough,  |
+//| followed by a close back through the midpoint in trend direction.|
+//+------------------------------------------------------------------+
+void UpdateRecoveringStrengthChartLabel()
+  {
+   static datetime lastEvaluatedBar = 0;
+   if(g_recoveringStrengthMomDirection != 0 && EMADirection != g_recoveringStrengthMomDirection)
+     {
+      PrintFormat(">>> [RECOVERING STRENGTH MOM UNLOCK RESET] EMA direction changed from %+d to %+d; later MOM entries require a new recovery-strength confirmation.",
+                  g_recoveringStrengthMomDirection, EMADirection);
+      g_recoveringStrengthMomDirection = 0;
+      g_recoveringStrengthMomConfirmTime = 0;
+      g_recoveringStrengthMomEventKey = "";
+     }
+
+   if(!InpShowRecoveringStrengthLabel)
+     {
+      ObjectDelete(0, g_recoveringStrengthLabelObjectName);
+     }
+   if(Bars < 10 || Time[0] <= 0)
+      return;
+   if(lastEvaluatedBar == Time[0])
+      return;
+   lastEvaluatedBar = Time[0];
+   ObjectDelete(0, g_recoveringStrengthLabelObjectName); // Remove the old screen-fixed label.
+
+   string labelText = (EMADirection == 1)
+                      ? "RECOVERING STRENGTH | BULLISH WATCH | WAITING FOR PEAK/PULLBACK"
+                      : ((EMADirection == -1)
+                         ? "RECOVERING STRENGTH | BEARISH WATCH | WAITING FOR TROUGH/BOUNCE"
+                         : "RECOVERING STRENGTH | WAITING FOR EMA DIRECTION");
+   color labelColor = clrSilver;
+   bool recoveryConfirmed = false;
+   bool recoveryBullish = false;
+   datetime recoveryPeakTime = 0;
+   datetime recoveryPullbackTime = 0;
+   double recoveryPeakPrice = 0.0;
+   double recoveryHalfLevel = 0.0;
+   double recoveryPullbackExtreme = 0.0;
+   double ema1 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+   double atr = iATR(Symbol(), Period(), 14, 1);
+   double buffer = MathMax(5.0 * Point, MathMax(0.0, atr) * MathMax(0.0, InpRecoveringStrengthBufferATR));
+   double minPeakExtension = MathMax(buffer, MathMax(0.0, atr) * MathMax(0.0, InpRecoveringStrengthMinPeakExtensionATR));
+   int lookbackBars = (int)MathMax(10, InpRecoveringStrengthPeakLookbackBars);
+   int maxShift = (int)MathMin(lookbackBars, Bars - 2);
+
+   if(EMADirection == 1 || EMADirection == -1)
+     {
+      bool bullish = (EMADirection == 1);
+      string sideText = bullish ? "BULLISH" : "BEARISH";
+      labelColor = bullish ? clrGold : clrOrange;
+
+      int maxPullbackAge = (int)MathMax(1, InpRecoveringStrengthMaxPullbackAgeBars);
+      int recentShiftLimit = (int)MathMin(maxPullbackAge, Bars - 2);
+      double pullbackExtreme = bullish ? 1.0e100 : -1.0e100;
+      int pullbackShift = -1;
+
+      // Find the recent pullback low (bullish) or bounce high (bearish).
+      for(int pullbackBar = 1; pullbackBar <= recentShiftLimit; pullbackBar++)
+        {
+         double candidateExtreme = bullish ? Low[pullbackBar] : High[pullbackBar];
+         if((bullish && candidateExtreme < pullbackExtreme) ||
+            (!bullish && candidateExtreme > pullbackExtreme))
+           {
+            pullbackExtreme = candidateExtreme;
+            pullbackShift = pullbackBar;
+           }
+        }
+
+      int peakShift = -1;
+      double peakPrice = 0.0;
+      double emaAtPeak = 0.0;
+      double peakExtension = 0.0;
+
+      // Find the strongest prior EMA-side peak/trough before that pullback.
+      for(int priorBar = pullbackShift + 1; priorBar <= maxShift; priorBar++)
+        {
+         double candidateEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, priorBar);
+         if(candidateEma <= 0.0)
+            continue;
+
+         double extension = bullish ? (High[priorBar] - candidateEma) : (candidateEma - Low[priorBar]);
+         if(extension > peakExtension)
+           {
+            peakExtension = extension;
+            peakShift = priorBar;
+            peakPrice = bullish ? High[priorBar] : Low[priorBar];
+            emaAtPeak = candidateEma;
+           }
+        }
+
+      if(ema1 <= 0.0)
+         labelText = "RECOVERING STRENGTH | WAITING FOR EMA200 HISTORY";
+      else if(pullbackShift < 0)
+         labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR PULLBACK", sideText);
+      else if(peakShift < 0 || peakExtension < minPeakExtension)
+         labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR QUALIFYING PEAK", sideText);
+      else
+        {
+         // Halfway price between the prior extreme and EMA200 at the extreme.
+         double halfLevel = bullish
+                            ? (emaAtPeak + peakExtension * 0.50)
+                            : (emaAtPeak - peakExtension * 0.50);
+         bool reachedHalf = (bullish ? (pullbackExtreme <= halfLevel + buffer)
+                                     : (pullbackExtreme >= halfLevel - buffer));
+         bool holdsEmaSide = (bullish ? (Close[1] > ema1 + buffer)
+                                      : (Close[1] < ema1 - buffer));
+         bool reclaimedHalf = (bullish ? (Close[1] > halfLevel + buffer && Close[1] > Close[2])
+                                       : (Close[1] < halfLevel - buffer && Close[1] < Close[2]));
+
+         if(pullbackShift > maxPullbackAge)
+            labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | PULLBACK NOT RECENT", sideText);
+         else if(!reachedHalf)
+            labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR 50%% RETRACE", sideText);
+         else if(!holdsEmaSide)
+            labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | WAITING FOR EMA RECLAIM", sideText);
+         else if(!reclaimedHalf)
+            labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | HALF HIT, WAITING FOR REBOUND", sideText);
+         else
+           {
+            labelText = StringFormat("RECOVERING STRENGTH | %s | peak=%s half=%s pb=%s now=%s",
+                                     sideText,
+                                     DoubleToString(peakPrice, Digits),
+                                     DoubleToString(halfLevel, Digits),
+                                     DoubleToString(pullbackExtreme, Digits),
+                                     DoubleToString(Close[1], Digits));
+            labelColor = bullish ? clrLimeGreen : clrTomato;
+            recoveryConfirmed = true;
+            recoveryBullish = bullish;
+            recoveryPeakTime = Time[peakShift];
+            recoveryPullbackTime = Time[pullbackShift];
+            recoveryPeakPrice = peakPrice;
+            recoveryHalfLevel = halfLevel;
+            recoveryPullbackExtreme = pullbackExtreme;
+           }
+        }
+     }
+
+   if(!recoveryConfirmed || Time[1] <= 0)
+      return;
+
+   string sideText = recoveryBullish ? "BULLISH" : "BEARISH";
+   string sideCode = recoveryBullish ? "BULL" : "BEAR";
+   string markerName = StringFormat("V_EMA_RECOVERING_STRENGTH_%s_%d_%d_%d",
+                                    sideCode, Period(), (int)recoveryPeakTime, (int)recoveryPullbackTime);
+   if(g_recoveringStrengthMomEventKey != markerName)
+     {
+      g_recoveringStrengthMomDirection = recoveryBullish ? 1 : -1;
+      g_recoveringStrengthMomConfirmTime = Time[1];
+      g_recoveringStrengthMomEventKey = markerName;
+      PrintFormat(">>> [RECOVERING STRENGTH MOM UNLOCK] %s confirmed at %s; later matching MOM signals may create orders until EMA direction flips.",
+                  sideText, TimeToString(g_recoveringStrengthMomConfirmTime, TIME_DATE|TIME_MINUTES));
+     }
+
+   if(!InpShowRecoveringStrengthLabel)
+      return; // Keep trading-state detection active while suppressing chart markers.
+   if(ObjectFind(0, markerName) >= 0)
+      return; // One persistent marker per peak/trough + pullback setup.
+
+   datetime signalTime = Time[1]; // Closed candle where the recovery condition was first confirmed.
+   double markerOffset = MathMax(buffer, MathMax(atr * 0.20, 5.0 * Point));
+   double markerPrice = recoveryBullish ? (Low[1] - markerOffset) : (High[1] + markerOffset);
+   ResetLastError();
+   if(!ObjectCreate(0, markerName, OBJ_TEXT, 0, signalTime, markerPrice))
+     {
+      PrintFormat("[RECOVERING STRENGTH MARKER] Could not create chart-time marker. Error=%d", GetLastError());
+      return;
+     }
+   string markerText = StringFormat("RECOVERING STRENGTH %s | %s",
+                                    sideText, TimeToString(signalTime, TIME_MINUTES));
+   string markerTooltip = StringFormat("RECOVERING STRENGTH %s | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
+                                       sideText,
+                                       TimeToString(signalTime, TIME_DATE|TIME_MINUTES),
+                                       DoubleToString(recoveryPeakPrice, Digits),
+                                       DoubleToString(recoveryHalfLevel, Digits),
+                                       DoubleToString(recoveryPullbackExtreme, Digits),
+                                       DoubleToString(Close[1], Digits));
+   ObjectSetInteger(0, markerName, OBJPROP_ANCHOR, recoveryBullish ? ANCHOR_UPPER : ANCHOR_LOWER);
+   ObjectSetInteger(0, markerName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrTomato);
+   ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, markerName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, markerName, OBJPROP_HIDDEN, true);
+   ObjectSetString(0, markerName, OBJPROP_FONT, "Arial Bold");
+   ObjectSetString(0, markerName, OBJPROP_TEXT, markerText);
+   ObjectSetString(0, markerName, OBJPROP_TOOLTIP, markerTooltip + " | " + labelText);
+   ChartRedraw(0);
   }
 
 //+------------------------------------------------------------------+
@@ -11489,6 +11693,7 @@ int OnInit()
   {
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
    DeleteEmaAlignedSslGateDisplay();
+   ObjectDelete(0, g_recoveringStrengthLabelObjectName);
    PrintFormat(">>> [DAY START CONFIG] Account=%d | Session Mode=%s | Config=%s | Reset Hours=%s",
                AccountNumber(), GetDayStartSessionModeName(),
                (InpDayStartSessionMode == DAY_START_AUTO ? "AUTO (Account-Based in Code)" : "MANUAL OVERRIDE"),
@@ -11886,6 +12091,9 @@ void OnDeinit(const int reason)
    PrintFormat(">>> [EA ONDEINIT] Version=%s | Shutdown/Reload (Reason=%d) | Resetting all runtime variables & cleaning chart...", glbVersion, reason);
     DeleteRangeBlockPreviewOnlyObjects();
    DeleteEmaAlignedSslGateDisplay();
+   // Keep this diagnostic visible after a Visual Strategy Tester run so the final chart can be reviewed.
+   if(!IsTesting() && !IsOptimization())
+      ObjectDelete(0, g_recoveringStrengthLabelObjectName);
    LogLoggerDeinit(reason);
    ResetAllRuntimeVariablesOnFreshStart();
    ClearSweepGlobalVariables();
@@ -12129,11 +12337,11 @@ int      g_lastEqhSellOrderTicket            = -1;     // Ticket of SELL order c
 int      g_lastEqlBuyOrderTicket             = -1;     // Ticket of BUY order created for active EQH-G line
 
 // EMA-aligned EQH/EQL SSL entry and independent SSL-only gate states
-bool     g_sslBuyBlockedByActiveRedLine       = false; // Bullish EMA + active red EQH line blocks regular SSL BUYs
-bool     g_sslSellBlockedByActiveGreenLine    = false; // Bearish EMA + active green EQL line blocks regular SSL SELLs
+bool     g_sslBuyBlockedByActiveRedLine       = false; // Bullish EMA + live BUY quote near active red EQH blocks regular SSL BUYs
+bool     g_sslSellBlockedByActiveGreenLine    = false; // Bearish EMA + live SELL quote near active green EQL blocks regular SSL SELLs
 int      g_sslCircleGateEmaDirection           = 0;     // Last non-zero EMA direction observed by the new-circle gate
-bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH during bullish EMA blocks SSL BUY until EMA flips
-bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL during bearish EMA blocks SSL SELL until EMA flips
+bool     g_sslBuyBlockedUntilEmaFlip           = false; // New red EQH pauses SSL BUY until EMA flip or RED-line-ended BUY signal with |angle| > 4
+bool     g_sslSellBlockedUntilEmaFlip          = false; // New green EQL pauses SSL SELL until EMA flip or GREEN-line-ended SELL signal
 bool     g_profitLadderRedCircleSeenInBullish  = false; // Enables BUY individual profit ladder during bullish EMA once RED circle forms
 bool     g_profitLadderGreenCircleSeenInBearish = false; // Enables SELL individual profit ladder during bearish EMA once GREEN circle forms
 datetime g_sslBuyCircleGateRedLineStart        = 0;
@@ -15092,6 +15300,7 @@ if(AccountEquity()-AccountBalance()>10)
    if(tickEma200 > 0.0)
       EMADirection = (Bid > tickEma200) ? 1 : ((Bid < tickEma200) ? -1 : 0);
    UpdateReverseTradeAllowedChartLabel(false, -1);
+   UpdateRecoveringStrengthChartLabel();
 
    // Enforce live EMA direction before any new-order processing on this tick.
    MonitorOppositeEmaOrders();
@@ -15099,6 +15308,7 @@ if(AccountEquity()-AccountBalance()>10)
    ResetTradeErrorRetryGuards();
    TradeOperationFailedThisTick = false;
    ResetTradeRequestBudget();
+    CancelPendingProfitReEntryOnEmaMismatch();
    CheckAndDeleteRemainingSamePendingOnOpen();
 
    CheckForNewDay();
@@ -17035,6 +17245,39 @@ void CancelPendingReEntryOnLoss(int checkDirection = 0)
   }
 
 //+------------------------------------------------------------------+
+//| Remove unfilled SSL Profit ReEntry orders if EMA direction flips |
+//+------------------------------------------------------------------+
+void CancelPendingProfitReEntryOnEmaMismatch()
+  {
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int orderType = OrderType();
+      bool isBuyPending = (orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+      bool isSellPending = (orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+      if(!isBuyPending && !isSellPending)
+         continue;
+      if(StringFind(OrderComment(), "SSL Profit ReEntry", 0) < 0)
+         continue;
+
+      bool directionMatches = (isBuyPending && EMADirection == 1) ||
+                              (isSellPending && EMADirection == -1);
+      if(directionMatches)
+         continue;
+
+      int ticket = OrderTicket();
+      string side = isBuyPending ? "BUY" : "SELL";
+      if(SafeOrderDelete(ticket, clrOrange))
+         PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | EMADirection=%+d",
+                     side, ticket, EMADirection);
+     }
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 bool IsRetryableTradeError(int err)
@@ -18909,8 +19152,33 @@ string TradeMonitoringLog2="";
 
 //+------------------------------------------------------------------+
 //| Update independent SSL-only circle-latch and active-line gates.   |
-//| Circle latches clear on EMA flip; line gates clear when line ends.|
+//| Circle latches clear on EMA flip or qualifying line-end signal.   |
 //+------------------------------------------------------------------+
+double GetActiveHLineSslBlockDistanceRaw()
+  {
+   return (InpActiveHLineSslBlockDistanceRaw > 0.0) ? InpActiveHLineSslBlockDistanceRaw : 100.0;
+  }
+
+bool IsLiveSignalWithinActiveHLineDistance(int orderType, double linePrice, double fallbackPrice = 0.0)
+  {
+   if(linePrice <= 0.0)
+      return false;
+
+   bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuySideOrder && !isSellSideOrder)
+      return false;
+
+   RefreshRates();
+   double livePrice = isBuySideOrder ? Ask : Bid;
+   if(livePrice <= 0.0)
+      livePrice = fallbackPrice;
+   if(livePrice <= 0.0)
+      return false;
+
+   return (MathAbs(livePrice - linePrice) <= GetActiveHLineSslBlockDistanceRaw());
+  }
+
 void UpdateEmaAlignedSslGateState()
   {
    bool wasBuyLineBlocked    = g_sslBuyBlockedByActiveRedLine;
@@ -18949,10 +19217,10 @@ void UpdateEmaAlignedSslGateState()
       g_sslBuyCircleGateRedPrice        = 0.0;
       g_sslSellCircleGateGreenPrice     = 0.0;
      }
-   if(wasBuyCircleBlocked && !g_sslBuyBlockedUntilEmaFlip)
-      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL BUY orders allowed: EMA flipped or new-circle gate was disabled.");
-   if(wasSellCircleBlocked && !g_sslSellBlockedUntilEmaFlip)
-      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL SELL orders allowed: EMA flipped or new-circle gate was disabled.");
+    if(wasBuyCircleBlocked && !g_sslBuyBlockedUntilEmaFlip)
+       Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL BUY orders allowed: EMA flipped, RED line ended with SSL BUY and |EMA angle| > 4, or new-circle gate was disabled.");
+    if(wasSellCircleBlocked && !g_sslSellBlockedUntilEmaFlip)
+       Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL SELL orders allowed: EMA flipped or GREEN line ended with SSL SELL, or new-circle gate was disabled.");
 
    bool hasActiveRedLine = (g_lastEqHighPrice > 0.0 &&
                             g_lastEqHighLineStart > 0 &&
@@ -18960,6 +19228,34 @@ void UpdateEmaAlignedSslGateState()
    bool hasActiveGreenLine = (g_lastEqLowPrice > 0.0 &&
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
+
+    bool pausedGreenLineInactive = (!hasActiveGreenLine ||
+                                    (g_sslSellCircleGateGreenLineStart > 0 &&
+                                     g_lastEqLowLineStart != g_sslSellCircleGateGreenLineStart));
+    bool pausedRedLineInactive = (!hasActiveRedLine ||
+                                  (g_sslBuyCircleGateRedLineStart > 0 &&
+                                   g_lastEqHighLineStart != g_sslBuyCircleGateRedLineStart));
+
+    // A SELL circle latch may resume only after its GREEN line is inactive
+    // and a live SSL SELL crossover is present.
+    if(g_sslSellBlockedUntilEmaFlip && pausedGreenLineInactive && IsLiveSellSignal())
+      {
+       g_sslSellBlockedUntilEmaFlip = false;
+       g_sslSellCircleGateGreenLineStart = 0;
+       g_sslSellCircleGateGreenPrice = 0.0;
+       Print(">>> [SSL SELL RESUMED] GREEN EQL line ended/inactive and a live SSL SELL signal is present.");
+      }
+
+    // BUY resume has the additional strong-angle condition requested.
+    if(g_sslBuyBlockedUntilEmaFlip && pausedRedLineInactive && IsLiveBuySignal() &&
+       MathAbs(GlobalEmaAngle30) > 4.0)
+      {
+       g_sslBuyBlockedUntilEmaFlip = false;
+       g_sslBuyCircleGateRedLineStart = 0;
+       g_sslBuyCircleGateRedPrice = 0.0;
+       PrintFormat(">>> [SSL BUY RESUMED] RED EQH line ended/inactive, live SSL BUY signal present, |EMA angle|=%.2f > 4.00 deg.",
+                   MathAbs(GlobalEmaAngle30));
+      }
 
    // A newer aligned horizontal line is a fresh directional signal.  It clears
    // the opposite-circle latch so a later RED line can resume SELL SSL orders
@@ -18985,27 +19281,41 @@ void UpdateEmaAlignedSslGateState()
                   TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
      }
 
+   bool buyNearActiveRedLine = (hasActiveRedLine &&
+                                IsLiveSignalWithinActiveHLineDistance(OP_BUY, g_lastEqHighPrice, Ask));
+   bool sellNearActiveGreenLine = (hasActiveGreenLine &&
+                                   IsLiveSignalWithinActiveHLineDistance(OP_SELL, g_lastEqLowPrice, Bid));
    g_sslBuyBlockedByActiveRedLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                     EMADirection == 1 && hasActiveRedLine);
+                                     EMADirection == 1 && buyNearActiveRedLine);
    g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
-                                        EMADirection == -1 && hasActiveGreenLine);
+                                        EMADirection == -1 && sellNearActiveGreenLine);
+
+    bool buySslGateJustResumed = (wasBuyCircleBlocked || wasBuyLineBlocked) &&
+                                 !g_sslBuyBlockedUntilEmaFlip && !g_sslBuyBlockedByActiveRedLine &&
+                                 pausedRedLineInactive && IsLiveBuySignal() &&
+                                 MathAbs(GlobalEmaAngle30) > 4.0;
+    bool sellSslGateJustResumed = (wasSellCircleBlocked || wasSellLineBlocked) &&
+                                  !g_sslSellBlockedUntilEmaFlip && !g_sslSellBlockedByActiveGreenLine &&
+                                  pausedGreenLineInactive && IsLiveSellSignal();
+    if(buySslGateJustResumed || sellSslGateJustResumed)
+       LastLiveSignalCandle = 0; // Re-run the normal SSL handler for the qualifying crossover.
 
    if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
      {
       if(g_sslBuyBlockedByActiveRedLine)
-         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BULLISH EMA + active RED EQH line at %.2f -> regular SSL BUY orders paused while that line remains active.",
-                     g_lastEqHighPrice);
+         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BULLISH EMA + live BUY quote within $%.2f of active RED EQH line at %.2f -> regular SSL BUY orders paused in the near-line zone.",
+                     GetActiveHLineSslBlockDistanceRaw(), g_lastEqHighPrice);
       else
-         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL BUY orders allowed: RED EQH line ended, EMA is no longer bullish, or gate was disabled.");
+         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL BUY orders allowed: RED EQH line ended, quote moved outside the near zone, EMA is no longer bullish, or gate was disabled.");
      }
 
    if(g_sslSellBlockedByActiveGreenLine != wasSellLineBlocked)
      {
       if(g_sslSellBlockedByActiveGreenLine)
-         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BEARISH EMA + active GREEN EQL line at %.2f -> regular SSL SELL orders paused while that line remains active.",
-                     g_lastEqLowPrice);
+         PrintFormat(">>> [SSL EQH/EQL GATE ACTIVE] BEARISH EMA + live SELL quote within $%.2f of active GREEN EQL line at %.2f -> regular SSL SELL orders paused in the near-line zone.",
+                     GetActiveHLineSslBlockDistanceRaw(), g_lastEqLowPrice);
       else
-         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL SELL orders allowed: GREEN EQL line ended, EMA is no longer bearish, or gate was disabled.");
+         Print(">>> [SSL EQH/EQL GATE CLEARED] Regular SSL SELL orders allowed: GREEN EQL line ended, quote moved outside the near zone, EMA is no longer bearish, or gate was disabled.");
      }
   }
 
@@ -19375,7 +19685,7 @@ void UpdateEmaAlignedSslGateDisplay()
             if(buyCirclePaused && buyLinePaused)
                message = "SSL BUY PAUSED | RED EQH NEW-CIRCLE + ACTIVE-LINE GATES";
             else if(buyCirclePaused)
-               message = "SSL BUY PAUSED | NEW RED EQH CIRCLE GATE | UNTIL EMA FLIP";
+                message = "SSL BUY PAUSED | RED EQH CIRCLE | WAIT LINE END + BUY + |ANGLE|>4";
             else
                message = "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
             accent  = clrTomato;
@@ -19386,7 +19696,7 @@ void UpdateEmaAlignedSslGateDisplay()
             if(sellCirclePaused && sellLinePaused)
                message = "SSL SELL PAUSED | GREEN EQL NEW-CIRCLE + ACTIVE-LINE GATES";
             else if(sellCirclePaused)
-               message = "SSL SELL PAUSED | NEW GREEN EQL CIRCLE GATE | UNTIL EMA FLIP";
+                message = "SSL SELL PAUSED | GREEN EQL CIRCLE | WAIT LINE END + SELL SIGNAL";
             else
                message = "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
             accent  = clrLime;
@@ -19419,7 +19729,7 @@ void UpdateEmaAlignedSslGateDisplay()
          else if(detailMessage == "" && sellLinePaused && g_lastEqLowPrice > 0.0)
             detailMessage = StringFormat("Active GREEN EQL %.2f | started %s", g_lastEqLowPrice, TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
 
-         tooltip = "Only regular SSL BUY/SELL entries are paused by EQH/EQL gates. Fall, RISE, SPIKE, and other order types are unaffected.";
+          tooltip = "Regular SSL BUY resumes after its RED EQH line is inactive, a live SSL BUY signal appears, and |EMA angle| > 4 deg. Regular SSL SELL resumes after its GREEN EQL line is inactive and a live SSL SELL signal appears. EMA flip also clears the circle latch. Fall, RISE, SPIKE, and other order types are unaffected.";
         }
       // Priority 2C: Regime 2 Crisis Climax Freeze
       else if(reg2BuyBlocked || reg2SellBlocked)
@@ -19813,7 +20123,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslBuyBlockedUntilEmaFlip = true;
          g_sslBuyCircleGateRedLineStart = g_lastEqHighLineStart;
          g_sslBuyCircleGateRedPrice = g_lastEqHighPrice;
-         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> regular SSL BUY orders paused until EMA flips.",
+          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> SSL BUY paused until EMA flips or RED line ends with BUY signal and |angle| > 4.",
                      (wasBuyCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqHighPrice);
          if(InpModifyAllOrdersSLOnNewCirclePause)
             ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL", true, OP_BUY, "HLineLiveSL_CirclePauseBuy", 0.50);
@@ -19825,7 +20135,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslSellBlockedUntilEmaFlip = true;
          g_sslSellCircleGateGreenLineStart = g_lastEqLowLineStart;
          g_sslSellCircleGateGreenPrice = g_lastEqLowPrice;
-         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> regular SSL SELL orders paused until EMA flips.",
+          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> SSL SELL paused until EMA flips or GREEN line ends with SELL signal.",
                      (wasSellCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqLowPrice);
          if(InpModifyAllOrdersSLOnNewCirclePause)
             ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL", true, OP_SELL, "HLineLiveSL_CirclePauseSell", 0.50);
@@ -19882,22 +20192,84 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
       return -1;
 
-   // Directional EMA-angle vetoes:
-   // - Bullish EMA direction with a strongly bearish angle: do not allow BUYs.
-   // - Bearish EMA direction with a strongly bullish angle: do not allow SELLs.
+   // Directional EMA-angle vetoes for SSL orders:
+   // - Bullish EMA direction with any negative angle: block SSL BUYs.
+   // - Bearish EMA direction with any positive angle: block SSL SELLs.
    bool isBuyOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    bool isSellOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+    bool isSslProfitReEntry = (StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
+    bool isSslLongCema = (StringFind(comment, "SSL Long CEMA", 0) >= 0);
+    bool isSslShortCema = (StringFind(comment, "SSL Short CEMA", 0) >= 0);
+    bool hasCemaMomSignal = (isSslLongCema && isBuyOrder && IsStrongMomentum(OP_BUY, 1)) ||
+                            (isSslShortCema && isSellOrder && IsStrongMomentum(OP_SELL, 1));
    bool isSslOrder = (StringFind(comment, "SSL Long", 0) >= 0 ||
                       StringFind(comment, "SSL Short", 0) >= 0 ||
-                      StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
-   bool blockBuyOnBullishMismatch = (isSslOrder && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < -1.0);
-   bool blockSellOnBearishMismatch = (isSslOrder && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 1.0);
+                       isSslProfitReEntry);
+
+    // Counter-EMA SSL entries are allowed only with their matching MOM signal
+    // on the latest closed candle (the same source used for chart MOM markers).
+    if((isSslLongCema && (!isBuyOrder || !hasCemaMomSignal)) ||
+       (isSslShortCema && (!isSellOrder || !hasCemaMomSignal)))
+      {
+       string cemaSide = isSslLongCema ? "BUY" : "SELL";
+       string requiredMom = isSslLongCema ? "MOM_BUY" : "MOM_SELL";
+       string cemaReason = StringFormat("SSL %s CEMA requires a matching %s signal on the latest closed candle",
+                                        isSslLongCema ? "Long" : "Short", requiredMom);
+       RecordLastOrderCreationBlock("SSL CEMA " + cemaSide + " BLOCKED | " + requiredMom + " REQUIRED",
+                                    cemaReason, orderType);
+       PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s '%s' | required matching %s signal not present",
+                   cemaSide, comment, requiredMom);
+       return -1;
+      }
+
+    // SSL Profit ReEntry orders must always match the current EMA direction.
+    // This shared gate also covers pending orders and deferred/retried sends.
+    int reEntryDirection = isBuyOrder ? 1 : (isSellOrder ? -1 : 0);
+    if(isSslProfitReEntry && reEntryDirection != 0 && EMADirection != reEntryDirection)
+      {
+       string reEntrySide = isBuyOrder ? "BUY" : "SELL";
+       string reEntryReason = StringFormat("SSL Profit ReEntry %s requires EMADirection=%+d; current EMADirection=%+d",
+                                           reEntrySide, reEntryDirection, EMADirection);
+       RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | EMA DIRECTION MISMATCH",
+                                    reEntryReason, orderType);
+       PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reEntryReason);
+       return -1;
+      }
+
+    // Near EMA200, require the matching MOM signal to confirm a trend-aligned SSL entry.
+   bool isBullishSslBuy = (isSslOrder && isBuyOrder && EMADirection == 1);
+   bool isBearishSslSell = (isSslOrder && isSellOrder && EMADirection == -1);
+   if(isBullishSslBuy || isBearishSslSell)
+     {
+      RefreshRates();
+      double confirmEma200 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+      if(confirmEma200 > 0.0)
+        {
+         double confirmPrice = isBullishSslBuy ? Ask : Bid;
+         double emaDistance = MathAbs(confirmPrice - confirmEma200);
+         bool hasMomConfirmation = isBullishSslBuy
+                                    ? (StringFind(comment, "SSL Long MOM", 0) >= 0 || StringFind(comment, "MOM_BUY", 0) >= 0 || (isSslLongCema && hasCemaMomSignal))
+                                    : (StringFind(comment, "SSL Short MOM", 0) >= 0 || StringFind(comment, "MOM_SELL", 0) >= 0 || (isSslShortCema && hasCemaMomSignal));
+         if(emaDistance <= 100.0 && !hasMomConfirmation)
+           {
+            string side = isBullishSslBuy ? "BUY" : "SELL";
+            string requiredMom = isBullishSslBuy ? "MOM_BUY" : "MOM_SELL";
+            string reason = StringFormat("EMA distance=%.2f <= 100.00; missing %s confirmation", emaDistance, requiredMom);
+            RecordLastOrderCreationBlock("SSL " + side + " BLOCKED | MOM CONFIRMATION REQUIRED", reason, orderType);
+            PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL %s '%s' | %s", side, comment, reason);
+            return -1;
+           }
+        }
+     }
+
+   bool blockBuyOnBullishMismatch = (isSslOrder && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < 0.0);
+   bool blockSellOnBearishMismatch = (isSslOrder && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 0.0);
    if(blockBuyOnBullishMismatch || blockSellOnBearishMismatch)
      {
       string side = isBuyOrder ? "BUY" : "SELL";
       string reason = blockBuyOnBullishMismatch
-                      ? StringFormat("EMA bullish (+1) but angle %.1f < -4", GlobalEmaAngle30)
-                      : StringFormat("EMA bearish (-1) but angle %.1f > +4", GlobalEmaAngle30);
+                      ? StringFormat("EMA bullish (+1) but angle %.2f < 0.0", GlobalEmaAngle30)
+                      : StringFormat("EMA bearish (-1) but angle %.2f > 0.0", GlobalEmaAngle30);
       RecordLastOrderCreationBlock(side + " BLOCKED | EMA DIRECTION/ANGLE MISMATCH", reason, orderType);
       PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s order '%s' | %s", side, comment, reason);
       return -1;
@@ -28257,7 +28629,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       else
          ObjectMove(0, arrowName, 0, Time[shift], price);
       ObjectSetInteger(0, arrowName, OBJPROP_ARROWCODE, isBuy ? 233 : 234);
-      ObjectSetInteger(0, arrowName, OBJPROP_COLOR, isBuy ? BuyColor : SellColor);
+       ObjectSetInteger(0, arrowName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
       ObjectSetInteger(0, arrowName, OBJPROP_WIDTH, SignalArrowWidth);
       ObjectSetInteger(0, arrowName, OBJPROP_SELECTABLE, false);
      }
@@ -28270,7 +28642,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       else
          ObjectMove(0, textName, 0, Time[shift], textPrice);
       ObjectSetString(0, textName, OBJPROP_TEXT, isBuy ? "Long +1" : "Short -1");
-      ObjectSetInteger(0, textName, OBJPROP_COLOR, isBuy ? BuyColor : SellColor);
+       ObjectSetInteger(0, textName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
       ObjectSetInteger(0, textName, OBJPROP_FONTSIZE, SignalFontSize);
       ObjectSetString(0, textName, OBJPROP_FONT, "Arial");
       ObjectSetInteger(0, textName, OBJPROP_SELECTABLE, false);
@@ -28344,8 +28716,13 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
            }
 
-         // USER RULE (VMULTI-1232): Trigger MOM BUY order only when InpEnableMomOrderEntries is true
-         if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
+          bool recoveryStrengthMomBuyEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
+                                                g_recoveringStrengthMomDirection == 1 && EMADirection == 1 &&
+                                                g_recoveringStrengthMomConfirmTime > 0 &&
+                                                Time[1] > g_recoveringStrengthMomConfirmTime);
+          // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals.
+          if((InpEnableMomOrderEntries || recoveryStrengthMomBuyEnabled) &&
+             i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
             s_lastTriggeredMomBuyBar = Time[1];
             if(EMADirection != 1)
@@ -28376,8 +28753,13 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
               }
 
-            // USER RULE (VMULTI-1232): Trigger MOM SELL order only when InpEnableMomOrderEntries is true
-            if(InpEnableMomOrderEntries && i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
+            bool recoveryStrengthMomSellEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
+                                                   g_recoveringStrengthMomDirection == -1 && EMADirection == -1 &&
+                                                   g_recoveringStrengthMomConfirmTime > 0 &&
+                                                   Time[1] > g_recoveringStrengthMomConfirmTime);
+            // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals.
+            if((InpEnableMomOrderEntries || recoveryStrengthMomSellEnabled) &&
+               i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
               {
                s_lastTriggeredMomSellBar = Time[1];
                if(EMADirection != -1)

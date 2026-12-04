@@ -360,6 +360,30 @@ void ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, 
      }
   }
 
+bool IsM7OppositeLossCloseSslOrder(int orderType, string comment)
+  {
+   if(orderType != OP_BUY && orderType != OP_SELL)
+      return false;
+
+   string normalizedComment = comment;
+   StringToUpper(normalizedComment);
+
+   bool isBuySslOrder = (orderType == OP_BUY &&
+                         (StringFind(normalizedComment, "SSL LONG", 0) == 0 ||
+                          StringFind(normalizedComment, "SSL PROFIT REENTRY BUY", 0) == 0));
+   bool isSellSslOrder = (orderType == OP_SELL &&
+                          (StringFind(normalizedComment, "SSL SHORT", 0) == 0 ||
+                           StringFind(normalizedComment, "SSL PROFIT REENTRY SELL", 0) == 0));
+   if(!isBuySslOrder && !isSellSslOrder)
+      return false;
+
+   // Keep special SPIKE/SLIP/M7 and horizontal-line orders out of this SSL-only loss close.
+   if(StringFind(normalizedComment, "SSL PROFIT REENTRY", 0) == 0)
+      return true;
+
+   return IsRegularSslOrderForLineGate(orderType, comment);
+  }
+
 void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
   {
    if(!InpCloseOppositeLossOnSpikeOrM7 || (activeDir != 1 && activeDir != -1))
@@ -372,6 +396,8 @@ void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
          continue;
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != oppositeType)
          continue;
+      if(!IsM7OppositeLossCloseSslOrder(oppositeType, OrderComment()))
+         continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL >= 0.0)
@@ -379,7 +405,7 @@ void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
 
       int ticket = OrderTicket();
       double lots = OrderLots();
-      PrintFormat(">>> [SPIKE/M7 OPPOSITE LOSS CLOSE] ActiveDir=%+d | Closing opposite %s #%d | NetPL=$%.2f | Lots=%.2f",
+      PrintFormat(">>> [SPIKE/M7 SSL OPPOSITE LOSS CLOSE] ActiveDir=%+d | Closing opposite SSL %s #%d | NetPL=$%.2f | Lots=%.2f",
                   activeDir, (oppositeType == OP_BUY ? "BUY" : "SELL"), ticket, netPL, lots);
       SafeOrderCloseMarket(ticket, lots, Slippage, clrOrangeRed);
      }
@@ -401,7 +427,8 @@ void CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDi
 
    // This function is called for both active Spike and regular M7 distance
    // expansion. Only close opposite losers once the M7 distance trigger is
-   // actually reached, before adding new exposure.
+   // actually reached, before adding new exposure. Only opposite SSL orders
+   // are eligible for this loss close; M7 and other strategy orders stay open.
    double directionalDist = (emaDir > 0) ? (Ask - liveEma) : (liveEma - Bid);
    if(directionalDist >= startDist)
       CloseOppositeLossOrdersOnSpikeOrM7(emaDir);
