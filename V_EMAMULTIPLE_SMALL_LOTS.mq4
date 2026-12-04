@@ -523,7 +523,7 @@ bool   InpBlockAllOppositeWhenLineActive          = true;          // Legacy bro
 bool   InpEnableTwoRegimeSystem             = true;     // Enable Two-Regime Trading System (Regime 1 Growth / Regime 2 Crisis)
 double InpTwoRegimeClimaxDistance           = 1000.0;   // Distance to EMA ($1000) to trigger Regime 2 (Crisis/Climax)
 double InpTwoRegimeResumeDistance           = 400.0;    // Distance to EMA ($400) to resume Regime 1 (Normal Growth)
-bool   InpTwoRegimeFreezeChasingInRegime2   = true;     // In Regime 2: Freeze low-probability trend-chasing entries into the exhaustion
+bool   InpTwoRegimeFreezeChasingInRegime2   = false;    // Disabled: circle/horizontal-line gates manage directional SSL pauses and resumes
 bool   InpTwoRegimePurgePendingInRegime2    = true;     // In Regime 2: Purge opposite pending stop orders into the floor/ceiling
 bool   InpTwoRegimeLiquidateRunnersInRegime2 = false;   // Disabled: Do not liquidate counter-trend runners on Regime 2 transition
 
@@ -1985,6 +1985,21 @@ void UpdateRecoveringStrengthChartLabel()
    lastEvaluatedBar = Time[0];
    ObjectDelete(0, g_recoveringStrengthLabelObjectName); // Remove the old screen-fixed label.
 
+   // Keep already-drawn recovery markers, but update their abbreviated text/color.
+   int recoveryMarkerCount = ObjectsTotal(0, -1, -1);
+   for(int recoveryMarkerIndex = recoveryMarkerCount - 1; recoveryMarkerIndex >= 0; recoveryMarkerIndex--)
+     {
+      string recoveryMarkerName = ObjectName(0, recoveryMarkerIndex, -1, -1);
+      bool isBullishRecoveryMarker = (StringFind(recoveryMarkerName, "V_EMA_RECOVERING_STRENGTH_BULL_", 0) == 0);
+      bool isBearishRecoveryMarker = (StringFind(recoveryMarkerName, "V_EMA_RECOVERING_STRENGTH_BEAR_", 0) == 0);
+      if(!isBullishRecoveryMarker && !isBearishRecoveryMarker)
+         continue;
+
+      ObjectSetString(0, recoveryMarkerName, OBJPROP_TEXT, "RSB");
+      ObjectSetInteger(0, recoveryMarkerName, OBJPROP_COLOR,
+                       isBullishRecoveryMarker ? clrLimeGreen : clrRed);
+     }
+
    string labelText = (EMADirection == 1)
                       ? "RECOVERING STRENGTH | BULLISH WATCH | WAITING FOR PEAK/PULLBACK"
                       : ((EMADirection == -1)
@@ -2127,8 +2142,7 @@ void UpdateRecoveringStrengthChartLabel()
       PrintFormat("[RECOVERING STRENGTH MARKER] Could not create chart-time marker. Error=%d", GetLastError());
       return;
      }
-   string markerText = StringFormat("RECOVERING STRENGTH %s | %s",
-                                    sideText, TimeToString(signalTime, TIME_MINUTES));
+    string markerText = "RSB";
    string markerTooltip = StringFormat("RECOVERING STRENGTH %s | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
                                        sideText,
                                        TimeToString(signalTime, TIME_DATE|TIME_MINUTES),
@@ -2138,7 +2152,7 @@ void UpdateRecoveringStrengthChartLabel()
                                        DoubleToString(Close[1], Digits));
    ObjectSetInteger(0, markerName, OBJPROP_ANCHOR, recoveryBullish ? ANCHOR_UPPER : ANCHOR_LOWER);
    ObjectSetInteger(0, markerName, OBJPROP_BACK, false);
-   ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrTomato);
+    ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrRed);
    ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTED, false);
@@ -12327,6 +12341,8 @@ bool     g_forceSweepRecalc                  = false;  // Immediate recalculatio
 // Active Horizontal Line Timestamps & Order Limit Tracking (1 Order Per Line Limit)
 datetime g_lastEqHighLineStart               = 0;      // Start time of current active EQH-R line
 datetime g_lastEqLowLineStart                = 0;      // Start time of current active EQH-G line
+datetime g_lastGreenLineLossRecoveryBuyStart = 0;      // One loss-recovery BUY per active green EQL line
+datetime g_lastRedLineLossRecoverySellStart  = 0;      // One loss-recovery SELL per active red EQH line
 datetime g_activeEqHighTrackedStart          = 0;      // Live-active EQH-R start ID under activation wait timer
 datetime g_activeEqHighActivatedAt           = 0;      // Live server time when single active EQH-R began waiting
 datetime g_activeEqLowTrackedStart           = 0;      // Live-active EQH-G start ID under activation wait timer
@@ -15279,6 +15295,102 @@ void ProcessDirectHLineStartOrders()
       FlushDirectHLineQueue(false);
   }
 
+//+------------------------------------------------------------------+
+//| ProcessActiveHLineLossRecoveryEntries                            |
+//| Add one small trend-following entry per active EQH/EQL line when  |
+//| the opposite basket has a losing order and SSL has no live cross.|
+//+------------------------------------------------------------------+
+void ProcessActiveHLineLossRecoveryEntries()
+  {
+   if(!EAStartupComplete || !EnableTrading || g_dailyEquityTradingBlocked ||
+      g_manualTradingPaused || DayProfitLadderTradingStopped ||
+      g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip)
+      return;
+
+   if(Bars < SSLPeriod + 20 || !IsConnected() || Bid <= 0.0 || Ask <= 0.0 || !IsTradeAllowed())
+      return;
+
+   // This is deliberately a quiet/no-cross entry: never compete with a
+   // live SSL crossover signal on either side.
+   if(IsLiveBuySignal() || IsLiveSellSignal())
+      return;
+
+   double sslUp0, sslDown0, sslUp1, sslDown1;
+   int hlv0, hlv1;
+   CalculateSSL(0, sslUp0, sslDown0, hlv0);
+   CalculateSSL(1, sslUp1, sslDown1, hlv1);
+   bool sslLiveUpTrending   = (GlobalSSLDirection == 1 && sslUp0 > sslUp1);
+   bool sslLiveDownTrending = (GlobalSSLDirection == -1 && sslDown0 < sslDown1);
+
+   bool hasActiveGreenLine = (g_lastEqLowPrice > 0.0 &&
+                              g_lastEqLowLineStart > 0 &&
+                              g_endedEqLowStart != g_lastEqLowLineStart);
+   bool hasActiveRedLine   = (g_lastEqHighPrice > 0.0 &&
+                              g_lastEqHighLineStart > 0 &&
+                              g_endedEqHighStart != g_lastEqHighLineStart);
+
+   bool greenCandle = (Close[0] > Open[0]);
+   bool redCandle   = (Close[0] < Open[0]);
+   double oppositeLossUSD = 0.0;
+
+   if(hasActiveGreenLine && g_lastGreenLineLossRecoveryBuyStart != g_lastEqLowLineStart &&
+      EMADirection == 1 && greenCandle && sslLiveUpTrending &&
+      HasOppositeLosingOrderDuringSpike(1, oppositeLossUSD))
+     {
+      RefreshRates();
+      double lots = NormalizeLots(0.01);
+      double entry = NormalizeDouble(Ask, Digits);
+      double slGap = GetDynamicStopLossRawPriceGap();
+      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+      if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
+        {
+         double stopLoss = NormalizeDouble(entry - slGap, Digits);
+         double takeProfit = NormalizeDouble(entry + tpGap, Digits);
+         int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, entry, Slippage,
+                                    stopLoss, takeProfit, "EQL_LOSS_RECOVERY_BUY",
+                                    MagicNumber, BuyColor);
+         if(ticket > 0)
+           {
+            g_lastGreenLineLossRecoveryBuyStart = g_lastEqLowLineStart;
+            OrderCreatedThisCandle = true;
+            LastOrderCandleTime = Time[0];
+            PrintFormat(">>> [EQL LOSS RECOVERY] BUY opened | ticket=%d | lots=%.2f | EMA=BULLISH | SSL LIVE_UP rising | green candle | losing SELL P/L=$%.2f | EQL=%.2f | line=%s",
+                        ticket, lots, oppositeLossUSD, g_lastEqLowPrice,
+                        TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
+           }
+        }
+     }
+
+   oppositeLossUSD = 0.0;
+   if(hasActiveRedLine && g_lastRedLineLossRecoverySellStart != g_lastEqHighLineStart &&
+      EMADirection == -1 && redCandle && sslLiveDownTrending &&
+      HasOppositeLosingOrderDuringSpike(-1, oppositeLossUSD))
+     {
+      RefreshRates();
+      double lots = NormalizeLots(0.01);
+      double entry = NormalizeDouble(Bid, Digits);
+      double slGap = GetDynamicStopLossRawPriceGap();
+      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+      if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
+        {
+         double stopLoss = NormalizeDouble(entry + slGap, Digits);
+         double takeProfit = NormalizeDouble(entry - tpGap, Digits);
+         int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, entry, Slippage,
+                                    stopLoss, takeProfit, "EQH_LOSS_RECOVERY_SELL",
+                                    MagicNumber, SellColor);
+         if(ticket > 0)
+           {
+            g_lastRedLineLossRecoverySellStart = g_lastEqHighLineStart;
+            OrderCreatedThisCandle = true;
+            LastOrderCandleTime = Time[0];
+            PrintFormat(">>> [EQH LOSS RECOVERY] SELL opened | ticket=%d | lots=%.2f | EMA=BEARISH | SSL LIVE_DOWN falling | red candle | losing BUY P/L=$%.2f | EQH=%.2f | line=%s",
+                        ticket, lots, oppositeLossUSD, g_lastEqHighPrice,
+                        TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES));
+           }
+        }
+     }
+  }
+
 void OnTick()
   {
    RefreshRates();
@@ -15682,6 +15794,7 @@ if(AccountEquity()-AccountBalance()>10)
    ProcessEmaAlignedEqhEqlSslEntries();
    MonitorCirclePausedOrdersLiveSL();
    ProcessDirectHLineStartOrders();
+    ProcessActiveHLineLossRecoveryEntries();
    UpdateEmaAlignedSslGateDisplay();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
