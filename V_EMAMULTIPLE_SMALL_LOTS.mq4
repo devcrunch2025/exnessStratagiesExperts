@@ -95,7 +95,7 @@ bool   InpHideVisualsWhenPausedInTesting = true;   // Testing Only: Hide Dashboa
 
 //--- Deep Drawdown Recovery Breakeven Shield (Choice B: Live SL Clamping) ---
 bool   InpEnableDeepDrawdownRecoveryShield = true;  // Enable Deep Drawdown Recovery Breakeven Shield (Choice B)
-double InpDeepDrawdownMinGapUSD            = 50.0;  // Minimum equity drawdown gap ($50 * multiplier)
+double InpDeepDrawdownMinGapUSD            = 80.0;  // Minimum equity drawdown gap ($50 * multiplier)
 double InpDeepDrawdownMinGapPct            = 0.0;   // Minimum equity drawdown % (0 = disabled, use InpDeepDrawdownMinGapUSD)
 double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below balance ($2.0 * multiplier) to trigger Live SL clamp
 bool   InpDeepDrawdownDeletePendings       = true;  // Delete all pending orders on recovery trigger
