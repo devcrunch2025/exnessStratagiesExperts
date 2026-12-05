@@ -366,7 +366,7 @@ int EMAFlipwaitingtimeMinutes =10;// 29; // Wait time after an EMA flip before r
 // ===== INPUT SETTINGS =====
 int SSLPeriod = 10;
 bool InpUseEMA200Filter = false;
-int  InpEMA200Period = 200;
+int  InpEMA200Period = 30;//200;
 int  InpEMAPriceShift = 0;
 bool ShowEMALine = true;
 color EMALineColor = clrGold;
