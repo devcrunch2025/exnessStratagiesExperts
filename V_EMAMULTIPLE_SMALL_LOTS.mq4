@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3006";
+string glbVersion      = "LIVE  V-SMALL -3007 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-3007";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -546,7 +546,7 @@ bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL or
 bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
-double InpTwoWayWaterfallLotTier2          = 0.01;//0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
+double InpTwoWayWaterfallLotTier2          = 0.02;//0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
 double InpTwoWayWaterfallLotTier3          = 0.03;//0.02;     // Waterfall Tier 3 lot base (when 5m momentum >= $350)
 double InpTwoWayWaterfallLotTier4          = 0.01;     // Waterfall Tier 4 lot base; continue at 0.01
 double InpTwoWayMomentumSpeedT2            = 200.0;    // 5m EMA-distance speed ($200) to step up to Tier 2 (0.02)
@@ -12600,7 +12600,7 @@ void CreateDeepDrawdownArmedChartIcon(double startBal, double lowestEq, double g
    ObjectSetString(0, baseName, OBJPROP_TOOLTIP, tooltip);
 
 // 2. Bold Text Label below the icon
-   string labelText = StringFormat("V-MONITORING STARTED (Gap -$%.0f | Bounce Tgt: $%.0f)", gap, recTarget);
+   string labelText = StringFormat("V-(G-$% Tg: $%.0f)", gap, recTarget);
 
    ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, labelPrice);
    ObjectSetString(0, txtName, OBJPROP_TEXT, labelText);
