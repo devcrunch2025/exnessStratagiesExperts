@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -3007 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-3007";
+string glbVersion      = "LIVE  V-SMALL -4001 -EMA30  Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-4001";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -318,7 +318,7 @@ double FLIPBasketSupportTakeProfitDistanceRaw = 2000;// Take profit distance (ra
 double FLIPBasketSupportTakeProfitDistanceStopLossStep = 100.0; // Positive profit move step size (raw BTC price) to ratchet FLIPBasketSupport StopLoss
 double FLIPBasketSupportTakeProfitStepExtraMoveRaw = 25.0; // Extra raw BTC profit move before Step 1 activates (+100 -> +125; Step N = N*100 + 25)
 double FLIPBasketSupportTakeProfitStepExtraSLRaw   = 25.0; // Extra raw BTC profit locked on Step-Trailing SL (Step 1 SL = openPrice +/- 25; Step N = (N-1)*100 + 25)
-double FLIPBasketSupportMinEmaDistance = 100;       // Minimum raw price gap from live price to EMA ($100) required to open FLIPBasketSupport order
+double FLIPBasketSupportMinEmaDistance = 10;//100;       // Minimum raw price gap from live price to EMA ($100) required to open FLIPBasketSupport order
 double FLIPBasketSupportMinOpenOrderGapRaw = 100.0; // Gate 6: Minimum raw price gap ($100) between open order and FLIPBasketSupportOrder
 int    FLIPBasketSupportMinCloseGapSeconds = 300;   // Minimum 5-minute gap (300s) from recent closed FLIPBasketSupport order
 double FLIPBasketSupportRecreateMinAngle = 5.0;     // Minimum MathAbs(GlobalEmaAngle30) (> 5.0) required for recreated support order
@@ -1266,7 +1266,7 @@ double Lots = 0.01;
 int MaxOpenOrders = 100;
 
 
-bool CloseOppositeOrdersOnSignal =true;// false;
+bool CloseOppositeOrdersOnSignal =false;//true;// false;
 double closeOppositeLossThreshold =0.01;
 bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
 bool InpOnePendingOrderPerSslSignal = true; // Allow strictly 1 SSL pending order per SSL signal (even after deleted/cancelled)
@@ -13106,6 +13106,39 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
       ResumeDailyEquityTradingOnEmaChange(refDir, liveEmaDir);
      }
   }
+  
+  void CloseOppositeOrdersOnEmaDirectionChange()
+  {
+  
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   if(ema <= 0.0)
+      return;
+
+   int liveEmaDir = 0;
+   if(Close[0] > ema)
+      liveEmaDir = 1;
+   else
+      if(Close[0] < ema)
+         liveEmaDir = -1;
+
+   if(liveEmaDir == 0)
+      return;
+
+   int refDir = (LastTrackedEmaDirection != 0) ? LastTrackedEmaDirection : EMADirection;
+   if(refDir != 0 && liveEmaDir != refDir)
+     {
+     
+      if(liveEmaDir==1 && !IsEmaWEAKDistanceReduced50PercentFromPeak() )
+             CloseOppositeOrders(OP_BUY);
+             
+             if(liveEmaDir==-1 && !IsEmaWEAKDistanceReduced50PercentFromPeak() )
+             CloseOppositeOrders(OP_SELL);
+     
+      //ResumeDailyEquityTradingOnEmaChange(refDir, liveEmaDir);
+     }
+  }
+
 
 //+------------------------------------------------------------------+
 //| CheckAndResumeDayTradingOnStrongAngleAndSSL                      |
@@ -15393,12 +15426,69 @@ void ProcessActiveHLineLossRecoveryEntries()
         }
      }
   }
+  
+  void ManageType2OneOrder()
+{
+  
+  
+  
+
+   int emaOrderType = -1;
+
+   // Determine EMA direction
+   if(EMADirection  == 1)
+      emaOrderType = OP_BUY;
+   else if(EMADirection  == -1)
+      emaOrderType = OP_SELL;
+
+   if(emaOrderType == -1)
+      return;
+
+   int openOrderCount = 0;
+
+   // Count TYPE 2 orders in EMA direction
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol())
+         continue;
+
+       
+
+      //if(OrderType() == emaOrderType)
+        // openOrderCount++;
+   }
+
+   // Maintain only one order in EMA direction
+   if(openOrderCount == 0 && MathAbs(GlobalEmaAngle30)>3 && !IsEmaWEAKDistanceReduced50PercentFromPeak())
+   {
+      if(emaOrderType == OP_BUY && !g_blockBuySpikeUntilNewSpike)
+      {
+         // CALL YOUR EXISTING TYPE 2 BUY FUNCTION
+         OpenBuy();
+         //MarkSslPendingOrderCreated(OP_BUY, "");
+      }
+      else if(emaOrderType == OP_SELL && !g_blockSellSpikeUntilNewSpike)
+      {
+         // CALL YOUR EXISTING TYPE 2 SELL FUNCTION
+           OpenSell();
+         
+         // MarkSslPendingOrderCreated(OP_SELL, "");
+      }
+   }
+}
 
 void OnTick()
   {
    RefreshRates();
+   
+   ManageType2OneOrder();
     UpdateRangeBlockPreviewOnly();
    PollTesterChartButtonClicks();
+   
+   CloseOppositeOrdersOnEmaDirectionChange();
 
 if(AccountEquity()-AccountBalance()>10)
 {
@@ -16865,10 +16955,7 @@ void OnTickCore()
 
          if(EnableTrading && !IsDailyTradingStopped(dailyState))
            {
-            // if(CloseOppositeOrdersOnSignal)
-            // CloseOppositeProfitableOrdersOnSignal(OP_BUY);
-
-            // CloseOppositeProfitableOrdersIndependent(OP_BUY);
+            //if(CloseOppositeOrdersOnSignal && MathAbs(GlobalEmaAngle30)>4 )
             // CloseOppositeOrders(OP_BUY);
 
             if(GetTotalEAOrders() < MaxOpenOrders)
@@ -16899,9 +16986,8 @@ void OnTickCore()
 
             if(EnableTrading && !IsDailyTradingStopped(dailyState))
               {
-               // if(CloseOppositeOrdersOnSignal)
-               // CloseOppositeProfitableOrdersOnSignal(OP_SELL);
-               // CloseOppositeOrders(OP_SELL);
+                //if(CloseOppositeOrdersOnSignal && MathAbs(GlobalEmaAngle30)>4 )
+                 //CloseOppositeOrders(OP_SELL);
 
                // CloseOppositeProfitableOrdersIndependent(OP_SELL);
 
@@ -19012,7 +19098,7 @@ bool emaflipstrongorweak()
       flipShift = Bars - 1;
 
 // 100.0 means exactly $100 USD price movement on BTCUSD
-   double threshold = 100.0;
+   double threshold =50;// 100.0;
 
 // Handle Buy Direction (EMAdirection == 1)
    if(EMADirection == 1)
