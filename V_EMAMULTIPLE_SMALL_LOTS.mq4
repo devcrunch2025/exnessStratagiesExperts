@@ -66,7 +66,7 @@ bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingM
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
 bool   InpPauseDayProfitDuringSpike          = true;  // Pause Day Profit calculation when Spike initiates; collect full profit & resume after Spike ends
 bool   InpContinueDayProfitOnOppLossInSpike  = true;  // Priority 1: Continue Day Profit calculation during Spike if any opposite open order is in loss
-bool   ResumeDayTradingOnCircleSignal       = true;  // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
+bool   ResumeDayTradingOnCircleSignal       = false; // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
 bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
 bool   InpResumeOnHLineEmaDist               = false;//true;//false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
 double InpHLineResumeMinEmaDistRaw           = 100;//500.0; // Minimum live price-to-EMA200 raw distance ($500) to ignore EMAangle & resume/create H-line orders
@@ -308,7 +308,7 @@ bool EnableBounceBackDetection = false;
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
+double FLIPBasketSupportStopLossRaw =5000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
 double FlipBaksetOrderStopLossRaw = 200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -1209,7 +1209,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 3000;//2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 5000;//3000;//2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
 double InpStopLossLowAngleRawPriceGap      = 5000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
@@ -1394,6 +1394,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = true;  // Close only losing oppo
  double InpSpikeTier2ProtectPct                = 65.0;  // Spike Ladder Tier 2 protected profit % (65%)
  double InpSpikeTier3ProfitUSD                 = 100.0; // Spike Ladder Tier 3 profit threshold ($100 * mult -> lock 75%)
  double InpSpikeTier3ProtectPct                = 75.0;  // Spike Ladder Tier 3 protected profit % (75%)
+ int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
  bool   InpSpikeCloseOnOppositeHLineAt50       = true;  // Spike Ladder: Close Spike bucket immediately on opposite HLine when climax min reached
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
  bool   InpEnableSpikePartialProfitBooking      = true;  // Bank a portion of profitable spike volume at new ladder levels
@@ -13062,7 +13063,7 @@ void ResumeDailyEquityTradingOnEmaChange(int prevDir, int newDir)
   {
    string strPrev = (prevDir == 1) ? "BULLISH(+1)" : ((prevDir == -1) ? "BEARISH(-1)" : IntegerToString(prevDir));
    string strNew  = (newDir == 1)  ? "BULLISH(+1)" : ((newDir == -1)  ? "BEARISH(-1)" : IntegerToString(newDir));
-   string reason  = StringFormat("EMA DIRECTION CHANGED (%s -> %s)", strPrev, strNew);
+   string reason  = StringFormat("EMA DIRECTION CHANGED (%s -> %s) + MOM SIGNAL CONFIRMED", strPrev, strNew);
    PerformDayTradingResume(reason);
   }
 
@@ -13093,7 +13094,11 @@ void CheckAndResumeDayTradingOnEmaFlipSslAngle2()
    if(MathAbs(emaAngle) <= 2.0)
       return;
 
-   PerformDayTradingResume(StringFormat("EMA FLIP + SSL CONFIRMED + ABS EMA ANGLE=%.1f > 2.0 (%s)",
+   int momOrderType = (emaDir == 1) ? OP_BUY : OP_SELL;
+   if(!IsStrongMomentum(momOrderType, 1))
+      return;
+
+   PerformDayTradingResume(StringFormat("EMA FLIP + SSL + MOM CONFIRMED + ABS EMA ANGLE=%.1f > 2.0 (%s)",
                                         MathAbs(emaAngle),
                                         (emaDir == 1 ? "BULLISH/BUY" : "BEARISH/SELL")));
   }
@@ -13133,6 +13138,10 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
    int refDir = (LastTrackedEmaDirection != 0) ? LastTrackedEmaDirection : EMADirection;
    if(refDir != 0 && liveEmaDir != refDir)
      {
+      int momOrderType = (liveEmaDir == 1) ? OP_BUY : OP_SELL;
+      if(!IsStrongMomentum(momOrderType, 1))
+         return;
+
       ResumeDailyEquityTradingOnEmaChange(refDir, liveEmaDir);
      }
   }
@@ -15032,7 +15041,7 @@ double GetDynamicStopLossRawPriceGap()
   // or a balance multiplier above 1X.
   double effectiveStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
   if(AccountEquity() > 400.0 || balancelomultipler > 1)
-     effectiveStopLossRawPriceGap = 4000.0;
+     effectiveStopLossRawPriceGap = 5000.0;
 
   InpStopLossLowAngleRawPriceGap = effectiveStopLossRawPriceGap;
   InpStopLossLowAngleThreshold= StopLossRawPriceGap;
@@ -27294,8 +27303,9 @@ void OpenBuy(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+   // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() :
+                       (isMomBuy ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap());
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -27446,8 +27456,9 @@ void OpenSell(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
-   // Keep global StopLossRawPriceGap intact so Spike orders never corrupt non-spike SL distances
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+   // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
+   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() :
+                       (isMomSell ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap());
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;

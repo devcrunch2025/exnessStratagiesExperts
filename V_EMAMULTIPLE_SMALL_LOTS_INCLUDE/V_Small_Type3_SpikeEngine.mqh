@@ -31,6 +31,10 @@ int      s_spikeLifecycleState    = 0;
 int      s_lastSpikeSignalDir     = 0;
 datetime s_lastSpikeSignalTime    = 0;
 datetime s_lastSpikeEndTime       = 0;
+bool     g_spikeLadderExtendedCoverageActive = false;
+datetime g_spikeLadderPostEndTime            = 0;
+datetime g_spikeLadderLastSeenEndTime        = 0;
+int      g_spikeLadderLastLifecycleState     = 0;
 
 // 5-Minute Step Gap Trackers (Evaluated on every 5-min boundary & rolling M1 window)
 long     g_spike5mLastStepSlot         = -1;
@@ -67,6 +71,10 @@ void ResetSpikeLifecycleState()
    s_lastSpikeSignalDir         = 0;
    s_lastSpikeSignalTime        = 0;
    s_lastSpikeEndTime           = 0;
+   g_spikeLadderExtendedCoverageActive = false;
+   g_spikeLadderPostEndTime            = 0;
+   g_spikeLadderLastSeenEndTime        = 0;
+   g_spikeLadderLastLifecycleState     = 0;
    g_blockBuySpikeUntilNewSpike   = false;
    g_buySpikeBlockedSinceEndTime  = 0;
    g_blockSellSpikeUntilNewSpike  = false;
@@ -790,6 +798,8 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       s_spikeLifecycleState = 1; // Mark SPIKE_ACTIVE
       s_lastSpikeSignalDir  = dir;
       s_lastSpikeSignalTime = TimeCurrent();
+      g_spikeLadderExtendedCoverageActive = true;
+      g_spikeLadderPostEndTime            = 0;
       CaptureType3SpikeStartSpeed(dir, (dir >= 0 ? g_spike5mCacheDeltaAbove : g_spike5mCacheDeltaBelow));
 
       datetime lockSince = MathMax(MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime),
@@ -818,6 +828,9 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       s_spikeLifecycleState = 2; // Mark SPIKE_ENDED
       s_lastSpikeSignalTime = TimeCurrent();
       s_lastSpikeEndTime    = TimeCurrent();
+      g_spikeLadderExtendedCoverageActive = true;
+      g_spikeLadderPostEndTime            = s_lastSpikeEndTime;
+      g_spikeLadderLastSeenEndTime        = s_lastSpikeEndTime;
 
       // Re-anchor 5m step baseline strictly at SPIKE END so pre-end candles don't re-trigger immediately
       if(liveEma200 > 0.0)

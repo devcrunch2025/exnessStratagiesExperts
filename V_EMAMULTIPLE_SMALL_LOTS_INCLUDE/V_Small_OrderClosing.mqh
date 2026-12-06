@@ -3300,6 +3300,31 @@ void CloseAllOpenSpikeOrders(int orderType, string reason = "")
   }
 
 //+------------------------------------------------------------------+
+//| Close all orders included in a Spike ladder direction bucket     |
+//+------------------------------------------------------------------+
+void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string reason)
+  {
+   RefreshRates();
+   for(int i = ArraySize(tickets) - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(tickets[i], SELECT_BY_TICKET, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != orderType)
+         continue;
+
+      int ticket = OrderTicket();
+      string comment = OrderComment();
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      color closeColor = (orderType == OP_BUY) ? clrLimeGreen : clrTomato;
+      RecordOrderCloseReason(ticket, reason);
+      if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, closeColor) &&
+         IsType3ManagedOrder(ticket, comment))
+         RecordType3ClosedOrder(ticket, netPL);
+     }
+   InvalidateTotalEAOrdersCache();
+  }
+
+//+------------------------------------------------------------------+
 //| GetSpikeBucketProtectFloorPL: Tiered 50% -> 65% -> 75% Floor     |
 //+------------------------------------------------------------------+
 double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double mult, double &outUsedPct)
@@ -3362,8 +3387,7 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
                   dirName, curLevel, ioPeakPL, curLevel * stepUSD, protectFloorPL, usedPct, bucketPL, bucketLots, count, mult);
      }
 
-   // Bank a portion of the largest profitable spike order once per new ladder level.
-   // This only affects SPIKE-commented orders; opposite-loss handling is untouched.
+   // Bank a portion of the largest profitable order once per new ladder level.
    if(InpEnableSpikePartialProfitBooking &&
       curLevel >= MathMax(1, InpSpikePartialCloseStartLevel) &&
       curLevel > ioLastPartialLevel && InpSpikePartialClosePct > 0.0)
@@ -3418,7 +3442,7 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
       double sigPrice = isClimaxHLineTakeProfit ? oppHLinePrice : (isBuy ? Ask : Bid);
       DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), sigPrice, closeReason);
       Print(">>> [SPIKE BUCKET CLOSE - ", dirName, "] ", closeReason);
-      CloseAllOpenSpikeOrders(dirType, closeReason);
+      CloseSpikeLadderBucketOrders(dirType, tickets, closeReason);
       CleanupStaleSpikePendingOrders((isBuy ? OP_BUYSTOP : OP_SELLSTOP), 0.0);
       ioPeakPL      = 0.0;
       ioLadderLevel = 0;
@@ -3470,6 +3494,26 @@ void ManageSpikeProfitLadder()
    if(!InpEnableSpikeProfitLadder)
       return;
 
+   datetime now = TimeCurrent();
+   if(s_spikeLifecycleState == 1)
+     {
+      g_spikeLadderExtendedCoverageActive = true;
+      g_spikeLadderPostEndTime            = 0;
+     }
+   else if(g_spikeLadderLastLifecycleState == 1 && g_spikeLadderPostEndTime <= 0)
+     {
+      g_spikeLadderExtendedCoverageActive = true;
+      g_spikeLadderPostEndTime            = now;
+     }
+
+   if(s_lastSpikeEndTime > g_spikeLadderLastSeenEndTime)
+     {
+      g_spikeLadderExtendedCoverageActive = true;
+      g_spikeLadderPostEndTime            = s_lastSpikeEndTime;
+      g_spikeLadderLastSeenEndTime        = s_lastSpikeEndTime;
+     }
+   g_spikeLadderLastLifecycleState = s_spikeLifecycleState;
+
    RefreshRates();
 
    double mult = (InpSpikeLadderUseMultiplier && balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
@@ -3492,7 +3536,12 @@ void ManageSpikeProfitLadder()
          continue;
 
       string cmt = OrderComment();
-      if(StringFind(cmt, "SPIKE") < 0)
+      bool isSpikeOrder = (StringFind(cmt, "SPIKE") >= 0);
+      bool isExtendedLadderOrder = (IsType3ManagedOrder(OrderTicket(), cmt) ||
+                                    StringFind(cmt, "HIKE") >= 0 ||
+                                    StringFind(cmt, "SSL Long") >= 0 ||
+                                    StringFind(cmt, "SSL Short") >= 0);
+      if(!isSpikeOrder && !(g_spikeLadderExtendedCoverageActive && isExtendedLadderOrder))
          continue;
 
       int oType = OrderType();
@@ -3530,6 +3579,18 @@ void ManageSpikeProfitLadder()
          spikeSellLots += OrderLots();
          spikeSellPL   += netPL;
         }
+     }
+
+   int totalBucketOrders = spikeBuyCount + spikeSellCount;
+   int postEndMinutes = (InpSpikeLadderPostEndMinutes > 0) ? InpSpikeLadderPostEndMinutes : 0;
+   if(g_spikeLadderExtendedCoverageActive &&
+      g_spikeLadderPostEndTime > 0 &&
+      now >= g_spikeLadderPostEndTime &&
+      (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60) &&
+      totalBucketOrders == 0)
+     {
+      g_spikeLadderExtendedCoverageActive = false;
+      g_spikeLadderPostEndTime            = 0;
      }
 
    bool hasRedHLine   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
