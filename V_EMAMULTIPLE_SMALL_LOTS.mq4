@@ -1213,12 +1213,12 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 10000;//3000;//2000;//10000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 10000; // Configured raw stop-loss gap; MOM orders use it directly
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
 double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($500 BTC price points) for TakeProfit
-double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
+double StopLossUSD =101;//30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
 bool     isMOMOrder              = false; // Set to true only during MOM order placement
@@ -8900,9 +8900,9 @@ double InpEmaAngleBreakevenBreathingGapRaw = 50.0;   // Extra raw price gap base
 //50% relief-venu
 // USER RULE (VMULTI-1097): 50% Drawdown Relief StopLoss Tightening (Peak Drawdown >= $100)
 bool   InpEnableDrawdownReliefTightenSL   = true;//true;//false;//false;  // Disabled: Tighten Losing Order SL on 50% Drawdown Relief (RLF)
-double InpDrawdownReliefMinPeakUSD        = 200;//50;//100.0; GAP between accountbalance-equity // Minimum peak drawdown in USD ($100 * mult) to qualify
+double InpDrawdownReliefMinPeakUSD        = 200;//100;//200;//50;//100.0; GAP between accountbalance-equity // Minimum peak drawdown in USD ($100 * mult) to qualify
 double InpDrawdownReliefPercent           = 0.50;   // Drawdown reduction percentage from peak (50% = 0.50)
-double InpDrawdownReliefSLGapUSD          = 100;//50.0;   // SL cushion in USD ($50) behind relief market price for losing orders (Bid - 50 / Ask + 50)
+double InpDrawdownReliefSLGapUSD          =  50.0;   // SL cushion in USD ($50) behind relief market price for losing orders (Bid - 50 / Ask + 50)
 bool   InpDrawdownReliefModifyWinningOrders = true;   // Also modify winning orders during Drawdown Relief
 double InpDrawdownReliefWinningSLGapUSD     = 100.0;  // SL cushion in USD ($100) behind relief market price for winning orders (Bid - 100 / Ask + 100)
 double InpDrawdownReliefMinPriceDiff2Hours =0;// 1000;//0;//1000;//2000.0; // Minimum price difference in raw USD from last 2 hours (> $2000)
@@ -14250,6 +14250,8 @@ void CheckDeepDrawdownRecoveryShield()
          // Display V-END chart icon and connect recovery path
          CreateDeepDrawdownEndChartIcon(curBal);
         }
+        //2026.12.06 23:00:00.560	2026.11.01 08:58:12  V_EMAMULTIPLE_SMALL_LOTS BTCUSDm,M1: >>> [DRAWDOWN RELIEF RESET TO REPEAT] Equity >= Balance (drawdown cleared) | Peak DD was $0.01. Cycle reset! Ready to repeat on next >= $200.00 drawdown (Total Hit Successes: 0, Total Executions: 0
+
 
       // Reset cycle state
       if(g_deepDrawdownLiveSlClamped)
@@ -15091,6 +15093,23 @@ double GetSpikeStopLossRawDistance()
    if(InpSpikeAtrMaxRaw > 0.0 && distance > InpSpikeAtrMaxRaw)
       distance = InpSpikeAtrMaxRaw;
    return distance;
+  }
+
+bool IsMomOrderComment(string comment)
+  {
+   return (StringFind(comment, "SSL Long MOM", 0) >= 0 ||
+           StringFind(comment, "SSL Short MOM", 0) >= 0 ||
+           StringFind(comment, "MOM_BUY", 0) >= 0 ||
+           StringFind(comment, "MOM_SELL", 0) >= 0);
+  }
+
+double GetOrderStopLossRawDistance(string comment)
+  {
+   if(StringFind(comment, "SPIKE", 0) >= 0)
+      return GetSpikeStopLossRawDistance();
+   if(IsMomOrderComment(comment) && StopLossRawPriceGap > 0.0)
+      return StopLossRawPriceGap;
+   return GetDynamicStopLossRawPriceGap();
   }
 
 //+------------------------------------------------------------------+
@@ -18384,8 +18403,7 @@ void RegisterPostOrderSLTPVerification(int ticket,double expectedSL,double expec
       lots=OrderLots();
       if(expectedSL<=0.0)
         {
-         bool isSpikeComment = (StringFind(OrderComment(), "SPIKE") >= 0);
-         double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+         double rawSLDist = GetOrderStopLossRawDistance(OrderComment());
          if(orderType==OP_BUY)
             expectedSL=openPrice-Slippage-rawSLDist;
          else
@@ -21192,8 +21210,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    double safeSL=stopLoss;
    if(safeSL<=0.0)
      {
-      bool isSpikeComment = (StringFind(comment, "SPIKE") >= 0);
-      double rawSLDist = isSpikeComment ? GetSpikeStopLossRawDistance() : GetDynamicStopLossRawPriceGap();
+      double rawSLDist = GetOrderStopLossRawDistance(comment);
       if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
          safeSL = NormalizeDouble(sendPrice - rawSLDist, Digits);
       else
@@ -27318,8 +27335,7 @@ void OpenBuy(string MOMorder="")
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
    // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() :
-                       (isMomBuy ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap());
+   double slDistance = GetOrderStopLossRawDistance(buyComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -27474,8 +27490,7 @@ void OpenSell(string MOMorder="")
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
    // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
-   double slDistance = isSpikeOrder ? GetSpikeStopLossRawDistance() :
-                       (isMomSell ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap());
+   double slDistance = GetOrderStopLossRawDistance(sellComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;

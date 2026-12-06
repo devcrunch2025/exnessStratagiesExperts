@@ -133,13 +133,15 @@
   table.orders-csv td { overflow-wrap: anywhere; }
   td { padding: 6px 10px; border-bottom: 1px solid #202b3c; vertical-align: top; }
   tbody tr:hover { background: #131d2b; }
-  th:nth-child(1), td:nth-child(1) { width: 12%; }
-  th:nth-child(2), td:nth-child(2) { width: 14%; }
-  th:nth-child(3), td:nth-child(3) { width: 13%; }
-  th:nth-child(4), td:nth-child(4) { width: 17%; }
-  th:nth-child(5), td:nth-child(5) { width: 10%; }
-  th:nth-child(6), td:nth-child(6) { width: 22%; }
-  th:nth-child(7), td:nth-child(7) { width: 12%; }
+  th:nth-child(1), td:nth-child(1) { width: 9%; }
+  th:nth-child(2), td:nth-child(2) { width: 10%; }
+  th:nth-child(3), td:nth-child(3) { width: 8%; }
+  th:nth-child(4), td:nth-child(4) { width: 11%; }
+  th:nth-child(5), td:nth-child(5) { width: 11%; }
+  th:nth-child(6), td:nth-child(6) { width: 14%; }
+  th:nth-child(7), td:nth-child(7) { width: 8%; }
+  th:nth-child(8), td:nth-child(8) { width: 13%; }
+  th:nth-child(9), td:nth-child(9) { width: 16%; }
   table.full-log th:nth-child(1), table.full-log td:nth-child(1) { width: 14%; }
   table.full-log th:nth-child(2), table.full-log td:nth-child(2) { width: 86%; }
   td.full-time { white-space: nowrap; color: #bdcbe0; font: 12px Consolas, monospace; }
@@ -919,11 +921,14 @@
               throw new Error(`Could not read ${path} (HTTP ${fileResponse.status}).`);
             return fileResponse.arrayBuffer();
           },
-          async readRange(start, end) {
-            const fileResponse = await fetch(`/api/file?path=${encodeURIComponent(path)}`, {
+          async readRange(start, end, signal) {
+            const options = {
               cache: "no-store",
               headers: { Range: `bytes=${start}-${end - 1}` }
-            });
+            };
+            if (signal)
+              options.signal = signal;
+            const fileResponse = await fetch(`/api/file?path=${encodeURIComponent(path)}`, options);
             if (fileResponse.status !== 206)
               throw new Error(`The log server does not support partial reads (HTTP ${fileResponse.status}). Restart EA_Log_Viewer_Server.js to enable fast log loading.`);
             return new Uint8Array(await fileResponse.arrayBuffer());
@@ -1096,15 +1101,15 @@
     return records;
   }
 
-  async function readFileRange(fileEntry, start, end) {
+  async function readFileRange(fileEntry, start, end, signal) {
     if (typeof fileEntry.file.readRange === "function")
-      return fileEntry.file.readRange(start, end);
+      return fileEntry.file.readRange(start, end, signal);
     if (typeof fileEntry.file.slice === "function")
       return new Uint8Array(await fileEntry.file.slice(start, end).arrayBuffer());
     throw new Error("This file source does not support partial log reads.");
   }
 
-  async function detectLogEncoding(fileEntry) {
+  async function detectLogEncoding(fileEntry, signal) {
     if (fileEntry.lineEncoding) return;
     if (!fileEntry.size) {
       fileEntry.lineEncoding = "utf-8";
@@ -1112,7 +1117,7 @@
       fileEntry.newlineStride = 1;
       return;
     }
-    const sample = await readFileRange(fileEntry, 0, Math.min(fileEntry.size, 4096));
+    const sample = await readFileRange(fileEntry, 0, Math.min(fileEntry.size, 4096), signal);
     if (sample.length >= 2 && sample[0] === 0xff && sample[1] === 0xfe) {
       fileEntry.lineEncoding = "utf-16le";
     } else if (sample.length >= 2 && sample[0] === 0xfe && sample[1] === 0xff) {
@@ -1137,8 +1142,8 @@
     fileEntry.newlineStride = fileEntry.newlineBytes.length;
   }
 
-  async function readLatestLogPage(fileEntry) {
-    await detectLogEncoding(fileEntry);
+  async function readLatestLogPage(fileEntry, signal) {
+    await detectLogEncoding(fileEntry, signal);
     let cursor = fileEntry.nextEndOffset;
     let buffer = new Uint8Array(0);
     let boundary = -1;
@@ -1147,7 +1152,7 @@
     while (cursor > 0 && boundary < 0) {
       let start = Math.max(0, cursor - chunkSize);
       if (fileEntry.newlineStride === 2) start -= start % 2;
-      const chunk = await readFileRange(fileEntry, start, cursor);
+      const chunk = await readFileRange(fileEntry, start, cursor, signal);
       const combined = new Uint8Array(chunk.length + buffer.length);
       combined.set(chunk);
       combined.set(buffer, chunk.length);
@@ -1271,15 +1276,18 @@
   }
 
   function stopActiveMonitor() {
-    if (state.monitor)
+    if (state.monitor) {
       clearInterval(state.monitor.timer);
+      if (state.monitor.controller)
+        state.monitor.controller.abort();
+    }
     state.monitor = null;
   }
 
   function startActiveMonitor(fileEntry) {
     if (!serverMode) return;
     stopActiveMonitor();
-    const monitor = { key: fileEntry.key, timer: null, inProgress: false, lastError: "" };
+    const monitor = { key: fileEntry.key, timer: null, inProgress: false, lastError: "", controller: null };
     state.monitor = monitor;
     byId("status").textContent = `Monitoring selected file for updates: ${fileEntry.path}`;
     monitor.timer = setInterval(() => syncActiveFile(monitor), 1500);
@@ -1287,12 +1295,17 @@
   }
 
   async function syncActiveFile(monitor) {
-    if (state.monitor !== monitor || monitor.inProgress) return;
+    if (state.monitor !== monitor || monitor.inProgress || byId("query").value.trim()) return;
     const fileEntry = state.files.get(monitor.key);
     if (!fileEntry || !state.selectedFiles.has(monitor.key)) return;
     monitor.inProgress = true;
+    const controller = new AbortController();
+    monitor.controller = controller;
     try {
-      const infoResponse = await fetch(`/api/file-info?path=${encodeURIComponent(fileEntry.path)}`, { cache: "no-store" });
+      const infoResponse = await fetch(`/api/file-info?path=${encodeURIComponent(fileEntry.path)}`, {
+        cache: "no-store",
+        signal: controller.signal
+      });
       if (!infoResponse.ok)
         throw new Error(`File check returned HTTP ${infoResponse.status}.`);
       const info = await infoResponse.json();
@@ -1300,7 +1313,7 @@
       const lastModified = Number(info.lastModified);
       if (!Number.isFinite(size) || !Number.isFinite(lastModified))
         throw new Error("File check returned invalid metadata.");
-      if (state.monitor !== monitor) return;
+      if (state.monitor !== monitor || controller.signal.aborted || byId("query").value.trim()) return;
       if (size === fileEntry.size && lastModified === fileEntry.lastModified) {
         monitor.lastError = "";
         return;
@@ -1308,12 +1321,18 @@
 
       if (fileEntry.lazyLog) {
         const oldSize = fileEntry.size;
+        const oldLastModified = fileEntry.lastModified;
         fileEntry.size = size;
         fileEntry.lastModified = lastModified;
         if (isFullSearchActive(fileEntry)) {
           scheduleFullLogSearch(0);
         } else if (state.autoScroll || state.currentPage === 1 || size < oldSize) {
-          await resetLazyLogToLatest(fileEntry, false);
+          await resetLazyLogToLatest(fileEntry, false, controller.signal);
+          if (controller.signal.aborted || byId("query").value.trim()) {
+            fileEntry.size = oldSize;
+            fileEntry.lastModified = oldLastModified;
+            return;
+          }
           byId("status").textContent = `Live sync loaded the latest ${state.rows.length.toLocaleString()} lines from ${fileEntry.path}.`;
         } else {
           fileEntry.hasNewerLines = true;
@@ -1323,7 +1342,10 @@
         return;
       }
 
-      const fileResponse = await fetch(`/api/file?path=${encodeURIComponent(fileEntry.path)}`, { cache: "no-store" });
+      const fileResponse = await fetch(`/api/file?path=${encodeURIComponent(fileEntry.path)}`, {
+        cache: "no-store",
+        signal: controller.signal
+      });
       if (!fileResponse.ok)
         throw new Error(`File update returned HTTP ${fileResponse.status}.`);
       const contents = await fileResponse.arrayBuffer();
@@ -1331,7 +1353,8 @@
         ...fileEntry,
         file: { arrayBuffer: async () => contents }
       });
-      if (state.monitor !== monitor || !state.selectedFiles.has(monitor.key)) return;
+      if (state.monitor !== monitor || !state.selectedFiles.has(monitor.key) ||
+          controller.signal.aborted || byId("query").value.trim()) return;
 
       fileEntry.size = size;
       fileEntry.lastModified = lastModified;
@@ -1343,16 +1366,20 @@
       monitor.lastError = "";
       byId("status").textContent = `Live sync updated ${fileEntry.path} (${updatedRecords.length.toLocaleString()} rows) at ${new Date().toLocaleTimeString()}.`;
     } catch (error) {
-      if (state.monitor === monitor && monitor.lastError !== error.message) {
+      if (error.name !== "AbortError" && state.monitor === monitor && monitor.lastError !== error.message) {
         monitor.lastError = error.message;
         byId("status").textContent = `Live sync failed for ${fileEntry.path}: ${error.message}. Retrying.`;
       }
     } finally {
+      if (monitor.controller === controller)
+        monitor.controller = null;
       monitor.inProgress = false;
+      if (state.monitor === monitor && controller.signal.aborted && !byId("query").value.trim())
+        setTimeout(() => syncActiveFile(monitor), 0);
     }
   }
 
-  async function resetLazyLogToLatest(fileEntry, setBusy = true) {
+  async function resetLazyLogToLatest(fileEntry, setBusy = true, signal) {
     fileEntry.pageCache.clear();
     fileEntry.nextEndOffset = fileEntry.size;
     fileEntry.hasMore = fileEntry.size > 0;
@@ -1363,7 +1390,8 @@
     state.currentPage = 1;
     state.busy = setBusy;
     try {
-      const page = await readLatestLogPage(fileEntry);
+      const page = await readLatestLogPage(fileEntry, signal);
+      if (signal && signal.aborted) return;
       fileEntry.pageCache.set(1, page.records);
       fileEntry.nextEndOffset = page.nextEndOffset;
       fileEntry.hasMore = page.hasMore;
@@ -2011,7 +2039,14 @@
   });
   let filterTimer;
   let fullSearchTimer;
-  byId("query").addEventListener("input", () => scheduleFullLogSearch());
+  byId("query").addEventListener("input", () => {
+    const isSearching = !!byId("query").value.trim();
+    if (isSearching && state.monitor && state.monitor.controller)
+      state.monitor.controller.abort();
+    scheduleFullLogSearch();
+    if (!isSearching && state.monitor)
+      syncActiveFile(state.monitor);
+  });
   for (const id of ["levelFilter", "outcomeFilter", "directionFilter", "dateFrom", "dateTo"]) {
     byId(id).addEventListener("input", () => {
       clearTimeout(filterTimer);
