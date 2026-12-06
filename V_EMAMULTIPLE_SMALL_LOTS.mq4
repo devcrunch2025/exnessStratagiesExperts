@@ -775,7 +775,7 @@ double InpReverse100MinLossUSD              = 0.0;   // Minimum floating loss US
 double InpReverse100LotMultiplier           = 2.0;   // Opposite reverse order lot multiplier (2.0 = 2X parent open lot)
 int    InpReverse100MaxActiveOrders         = 2;     // Max simultaneous active _REV reverse orders allowed at a time (1-2 recommended)
 double InpReverse100BasketProfitUSD         = 2.0;   // Combined Parent + 2X Reverse basket net profit target ($2.00) via ManageRecoveryBasket
-double InpReverse100StopLossRaw             = 4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
+double InpReverse100StopLossRaw             = 5000;//4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
 double InpReverse100TakeProfitRaw           = 5000.0; // Initial TakeProfit raw distance ($500)
 bool   InpReverse100IncludeHorizontal       = true;  // Include Horizontal line orders (EQH / EQL) as qualifying parents
 bool   InpReverse100IncludeFlipSupport      = false; // Exclude internal non-horizontal FLIPBasketSupport orders (default false)
@@ -1288,7 +1288,7 @@ int MaxOpenOrders = 100;
 
 bool CloseOppositeOrdersOnSignal =false;//true;// false;
 double closeOppositeLossThreshold =0.01;
-bool DeletePendingOrdersOnSSLChange = true; // Delete existing pending orders when SSL signal changes
+bool DeletePendingOrdersOnSSLChange = false;//true; // Delete existing pending orders when SSL signal changes
 bool InpOnePendingOrderPerSslSignal = true; // Allow strictly 1 SSL pending order per SSL signal (even after deleted/cancelled)
 bool InpLockSslSignalChangesToOncePerCandle = true; // Prevent intra-candle M1 SSL delete/recreate whipsaw on bar 0
 bool InpBlockSslReopenAfterDeleteSameCandle = true; // Never open a new SSL pending order on the same M1 candle where one was deleted
