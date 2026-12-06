@@ -29,6 +29,8 @@ struct ActiveOrderLogInfo
   };
 ActiveOrderLogInfo g_activeOrderLogInfo[500];
 int g_activeOrderLogCount = 0;
+int g_trackedPendingOrderLogTickets[500];
+int g_trackedPendingOrderLogCount = 0;
 
 int g_loggedHistoryTickets[3000];
 int g_loggedHistoryTicketsCount = 0;
@@ -670,16 +672,60 @@ bool IsTicketRescuedInProfitableBasket(int ticket, double &outBasketNetProfit, i
    return false;
   }
 
+bool IsLoggerPendingOrderType(int orderType)
+  {
+   return (orderType == OP_BUYSTOP || orderType == OP_SELLSTOP ||
+           orderType == OP_BUYLIMIT || orderType == OP_SELLLIMIT);
+  }
+
+string GetLoggerOrderTypeName(int orderType)
+  {
+   if(orderType == OP_BUY)      return "BUY";
+   if(orderType == OP_SELL)     return "SELL";
+   if(orderType == OP_BUYSTOP)  return "BUY STOP";
+   if(orderType == OP_SELLSTOP) return "SELL STOP";
+   if(orderType == OP_BUYLIMIT) return "BUY LIMIT";
+   if(orderType == OP_SELLLIMIT)return "SELL LIMIT";
+   return "UNKNOWN";
+  }
+
+void LogOrderOpenedDiagnostic(int ticket, int orderType, bool pendingActivated)
+  {
+   if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
+      return;
+
+   string typeName = GetLoggerOrderTypeName(orderType);
+   string side = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "BUY" : "SELL";
+   string method = OrderComment();
+   if(method == "")
+      method = "UNSPECIFIED";
+
+   bool isPending = IsLoggerPendingOrderType(orderType);
+   string eventCode = isPending ? "ORDER_PLACED" : "ORDER_OPENED";
+   string eventLabel = isPending ? "PENDING ORDER PLACED" : "ORDER OPENED";
+   string activationNote = pendingActivated ? " | Trigger=Pending order activated" : "";
+
+   LogEAEvent("INFO", eventCode,
+              StringFormat("%s #%d %s %.2fL | Type=%s | Method=%s | Reason=%s | Price=%s | SL=%s | TP=%s%s | Source=ORDER_LOGGER",
+                           eventLabel, ticket, side, OrderLots(), typeName, method, method,
+                           DoubleToString(OrderOpenPrice(), Digits),
+                           DoubleToString(OrderStopLoss(), Digits),
+                           DoubleToString(OrderTakeProfit(), Digits), activationNote));
+  }
+
 //+------------------------------------------------------------------+
 //| RegisterActiveOrderForLog: Captures indicator state at open time |
 //+------------------------------------------------------------------+
-void RegisterActiveOrderForLog(int ticket)
+void RegisterActiveOrderForLog(int ticket, bool logOpenEvent = true)
   {
-   if(ticket <= 0) return;
+   if(ticket <= 0 || !OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
+      return;
+
+   int currentType = OrderType();
    for(int i = 0; i < g_activeOrderLogCount; i++)
      {
       if(g_activeOrderLogInfo[i].ticket == ticket)
-         return; // Already registered
+         return;
      }
    if(g_activeOrderLogCount < 500)
      {
@@ -688,7 +734,53 @@ void RegisterActiveOrderForLog(int ticket)
       g_activeOrderLogInfo[g_activeOrderLogCount].openEmaDist = (ema > 0.0) ? MathAbs(Close[0] - ema) : 0.0;
       g_activeOrderLogInfo[g_activeOrderLogCount].openEmaDir  = EMADirection;
       g_activeOrderLogCount++;
+      if(IsLoggerPendingOrderType(currentType) && g_trackedPendingOrderLogCount < 500)
+        {
+         g_trackedPendingOrderLogTickets[g_trackedPendingOrderLogCount] = ticket;
+         g_trackedPendingOrderLogCount++;
+        }
+      if(logOpenEvent)
+         LogOrderOpenedDiagnostic(ticket, currentType, false);
      }
+  }
+
+void RemoveTrackedPendingOrderLogTicket(int index)
+  {
+   if(index < 0 || index >= g_trackedPendingOrderLogCount)
+      return;
+   for(int i = index; i < g_trackedPendingOrderLogCount - 1; i++)
+      g_trackedPendingOrderLogTickets[i] = g_trackedPendingOrderLogTickets[i + 1];
+   g_trackedPendingOrderLogCount--;
+  }
+
+bool LogPendingOrderActivations()
+  {
+   bool activationLogged = false;
+   int index = 0;
+   while(index < g_trackedPendingOrderLogCount)
+     {
+      int ticket = g_trackedPendingOrderLogTickets[index];
+      if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
+        {
+         RemoveTrackedPendingOrderLogTicket(index);
+         continue;
+        }
+
+      int currentType = OrderType();
+      if(IsLoggerPendingOrderType(currentType))
+        {
+         index++;
+         continue;
+        }
+
+      if(currentType == OP_BUY || currentType == OP_SELL)
+        {
+         LogOrderOpenedDiagnostic(ticket, currentType, true);
+         activationLogged = true;
+        }
+      RemoveTrackedPendingOrderLogTicket(index);
+     }
+   return activationLogged;
   }
 
 //+------------------------------------------------------------------+
@@ -747,6 +839,8 @@ string CategorizeOrderStrategy(int ticket, string comment)
 //+------------------------------------------------------------------+
 string GetClosingFunctionName(string reason, string strategy)
   {
+   if(reason == "MANUAL_PAUSE_CLOSE")
+      return "MANUAL_PAUSE";
    if(reason == "STEP_TRAILING_SL_PROFIT")
       return "STEP_TRAILING_PROFIT";
    if(reason == "STEP_TRAILING_SL_BE")
@@ -857,6 +951,7 @@ void InitTesterOrderLogger()
    g_orderCloseReasonCount     = 0;
    g_basketOutcomeCount        = 0;
    g_activeOrderLogCount       = 0;
+   g_trackedPendingOrderLogCount = 0;
    g_loggedHistoryTicketsCount = 0;
 
    g_cumAccountNetUSD           = 0.0;
@@ -876,7 +971,7 @@ void InitTesterOrderLogger()
    g_loggerTesterRunSuffix    = "";
    g_loggerLastCheckedDay     = -1;
    g_loggerLastKnownHistTotal = -1;
-   g_loggerLastKnownOpenTotal = -1;
+   g_loggerLastKnownOpenTotal = OrdersTotal();
    g_dailyErrorCount          = 0;
    g_sessionErrorCount        = 0;
    g_lastLoggedErrorCode      = 0;
@@ -887,6 +982,15 @@ void InitTesterOrderLogger()
    g_suppressedErrorRepeats   = 0;
    g_loggerLastConnState      = IsConnected() ? 1 : 0;
    g_loggerLastTradeAllowed   = IsTradeAllowed() ? 1 : 0;
+
+   for(int openIndex = OrdersTotal() - 1; openIndex >= 0; openIndex--)
+     {
+      if(!OrderSelect(openIndex, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      RegisterActiveOrderForLog(OrderTicket(), false);
+     }
 
    EnsureDailyLogFilesReady(true);
 
@@ -960,7 +1064,10 @@ void ProcessOrderLoggerTick()
    int curHistTotal = OrdersHistoryTotal();
    int curOpenTotal = OrdersTotal();
 
-   if(curHistTotal == g_loggerLastKnownHistTotal && curOpenTotal == g_loggerLastKnownOpenTotal)
+   bool pendingActivationLogged = LogPendingOrderActivations();
+   if(curHistTotal == g_loggerLastKnownHistTotal &&
+      curOpenTotal == g_loggerLastKnownOpenTotal &&
+      !pendingActivationLogged)
       return;
 
    // 1. If open orders changed, register any newly opened active orders
@@ -1144,9 +1251,9 @@ void LogClosedOrderRecord(int ticket)
    WriteReportLineToFile(GetActiveLogFileName(), csvLine, true);
 
    LogEAEvent("INFO", "ORDER_CLOSED",
-              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Reason=%s | Bal=$%.2f Eq=$%.2f",
+              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Method=%s | ClosingFunction=%s | Reason=%s | Bal=$%.2f Eq=$%.2f",
                            ticket, typeStr, lots, DoubleToString(openPrice, Digits), DoubleToString(closePrice, Digits),
-                           (netProfit >= 0 ? "+" : "-"), MathAbs(netProfit), outcome, strategy, reason,
+                           (netProfit >= 0 ? "+" : "-"), MathAbs(netProfit), outcome, strategy, strategy, closingFunction, reason,
                            AccountBalance(), AccountEquity()));
 
    Print(">>> [ORDER LOGGED] #", ticket, " Method=", strategy, " ", typeStr, " Lots=", DoubleToString(lots, 2),

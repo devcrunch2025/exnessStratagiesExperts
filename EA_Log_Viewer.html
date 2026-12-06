@@ -443,6 +443,12 @@
     const labels = {
       ORDER_CLOSED: "Order closed",
       ORDER_OPENED: "Order opened",
+      ORDER_PLACED: "Pending order placed",
+      ORDER_BLOCKED: "Order blocked",
+      ORDER_DEFERRED: "Order deferred",
+      ORDER_SEND_FAILED: "Order send failed",
+      TRADING_PAUSED: "Trading paused",
+      TRADING_RESUMED: "Trading resumed",
       SESSION_START: "Session started",
       SESSION_END: "Session ended",
       DAILY_ROLLOVER: "Daily rollover",
@@ -459,6 +465,8 @@
 
   function explainReason(reason) {
     const value = (reason || "").toUpperCase();
+    if (value.includes("MANUAL_PAUSE_CLOSE"))
+      return "The order was closed when trading was manually paused.";
     if (value.includes("STEP_TRAILING_SL_PROFIT"))
       return "Price retraced to a step-trailing stop after the trade moved into profit.";
     if (value.includes("STEP_TRAILING_SL_BE"))
@@ -495,6 +503,12 @@
     const descriptions = {
       ORDER_CLOSED: "Trade closed; Result shows net P/L and Exit reason identifies the recorded trigger.",
       ORDER_OPENED: "The EA opened a trade.",
+      ORDER_PLACED: "The EA placed a pending order; Method and Reason show the strategy context.",
+      ORDER_BLOCKED: "The EA rejected an order request at a named entry gate; Method and Reason identify why.",
+      ORDER_DEFERRED: "The EA queued the order until its required momentum condition is met.",
+      ORDER_SEND_FAILED: "The broker rejected the order request after the EA's send and retry attempts.",
+      TRADING_PAUSED: "Trading was paused; Source and Reason identify the transition.",
+      TRADING_RESUMED: "Trading resumed; Source and Reason identify the transition.",
       SESSION_START: "A new EA logging session started.",
       SESSION_END: "The EA logging session ended; see raw details for the shutdown reason.",
       DAILY_ROLLOVER: "The EA moved to a new trading day.",
@@ -531,6 +545,39 @@
       /^\[3-TYPE SYSTEM TELEMETRY\]\s*ACTIVE REGIME\b/i.test(message);
   }
 
+  function isSslPendingSignalReuseBlock(record) {
+    const content = [record.raw, record.text, record.methodDisplay, record.reasonDisplay]
+      .filter(Boolean)
+      .join(" ");
+    return /\bSSL SIGNAL PENDING USED\b/i.test(content) ||
+      /\b(?:current\s+(?:buy|sell)\s+ssl signal already created a pending order|one pending order already created for current\s+(?:buy|sell)\s+ssl signal)\b/i.test(content) ||
+      (/\bSSL\s+(?:BUY|SELL)\s+PENDING BLOCKED\b/i.test(content) &&
+       /re-creation blocked even after delete\/cancel/i.test(content));
+  }
+
+  function removeDuplicateRecords(records) {
+    const seen = new Set();
+    return records.filter(record => {
+      const key = [
+        record.fileKey || record.path,
+        record.date,
+        record.time,
+        record.eventCode || record.event,
+        record.activity,
+        record.direction,
+        record.order,
+        record.ticket,
+        record.methodDisplay,
+        record.result,
+        record.reasonDisplay
+      ].map(value => String(value || "").replace(/\s+/g, " ").trim().toLowerCase())
+        .join("\u001f");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
   function isPendingOrderPlacedMessage(message) {
     return /\bPENDING\s+ORDER\s+(?:CREATED|PLACED)\b|\bORDER\s+PLACED\b|^\s*open\s+#\d+\s+(?:buy|sell)\s+(?:stop|limit)\b/i.test(message);
   }
@@ -556,15 +603,19 @@
       if (resultTone === "BREAKEVEN") return "Breakeven";
       return "Order closed";
     }
+    if (code === "ORDER_BLOCKED") return "Order blocked";
+    if (code === "ORDER_DEFERRED") return "Order deferred";
+    if (code === "ORDER_SEND_FAILED") return "Order send failed";
+    if (code === "ORDER_PLACED") return "Order created";
     if (isOrderClosedMessage(message)) return "Order closed";
     if (isPendingOrderPlacedMessage(message)) return "Order created";
     if (code === "DAY_PROFIT_SPIKE_PAUSE" || /DAY.*(?:PAUSE|PAUSED|STOPPED)/.test(upper))
       return "Day paused";
     if (code === "DAY_PROFIT_SPIKE_RESUME" || /RESUM(?:E|ING|ED)\s+DAY(?:\s+TRADING)?/.test(upper))
       return "Day resumed";
-    if (code === "MANUAL_PAUSE" || /TRADING\s+PAUSED|PAUSE\s+TRADING/.test(upper))
+    if (code === "TRADING_PAUSED" || code === "MANUAL_PAUSE" || /TRADING\s+PAUSED|PAUSE\s+TRADING/.test(upper))
       return "Trading paused";
-    if (code === "RESUME_DAY_TRADING" || /TRADING\s+(?:UNPAUSED|RESUMED)|RESUM(?:E|ING)\s+TRADING/.test(upper))
+    if (code === "TRADING_RESUMED" || code === "RESUME_DAY_TRADING" || /TRADING\s+(?:UNPAUSED|RESUMED)|RESUM(?:E|ING)\s+TRADING/.test(upper))
       return "Trading resumed";
     if (/\b(?:ORDER|TRADE)\s+BLOCKED\b|\bBLOCKED\b|\bREJECTED\b/.test(upper))
       return "Order blocked";
@@ -650,6 +701,8 @@
     }
 
     const value = `${reasonUpper} ${functionUpper}`;
+    if (value.includes("MANUAL_PAUSE_CLOSE") || functionUpper === "MANUAL_PAUSE")
+      return "EA manual pause close";
     if (value.includes("TAKE_PROFIT_HIT"))
       return "Individual take-profit hit";
     if (value.includes("STEP_TRAILING_SL_PROFIT") || value.includes("STEP_TRAILING_PROFIT"))
@@ -697,7 +750,8 @@
           (isOrderClosedMessage(message) ? "ORDER_CLOSED" : (level === "ERROR" ? "TRADE_ERROR" : ""))));
     const csvType = getCsvValue(csvColumns, csvValues, ["Type", "OrderType"]);
     const csvLots = getCsvValue(csvColumns, csvValues, ["Lots"]);
-    const isPendingOrder = !isInitialization && isPendingOrderPlacedMessage(message);
+    const isPendingOrder = !isInitialization &&
+      (eventCode === "ORDER_PLACED" || isPendingOrderPlacedMessage(message));
     const isOpenedOrder = !isInitialization && !isPendingOrder &&
       (eventCode === "ORDER_OPENED" || isOrderOpenedMessage(message));
     const logOrder = isInitialization ? null : message.match(/\b(BUY|SELL)\s+([\d.]+)\s*(?:L(?:OTS?)?)?\b/i);
@@ -706,7 +760,7 @@
     const openDirection = isOpenedOrder || isPendingOrder ? message.match(/\b(BUY|SELL)\b/i) : null;
     const labeledLots = isOpenedOrder || isPendingOrder ? message.match(/\bLOTS?\s*[:=]\s*([\d.]+)/i) : null;
     const blockedDirection = !isInitialization && message.match(
-      /\b(BUY|SELL)\b[^|\r\n]{0,80}\b(?:BLOCKED|REJECTED|SKIPPED)\b|\b(?:BLOCKED|REJECTED|SKIPPED)\b[^|\r\n]{0,80}\b(BUY|SELL)\b/i
+      /\b(BUY|SELL)\b[^|\r\n]{0,80}\b(?:BLOCKED|REJECTED|SKIPPED|DEFERRED|SEND\s+FAILED)\b|\b(?:BLOCKED|REJECTED|SKIPPED|DEFERRED|SEND\s+FAILED)\b[^|\r\n]{0,80}\b(BUY|SELL)\b/i
     );
     const orderType = csvType || (pendingOrder
       ? `${pendingOrder[1].toUpperCase()} ${pendingOrder[2].toUpperCase()}`
@@ -1136,7 +1190,7 @@
       const addLine = line => {
         if (!line.trim()) return;
         const record = makeRecord(line, fileEntry.path, fileEntry.key, fileEntry.envOverride, null, null);
-        if (isStatisticsNoise(record)) return;
+        if (isStatisticsNoise(record) || isSslPendingSignalReuseBlock(record)) return;
         if (record.search.includes(query)) {
           delete record.search;
           matches.push(record);
@@ -1170,11 +1224,12 @@
       if (token !== state.searchToken || !state.selectedFiles.has(fileEntry.key)) return;
 
       matches.reverse();
-      state.fullSearch = { fileKey: fileEntry.key, query, records: matches, searching: false };
-      state.rows = matches;
+      const uniqueMatches = removeDuplicateRecords(matches);
+      state.fullSearch = { fileKey: fileEntry.key, query, records: uniqueMatches, searching: false };
+      state.rows = uniqueMatches;
       state.currentPage = 1;
       refresh();
-      byId("status").textContent = `Search complete: ${matches.length.toLocaleString()} matching line(s) in ${fileEntry.path}.`;
+      byId("status").textContent = `Search complete: ${uniqueMatches.length.toLocaleString()} matching line(s) in ${fileEntry.path}.`;
     } catch (error) {
       if (token !== state.searchToken) return;
       state.fullSearch = null;
@@ -1545,9 +1600,10 @@
     const from = byId("dateFrom").value;
     const to = byId("dateTo").value;
     const fullSearchActive = isFullSearchActive(selectedFile);
-    state.filtered = state.rows.filter(record =>
+    state.filtered = removeDuplicateRecords(state.rows.filter(record =>
       state.selectedFiles.has(record.fileKey) &&
       !isStatisticsNoise(record) &&
+      !isSslPendingSignalReuseBlock(record) &&
       (!query || fullSearchActive || record.search.includes(query)) &&
       (env === "ALL" || record.env === env) &&
       (level === "ALL" || record.level === level) &&
@@ -1555,7 +1611,7 @@
       (direction === "ALL" || record.direction === direction) &&
       (!from || !record.date || record.date >= from) &&
       (!to || !record.date || record.date <= to)
-    );
+    ));
     if (resetPage)
       state.currentPage = 1;
     renderPage();

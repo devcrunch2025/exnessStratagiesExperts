@@ -71,6 +71,10 @@ void ResetSpikeLifecycleState()
    g_buySpikeBlockedSinceEndTime  = 0;
    g_blockSellSpikeUntilNewSpike  = false;
    g_sellSpikeBlockedSinceEndTime = 0;
+   g_blockRiseOrdersAfterSpikeEnd  = false;
+   g_riseOrdersBlockedSinceEndTime = 0;
+   g_blockFallOrdersAfterSpikeEnd  = false;
+   g_fallOrdersBlockedSinceEndTime = 0;
 
    g_spike5mLastStepSlot       = -1;
    g_spike5mStepStartDistAbove = 0.0;
@@ -330,8 +334,10 @@ void Evaluate5MinEmaDistanceStepGap(bool &outBullSpike, bool &outBearSpike,
      }
 
    // Unlock SPIKE END directional lock ONLY when a genuinely NEW velocity spike signal starts (5m expansion or 1-bar flash)
-   bool anySpikeLockActive = (g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike);
-   datetime lockSinceTime  = MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime);
+   bool anySpikeLockActive = (g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike ||
+                              g_blockRiseOrdersAfterSpikeEnd || g_blockFallOrdersAfterSpikeEnd);
+   datetime lockSinceTime  = MathMax(MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime),
+                                     MathMax(g_riseOrdersBlockedSinceEndTime, g_fallOrdersBlockedSinceEndTime));
    if(anySpikeLockActive && (nowServer - lockSinceTime) >= 60)
      {
       bool newVelocityStarted = (outBullSpike || outBearSpike) &&
@@ -344,7 +350,11 @@ void Evaluate5MinEmaDistanceStepGap(bool &outBullSpike, bool &outBearSpike,
          g_buySpikeBlockedSinceEndTime  = 0;
          g_blockSellSpikeUntilNewSpike  = false;
          g_sellSpikeBlockedSinceEndTime = 0;
-         PrintFormat(">>> [NEW SPIKE SIGNAL STARTED] Unlocking SPIKE END directional BUY/SELL-spike locks! (5m Delta A=$%.2f, B=$%.2f)",
+         g_blockRiseOrdersAfterSpikeEnd  = false;
+         g_riseOrdersBlockedSinceEndTime = 0;
+         g_blockFallOrdersAfterSpikeEnd  = false;
+         g_fallOrdersBlockedSinceEndTime = 0;
+         PrintFormat(">>> [NEW SPIKE SIGNAL STARTED] Unlocking SPIKE END BUY/SELL spike and M7 RISE/FALL locks! (5m Delta A=$%.2f, B=$%.2f)",
                      bestDeltaAbove, bestDeltaBelow);
         }
      }
@@ -476,19 +486,19 @@ bool IsOrderTypeEnabledByConfig(int typeNum)
 //+------------------------------------------------------------------+
 //| IsOrderCreationAllowedByTypeSwitches: Unified Type 1/2/3 gate    |
 //+------------------------------------------------------------------+
-bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = false)
+bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = false, int orderType = -1)
   {
    if(StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_LSD") >= 0 &&
       !InpEnableLsdStructuralRecovery && !InpEnableHorizontalLineRecovery)
      {
-      RecordLastOrderCreationBlock("RECOVERY BLOCKED | LSD RECOVERY DISABLED", StringFormat("Blocked '%s'", comment));
+      RecordLastOrderCreationBlock("RECOVERY BLOCKED | LSD RECOVERY DISABLED", StringFormat("Blocked '%s'", comment), orderType, comment);
       return false;
      }
 
    if(InpPauseAfterType3SpikeEnd && g_resumedByType3SpikeOnly && g_type3SpikeResumeEndDetected)
      {
       RecordLastOrderCreationBlock("NEW ORDERS BLOCKED | POST-SPIKE WIND-DOWN",
-                                   StringFormat("Spike ended | Waiting for Type 3 orders to close ('%s')", comment));
+                                   StringFormat("Spike ended | Waiting for Type 3 orders to close ('%s')", comment), orderType, comment);
       if(logBlock)
         {
          static datetime s_lastPostSpikeWindDownLog = 0;
@@ -518,7 +528,7 @@ bool IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = f
                                              comment, GlobalEmaAngle30,
                                              (InpEnableType1Orders ? "ON" : "OFF"),
                                              (InpEnableType2Orders ? "ON" : "OFF"),
-                                             (InpEnableType3Orders ? "ON" : "OFF")));
+                                             (InpEnableType3Orders ? "ON" : "OFF")), orderType, comment);
    if(logBlock)
      {
       static datetime s_lastTypeBlockLog[4] = {0, 0, 0, 0};
@@ -782,14 +792,21 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       s_lastSpikeSignalTime = TimeCurrent();
       CaptureType3SpikeStartSpeed(dir, (dir >= 0 ? g_spike5mCacheDeltaAbove : g_spike5mCacheDeltaBelow));
 
-      datetime lockSince = MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime);
-      if((g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike) && (TimeCurrent() - lockSince) >= 5)
+      datetime lockSince = MathMax(MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime),
+                                   MathMax(g_riseOrdersBlockedSinceEndTime, g_fallOrdersBlockedSinceEndTime));
+      if((g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike ||
+          g_blockRiseOrdersAfterSpikeEnd || g_blockFallOrdersAfterSpikeEnd) &&
+         (TimeCurrent() - lockSince) >= 5)
         {
          g_blockBuySpikeUntilNewSpike   = false;
          g_buySpikeBlockedSinceEndTime  = 0;
          g_blockSellSpikeUntilNewSpike  = false;
          g_sellSpikeBlockedSinceEndTime = 0;
-         PrintFormat(">>> [NEW SPIKE SIGNAL STARTED] Cleared BUY/SELL-spike locks on new SPIKE_START (Dir=%+d).", dir);
+         g_blockRiseOrdersAfterSpikeEnd  = false;
+         g_riseOrdersBlockedSinceEndTime = 0;
+         g_blockFallOrdersAfterSpikeEnd  = false;
+         g_fallOrdersBlockedSinceEndTime = 0;
+         PrintFormat(">>> [NEW SPIKE SIGNAL STARTED] Cleared BUY/SELL spike and M7 RISE/FALL locks (Dir=%+d).", dir);
         }
       SyncDayProfitSpikePauseState();
      }
@@ -814,6 +831,19 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       g_spikeStartSpeedAbove    = 0.0;
       g_spikeStartSpeedBelow    = 0.0;
       ResetType3SpikeWaveCounts(0);
+
+      if(dir > 0)
+        {
+         g_blockRiseOrdersAfterSpikeEnd  = true;
+         g_riseOrdersBlockedSinceEndTime = TimeCurrent();
+         Print(">>> [M7 RISE BLOCK ACTIVE] Bullish SPIKE END -> M7_RISE entries paused until a fresh SPIKE_START.");
+        }
+      else if(dir < 0)
+        {
+         g_blockFallOrdersAfterSpikeEnd  = true;
+         g_fallOrdersBlockedSinceEndTime = TimeCurrent();
+         Print(">>> [M7 FALL BLOCK ACTIVE] Bearish SPIKE END -> M7_FALL entries paused until a fresh SPIKE_START.");
+        }
 
       // USER RULE:
       // - Order closing on SPIKE END is DISABLED (InpType3CloseWithTrendOnSpikeEnd = false) -> keep existing orders open!

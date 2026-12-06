@@ -319,9 +319,10 @@ void ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, 
    string comment   = isBuy ? "M7_RISE_BUY" : "M7_FALL_SELL";
    string dirLabel  = isBuy ? "Rising BUY" : "Falling SELL";
    bool spikeLocked = isBuy ? g_blockBuySpikeUntilNewSpike : g_blockSellSpikeUntilNewSpike;
+   bool riseFallLocked = isBuy ? g_blockRiseOrdersAfterSpikeEnd : g_blockFallOrdersAfterSpikeEnd;
    datetime lastT   = isBuy ? s_lastTwoWayRiseOrderTime : s_lastTwoWayFallOrderTime;
 
-   if(spikeLocked || (TimeCurrent() - lastT < 5))
+   if(spikeLocked || riseFallLocked || (TimeCurrent() - lastT < 5))
       return;
 
    int activeCount = 0;
@@ -480,7 +481,7 @@ void CheckStrategy2CandleRiseFall(double liveEma)
 
    RefreshRates();
 
-   if(InpStrategy2EnableRisingOrders &&
+   if(InpStrategy2EnableRisingOrders && !g_blockRiseOrdersAfterSpikeEnd &&
       confirmedBull && Ask > (liveEma + minimumEmaDistance) &&
       s_lastStrategy2RiseBarTime != latestBarTime &&
       (TimeCurrent() - s_lastStrategy2RiseSendTime >= cooldown))
@@ -514,7 +515,7 @@ void CheckStrategy2CandleRiseFall(double liveEma)
         }
      }
 
-   if(InpStrategy2EnableFallingOrders &&
+   if(InpStrategy2EnableFallingOrders && !g_blockFallOrdersAfterSpikeEnd &&
       confirmedBear && Bid < (liveEma - minimumEmaDistance) &&
       s_lastStrategy2FallBarTime != latestBarTime &&
       (TimeCurrent() - s_lastStrategy2FallSendTime >= cooldown))

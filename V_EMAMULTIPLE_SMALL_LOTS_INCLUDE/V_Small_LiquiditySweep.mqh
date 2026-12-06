@@ -49,6 +49,26 @@ bool IsRegularSslOrderForLineGate(int orderType, string orderComment)
 //+------------------------------------------------------------------+
 bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string orderComment = "")
   {
+   if(IsMatchingMOMOverrideOrder(orderType, orderComment))
+     {
+      static datetime lastBuyMomHLineOverrideBar = 0;
+      static datetime lastSellMomHLineOverrideBar = 0;
+      bool isBuySideOrder = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+      if(isBuySideOrder && lastBuyMomHLineOverrideBar != g_momOverrideBarTime)
+        {
+         lastBuyMomHLineOverrideBar = g_momOverrideBarTime;
+         PrintFormat(">>> [SSL MOM H-LINE OVERRIDE] Matching BUY MOM order '%s' passed the active horizontal-line gate.",
+                     orderComment);
+        }
+      else if(!isBuySideOrder && lastSellMomHLineOverrideBar != g_momOverrideBarTime)
+        {
+         lastSellMomHLineOverrideBar = g_momOverrideBarTime;
+         PrintFormat(">>> [SSL MOM H-LINE OVERRIDE] Matching SELL MOM order '%s' passed the active horizontal-line gate.",
+                     orderComment);
+        }
+      return false;
+     }
+
    bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    bool isSellSideOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isRegularSslBuy  = IsRegularSslOrderForLineGate(orderType, orderComment) &&
@@ -85,7 +105,7 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
       string lineName = type1BuyBlockedByRed ? "RED EQH" : "GREEN EQL";
       double linePrice = type1BuyBlockedByRed ? g_lastEqHighPrice : g_lastEqLowPrice;
       string reason = StringFormat("TYPE 1 %s blocked by active %s line at %.2f", side, lineName, linePrice);
-      RecordLastOrderCreationBlock(side + " TYPE 1 BLOCKED | ACTIVE H-LINE", reason, orderType);
+      RecordLastOrderCreationBlock(side + " TYPE 1 BLOCKED | ACTIVE H-LINE", reason, orderType, orderComment);
       PrintFormat(">>> [ACTIVE H-LINE TYPE 1 BLOCK] %s '%s' | active %s line at %.2f.",
                   side, orderComment, lineName, linePrice);
       return true;
@@ -105,7 +125,7 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
       double maxDistance = GetActiveHLineSslBlockDistanceRaw();
       string reason = StringFormat("live quote %.2f is %.2f from active %s line %.2f (limit %.2f)",
                                    livePrice, lineDistance, lineName, linePrice, maxDistance);
-      RecordLastOrderCreationBlock(side + " SSL BLOCKED | NEAR ACTIVE H-LINE", reason, orderType);
+      RecordLastOrderCreationBlock(side + " SSL BLOCKED | NEAR ACTIVE H-LINE", reason, orderType, orderComment);
       PrintFormat(">>> [ACTIVE H-LINE SSL NEAR-ZONE BLOCK] %s '%s' | %s.", side, orderComment, reason);
       return true;
      }
@@ -456,7 +476,7 @@ bool IsBlockedByActiveSweepOppositeRule(int orderType, string orderComment = "")
    int remainingSec  = MathMax(0, blockSec - elapsedSec);
 
    RecordLastOrderCreationBlock(StringFormat("%s BLOCKED | ACTIVE %s SWEEP", (isSellSideOrder ? "SELL" : "BUY"), g_sweepOppositeBlockSignal),
-                                StringFormat("Blocked '%s' | %ds/%ds remaining (|Angle|=%.1f deg)", orderComment, remainingSec, blockSec, absEmaAng), orderType);
+                                StringFormat("Blocked '%s' | %ds/%ds remaining (|Angle|=%.1f deg)", orderComment, remainingSec, blockSec, absEmaAng), orderType, orderComment);
 
    static datetime s_lastSweepBlockLogTime = 0;
    if(s_lastSweepBlockLogTime == 0 || nowT < s_lastSweepBlockLogTime || (nowT - s_lastSweepBlockLogTime) >= 30)
