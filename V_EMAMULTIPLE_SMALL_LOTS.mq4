@@ -44,19 +44,19 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4001 -EMA30  Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
-string glbVersionShort = "V-SMALL-4001";
+string glbVersion      = "LIVE  V-SMALL -4002 -EMA30  Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000; ";
+string glbVersionShort = "V-SMALL-4002";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
-double DailyEquityStopUSD          = 20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
+double DailyEquityStopUSD          = 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     = 5;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquitySafetyFloor      = 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
-bool   ResumeDayTradingOnEmaDirectionChange =false;// true; // Auto-resume Day Equity trading when EMAdirection changed
+bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
 double ResumeDayTradingHighEmaAngle         = 4.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
@@ -8825,7 +8825,7 @@ double InpOverallBasketSLGapUSD             = 100.0;  // Method 5: Overall hedge
 
 // Method 6: Multi-Order Combinations (> 2 orders, Profit or Loss mix) > $20 Profit SL Modifier
 bool   InpEnableMethod6CombinationSLModify  = true;   // Method 6: Check combinations of >2 orders (profit/loss mix) > $20 profit
-double InpMethod6ProfitThresholdUSD         = 2.0;//10/5;//5;//10;//20.0;   // Method 6: Base profit threshold in USD ($2.00 * multiplier)
+double InpMethod6ProfitThresholdUSD         = 5;//2.0;//10/5;//5;//10;//20.0;   // Method 6: Base profit threshold in USD ($2.00 * multiplier)
 double InpMethod6SLDistanceUSD              = 20.0;  // Method 6: StopLoss gap in USD points ($150)
 int    InpMethod6MinOrderCount              = 2;      // Method 6: Minimum number of orders in combination (default 2 or 3)
 bool   InpDrawMethod6HitIcon                = true;   // Method 6: Draw chart icon when combination profit threshold is hit
@@ -15467,13 +15467,13 @@ void ProcessActiveHLineLossRecoveryEntries()
       if(emaOrderType == OP_BUY && !g_blockBuySpikeUntilNewSpike)
       {
          // CALL YOUR EXISTING TYPE 2 BUY FUNCTION
-         OpenBuy();
+         OpenBuy("SSL");
          //MarkSslPendingOrderCreated(OP_BUY, "");
       }
       else if(emaOrderType == OP_SELL && !g_blockSellSpikeUntilNewSpike)
       {
          // CALL YOUR EXISTING TYPE 2 SELL FUNCTION
-           OpenSell();
+           OpenSell("SSL");
          
          // MarkSslPendingOrderCreated(OP_SELL, "");
       }
@@ -15896,13 +15896,13 @@ if(AccountEquity()-AccountBalance()>10)
    bool greenHLineDistBypass = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(1, hTmpStartG, hTmpPxG, hTmpDistG));
    if((MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle || greenHLineDistBypass) && EMADirection == -1)
      {
-      CheckNewGreenLineCloseSellAndOpenBuy(); // USER RULE: On new EQH-G green line: close SELL if loss < $1*mult & open SSL Long (ignore angle when >$500 EMA dist)
+      //CheckNewGreenLineCloseSellAndOpenBuy(); // USER RULE: On new EQH-G green line: close SELL if loss < $1*mult & open SSL Long (ignore angle when >$500 EMA dist)
      }
 
    bool redHLineDistBypass = (InpResumeOnHLineEmaDist && IsQualifyingHLineEmaDistSetup(-1, hTmpStartR, hTmpPxR, hTmpDistR));
    if((MathAbs(GlobalEmaAngle30) < InpHorizontalOrderMaxEmaAngle || redHLineDistBypass) && EMADirection == 1)
      {
-      CheckNewRedLineCloseBuyAndOpenSell();
+      //CheckNewRedLineCloseBuyAndOpenSell();
      }
 
    if(InpEnableLsdSweepFlipBasketSupport)
