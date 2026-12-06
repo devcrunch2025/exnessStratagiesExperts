@@ -625,12 +625,12 @@ void CheckLsdStructuralRecoveryOrders()
                if(recLots <= 0.0)
                   recLots = parentLots * 2.0;
 
-               double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 300.0;
+               string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
+               double slDist = GetDynamicStopLossRawPriceGap(recComment);
                double tpDist = (InpLsdRecoveryTakeProfitRaw > 0.0) ? InpLsdRecoveryTakeProfitRaw : 500.0;
 
                double recSL = NormalizeDouble(livePrice - slDist, Digits);
                double recTP = NormalizeDouble(livePrice + tpDist, Digits);
-               string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
 
                int recTicket = SafeOrderSend(Symbol(), OP_BUY, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, clrAqua);
                if(recTicket > 0)
@@ -670,12 +670,12 @@ void CheckLsdStructuralRecoveryOrders()
                   if(recLots <= 0.0)
                      recLots = parentLots * 2.0;
 
-                  double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 300.0;
+                  string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
+                  double slDist = GetDynamicStopLossRawPriceGap(recComment);
                   double tpDist = (InpLsdRecoveryTakeProfitRaw > 0.0) ? InpLsdRecoveryTakeProfitRaw : 500.0;
 
                   double recSL = NormalizeDouble(livePrice + slDist, Digits);
                   double recTP = NormalizeDouble(livePrice - tpDist, Digits);
-                  string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
 
                   int recTicket = SafeOrderSend(Symbol(), OP_SELL, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, clrMagenta);
                   if(recTicket > 0)
@@ -1705,7 +1705,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_SELL, Bid, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   double slDistance  = GetDynamicStopLossRawPriceGap();
+   double slDistance  = GetDynamicStopLossRawPriceGap("EQH-R Short");
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
    if(minStopDist < Point * 10)
@@ -1874,7 +1874,7 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
       return -1;
    if(IsBlockedByActiveHorizontalLines(orderType, livePrice, recComment))
       return -1;
-   double slDist = (InpLsdRecoveryStopLossRaw > 0.0) ? InpLsdRecoveryStopLossRaw : 4000.0;
+   double slDist = GetDynamicStopLossRawPriceGap(recComment);
    double tpDist = (InpLsdRecoveryTakeProfitRaw > 0.0) ? InpLsdRecoveryTakeProfitRaw : 500.0;
 
    double recSL = 0.0;
@@ -2488,7 +2488,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_BUY, Ask, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
-   double slDistance  = GetDynamicStopLossRawPriceGap();
+   double slDistance  = GetDynamicStopLossRawPriceGap("EQH-G Long");
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double minStopDist = GetRequiredStopDistance();
    if(minStopDist < Point * 10)
@@ -3098,7 +3098,7 @@ void Check1HourHorizontalLinePendingOrders()
    int    minDurationSec   = (InpHLine1HourMinDurationSeconds > 0) ? InpHLine1HourMinDurationSeconds : 3600;
    double slOffset         = (InpHLine1HourSLOffsetUSD > 0.0) ? InpHLine1HourSLOffsetUSD : 50.0;
    double tpDist           = (InpHLine1HourTPRawUSD > 0.0) ? InpHLine1HourTPRawUSD : 500.0;
-   double defaultSLDist    = GetDynamicStopLossRawPriceGap();
+   double defaultSLDist    = GetDynamicStopLossRawPriceGap("EQH-R 1h Pending");
 
    // ----------------------------------------------------------------
    // Tracking variables (enforces strictly 1 pending order per line lifetime)

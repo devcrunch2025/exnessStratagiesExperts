@@ -221,8 +221,9 @@ void CreateType1StallBreakoutPendingOrder(int dirType)
    if(gapRaw < minStopDist)
       gapRaw = minStopDist;
 
+   string comment     = isBuy ? "T1_STALL_PENDING BUY" : "T1_STALL_PENDING SELL";
    double entryPrice  = NormalizeDouble(isBuy ? (Ask + gapRaw) : (Bid - gapRaw), Digits);
-   double slDistance  = GetDynamicStopLossRawPriceGap();
+   double slDistance  = GetDynamicStopLossRawPriceGap(comment);
    double tpDistance  = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double stopLoss    = (slDistance > 0.0) ? NormalizeDouble(isBuy ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits) : 0.0;
    double takeProfit  = (tpDistance > 0.0) ? NormalizeDouble(isBuy ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits) : 0.0;
@@ -230,7 +231,6 @@ void CreateType1StallBreakoutPendingOrder(int dirType)
    ChangeLots(isBuy ? GlobalSellPL : GlobalBuyPL, isBuy ? "SSL Long" : "SSL Short", dirType, 0, "");
    Lots = NormalizeLots(Lots);
 
-   string comment  = isBuy ? "T1_STALL_PENDING BUY" : "T1_STALL_PENDING SELL";
    color  clr      = isBuy ? BuyColor : SellColor;
 
    int ticket = SafeOrderSend(Symbol(), expectedPendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, comment, MagicNumber, clr);

@@ -345,7 +345,8 @@ void ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, 
 
    RefreshRates();
    double entryPx = isBuy ? Ask : Bid;
-   double sl = NormalizeDouble((isBuy ? (Bid - initSL) : (Ask + initSL)), Digits);
+   double slDist = GetDynamicStopLossRawPriceGap(comment);
+   double sl = NormalizeDouble((isBuy ? (Bid - slDist) : (Ask + slDist)), Digits);
    int tkt = SafeOrderSend(Symbol(), ordType, lots, entryPx, Slippage, sl, 0, comment, MagicNumber, (isBuy ? clrGreen : clrRed));
    if(tkt > 0)
      {
@@ -501,7 +502,7 @@ void CheckStrategy2CandleRiseFall(double liveEma)
          int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
          double baseLot = (InpStrategy2LotBase > 0.0) ? InpStrategy2LotBase : 0.01;
          double lots = NormalizeLots(baseLot * mult);
-         double initialSL = (InpStrategy2InitialSL > 0.0) ? InpStrategy2InitialSL : 2000.0;
+         double initialSL = GetDynamicStopLossRawPriceGap("M7_RISE2_BUY");
          double sl = NormalizeDouble(Bid - initialSL, Digits);
          int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, sl, 0,
                                     "M7_RISE2_BUY", MagicNumber, clrGreen);
@@ -535,7 +536,7 @@ void CheckStrategy2CandleRiseFall(double liveEma)
          int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
          double baseLot = (InpStrategy2LotBase > 0.0) ? InpStrategy2LotBase : 0.01;
          double lots = NormalizeLots(baseLot * mult);
-         double initialSL = (InpStrategy2InitialSL > 0.0) ? InpStrategy2InitialSL : 2000.0;
+         double initialSL = GetDynamicStopLossRawPriceGap("M7_FALL2_SELL");
          double sl = NormalizeDouble(Ask + initialSL, Digits);
          int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, sl, 0,
                                     "M7_FALL2_SELL", MagicNumber, clrRed);
@@ -558,7 +559,7 @@ void CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDi
    int maxOrders    = (InpTwoWayMaxWaterfallOrders > 0) ? InpTwoWayMaxWaterfallOrders : 6;
    double startDist = (InpTwoWayWaterfallStartDist > 0.0) ? InpTwoWayWaterfallStartDist : 150.0;
    double stepDist  = (InpTwoWayWaterfallStepRaw   > 0.0) ? InpTwoWayWaterfallStepRaw   : 150.0;
-   double initSL    = (InpTwoWayWaterfallInitialSL > 0.0) ? InpTwoWayWaterfallInitialSL : 250.0;
+   double initSL    = GetDynamicStopLossRawPriceGap("M7_FALL_SELL");
 
    // This function is called for both active Spike and regular M7 distance
    // expansion. Only close opposite losers once the M7 distance trigger is

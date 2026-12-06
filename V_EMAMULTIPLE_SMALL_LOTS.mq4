@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4004 -EMA30  HTML Monitor and DD Equity not opening balance ";
-string glbVersionShort = "V-SMALL-4004";
+string glbVersion      = "LIVE  V-SMALL -4005 -EMA30  HTML Monitor Stoplosswar 10000/1000 ";
+string glbVersionShort = "V-SMALL-4005";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -314,7 +314,7 @@ bool EnableBounceBackDetection = false;
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
 double FLIPBasketSupportStopLossRaw =10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
-double FlipBaksetOrderStopLossRaw = 200.0;   // Alias matching FlipBakset naming
+double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
 double FLIPBasketSupportLot = 0.06/3;//0.06;                 // FLIP Basket Support order lot size (0.06)
@@ -471,7 +471,7 @@ bool   InpEnableDirectHLineStartOrders            =false;// true;   // Directly 
 bool   InpCreateSellOnRedHLineStarted             = true;   // Create SELL order when RED horizontal line (EQH-R) starts
 bool   InpCreateBuyOnGreenHLineStarted            = true;   // Create BUY order when GREEN horizontal line (EQL-G) starts
 double InpDirectHLineOrderLotBase                 = 0.01;   // Base lot (scaled by balancelomultipler) for direct H-Line orders
-double InpDirectHLineStopLossRaw                  = 1000.0; // Fixed StopLoss ($1000 raw price gap) for direct H-Line orders
+double InpDirectHLineStopLossRaw                  = 10000.0; // Direct H-Line orders use centralized StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal gate: active opposing line blocks aligned SSL near that level
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
@@ -561,7 +561,7 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 2000.0;   // Initial StopLoss offset for Waterfall orders
+double InpTwoWayWaterfallInitialSL         = 1000.0;   // Initial StopLoss offset for Fall/Rise Waterfall orders (routed via GetDynamicStopLossRawPriceGap)
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
 double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
@@ -586,7 +586,7 @@ int    InpStrategy2ConfirmationCandles     = 1;        // Number of closed candl
 int    InpStrategy2MaxOrdersPerDirection   = 6;        // Maximum active M7_RISE2/FALL2 orders per side
 int    InpStrategy2CooldownSeconds         = 5;        // Minimum seconds between entries for each side
 double InpStrategy2LotBase                 = 0.01;     // Base lot before balance multiplier
-double InpStrategy2InitialSL               = 2000.0;   // Initial stop-loss distance
+double InpStrategy2InitialSL               = 1000.0;   // Initial stop-loss distance for Strategy 2 Fall/Rise orders (routed via GetDynamicStopLossRawPriceGap)
 double InpStrategy2TrailDist               = 100.0;    // Breakeven/trailing distance
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
@@ -1214,12 +1214,13 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 10000; // Configured raw stop-loss gap; MOM orders use it directly
-bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
-double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
-double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
+double StopLossRawPriceGap = 10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+double SpikeFallHikeStopLossRawPriceGap = 1000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
+bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
+double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
+double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
 double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($500 BTC price points) for TakeProfit
-double StopLossUSD =101;//30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
+double StopLossUSD =101;//30;//20;//10;//6;//10;//6;//5;//10;//2;// 10; // Legacy variable retained for compatibility
 
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
 bool     isMOMOrder              = false; // Set to true only during MOM order placement
@@ -1299,7 +1300,7 @@ bool EnableProfitReEntryStop =false;// true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
-double InpProfitReEntryStopLossRaw = 1000.0; // Initial StopLoss raw distance ($1000) for SSL Profit ReEntry orders
+double InpProfitReEntryStopLossRaw = 10000.0; // Synchronized to StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
 double SSLLongShortPendingGapRaw =30;//100;//50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
 bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap when directional basket loss <= -$10 * mult
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
@@ -1358,8 +1359,8 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 10000;//200.0; // Fixed fallback when ATR stop is unavailable
- bool   InpSpikeUseAtrStop                      = true;  // Spike Orders: use volatility-based M1 ATR stop
+ double InpSpikeOrderStopLossRawPriceGap       = 1000.0;// Fixed StopLoss raw gap ($1000) for Spike/Fall/Hike orders
+ bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
  int    InpSpikeAtrPeriod                      = 14;
  double InpSpikeAtrMultiplier                  = 1.75;
  double InpSpikeAtrMinRaw                      = 100.0;
@@ -8058,11 +8059,7 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
 //+------------------------------------------------------------------+
 double GetFLIPBasketSupportStopLossDistanceRaw()
   {
-   if(FLIPBasketSupportStopLossRaw > 0.0)
-      return FLIPBasketSupportStopLossRaw;
-   if(StopLossRawPriceGap > 0.0)
-      return StopLossRawPriceGap;
-   return 10000;;
+   return GetDynamicStopLossRawPriceGap("FLIPBasketSupport");
   }
 
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
@@ -9009,7 +9006,8 @@ void   ManageProfitFundedCycle();
 void   SyncProfitFundedClosedProfit();
 bool   HarvestProfitFundedBasket(double basketProfit);
 bool   CreateProfitFundedOrderIfEligible();
-double GetDynamicStopLossRawPriceGap();
+bool   IsSpikeFallOrHikeOrderComment(string comment);
+double GetDynamicStopLossRawPriceGap(string orderComment = "");
 double GetSpikeStopLossRawDistance();
 void   ResetSslPendingSignalLock();
 int    GetClosedSSLDirection();
@@ -11743,7 +11741,7 @@ int OnInit()
   {
   
   
-  InpProfitReEntryStopLossRaw=StopLossUSD;
+   InpProfitReEntryStopLossRaw = GetDynamicStopLossRawPriceGap("SSL Profit ReEntry");
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
    DeleteEmaAlignedSslGateDisplay();
    ObjectDelete(0, g_recoveringStrengthLabelObjectName);
@@ -15034,11 +15032,11 @@ bool CreateProfitFundedOrderIfEligible()
    if(lots <= 0.0)
       return false;
    double entry = (orderType == OP_BUY) ? Ask : Bid;
-   double slGap = GetDynamicStopLossRawPriceGap();
+   string comment = (orderType == OP_BUY) ? "PROFIT_FUNDED BUY" : "PROFIT_FUNDED SELL";
+   double slGap = GetDynamicStopLossRawPriceGap(comment);
    double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    double sl = (orderType == OP_BUY) ? entry - slGap : entry + slGap;
    double tp = (orderType == OP_BUY) ? entry + tpGap : entry - tpGap;
-   string comment = (orderType == OP_BUY) ? "PROFIT_FUNDED BUY" : "PROFIT_FUNDED SELL";
    int ticket = SafeOrderSend(Symbol(), orderType, lots, NormalizeDouble(entry, Digits), Slippage,
                               NormalizeDouble(sl, Digits), NormalizeDouble(tp, Digits),
                               comment, MagicNumber, clrGold);
@@ -15086,39 +15084,43 @@ void ManageProfitFundedCycle()
   }
 
 //+------------------------------------------------------------------+
-//| GetDynamicStopLossRawPriceGap                                    |
-//| Default SL gap is $500; widens to $1000 when |EMA Angle| < 3 deg |
+//| IsSpikeFallOrHikeOrderComment:                                   |
+//| Identifies Spike, Fall, and Hike/Rise order comments so they     |
+//| receive SpikeFallHikeStopLossRawPriceGap (1000) from one place.  |
 //+------------------------------------------------------------------+
-double GetDynamicStopLossRawPriceGap()
+bool IsSpikeFallOrHikeOrderComment(string comment)
   {
-  // Widen the regular stop-loss gap for accounts with more than $400 equity
-  // or a balance multiplier above 1X.
-  double effectiveStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000;;
-  if(AccountEquity() > 400.0 || balancelomultipler > 1)
-     effectiveStopLossRawPriceGap = StopLossRawPriceGap;//10000;//10000;;
+   if(StringLen(comment) <= 0)
+      return false;
+   string upper = comment;
+   StringToUpper(upper);
+   return (StringFind(upper, "SPIKE", 0) >= 0 ||
+           StringFind(upper, "FALL", 0)  >= 0 ||
+           StringFind(upper, "HIKE", 0)  >= 0 ||
+           StringFind(upper, "RISE", 0)  >= 0);
+  }
 
-  InpStopLossLowAngleRawPriceGap = effectiveStopLossRawPriceGap;
-  InpStopLossLowAngleThreshold= StopLossRawPriceGap;
-  
-   
-  
-   double defaultGap = effectiveStopLossRawPriceGap;
-   if(!InpEnableDynamicStopLossRawPriceGap)
-      return defaultGap;
+//+------------------------------------------------------------------+
+//| GetDynamicStopLossRawPriceGap                                    |
+//| Centralized raw stop-loss gap for all order types:               |
+//| - Spike / Fall / Hike (Rise) orders -> SpikeFallHikeStopLossRawPriceGap (1000)
+//| - All regular orders (SSL, MOM, ReEntry, FLIP, H-Line, Recovery) -> StopLossRawPriceGap (10000)
+//+------------------------------------------------------------------+
+double GetDynamicStopLossRawPriceGap(string orderComment)
+  {
+   if(IsSpikeFallOrHikeOrderComment(orderComment))
+      return GetSpikeStopLossRawDistance();
 
-   double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-   double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
-   if(MathAbs(emaAngle) < threshold)
-      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 10000;;
-
-   return defaultGap;
+   double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000.0;
+   InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
+   return regularStopLossRawPriceGap;
   }
 
 double GetSpikeStopLossRawDistance()
   {
-   double fallback = (InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 200.0;
+   double fixedGap = (SpikeFallHikeStopLossRawPriceGap > 0.0) ? SpikeFallHikeStopLossRawPriceGap : ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 1000.0);
    if(!InpSpikeUseAtrStop)
-      return fallback;
+      return fixedGap;
 
    int period = (InpSpikeAtrPeriod > 1) ? InpSpikeAtrPeriod : 14;
    double multiplier = (InpSpikeAtrMultiplier > 0.0) ? InpSpikeAtrMultiplier : 1.75;
@@ -15126,7 +15128,7 @@ double GetSpikeStopLossRawDistance()
    if(atr <= 0.0)
       atr = iATR(Symbol(), Period(), period, 1);
    if(atr <= 0.0)
-      return fallback;
+      return fixedGap;
 
    double distance = atr * multiplier;
    if(InpSpikeAtrMinRaw > 0.0 && distance < InpSpikeAtrMinRaw)
@@ -15146,11 +15148,7 @@ bool IsMomOrderComment(string comment)
 
 double GetOrderStopLossRawDistance(string comment)
   {
-   if(StringFind(comment, "SPIKE", 0) >= 0)
-      return GetSpikeStopLossRawDistance();
-   if(IsMomOrderComment(comment) && StopLossRawPriceGap > 0.0)
-      return StopLossRawPriceGap;
-   return GetDynamicStopLossRawPriceGap();
+   return GetDynamicStopLossRawPriceGap(comment);
   }
 
 //+------------------------------------------------------------------+
@@ -15339,7 +15337,7 @@ bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStar
       return false;
 
    double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
-   double slDistance = (InpDirectHLineStopLossRaw > 0.0) ? InpDirectHLineStopLossRaw : 1000.0;
+   double slDistance = GetDynamicStopLossRawPriceGap(orderTag);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
 
    double stopLoss   = NormalizeDouble((orderType == OP_BUY) ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits);
@@ -15486,7 +15484,7 @@ void ProcessActiveHLineLossRecoveryEntries()
       RefreshRates();
       double lots = NormalizeLots(0.01);
       double entry = NormalizeDouble(Ask, Digits);
-      double slGap = GetDynamicStopLossRawPriceGap();
+      double slGap = GetDynamicStopLossRawPriceGap("EQL_LOSS_RECOVERY_BUY");
       double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
       if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
@@ -15515,7 +15513,7 @@ void ProcessActiveHLineLossRecoveryEntries()
       RefreshRates();
       double lots = NormalizeLots(0.01);
       double entry = NormalizeDouble(Bid, Digits);
-      double slGap = GetDynamicStopLossRawPriceGap();
+      double slGap = GetDynamicStopLossRawPriceGap("EQH_LOSS_RECOVERY_SELL");
       double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
       if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
@@ -15600,11 +15598,12 @@ void OnTick()
    
    CloseOppositeOrdersOnEmaDirectionChange();
 
-if(AccountEquity()-AccountBalance()>10)
-{
-            ModifyOpenOrdersToCurrentPriceSL(StringFormat("Equity is more than Balance [%s]: ", AccountEquity()-AccountBalance()), true);
-//ModifyOpenOrdersToSecureProfit();
-}
+   double eqSurplusTrigger = 10.0 * ((balancelomultipler > 0) ? balancelomultipler : 1);
+   if((AccountEquity() - AccountBalance()) > eqSurplusTrigger)
+     {
+      ModifyOpenOrdersToCurrentPriceSL(StringFormat("Equity is more than Balance [$%.2f > $%.2f]: ", AccountEquity() - AccountBalance(), eqSurplusTrigger), true);
+      //ModifyOpenOrdersToSecureProfit();
+     }
 
 
 // Update live trend & angle metrics on every incoming tick (even when paused)
@@ -18379,10 +18378,12 @@ int GetCachedPatternDirection()
 //+------------------------------------------------------------------+
 double CalculateDefaultProfitTargetPrice(int orderType,double openPrice,double orderLots,double profitUSD)
   {
-   if(openPrice<=0.0 || profitUSD<=0.0)
+   if(openPrice<=0.0 || profitUSD<=0.0 || orderLots<=0.0)
       return 0.0;
-// $1 USD = $100 raw price gap
-   double priceDistance = profitUSD * 100.0;
+   double tickValue = MarketInfo(Symbol(), MODE_TICKVALUE);
+   double tickSize  = MarketInfo(Symbol(), MODE_TICKSIZE);
+   double dollarPerUnitPerLot = (tickValue > 0.0 && tickSize > 0.0) ? (tickValue / tickSize) : 1.0;
+   double priceDistance = profitUSD / (dollarPerUnitPerLot * orderLots);
    double target = 0.0;
    if(orderType==OP_BUY || orderType==OP_BUYLIMIT || orderType==OP_BUYSTOP)
       target = openPrice + priceDistance;
@@ -24599,17 +24600,19 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
    */
 
 
-   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(OP_BUY) && Lots==0.01 && EMADirection==1 &&  GetOpenPL(OP_SELL)<=-5)
+   int bMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+
+   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(OP_BUY) && Lots==0.01 && EMADirection==1 &&  GetOpenPL(OP_SELL)<=-5.0*bMult)
       Lots = 0.02;
 
-   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(OP_SELL) && Lots==0.01 && EMADirection==-1 &&  GetOpenPL(OP_BUY)<=-5)
+   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(OP_SELL) && Lots==0.01 && EMADirection==-1 &&  GetOpenPL(OP_BUY)<=-5.0*bMult)
       Lots = 0.02;
 
 
-   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && Lots==0.01 && EMADirection==1 &&  GetOpenPL(OP_BUY)<=-20)
+   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && Lots==0.01 && EMADirection==1 &&  GetOpenPL(OP_BUY)<=-20.0*bMult)
       Lots = 0.02;
 
-   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && Lots==0.01 && EMADirection==-1 &&  GetOpenPL(OP_SELL)<=-20)
+   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && Lots==0.01 && EMADirection==-1 &&  GetOpenPL(OP_SELL)<=-20.0*bMult)
       Lots = 0.02;
 
 
@@ -24629,21 +24632,21 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
 
    else
 
-      if(EMADirection==1 &&  GetOpenPL(OP_SELL)<=-30)
+      if(EMADirection==1 &&  GetOpenPL(OP_SELL)<=-30.0*bMult)
          Lots = Lots * 3;
 
       else
-         if(EMADirection==-1 &&  GetOpenPL(OP_BUY)<=-30)
+         if(EMADirection==-1 &&  GetOpenPL(OP_BUY)<=-30.0*bMult)
             Lots = Lots * 3;
 
 
    if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
      {
-      if(EMADirection==1 &&  GetOpenPL(OP_BUY)<=-20)
+      if(EMADirection==1 &&  GetOpenPL(OP_BUY)<=-20.0*bMult)
         {
          Lots = Lots * 3;
         }
-      if(EMADirection==-1 &&  GetOpenPL(OP_SELL)<=-20)
+      if(EMADirection==-1 &&  GetOpenPL(OP_SELL)<=-20.0*bMult)
         {
          Lots = Lots * 3;
         }
@@ -24682,7 +24685,6 @@ Lots = 0.02;
 
    double buyOpenPL  = GetOpenPL(OP_BUY);
    double sellOpenPL = GetOpenPL(OP_SELL);
-   int bMult = (balancelomultipler > 0) ? balancelomultipler : 1;
 
    if(buyOpenPL <-10* bMult && sellOpenPL<=-10* bMult && (buyOpenPL + sellOpenPL) <= -20.0 * bMult && Lots <= 0.01 &&  EMADirection==requestedDirection)
      {
@@ -24922,9 +24924,9 @@ Lots = 0.02;
                              (isBuyOrder || isSellOrder));
    if(type1WeakOpposite)
      {
-      Lots = 0.02;
-      PrintFormat(">>> [TYPE 1 WEAK OPPOSITE] EMA=%+d | Requested=%+d | Lots fixed to 0.02 | Reason=%s",
-                  EMADirection, requestedDirection, reason);
+      Lots = 0.02 * bMult;
+      PrintFormat(">>> [TYPE 1 WEAK OPPOSITE] EMA=%+d | Requested=%+d | Lots fixed to %.2f (0.02 * %dX) | Reason=%s",
+                  EMADirection, requestedDirection, Lots, bMult, reason);
      }
 
    Lots = NormalizeLots(Lots);
@@ -25148,10 +25150,9 @@ void CheckRecoveryOrders()
       if(recoveryLots <= 0)
          continue;
 
-      StopLossUSD=OriginalStopLossUSD;
-
       int recoveryTicket = -1;
-      double slDistance = (RecoveryStopLossDistanceRaw > 0.0) ? RecoveryStopLossDistanceRaw : ((RecoveryStopLossRaw > 0.0) ? RecoveryStopLossRaw : 200.0);
+      string recoveryComment = "RECOVERY_" + IntegerToString(parentTicket);
+      double slDistance = GetDynamicStopLossRawPriceGap(recoveryComment);
       double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
       double recoverySL = 0.0;
@@ -25615,12 +25616,12 @@ void CheckType3WeakEmaRecoveryOrders()
             if(recLots <= 0.0)
                recLots = parentLots * 2.0;
 
-            double slDist = (InpType3StopLossRaw > 0.0) ? InpType3StopLossRaw : 300.0;
+            string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_TYPE3";
+            double slDist = GetDynamicStopLossRawPriceGap(recComment);
             double tpDist = (InpType3TakeProfitRaw > 0.0) ? InpType3TakeProfitRaw : 500.0;
 
             double recSL = NormalizeDouble(livePrice + slDist, Digits);
             double recTP = NormalizeDouble(livePrice - tpDist, Digits);
-            string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_TYPE3";
 
             int recTicket = SafeOrderSend(Symbol(), OP_SELL, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, clrOrangeRed);
             if(recTicket > 0)
@@ -25667,12 +25668,12 @@ void CheckType3WeakEmaRecoveryOrders()
                if(recLots <= 0.0)
                   recLots = parentLots * 2.0;
 
-               double slDist = (InpType3StopLossRaw > 0.0) ? InpType3StopLossRaw : 300.0;
+               string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_TYPE3";
+               double slDist = GetDynamicStopLossRawPriceGap(recComment);
                double tpDist = (InpType3TakeProfitRaw > 0.0) ? InpType3TakeProfitRaw : 500.0;
 
                double recSL = NormalizeDouble(livePrice - slDist, Digits);
                double recTP = NormalizeDouble(livePrice + tpDist, Digits);
-               string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_TYPE3";
 
                int recTicket = SafeOrderSend(Symbol(), OP_BUY, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, clrDodgerBlue);
                if(recTicket > 0)
@@ -25793,12 +25794,12 @@ void CheckTrendShiftHedgeRecoveryOrders()
          if(recLots <= 0.0)
             recLots = parentLots * 2.0;
 
-         double slDist = (InpHedgeRecoveryStopLossRaw > 0.0)   ? InpHedgeRecoveryStopLossRaw   : 300.0;
+         string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_HEDGE";
+         double slDist = GetDynamicStopLossRawPriceGap(recComment);
          double tpDist = (InpHedgeRecoveryTakeProfitRaw > 0.0) ? InpHedgeRecoveryTakeProfitRaw : 500.0;
 
          double recSL = NormalizeDouble(Bid + slDist, Digits);
          double recTP = NormalizeDouble(Bid - tpDist, Digits);
-         string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_HEDGE";
 
          int recTicket = SafeOrderSend(Symbol(), OP_SELL, recLots, Bid, Slippage, recSL, recTP, recComment, MagicNumber, clrCrimson);
          if(recTicket > 0)
@@ -25848,12 +25849,12 @@ void CheckTrendShiftHedgeRecoveryOrders()
             if(recLots <= 0.0)
                recLots = parentLots * 2.0;
 
-            double slDist = (InpHedgeRecoveryStopLossRaw > 0.0)   ? InpHedgeRecoveryStopLossRaw   : 300.0;
+            string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_HEDGE";
+            double slDist = GetDynamicStopLossRawPriceGap(recComment);
             double tpDist = (InpHedgeRecoveryTakeProfitRaw > 0.0) ? InpHedgeRecoveryTakeProfitRaw : 500.0;
 
             double recSL = NormalizeDouble(Ask - slDist, Digits);
             double recTP = NormalizeDouble(Ask + tpDist, Digits);
-            string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_HEDGE";
 
             int recTicket = SafeOrderSend(Symbol(), OP_BUY, recLots, Ask, Slippage, recSL, recTP, recComment, MagicNumber, clrDeepSkyBlue);
             if(recTicket > 0)
@@ -26318,13 +26319,13 @@ void CheckReverse100OppositeOrders()
    RefreshRates();
    int    recType    = (bestParentType == OP_BUY) ? OP_SELL : OP_BUY;
    double entryPrice = (recType == OP_BUY) ? Ask : Bid;
-   double slDist     = (InpReverse100StopLossRaw > 0.0)   ? InpReverse100StopLossRaw   : GetDynamicStopLossRawPriceGap();
+   string recComment = "RECOVERY_" + IntegerToString(bestRootTicket) + "_REV";
+   double slDist     = GetDynamicStopLossRawPriceGap(recComment);
    double tpDist     = (InpReverse100TakeProfitRaw > 0.0) ? InpReverse100TakeProfitRaw : 500.0;
 
    double recSL      = (recType == OP_BUY) ? NormalizeDouble(entryPrice - slDist, Digits) : NormalizeDouble(entryPrice + slDist, Digits);
    double recTP      = (recType == OP_BUY) ? NormalizeDouble(entryPrice + tpDist, Digits) : NormalizeDouble(entryPrice - tpDist, Digits);
    color  arrowColor = (recType == OP_BUY) ? InpReverse100BuyIconColor : InpReverse100SellIconColor;
-   string recComment = "RECOVERY_" + IntegerToString(bestRootTicket) + "_REV";
 
    int recTicket = SafeOrderSend(Symbol(), recType, recLots, entryPrice, Slippage, recSL, recTP, recComment, MagicNumber, arrowColor);
    if(recTicket > 0)
@@ -26914,7 +26915,9 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    Lots = NormalizeLots(Lots);
    if(Lots <= 0.0)
       return false;
-   double slDistance = GetDynamicStopLossRawPriceGap();
+   string orderComment = (orderType == OP_BUY) ? "CircleOrder BUY" : "CircleOrder SELL";
+   color orderColor = (orderType == OP_BUY) ? BuyColor : SellColor;
+   double slDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0.0)
       return false;
@@ -26923,9 +26926,6 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    stopLoss = NormalizeDouble(stopLoss, Digits);
    double takeProfit = (orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance);
    takeProfit = NormalizeDouble(takeProfit, Digits);
-
-   string orderComment = (orderType == OP_BUY) ? "CircleOrder BUY" : "CircleOrder SELL";
-   color orderColor = (orderType == OP_BUY) ? BuyColor : SellColor;
 
    int ticket = SafeOrderSend(Symbol(), orderType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor);
    if(ticket > 0)
@@ -27184,7 +27184,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
          ChangeLots(GlobalBuyPL, "SSL Profit ReEntry Sell Stop", OP_SELL,0);
      }
    int requestedReEntryNumber = reEntryCounter + 1;
-   double slDistance = (InpProfitReEntryStopLossRaw > 0.0) ? InpProfitReEntryStopLossRaw : GetDynamicStopLossRawPriceGap();
+   double slDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
    if(slDistance <= 0)
       return;
@@ -27375,8 +27375,8 @@ void OpenBuy(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
-   // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
-   double slDistance = GetOrderStopLossRawDistance(buyComment);
+   // Unified SL routing: regular orders use StopLossRawPriceGap (10000); Spike/Fall/Hike use 1000.
+   double slDistance = GetDynamicStopLossRawPriceGap(buyComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
@@ -27530,8 +27530,8 @@ void OpenSell(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
    
-   // MOM orders use the configured raw gap directly; other non-spike orders retain the dynamic gap.
-   double slDistance = GetOrderStopLossRawDistance(sellComment);
+   // Unified SL routing: regular orders use StopLossRawPriceGap (10000); Spike/Fall/Hike use 1000.
+   double slDistance = GetDynamicStopLossRawPriceGap(sellComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;
@@ -28758,14 +28758,14 @@ void ManageProfitLadder()
       double existingLockedProfit = 0.0;
       if(OrderStopLoss() > 0)
         {
-         double existingPriceDistance = 0.0;
+         double existingSLDistance = 0.0;
          if(orderType == OP_BUY)
-            existingPriceDistance = OrderStopLoss() - OrderOpenPrice();
+            existingSLDistance = OrderStopLoss() - OrderOpenPrice();
          if(orderType == OP_SELL)
-            existingPriceDistance = OrderOpenPrice() - OrderStopLoss();
-         if(existingPriceDistance > 0)
+            existingSLDistance = OrderOpenPrice() - OrderStopLoss();
+         if(existingSLDistance > 0)
            {
-            existingLockedProfit = (existingPriceDistance / 100.0);
+            existingLockedProfit = (existingSLDistance / tickSize) * tickValue * orderLots;
             existingLockedProfit = NormalizeDouble(existingLockedProfit, 2);
            }
         }
@@ -28827,7 +28827,7 @@ void ManageProfitLadder()
 
       if(existingLockedProfit >= lockedProfit && !takeProfitNeedsModify)
          continue;
-      double priceDistance = lockedProfit * 100.0;
+      double priceDistance = lockedProfit / ((tickValue / tickSize) * orderLots);
       if(priceDistance <= 0)
          continue;
       double stopLevel = GetRequiredStopDistance();
@@ -29028,9 +29028,11 @@ void CheckEquitySurplusReset()
    double sellLots = GetTotalLots(OP_SELL);
 
    double totalEALots = buyLots + sellLots;
+   double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
 
-// Every 0.02 lots = 1% equity target
-   double targetSteps = (totalEALots * 100.0);// / 2.0;
+// Normalize lots to 1X-equivalent units so balance * targetPercent scales linearly with multiplier
+   double baseUnitLots = totalEALots / mult;
+   double targetSteps = (baseUnitLots * 100.0);
 
 // Minimum target = 1%
    if(targetSteps < 1.0)

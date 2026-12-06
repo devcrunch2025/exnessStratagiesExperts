@@ -544,10 +544,10 @@ void CreateMethod6PendingOrderAfterClose(int winType)
    double entryPrice = 0.0;
    double stopLoss = 0.0;
    double takeProfit = 0.0;
-   string orderComment = "";
+   string orderComment = (winType == OP_BUY) ? "SSL Long" : "SSL Short";
    color orderColor = clrNONE;
 
-   double slDistance = GetDynamicStopLossRawPriceGap();
+   double slDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    if(winType == OP_BUY)
@@ -2756,14 +2756,17 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
   }
 
 // Keep checking orders covered by a circle pause. An order that was losing
-// when the circle appeared is modified once its net profit reaches $0.50.
+// when the circle appeared is modified once its net profit reaches $0.50 * multiplier.
 void MonitorCirclePausedOrdersLiveSL()
   {
+   double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double minNetProfit = 0.50 * mult;
+
    if(g_sslBuyBlockedUntilEmaFlip)
-      ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL_MONITOR", true, OP_BUY, "HLineLiveSL_CirclePauseBuy", 0.50);
+      ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL_MONITOR", true, OP_BUY, "HLineLiveSL_CirclePauseBuy", minNetProfit);
 
    if(g_sslSellBlockedUntilEmaFlip)
-      ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL_MONITOR", true, OP_SELL, "HLineLiveSL_CirclePauseSell", 0.50);
+      ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL_MONITOR", true, OP_SELL, "HLineLiveSL_CirclePauseSell", minNetProfit);
   }
 
 //+------------------------------------------------------------------+
@@ -4499,14 +4502,14 @@ bool CreateDayProfitLadderPending(int direction)
    Lots=NormalizeLots(Lots);
    if(Lots<=0.0)
       return false;
-   double slDistance = GetDynamicStopLossRawPriceGap();
+   string comment=(direction==OP_BUY) ? "Day Ladder Buy Stop" : "Day Ladder Sell Stop";
+   double slDistance = GetDynamicStopLossRawPriceGap(comment);
    double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 500.0;
 
    double stopLoss=(direction==OP_BUY) ? (entryPrice-slDistance) : (entryPrice+slDistance);
    stopLoss=NormalizeDouble(stopLoss,Digits);
    double takeProfit = (direction == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance);
    takeProfit = NormalizeDouble(takeProfit, Digits);
-   string comment=(direction==OP_BUY) ? "Day Ladder Buy Stop" : "Day Ladder Sell Stop";
    color orderColor=(direction==OP_BUY) ? BuyColor : SellColor;
    int ticket=SafeOrderSend(Symbol(), pendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, comment, MagicNumber, orderColor);
    if(ticket<0)
