@@ -95,7 +95,7 @@ bool   InpHideVisualsWhenPausedInTesting = true;   // Testing Only: Hide Dashboa
 
 //--- Deep Drawdown Recovery Breakeven Shield (Choice B: Live SL Clamping) ---
 bool   InpEnableDeepDrawdownRecoveryShield = true;  // Enable Deep Drawdown Recovery Breakeven Shield (Choice B)
-double InpDeepDrawdownMinGapUSD            = 80.0;  // Minimum equity drawdown gap ($50 * multiplier)
+double InpDeepDrawdownMinGapUSD            = 200;//80.0;  // Minimum equity drawdown gap ($50 * multiplier)
 double InpDeepDrawdownMinGapPct            = 0.0;   // Minimum equity drawdown % (0 = disabled, use InpDeepDrawdownMinGapUSD)
 double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below balance ($2.0 * multiplier) to trigger Live SL clamp
 bool   InpDeepDrawdownDeletePendings       = true;  // Delete all pending orders on recovery trigger
@@ -270,6 +270,10 @@ int      g_pendingGreenHLineCount                   = 0;
 bool     g_resumedByType3SpikeOnly           = false; // True while running inside a Type 3 Spike auto-resumed session
 bool     g_type3SpikeResumeEndDetected       = false; // True once resumed Type 3 Spike wave ends (wind-down until open Type 3 orders close)
 datetime g_type3SpikeResumeBaselineEndTime   = 0;     // Snapshot of s_lastSpikeEndTime captured when Type 3 Spike auto-resume activated
+bool     g_emaMismatchReversalBuyArmed       = false;
+bool     g_emaMismatchReversalBuyOrderCreated = false;
+bool     g_emaMismatchReversalSellArmed      = false;
+bool     g_emaMismatchReversalSellOrderCreated = false;
 bool     g_dailyEquityIsResumedLeg           = false; // True if trading unpaused after a retrace floor exit
 bool     g_dailyEquityResumedStepHit         = false; // True once Step 1 has been achieved in the resumed leg
 double   g_dailyEquityResumeEquity           = 0.0;   // Equity baseline captured at the moment trading resumed
@@ -1306,6 +1310,12 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpEnableType1Orders                   =true;// false;//true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
  bool   InpEnableType2Orders                   = true;//false;//true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
  bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
+ bool   InpEnableEmaMismatchReversalOrders     = true; // Enable EMA-angle mismatch reversals with M5 structure and MOM confirmation
+ double InpEmaMismatchReversalMinAngleDeg      = 10.0; // Minimum opposing EMA angle for reversal setup
+ double InpEmaMismatchReversalMinMoveRaw       = 1000.0; // Minimum gradual M5 move before reversal confirmation
+ int    InpEmaMismatchReversalLookbackBarsM5   = 12; // M5 bars used to measure the preceding move
+ int    InpEmaMismatchReversalStructureBarsM5  = 3; // Consecutive lower highs/lows or higher highs/lows
+ int    InpEmaMismatchReversalBreakoutBars     = 3; // Closed chart bars used for breakout confirmation
  bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
  double InpType1FlatGapMultiplier              = 0.5;  // Type 1 Flat (|Angle| <= 3.0): Same-order gap multiplier (0.5x)
  double InpType1FlatGapMinFloorRaw             = 100;//40.0; // Type 1 Flat (|Angle| <= 3.0): Hard safe minimum gap floor ($40 raw)
@@ -9144,6 +9154,7 @@ bool     IsOrderTypeEnabledByConfig(int typeNum);
 bool     IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock = false, int orderType = -1);
 double   GetType3DirectionNetPL(int baseOrdType);
 void     ProcessType3SpikeExecution();
+void     CheckEmaMismatchReversalOrders();
 void     ManageType3ProfitBooking();
 void     RecordType3ClosedOrder(int ticket, double netPL);
 void     PrintThreeTypeTelemetrySummary();
@@ -15975,6 +15986,8 @@ if(AccountEquity()-AccountBalance()>10)
    Check1HourHorizontalLinePendingOrders(); // USER RULE: If horizontal line live > 1 hour & live price near $50 -> create pending order (Red: SELL, Green: BUY)
 
    CleanupType1StallPendingAndArmedOrders();
+
+   CheckEmaMismatchReversalOrders();
 
    // ===== 3-TYPE MODULAR SYSTEM DISPATCHER =====
    if(IsType3SpikeActive())
@@ -27222,8 +27235,9 @@ double GetSSLLongShortPendingGapRaw(int orderType, bool logMessage = false)
 void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
+   bool isReversalOrder = (MOMorder == "T3_REVERSAL_BUY");
    bool isSweepSignal = (MOMorder == "SWEEP_BUY" || g_isSweepSignalOrder);
-   bool isMomBuy = (MOMorder == "MOM_BUY" || isMOMOrder);
+   bool isMomBuy = (!isReversalOrder && (MOMorder == "MOM_BUY" || isMOMOrder));
    if(isMomBuy && EMADirection != 1)
      {
       RecordLastOrderCreationBlock("MOM BUY BLOCKED | EMA NOT BULLISH",
@@ -27232,7 +27246,7 @@ void OpenBuy(string MOMorder="")
       return;
      }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
-   string buyComment = isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")));
+   string buyComment = isReversalOrder ? "T3_REVERSAL_BUY" : (isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long"))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_BUY))
       return;
    if(isSpikeOrder && g_blockBuySpikeUntilNewSpike)
@@ -27242,10 +27256,10 @@ void OpenBuy(string MOMorder="")
       return;
      }
 
-   bool isSpikeMarketOrder = (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0));
+   bool isMarketOrder = (isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem &&
-      !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isSpikeMarketOrder ? OP_BUY : OP_BUYSTOP) : OP_BUY), buyComment, 1))
+      !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_BUY : OP_BUYSTOP) : OP_BUY), buyComment, 1))
       return;
 
    if(!isSpikeOrder)
@@ -27266,7 +27280,7 @@ void OpenBuy(string MOMorder="")
          Print("Order Blocked IsOneCandleOrderAllowed");
          return;
         }
-      if(!IsSslPendingOrderCreationAllowed(OP_BUY, MOMorder))
+      if(!isReversalOrder && !IsSslPendingOrderCreationAllowed(OP_BUY, MOMorder))
          return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
@@ -27276,11 +27290,11 @@ void OpenBuy(string MOMorder="")
         }
      }
    RefreshRates();
-   double pendingGap = isSpikeOrder ? InpSpikeOrderPendingGapUSD : GetSSLLongShortPendingGapRaw(OP_BUY, true);
+   double pendingGap = (isSpikeOrder || isReversalOrder) ? InpSpikeOrderPendingGapUSD : GetSSLLongShortPendingGapRaw(OP_BUY, true);
    double minStopDist = GetRequiredStopDistance();
    double entryPrice = Ask;
 
-   if(isSpikeMarketOrder)
+   if(isMarketOrder)
      {
       entryPrice = NormalizeDouble(Ask, Digits);
      }
@@ -27315,13 +27329,15 @@ void OpenBuy(string MOMorder="")
       DeleteOppositePendingOrders(OP_BUY);
 
    int ticket = 0;
-   if(isSpikeMarketOrder)
+   if(isMarketOrder)
      {
       ticket = SafeOrderSend(Symbol(), OP_BUY, Lots, Ask, Slippage, stopLoss, takeProfit, buyComment, MagicNumber, BuyColor);
       if(ticket > 0)
         {
          if(isSpikeOrder)
             RecordType3SpikeWaveOrderCreated(1);
+         if(isReversalOrder)
+            g_emaMismatchReversalBuyOrderCreated = true;
          OrderCreatedThisCandle = true;
          LastOrderCandleTime = Time[0];
          Print(buyComment, " MARKET ORDER CREATED: BUY Ticket #", ticket, " Lots=", DoubleToString(Lots, 2),
@@ -27375,8 +27391,9 @@ double NormalizeLots(double lots)
 void OpenSell(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_SELL");
+   bool isReversalOrder = (MOMorder == "T3_REVERSAL_SELL");
    bool isSweepSignal = (MOMorder == "SWEEP_SELL" || g_isSweepSignalOrder);
-   bool isMomSell = (MOMorder == "MOM_SELL" || isMOMOrder);
+   bool isMomSell = (!isReversalOrder && (MOMorder == "MOM_SELL" || isMOMOrder));
    if(isMomSell && EMADirection != -1)
      {
       RecordLastOrderCreationBlock("MOM SELL BLOCKED | EMA NOT BEARISH",
@@ -27385,7 +27402,7 @@ void OpenSell(string MOMorder="")
       return;
      }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
-   string sellComment = isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short")));
+   string sellComment = isReversalOrder ? "T3_REVERSAL_SELL" : (isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short"))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_SELL))
       return;
    if(isSpikeOrder && g_blockSellSpikeUntilNewSpike)
@@ -27395,10 +27412,10 @@ void OpenSell(string MOMorder="")
       return;
      }
 
-   bool isSpikeMarketOrder = (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0));
+   bool isMarketOrder = (isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem &&
-      !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isSpikeMarketOrder ? OP_SELL : OP_SELLSTOP) : OP_SELL), sellComment, -1))
+      !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_SELL : OP_SELLSTOP) : OP_SELL), sellComment, -1))
       return;
 
    if(!isSpikeOrder)
@@ -27419,7 +27436,7 @@ void OpenSell(string MOMorder="")
          Print("IsOneCandleOrderAllowed ");
          return;
         }
-      if(!IsSslPendingOrderCreationAllowed(OP_SELL, MOMorder))
+      if(!isReversalOrder && !IsSslPendingOrderCreationAllowed(OP_SELL, MOMorder))
          return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
@@ -27429,11 +27446,11 @@ void OpenSell(string MOMorder="")
         }
      }
    RefreshRates();
-   double pendingGap = isSpikeOrder ? InpSpikeOrderPendingGapUSD : GetSSLLongShortPendingGapRaw(OP_SELL, true);
+   double pendingGap = (isSpikeOrder || isReversalOrder) ? InpSpikeOrderPendingGapUSD : GetSSLLongShortPendingGapRaw(OP_SELL, true);
    double minStopDist = GetRequiredStopDistance();
    double entryPrice = Bid;
 
-   if(isSpikeMarketOrder)
+   if(isMarketOrder)
      {
       entryPrice = NormalizeDouble(Bid, Digits);
      }
@@ -27468,13 +27485,15 @@ void OpenSell(string MOMorder="")
       DeleteOppositePendingOrders(OP_SELL);
 
    int ticket = 0;
-   if(isSpikeMarketOrder)
+   if(isMarketOrder)
      {
       ticket = SafeOrderSend(Symbol(), OP_SELL, Lots, Bid, Slippage, stopLoss, takeProfit, sellComment, MagicNumber, SellColor);
       if(ticket > 0)
         {
          if(isSpikeOrder)
             RecordType3SpikeWaveOrderCreated(-1);
+         if(isReversalOrder)
+            g_emaMismatchReversalSellOrderCreated = true;
          OrderCreatedThisCandle = true;
          LastOrderCandleTime = Time[0];
          Print(sellComment, " MARKET ORDER CREATED: SELL Ticket #", ticket, " Lots=", DoubleToString(Lots, 2),

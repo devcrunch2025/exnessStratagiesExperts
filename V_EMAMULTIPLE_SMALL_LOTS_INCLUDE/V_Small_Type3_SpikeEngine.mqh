@@ -107,6 +107,149 @@ void ResetSpikeLifecycleState()
    g_spikeStartSpeedBelow      = 0.0;
    g_spikeWaveOrderCountBuy    = 0;
    g_spikeWaveOrderCountSell   = 0;
+   g_emaMismatchReversalBuyArmed = false;
+   g_emaMismatchReversalBuyOrderCreated = false;
+   g_emaMismatchReversalSellArmed = false;
+   g_emaMismatchReversalSellOrderCreated = false;
+  }
+
+bool HasGradualEmaMismatchMove(int direction, double &moveRaw)
+  {
+   moveRaw = 0.0;
+   int lookbackBars = InpEmaMismatchReversalLookbackBarsM5;
+   int structureBars = InpEmaMismatchReversalStructureBarsM5;
+   if(lookbackBars < 2)
+      lookbackBars = 2;
+   if(structureBars < 2)
+      structureBars = 2;
+   if(lookbackBars < structureBars || iBars(Symbol(), PERIOD_M5) <= lookbackBars + 1)
+      return false;
+
+   double recentExtreme = (direction > 0) ? iHigh(Symbol(), PERIOD_M5, 1) : iLow(Symbol(), PERIOD_M5, 1);
+   for(int shift = 2; shift <= lookbackBars; shift++)
+     {
+      if(direction > 0)
+         recentExtreme = MathMax(recentExtreme, iHigh(Symbol(), PERIOD_M5, shift));
+      else
+         recentExtreme = MathMin(recentExtreme, iLow(Symbol(), PERIOD_M5, shift));
+     }
+
+   double lastClosedM5 = iClose(Symbol(), PERIOD_M5, 1);
+   moveRaw = (direction > 0) ? recentExtreme - lastClosedM5 : lastClosedM5 - recentExtreme;
+   if(moveRaw < InpEmaMismatchReversalMinMoveRaw)
+      return false;
+
+   for(int structureShift = 1; structureShift < structureBars; structureShift++)
+     {
+      double currentHigh = iHigh(Symbol(), PERIOD_M5, structureShift);
+      double previousHigh = iHigh(Symbol(), PERIOD_M5, structureShift + 1);
+      double currentLow = iLow(Symbol(), PERIOD_M5, structureShift);
+      double previousLow = iLow(Symbol(), PERIOD_M5, structureShift + 1);
+      if(direction > 0 && (currentHigh >= previousHigh || currentLow >= previousLow))
+         return false;
+      if(direction < 0 && (currentHigh <= previousHigh || currentLow <= previousLow))
+         return false;
+     }
+   return true;
+  }
+
+bool HasEmaMismatchReversalBreakout(int direction)
+  {
+   int lookbackBars = InpEmaMismatchReversalBreakoutBars;
+   if(lookbackBars < 1)
+      lookbackBars = 1;
+   if(Bars <= lookbackBars + 2)
+      return false;
+
+   double breakoutLevel = (direction > 0) ? High[2] : Low[2];
+   for(int shift = 3; shift <= lookbackBars + 1; shift++)
+     {
+      if(direction > 0)
+         breakoutLevel = MathMax(breakoutLevel, High[shift]);
+      else
+         breakoutLevel = MathMin(breakoutLevel, Low[shift]);
+     }
+
+   if(direction > 0)
+      return (Close[1] > Open[1] && Close[1] > breakoutLevel && IsStrongMomentum(OP_BUY, 1));
+   return (Close[1] < Open[1] && Close[1] < breakoutLevel && IsStrongMomentum(OP_SELL, 1));
+  }
+
+bool HasOpenEmaMismatchReversalOrder(string orderTag)
+  {
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(StringFind(OrderComment(), orderTag) == 0)
+         return true;
+     }
+   return false;
+  }
+
+void CheckEmaMismatchReversalOrders()
+  {
+   static datetime lastCheckedBar = 0;
+   if(Time[0] == lastCheckedBar)
+      return;
+   lastCheckedBar = Time[0];
+
+   if(!InpEnableEmaMismatchReversalOrders || !InpEnableType3Orders || !EnableTrading ||
+      g_manualTradingPaused || g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
+      g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
+      !IsDayProfitLadderTradingAllowed())
+      return;
+
+   double angleThreshold = MathAbs(InpEmaMismatchReversalMinAngleDeg);
+   double moveRaw = 0.0;
+   bool buySetup = (EMADirection == 1 && GlobalEmaAngle30 <= -angleThreshold &&
+                    HasGradualEmaMismatchMove(1, moveRaw));
+   if(!buySetup)
+     {
+      g_emaMismatchReversalBuyArmed = false;
+      g_emaMismatchReversalBuyOrderCreated = false;
+     }
+   else
+     {
+      if(!g_emaMismatchReversalBuyArmed)
+        {
+         g_emaMismatchReversalBuyArmed = true;
+         g_emaMismatchReversalBuyOrderCreated = HasOpenEmaMismatchReversalOrder("T3_REVERSAL_BUY");
+         PrintFormat(">>> [REVERSAL BUY ARMED] EMA direction bullish, angle=%.1f deg, gradual M5 decline=%.1f raw.",
+                     GlobalEmaAngle30, moveRaw);
+        }
+      if(!g_emaMismatchReversalBuyOrderCreated && HasEmaMismatchReversalBreakout(1))
+        {
+         PrintFormat(">>> [REVERSAL BUY CONFIRMED] Upside breakout with strong MOM; opening market BUY.");
+         OpenBuy("T3_REVERSAL_BUY");
+        }
+     }
+
+   moveRaw = 0.0;
+   bool sellSetup = (EMADirection == -1 && GlobalEmaAngle30 >= angleThreshold &&
+                     HasGradualEmaMismatchMove(-1, moveRaw));
+   if(!sellSetup)
+     {
+      g_emaMismatchReversalSellArmed = false;
+      g_emaMismatchReversalSellOrderCreated = false;
+     }
+   else
+     {
+      if(!g_emaMismatchReversalSellArmed)
+        {
+         g_emaMismatchReversalSellArmed = true;
+         g_emaMismatchReversalSellOrderCreated = HasOpenEmaMismatchReversalOrder("T3_REVERSAL_SELL");
+         PrintFormat(">>> [REVERSAL SELL ARMED] EMA direction bearish, angle=%.1f deg, gradual M5 rise=%.1f raw.",
+                     GlobalEmaAngle30, moveRaw);
+        }
+      if(!g_emaMismatchReversalSellOrderCreated && HasEmaMismatchReversalBreakout(-1))
+        {
+         PrintFormat(">>> [REVERSAL SELL CONFIRMED] Downside breakout with strong MOM; opening market SELL.");
+         OpenSell("T3_REVERSAL_SELL");
+        }
+     }
   }
 
 //+------------------------------------------------------------------+
