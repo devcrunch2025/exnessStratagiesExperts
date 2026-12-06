@@ -20,6 +20,10 @@ static datetime s_lastTwoWayPurgedEqlStart  = 0;
 static datetime s_lastTwoWayPurgedEqhStart  = 0;
 static datetime s_lastTwoWayFallOrderTime   = 0;
 static datetime s_lastTwoWayRiseOrderTime   = 0;
+static datetime s_lastStrategy2FallBarTime  = 0;
+static datetime s_lastStrategy2RiseBarTime  = 0;
+static datetime s_lastStrategy2FallSendTime = 0;
+static datetime s_lastStrategy2RiseSendTime = 0;
 static double   s_lastFallingMilestoneDist  = 0.0;
 static double   s_lastRisingMilestoneDist   = 0.0;
 static double   s_m7PrevEntrySpeedSell      = 0.0;
@@ -415,6 +419,136 @@ void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
 //| CheckTwoWayFallingAndRisingOrders: The Waterfall Cascade Engine  |
 //| Creates orders as distance from EMA INCREASES during drops/surges|
 //+------------------------------------------------------------------+
+void CheckStrategy2CandleRiseFall(double liveEma)
+  {
+   if(!InpEnableTwoWayEngine || !InpEnableStrategy2CandleRiseFall)
+      return;
+   if(liveEma <= 0.0 || Bars < 30)
+      return;
+
+   int lookback = (InpStrategy2LookbackCandles > 5) ? InpStrategy2LookbackCandles : 20;
+   double heightMultiplier = (InpStrategy2HeightMultiplier > 0.0) ? InpStrategy2HeightMultiplier : 1.5;
+   double atrMultiplier = (InpStrategy2AtrMultiplier > 0.0) ? InpStrategy2AtrMultiplier : 2.0;
+   double minimumHeight = (InpStrategy2MinimumHeight > 0.0) ? InpStrategy2MinimumHeight : 150.0;
+   double minimumEmaDistance = (InpStrategy2MinimumEmaDistance > 0.0) ? InpStrategy2MinimumEmaDistance : 150.0;
+   int confirmation = (InpStrategy2ConfirmationCandles > 0) ? InpStrategy2ConfirmationCandles : 1;
+   if(confirmation > 3)
+      confirmation = 3;
+   int maxOrders = (InpStrategy2MaxOrdersPerDirection > 0) ? InpStrategy2MaxOrdersPerDirection : 6;
+   int cooldown = (InpStrategy2CooldownSeconds > 0) ? InpStrategy2CooldownSeconds : 5;
+
+   double sumRange = 0.0;
+   int rangeCount = 0;
+   for(int i = 1; i <= lookback; i++)
+     {
+      if(i >= Bars)
+         break;
+      double candleRange = High[i] - Low[i];
+      if(candleRange > 0.0)
+        {
+         sumRange += candleRange;
+         rangeCount++;
+        }
+     }
+   double averageRange = (rangeCount > 0) ? (sumRange / (double)rangeCount) : 0.0;
+   double atr = iATR(Symbol(), Period(), 14, 1);
+   if(atr <= 0.0)
+      atr = 0.0;
+
+   double dynamicHeight = MathMax(averageRange * heightMultiplier, atr * atrMultiplier);
+   double requiredHeight = MathMax(minimumHeight, dynamicHeight);
+   double latestRange = High[1] - Low[1];
+   datetime latestBarTime = iTime(Symbol(), Period(), 1);
+   if(latestRange < requiredHeight)
+      return;
+
+   bool confirmedBull = true;
+   bool confirmedBear = true;
+   for(int i = 1; i <= confirmation; i++)
+     {
+      if(Close[i] > Open[i])
+         confirmedBear = false;
+      else
+         confirmedBull = false;
+
+      if(Close[i] == Open[i])
+        {
+         confirmedBull = false;
+         confirmedBear = false;
+        }
+     }
+
+   RefreshRates();
+
+   if(InpStrategy2EnableRisingOrders &&
+      confirmedBull && Ask > (liveEma + minimumEmaDistance) &&
+      s_lastStrategy2RiseBarTime != latestBarTime &&
+      (TimeCurrent() - s_lastStrategy2RiseSendTime >= cooldown))
+     {
+      int activeCount = 0;
+      for(int i = 0; i < OrdersTotal(); i++)
+        {
+         if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber &&
+            OrderType() == OP_BUY && StringFind(OrderComment(), "M7_RISE2_BUY") == 0)
+            activeCount++;
+        }
+
+      if(activeCount < maxOrders)
+        {
+         int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+         double baseLot = (InpStrategy2LotBase > 0.0) ? InpStrategy2LotBase : 0.01;
+         double lots = NormalizeLots(baseLot * mult);
+         double initialSL = (InpStrategy2InitialSL > 0.0) ? InpStrategy2InitialSL : 2000.0;
+         double sl = NormalizeDouble(Bid - initialSL, Digits);
+         int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, sl, 0,
+                                    "M7_RISE2_BUY", MagicNumber, clrGreen);
+         if(ticket > 0)
+           {
+            s_lastStrategy2RiseBarTime = latestBarTime;
+            s_lastStrategy2RiseSendTime = TimeCurrent();
+            PrintFormat(">>> [M7 STRATEGY 2 RISE] BUY #%d | CandleHeight=$%.2f | Required=$%.2f | EMA Distance=$%.2f | Lots=%.2f",
+                        ticket, latestRange, requiredHeight, Ask - liveEma, lots);
+           }
+        }
+     }
+
+   if(InpStrategy2EnableFallingOrders &&
+      confirmedBear && Bid < (liveEma - minimumEmaDistance) &&
+      s_lastStrategy2FallBarTime != latestBarTime &&
+      (TimeCurrent() - s_lastStrategy2FallSendTime >= cooldown))
+     {
+      int activeCount = 0;
+      for(int i = 0; i < OrdersTotal(); i++)
+        {
+         if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber &&
+            OrderType() == OP_SELL && StringFind(OrderComment(), "M7_FALL2_SELL") == 0)
+            activeCount++;
+        }
+
+      if(activeCount < maxOrders)
+        {
+         int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+         double baseLot = (InpStrategy2LotBase > 0.0) ? InpStrategy2LotBase : 0.01;
+         double lots = NormalizeLots(baseLot * mult);
+         double initialSL = (InpStrategy2InitialSL > 0.0) ? InpStrategy2InitialSL : 2000.0;
+         double sl = NormalizeDouble(Ask + initialSL, Digits);
+         int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, sl, 0,
+                                    "M7_FALL2_SELL", MagicNumber, clrRed);
+         if(ticket > 0)
+           {
+            s_lastStrategy2FallBarTime = latestBarTime;
+            s_lastStrategy2FallSendTime = TimeCurrent();
+            PrintFormat(">>> [M7 STRATEGY 2 FALL] SELL #%d | CandleHeight=$%.2f | Required=$%.2f | EMA Distance=$%.2f | Lots=%.2f",
+                        ticket, latestRange, requiredHeight, liveEma - Bid, lots);
+           }
+        }
+     }
+  }
+
 void CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDir)
   {
    if(liveEma <= 0.0)
@@ -438,6 +572,8 @@ void CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDi
 
    if(InpTwoWayEnableRisingOrders)
       ProcessTwoWayWaterfallDirection(1, liveEma, startDist, stepDist, maxOrders, initSL);
+
+   CheckStrategy2CandleRiseFall(liveEma);
   }
 
 //+------------------------------------------------------------------+
@@ -695,6 +831,44 @@ void ManageTwoWayReboundAndWaterfallOrders()
               {
                SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
               }
+           }
+        }
+
+      // 5. STRATEGY 2 FALLING SELL ORDER (M7_FALL2_SELL)
+      if(type == OP_SELL && StringFind(comm, "M7_FALL2_SELL") == 0)
+        {
+         double profitPts = openPrice - Ask;
+         double trailDist = (InpStrategy2TrailDist > 0.0) ? InpStrategy2TrailDist : 100.0;
+         if(profitPts >= trailDist)
+           {
+            double targetSL = NormalizeDouble(openPrice - 10.0, Digits);
+            if((curSL == 0.0 || targetSL < curSL) && targetSL > (Ask + minStopDist))
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+           }
+         if(profitPts >= (trailDist * 1.5))
+           {
+            double targetSL = NormalizeDouble(Ask + trailDist, Digits);
+            if((curSL == 0.0 || (curSL - targetSL) >= 10.0) && targetSL > (Ask + minStopDist))
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+           }
+        }
+
+      // 6. STRATEGY 2 RISING BUY ORDER (M7_RISE2_BUY)
+      if(type == OP_BUY && StringFind(comm, "M7_RISE2_BUY") == 0)
+        {
+         double profitPts = Bid - openPrice;
+         double trailDist = (InpStrategy2TrailDist > 0.0) ? InpStrategy2TrailDist : 100.0;
+         if(profitPts >= trailDist)
+           {
+            double targetSL = NormalizeDouble(openPrice + 10.0, Digits);
+            if((curSL == 0.0 || targetSL > curSL) && targetSL < (Bid - minStopDist))
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
+           }
+         if(profitPts >= (trailDist * 1.5))
+           {
+            double targetSL = NormalizeDouble(Bid - trailDist, Digits);
+            if((curSL == 0.0 || (targetSL - curSL) >= 10.0) && targetSL < (Bid - minStopDist))
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
            }
         }
      }

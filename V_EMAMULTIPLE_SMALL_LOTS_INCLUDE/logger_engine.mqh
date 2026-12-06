@@ -49,6 +49,7 @@ double g_cumFuncNet_Other           = 0.0;
 // Daily Environment-Separated Logger & Error Tracker State
 string   g_loggerActiveDateStamp    = "";
 string   g_loggerActiveEnvMode      = "";
+string   g_loggerTesterRunSuffix    = "";
 int      g_loggerLastCheckedDay     = -1;
 int      g_loggerLastKnownHistTotal = -1;
 int      g_loggerLastKnownOpenTotal = -1;
@@ -116,14 +117,76 @@ string GetLoggerAccountIdStr()
   }
 
 //+------------------------------------------------------------------+
-//| GetLoggerBaseFilePrefix: <MODE>_Acc<Account>_<YYYY-MM-DD>_M<Mag> |
+//| GetLoggerFileSystemTime: Reads the PC clock from a probe file    |
+//+------------------------------------------------------------------+
+datetime GetLoggerFileSystemTime()
+  {
+   string probeFile = "EA_Logger_TimeProbe_" + IntegerToString((long)GetTickCount()) + ".tmp";
+   ResetLastError();
+   int handle = FileOpen(probeFile, FILE_WRITE | FILE_BIN);
+   if(handle == INVALID_HANDLE)
+     {
+      Print(">>> [LOGGER WARNING] Could not create PC-time probe file. Error=", GetLastError());
+      return 0;
+     }
+
+   FileClose(handle);
+   ResetLastError();
+   long fileTime = FileGetInteger(probeFile, FILE_MODIFY_DATE);
+   int readError = GetLastError();
+   if(!FileDelete(probeFile))
+      Print(">>> [LOGGER WARNING] Could not delete PC-time probe file. Error=", GetLastError());
+   if(fileTime <= 0)
+     {
+      Print(">>> [LOGGER WARNING] Could not read PC-time probe timestamp. Error=", readError);
+      return 0;
+     }
+   return (datetime)fileTime;
+  }
+
+//+------------------------------------------------------------------+
+//| GetLoggerTesterRunSuffix: unique suffix for each tester run     |
+//+------------------------------------------------------------------+
+string GetLoggerTesterRunSuffix()
+  {
+   if(!IsTesting() && !IsOptimization())
+      return "";
+
+   if(g_loggerTesterRunSuffix == "")
+     {
+      datetime runStart = TimeCurrent();
+      datetime pcStart = GetLoggerFileSystemTime();
+      if(pcStart <= 0)
+        {
+         Print(">>> [LOGGER WARNING] Using simulated time in tester filename because PC time is unavailable.");
+         pcStart = TimeLocal();
+        }
+      if(runStart <= 0)
+         runStart = pcStart;
+
+      string tickCount = IntegerToString((long)GetTickCount());
+      while(StringLen(tickCount) < 10)
+         tickCount = "0" + tickCount;
+
+      g_loggerTesterRunSuffix = StringFormat("_Current%04d%02d%02d_TestStart%04d%02d%02d_At%02d%02d%02d_%s",
+                                             TimeYear(pcStart), TimeMonth(pcStart), TimeDay(pcStart),
+                                             TimeYear(runStart), TimeMonth(runStart), TimeDay(runStart),
+                                             TimeHour(pcStart), TimeMinute(pcStart), TimeSeconds(pcStart),
+                                             tickCount);
+     }
+   return g_loggerTesterRunSuffix;
+  }
+
+//+------------------------------------------------------------------+
+//| GetLoggerBaseFilePrefix: <MODE>_Acc<Account>_<Date>_M<Mag>[_Run]|
 //+------------------------------------------------------------------+
 string GetLoggerBaseFilePrefix()
   {
    string mode    = GetLoggerEnvMode();
    string accStr  = GetLoggerAccountIdStr();
    string dateStr = GetLoggerDateStamp();
-   return StringFormat("%s_Acc%s_%s_M%d", mode, accStr, dateStr, MagicNumber);
+   return StringFormat("%s_Acc%s_%s_M%d%s", mode, accStr, dateStr, MagicNumber,
+                       GetLoggerTesterRunSuffix());
   }
 
 //+------------------------------------------------------------------+
@@ -344,7 +407,8 @@ void EnsureDailyLogFilesReady(bool isInitCall = false)
    if(isRollover)
      {
       string prevLogFile = "EA_Logs\\" + g_loggerActiveEnvMode + "\\" +
-                           StringFormat("%s_Acc%s_%s_M%d.log", g_loggerActiveEnvMode, GetLoggerAccountIdStr(), g_loggerActiveDateStamp, MagicNumber);
+                           StringFormat("%s_Acc%s_%s_M%d%s.log", g_loggerActiveEnvMode, GetLoggerAccountIdStr(),
+                                        g_loggerActiveDateStamp, MagicNumber, GetLoggerTesterRunSuffix());
       WriteReportLineToFile(prevLogFile,
                             FormatLoggerTimestamp() + " [" + g_loggerActiveEnvMode + "] [INFO] [DAILY_ROLLOVER] Day ended (" +
                             g_loggerActiveDateStamp + " -> " + curDate + ") | Errors Today=" + IntegerToString(g_dailyErrorCount) +
@@ -809,6 +873,7 @@ void InitTesterOrderLogger()
 
    g_loggerActiveDateStamp    = "";
    g_loggerActiveEnvMode      = "";
+   g_loggerTesterRunSuffix    = "";
    g_loggerLastCheckedDay     = -1;
    g_loggerLastKnownHistTotal = -1;
    g_loggerLastKnownOpenTotal = -1;

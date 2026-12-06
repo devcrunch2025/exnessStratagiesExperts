@@ -542,8 +542,8 @@ int                 g_regime2EntrySide           = 0;        // +1 if entered ab
 
 // ===== TWO-WAY ENGINE: FALLING/RISING WATERFALL & V-REBOUND (METHOD 7) =====
 bool   InpEnableTwoWayEngine               = false;//true; //DANGER DO NOT ENABLE    // Enable Method 7 Two-Way Engine (Waterfall + V-Rebound)
-bool   InpTwoWayEnableFallingOrders        = true;     // Enable Falling SELL orders on downward momentum
-bool   InpTwoWayEnableRisingOrders         = true;     // Enable Rising BUY orders on upward momentum
+bool   InpTwoWayEnableFallingOrders        = false;    // Disable legacy Strategy 1 M7_FALL_SELL orders; Strategy 2 has its own switch
+bool   InpTwoWayEnableRisingOrders         = false;    // Disable legacy Strategy 1 M7_RISE_BUY orders; Strategy 2 has its own switch
 double InpTwoWayWaterfallLotBase           = 0.01;     // Base lot size for Waterfall trend orders (Tier 1)
 bool   InpTwoWayEnableMomentumLots         = true;     // Scale M7_FALL_SELL / M7_RISE_BUY lots dynamically with momentum (reduce on slowdown)
 double InpTwoWayWaterfallLotTier2          = 0.02;//0.03;     // Waterfall Tier 2 lot base (when 5m momentum >= $200)
@@ -567,6 +567,22 @@ bool   InpTwoWayCloseAtEmaTouch            = true;     // Close Rebound order wh
 bool   InpTwoWayPurgePendingOnHLineStart   = true;     // On Horizontal Line start: PURGE all pending stops in the previous trend direction
 bool   InpTwoWayFreezeTrendOnHLineStart    = true;     // Legacy setting retained; horizontal lines no longer freeze non-SSL orders
 bool   InpTwoWayCutOppositeRunnersOnClimax = false;    // Disabled: Do not close opposite runners via CheckTwoWayClimaxRunnerLiquidation()
+
+// ===== METHOD 7 STRATEGY 2: DYNAMIC CANDLE-HEIGHT RISE/FALL =====
+bool   InpEnableStrategy2CandleRiseFall    = false;    // Separate opt-in; existing $150 waterfall logic remains unchanged
+bool   InpStrategy2EnableRisingOrders      = true;     // Strategy 2 bullish candle BUY detection
+bool   InpStrategy2EnableFallingOrders     = true;     // Strategy 2 bearish candle SELL detection
+int    InpStrategy2LookbackCandles         = 20;       // Recent candles used for average candle range
+double InpStrategy2HeightMultiplier        = 1.5;      // Average-candle-height multiplier
+double InpStrategy2AtrMultiplier           = 2.0;      // ATR(14) multiplier fallback/combined threshold
+double InpStrategy2MinimumHeight           = 150.0;    // Minimum candle height in raw price ($)
+double InpStrategy2MinimumEmaDistance      = 150.0;    // Minimum live distance from EMA before entry
+int    InpStrategy2ConfirmationCandles     = 1;        // Number of closed candles requiring matching direction
+int    InpStrategy2MaxOrdersPerDirection   = 6;        // Maximum active M7_RISE2/FALL2 orders per side
+int    InpStrategy2CooldownSeconds         = 5;        // Minimum seconds between entries for each side
+double InpStrategy2LotBase                 = 0.01;     // Base lot before balance multiplier
+double InpStrategy2InitialSL               = 2000.0;   // Initial stop-loss distance
+double InpStrategy2TrailDist               = 100.0;    // Breakeven/trailing distance
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
 bool   InpEnableSweepOppositeBlock                = true;          // Block opposite orders in SafeOrderSend(): SSLS blocks SELL, BSLS blocks BUY
@@ -9097,6 +9113,7 @@ void     ResetTwoWayWaterfallState(int dir = 0);
 double   CalculateTwoWayWaterfallLot(int dir, double &outSpeed, int &outTier, string &outReason);
 void     RecordTwoWayWaterfallEntry(int dir, double speed, int tier);
 void     ProcessTwoWayWaterfallDirection(int dir, double liveEma, double startDist, double stepDist, int maxOrders, double initSL);
+void     CheckStrategy2CandleRiseFall(double liveEma);
 void     CheckTwoWayFallingAndRisingOrders(double liveEma, double emaDist, int emaDir);
 void     CheckTwoWayReboundEntries();
 void     ManageTwoWayReboundAndWaterfallOrders();
@@ -15932,6 +15949,9 @@ if(AccountEquity()-AccountBalance()>10)
       if(InpEnableTwoWayEngine)
         {
          ManageTwoWayReboundAndWaterfallOrders();
+         double strategy2Ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+         if(strategy2Ema > 0.0)
+            CheckStrategy2CandleRiseFall(strategy2Ema);
          if(InpEnableType3Orders)
            {
             CheckTwoWayReboundEntries();
