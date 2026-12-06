@@ -843,19 +843,20 @@ struct LeftDashOrderSnapshot
 //| FormatDayEquityRetraceFloorBadge                                 |
 //| Returns formatted live Daily Equity Retrace/Safety Floor string. |
 //+------------------------------------------------------------------+
-string FormatDayEquityRetraceFloorBadge(double openBase, double peakProfit, double floorPct)
+string FormatDayEquityRetraceFloorBadge(double floorBaseEquity, double peakProfit, double floorPct)
   {
    if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       if(!g_dailyEquityResumedStepHit)
          return StringFormat("SafetyFlr:$%.2f", g_dailyEquityResumeSafetyFloor);
 
-      double legPk  = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
+      double floorBase = GetDailyEquityFloorBaseEquity();
+      double legPk     = MathMax(0.0, g_dailyEquityPeakEquity - floorBase);
       double legPct = GetDailyEquityRetraceFloorPct(legPk);
-      double legFlr = MathMax(g_dailyEquityResumeEquity, g_dailyEquityResumeEquity + (legPk * (legPct / 100.0)));
+      double legFlr = floorBase + (legPk * (legPct / 100.0));
       return StringFormat("Flr:$%.2f (%.0f%%)", legFlr, legPct);
      }
-   double floorEq = openBase + (peakProfit * (floorPct / 100.0));
+   double floorEq = floorBaseEquity + (peakProfit * (floorPct / 100.0));
    return StringFormat("Flr:$%.2f (%.0f%%)", floorEq, floorPct);
   }
 
@@ -887,11 +888,16 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
    double deqPct        = (deqTgtProfit > 0.0) ? (deqProfit / deqTgtProfit * 100.0) : 0.0;
    string deqSign       = (deqProfit >= 0.0) ? "+" : "";
    string deqStatusTxt  = "";
-   double deqPeakProfit = (g_dailyEquityPeakEquity > deqOpenBase) ? (g_dailyEquityPeakEquity - deqOpenBase) : MathMax(0.0, deqTarget - deqOpenBase);
+   double deqFloorBase  = g_dailyEquityTargetHitToday ? GetDailyEquityFloorBaseEquity() : deqOpenBase;
+   double deqPeakProfit = g_dailyEquityTargetHitToday
+                          ? MathMax(0.0, g_dailyEquityPeakEquity - deqFloorBase)
+                          : ((g_dailyEquityPeakEquity > deqFloorBase)
+                             ? (g_dailyEquityPeakEquity - deqFloorBase)
+                             : MathMax(0.0, deqTarget - deqFloorBase));
    double deqFloorPct   = GetDailyEquityRetraceFloorPct(deqPeakProfit);
    datetime dubaiNow    = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
 
-   string flrBadge = FormatDayEquityRetraceFloorBadge(deqOpenBase, deqPeakProfit, deqFloorPct);
+   string flrBadge = FormatDayEquityRetraceFloorBadge(deqFloorBase, deqPeakProfit, deqFloorPct);
 
    if(g_dailyEquityTradingBlocked)
      {
@@ -3083,9 +3089,14 @@ void UpdateDashboard(DailyProtectionState &state)
    double drDecayUSD = 0.0;
    double drOpenBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
    double drEffTgt   = GetEffectiveDailyTargetEquity(drDecayH, drDecayUSD);
-   double drPkProfit = (g_dailyEquityPeakEquity > drOpenBase) ? (g_dailyEquityPeakEquity - drOpenBase) : MathMax(0.0, drEffTgt - drOpenBase);
+   double drFloorBase = g_dailyEquityTargetHitToday ? GetDailyEquityFloorBaseEquity() : drOpenBase;
+   double drPkProfit = g_dailyEquityTargetHitToday
+                       ? MathMax(0.0, g_dailyEquityPeakEquity - drFloorBase)
+                       : ((g_dailyEquityPeakEquity > drFloorBase)
+                          ? (g_dailyEquityPeakEquity - drFloorBase)
+                          : MathMax(0.0, drEffTgt - drFloorBase));
    double drFlrPct   = GetDailyEquityRetraceFloorPct(drPkProfit);
-   string drFlrTag   = FormatDayEquityRetraceFloorBadge(drOpenBase, drPkProfit, drFlrPct);
+   string drFlrTag   = FormatDayEquityRetraceFloorBadge(drFloorBase, drPkProfit, drFlrPct);
    string dayRiskStatus = g_dailyEquityTradingBlocked ? "PAUSED" : (g_dayProfitPausedBySpike ? "SPIKE PAUSE" : (g_dayProfitSpikeBypassedByOppLoss ? "OPP-LOSS FOCUS" : "OK"));
    color  dayRiskClr    = (g_dayProfitPausedBySpike || g_dayProfitSpikeBypassedByOppLoss) ? clrGold : (HasBasketNewOrderLossLimit() ? clrTomato : clrLime);
    string dayRiskStr    = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",

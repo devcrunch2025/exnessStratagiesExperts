@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4003 -EMA30  HTML Monitor ";
-string glbVersionShort = "V-SMALL-4003";
+string glbVersion      = "LIVE  V-SMALL -4004 -EMA30  HTML Monitor and DD Equity not opening balance ";
+string glbVersionShort = "V-SMALL-4004";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -53,7 +53,7 @@ double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum req
 
 double DailyEquityStopUSD          = 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     = 5;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      = 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquitySafetyFloor      = 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -219,7 +219,7 @@ double InpBasketTrailStepUSD        = 1;//0.50;        // Pullback distance in U
 
 // --- Realized-profit funded cycle (isolated test feature) ---
 // Disabled by default: existing order-management behavior is unchanged until enabled.
-bool   InpEnableProfitFundedCycle          = true;//false;
+bool   InpEnableProfitFundedCycle          = false;//true;//false;
 double InpProfitFundedHarvestTargetUSD     = 5.0;   // Net basket profit required before harvesting
 double InpProfitFundedPartialClosePct      = 30.0;  // Percentage of profitable volume to bank
 double InpProfitFundedRunnerLockUSD        = 0.50;  // Approximate profit lock for remaining profitable orders
@@ -243,6 +243,7 @@ bool     g_manualTradingPaused               = false; // Manual Pause Trading st
 bool     g_dailyEquityTargetHitToday         = false; // Target equity reached today; trailing $5 steps active
 bool     g_dailyEquityAdverseLossHitToday    = false; // Adverse Day Protection hit today ($200 loss); trading paused till Dubai reset (20:00)
 double   g_dailyEquityPeakEquity             = 0.0;   // Peak equity reached after target hit
+double   g_dailyEquityFloorBaseEquity        = 0.0;   // Equity at the latest daily target/step hit
 double   g_dailyEquityNextStepTarget    = 0.0;   // Next $5 step profit equity milestone
 int      g_dailyEquityStepCount         = 0;     // Number of $5 steps hit today
 datetime g_lastTradingResumeTime             = 0;     // Timestamp of last trading resume
@@ -708,12 +709,12 @@ int    InpPriceGapCloseIconFontSize       = 10;      // Chart icon text font siz
 
 // ===== ADVERSE PRICE-CHANGE STEP LOSS CUTTER (RUNAWAY TREND STEP-BY-STEP PROTECTION) =====
 bool   InpEnableAdversePriceStepLossCut    = false;//true;      // Monitor market change & cut losing orders step-by-step on runaway trends
-double InpStepLossRawGap                   = 4000;//3000.0;    // Normal mode: Adverse raw price move per step cut (3000.0)
+double InpStepLossRawGap                   = 10000;//4000;//3000.0;    // Normal mode: Adverse raw price move per step cut (3000.0)
 double InpStepLossActivateSidePct          = 10.0;      // Activate step-cutting when BUY-only or SELL-only loss > 10.0% of Balance
 double InpStepLossCutPct                   = 20.0;      // Normal mode: % of each >0.01L losing order's lots to close per step (20%)
 int    InpStepLossMinLotClosePerStep       = 1;         // Normal mode: Worst losing 0.01L order(s) to full-close per step (1)
 double InpStepLossEmergencyDdPct           = 30.0;      // Emergency trigger: Equity drawdown > 30.0% of Balance accelerates step cuts
-double InpStepLossEmergencyRawGap          = 4000;//2000.0;    // Emergency mode: Faster adverse price step (2000.0 raw) when Equity DD > 30%
+double InpStepLossEmergencyRawGap          = 10000;//4000;//2000.0;    // Emergency mode: Faster adverse price step (2000.0 raw) when Equity DD > 30%
 double InpStepLossEmergencyCutPct          = 35.0;      // Emergency mode: Stronger partial-close % on >0.01L losing orders (35%)
 int    InpStepLossEmergMinLotClosePerStep  = 2;         // Emergency mode: Worst losing 0.01L order(s) to full-close per step (2)
 double InpStepLossMinLot                   = 0.01;      // Minimum lot size step & preserved partial floor (0.01)
@@ -11390,6 +11391,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_dailyEquityTargetHitToday      = false;
    g_dailyEquityAdverseLossHitToday = false;
    g_dailyEquityPeakEquity          = 0.0;
+   g_dailyEquityFloorBaseEquity     = 0.0;
    g_dailyEquityNextStepTarget = 0.0;
    g_dailyEquityStepCount      = 0;
    g_dailyEquityIsResumedLeg        = false;
@@ -12900,6 +12902,7 @@ void PerformDayTradingResume(string reason)
       g_dailyEquityIsResumedLeg        = true;
       g_dailyEquityResumedStepHit      = false;
       g_dailyEquityResumeEquity        = curEq;
+      g_dailyEquityFloorBaseEquity     = curEq;
       g_dailyEquityResumeSafetyFloor   = curEq - safetyFloorUSD; // Dedicated Safety Floor buffer (curEq - DailyEquitySafetyFloor * multiplier)
       g_dailyEquityPeakEquity          = curEq;
       g_dailyEquityNextStepTarget      = curEq + stepUSD; // Only 1 step away!
@@ -12929,6 +12932,7 @@ void PerformDayTradingResume(string reason)
       g_dailyEquityResumedStepHit      = false;
       g_dailyEquityResumeEquity        = 0.0;
       g_dailyEquityResumeSafetyFloor   = 0.0;
+      g_dailyEquityFloorBaseEquity     = 0.0;
       g_dayTargetStartTime             = 0;
       g_floatingLossLiveSlTriggered    = false;
       g_dayOpeningBalance              = curEq;
@@ -13496,6 +13500,7 @@ void CheckForNewDay()
       TradingHaltedUntilNextFlip       = false;
       EnableTrading                    = true;
       g_dailyEquityPeakEquity          = g_dayOpeningBalance;
+      g_dailyEquityFloorBaseEquity     = 0.0;
       g_dailyEquityNextStepTarget      = 0.0;
       g_dailyEquityStepCount           = 0;
       g_dayTargetStartTime             = TimeCurrent();
@@ -13557,6 +13562,7 @@ void CheckForNewDayOld()
       g_dailyEquityTradingBlocked    = false;
       g_dailyEquityTargetHitToday    = false;
       g_dailyEquityPeakEquity        = 0.0;
+      g_dailyEquityFloorBaseEquity   = 0.0;
       g_dailyEquityNextStepTarget    = 0.0;
       g_dailyEquityStepCount         = 0;
       g_dailyEquityIsResumedLeg      = false;
@@ -13620,6 +13626,15 @@ double GetDailyEquityRetraceFloorPct(double peakProfit)
       return 50.0;
 
    return (DailyEquityRetraceFloorPct > 0.0) ? DailyEquityRetraceFloorPct : 50.0;
+  }
+
+double GetDailyEquityFloorBaseEquity()
+  {
+   if(g_dailyEquityFloorBaseEquity > 0.0)
+      return g_dailyEquityFloorBaseEquity;
+   if(g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0)
+      return g_dailyEquityResumeEquity;
+   return (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
   }
 
 //+------------------------------------------------------------------+
@@ -13879,6 +13894,8 @@ bool SyncDayProfitSpikePauseState()
             g_dubaiDayOpeningEquity += spikeDelta;
          if(g_dailyEquityPeakEquity > 0.0)
             g_dailyEquityPeakEquity += spikeDelta;
+         if(g_dailyEquityFloorBaseEquity > 0.0)
+            g_dailyEquityFloorBaseEquity += spikeDelta;
          if(g_dailyEquityNextStepTarget > 0.0)
             g_dailyEquityNextStepTarget += spikeDelta;
          if(g_dailyEquityResumeEquity > 0.0)
@@ -13987,14 +14004,19 @@ bool IsDailyEquityStopReached()
    if(g_dailyEquityTargetHitToday && curEquity > g_dailyEquityPeakEquity)
       g_dailyEquityPeakEquity = curEquity;
 
-// Dynamic Tiered Retrace Floor of Maximum Collected Profit (DailyEquityStopUSD + all $5 steps)
+// Track total day profit for reporting; the active retrace floor uses the latest hit as its base.
    double totalPeakProfit = (g_dailyEquityPeakEquity > g_dayOpeningBalance) ? (g_dailyEquityPeakEquity - g_dayOpeningBalance) : (dailyTarget * mult);
    if(totalPeakProfit < dailyTarget * mult)
       totalPeakProfit = dailyTarget * mult;
 
-   double currentFloorPct = GetDailyEquityRetraceFloorPct(totalPeakProfit);
-   double floorProfit = totalPeakProfit * (currentFloorPct / 100.0);
-   double floorEquity = g_dayOpeningBalance + floorProfit;
+   double floorBaseEquity = GetDailyEquityFloorBaseEquity();
+   double floorPeakProfit = MathMax(0.0, g_dailyEquityPeakEquity - floorBaseEquity);
+   if(!g_dailyEquityTargetHitToday && floorPeakProfit < dailyTarget * mult)
+      floorPeakProfit = dailyTarget * mult;
+   double currentFloorPct = GetDailyEquityRetraceFloorPct(floorPeakProfit);
+   double floorProfit = floorPeakProfit * (currentFloorPct / 100.0);
+   double floorEquity = floorBaseEquity + floorProfit;
+   bool floorBaseAdvancedThisTick = false;
 
 // ==============================================================
 // RESUMED LEG: STEP-BY-STEP TRAILING PROFIT MODE
@@ -14002,6 +14024,8 @@ bool IsDailyEquityStopReached()
    if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       double profitInResumedLeg = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
+      double resumedFloorBaseEquity = GetDailyEquityFloorBaseEquity();
+      double resumedFloorPeakProfit = MathMax(0.0, g_dailyEquityPeakEquity - resumedFloorBaseEquity);
       double resumedFloorEquity = 0.0;
       double resumedFloorPct    = 0.0;
 
@@ -14013,13 +14037,9 @@ bool IsDailyEquityStopReached()
         }
       else
         {
-         // Step 1 hit: Breakeven of resume equity is fully locked!
-         // Ratchet floor up based on tiered % of profit gained in this resumed leg
-         resumedFloorPct       = GetDailyEquityRetraceFloorPct(profitInResumedLeg);
-         double legFloorProfit = profitInResumedLeg * (resumedFloorPct / 100.0);
-         resumedFloorEquity    = g_dailyEquityResumeEquity + legFloorProfit;
-         if(resumedFloorEquity < g_dailyEquityResumeEquity)
-            resumedFloorEquity = g_dailyEquityResumeEquity;
+         resumedFloorPct    = GetDailyEquityRetraceFloorPct(resumedFloorPeakProfit);
+         double legFloorProfit = resumedFloorPeakProfit * (resumedFloorPct / 100.0);
+         resumedFloorEquity = resumedFloorBaseEquity + legFloorProfit;
         }
 
       // Collect +stepUSD profit step-by-step
@@ -14027,6 +14047,13 @@ bool IsDailyEquityStopReached()
         {
          g_dailyEquityResumedStepHit = true;
          g_dailyEquityStepCount++;
+         g_dailyEquityFloorBaseEquity = curEquity;
+         resumedFloorBaseEquity = curEquity;
+         resumedFloorPeakProfit = MathMax(0.0, g_dailyEquityPeakEquity - resumedFloorBaseEquity);
+         resumedFloorPct = GetDailyEquityRetraceFloorPct(resumedFloorPeakProfit);
+         resumedFloorEquity = resumedFloorBaseEquity +
+                              (resumedFloorPeakProfit * (resumedFloorPct / 100.0));
+         floorBaseAdvancedThisTick = true;
          Print(StringFormat("[DAILY EQUITY RESUMED STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic Floor=$%.2f | Modifying SL to Current Price | Next Step Target=$%.2f",
                             g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, profitInResumedLeg, resumedFloorEquity, (curEquity + stepUSD)));
 
@@ -14036,7 +14063,8 @@ bool IsDailyEquityStopReached()
         }
 
       // Stop trading and pause for the day when coming back to floor of maximum collected profit
-      if(curEquity <= resumedFloorEquity)
+      if(!floorBaseAdvancedThisTick &&
+         (resumedFloorPeakProfit > 0.0 ? curEquity <= resumedFloorEquity : curEquity < resumedFloorEquity))
         {
          g_dailyEquityTradingBlocked    = true;
          g_dailyEquityPauseTime         = TimeCurrent();
@@ -14061,17 +14089,20 @@ bool IsDailyEquityStopReached()
            {
             g_dailyEquityTargetHitToday = true;
             g_dailyEquityPeakEquity     = curEquity;
+            g_dailyEquityFloorBaseEquity = curEquity;
             g_dailyEquityStepCount      = 0;
             g_dailyEquityNextStepTarget = curEquity + stepUSD; // Next $5 milestone
 
             totalPeakProfit = g_dailyEquityPeakEquity - g_dayOpeningBalance;
-            currentFloorPct = GetDailyEquityRetraceFloorPct(totalPeakProfit);
-            floorProfit     = totalPeakProfit * (currentFloorPct / 100.0);
-            floorEquity     = g_dayOpeningBalance + floorProfit;
+            floorBaseEquity = g_dailyEquityFloorBaseEquity;
+            floorPeakProfit = 0.0;
+            currentFloorPct = GetDailyEquityRetraceFloorPct(floorPeakProfit);
+            floorProfit     = 0.0;
+            floorEquity     = floorBaseEquity;
 
             string decayNote = (hoursDecay > 0) ? StringFormat(" [Hourly Decay #%dh: Base $%.0f -> EffTgt $%.0f]", hoursDecay, g_dayOpeningBalance + (dailyTarget * mult), targetEquity) : "";
             Print(StringFormat("[DAILY EQUITY PROFIT TARGET HIT%s] Target=$%.2f | CurEquity=$%.2f (Profit=+$%.2f) | Closing Losing Orders & Live SL Clamping Profit Orders | Trail Step=$%.2f | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Continuing trading with DailyEquityTrailStepUSD...",
-                               decayNote, targetEquity, curEquity, (curEquity - g_dayOpeningBalance), stepUSD, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit));
+                               decayNote, targetEquity, curEquity, (curEquity - g_dayOpeningBalance), stepUSD, currentFloorPct, floorEquity, currentFloorPct, floorPeakProfit));
 
             // User Rule (V-SMALL-1023 / VMULTI-1268):
             // On Day Equity Target Hit (with 1h, 2h delay adjustments):
@@ -14091,18 +14122,27 @@ bool IsDailyEquityStopReached()
          if(curEquity > g_dailyEquityPeakEquity)
             g_dailyEquityPeakEquity = curEquity;
 
-         // Recalculate dynamic tiered floor of maximum peak profit collected (Daily target + steps)
+         // Recalculate the tiered floor from the latest target/step hit.
          totalPeakProfit = g_dailyEquityPeakEquity - g_dayOpeningBalance;
-         currentFloorPct = GetDailyEquityRetraceFloorPct(totalPeakProfit);
-         floorProfit     = totalPeakProfit * (currentFloorPct / 100.0);
-         floorEquity     = g_dayOpeningBalance + floorProfit;
+         floorBaseEquity = GetDailyEquityFloorBaseEquity();
+         floorPeakProfit = MathMax(0.0, g_dailyEquityPeakEquity - floorBaseEquity);
+         currentFloorPct = GetDailyEquityRetraceFloorPct(floorPeakProfit);
+         floorProfit     = floorPeakProfit * (currentFloorPct / 100.0);
+         floorEquity     = floorBaseEquity + floorProfit;
 
          // Collect +$5 step profit step-by-step
          if(curEquity >= g_dailyEquityNextStepTarget && g_dailyEquityNextStepTarget > 0.0)
            {
             g_dailyEquityStepCount++;
-            Print(StringFormat("[DAILY EQUITY +$5 STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Modifying SL to Current Price | Next Step Target=$%.2f",
-                               g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, totalPeakProfit, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit, (curEquity + stepUSD)));
+            g_dailyEquityFloorBaseEquity = curEquity;
+            floorBaseEquity = curEquity;
+            floorPeakProfit = MathMax(0.0, g_dailyEquityPeakEquity - floorBaseEquity);
+            currentFloorPct = GetDailyEquityRetraceFloorPct(floorPeakProfit);
+            floorProfit     = floorPeakProfit * (currentFloorPct / 100.0);
+            floorEquity     = floorBaseEquity + floorProfit;
+            floorBaseAdvancedThisTick = true;
+            Print(StringFormat("[DAILY EQUITY +$5 STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f since latest step) | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Modifying SL to Current Price | Next Step Target=$%.2f",
+                               g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, floorPeakProfit, currentFloorPct, floorEquity, currentFloorPct, floorPeakProfit, (curEquity + stepUSD)));
 
             g_dailyEquityNextStepTarget = curEquity + stepUSD;
 
@@ -14110,7 +14150,8 @@ bool IsDailyEquityStopReached()
            }
 
          // Stop trading and pause for the day when coming back to tiered floor of maximum collected profit
-         if(curEquity <= floorEquity)
+         if(!floorBaseAdvancedThisTick &&
+            (floorProfit > 0.0 ? curEquity <= floorEquity : curEquity < floorEquity))
            {
             g_dailyEquityTradingBlocked    = true;
             g_dailyEquityPauseTime         = TimeCurrent();
