@@ -97,6 +97,7 @@
   .file-picker label { flex: 0 0 auto; font-size: 12px; font-weight: 600; }
   #fileList { flex: 1 1 auto; min-width: 0; height: 34px; padding: 4px 8px; font-size: 12px; }
   #fileList option.tester-log-option { color: var(--red); }
+  #fileList option.ea-event-log-option { color: var(--green); }
   #autoScrollToggle { flex: 0 0 auto; height: 34px; padding: 4px 10px; font-size: 12px; }
   #viewModeToggle { flex: 0 0 auto; height: 34px; padding: 4px 10px; font-size: 12px; }
   .content { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -1513,7 +1514,8 @@
     if (lowerName.endsWith("_orders.csv")) return "Orders CSV";
     if (lowerName.endsWith("_summary.txt")) return "Summary report";
     if (lowerName.endsWith("_methods.txt")) return "Method analytics";
-    if (file.env === "TESTER" && /^tester_acc.*\.log$/i.test(name)) return "EA event log";
+    if ((file.env === "TESTER" && /^tester_acc.*\.log$/i.test(name)) ||
+        (file.env === "DEMO" && /^demo_acc.*\.log$/i.test(name))) return "EA event log";
     if (file.env === "TESTER" && /^\d{8}\.log$/i.test(name)) return "Tester journal";
     if (/(^|\/)tester\/logs\//.test(normalizedPath)) return "Tester journal";
     if (/(^|\/)mql4\/logs\//.test(normalizedPath)) return "Expert log";
@@ -1522,6 +1524,33 @@
     if (/\.log$/i.test(name)) return "Log file";
     if (/\.txt$/i.test(name)) return "Text report";
     return "Other file";
+  }
+
+  function getLoggerFileGroup(file) {
+    const name = file.path.split(/[\\/]/).pop() || file.path;
+    const stem = name.replace(/(?:_Orders\.csv|_Summary\.txt|_Methods\.txt|\.log)$/i, "");
+    const normalizedPath = file.path.replace(/\\/g, "/").toLowerCase();
+    const directory = normalizedPath.slice(0, normalizedPath.lastIndexOf("/") + 1);
+    const key = `${directory}${stem.toLowerCase()}`;
+
+    if (file.env === "TESTER") {
+      const match = name.match(/_Current(\d{8})_TestStart(\d{8})_At(\d{6})_(\d+)(?=_|\.|$)/i);
+      if (!match) return null;
+      const time = `${match[3].slice(0, 2)}:${match[3].slice(2, 4)}:${match[3].slice(4, 6)}`;
+      const date = `${match[1].slice(0, 4)}-${match[1].slice(4, 6)}-${match[1].slice(6, 8)}`;
+      return { key, label: `Tester run · ${date} at ${time} · ID ${match[4]}` };
+    }
+
+    if (file.env === "DEMO") {
+      const match = stem.match(/^DEMO_Acc(.+?)_(\d{4}-\d{2}-\d{2})_M(\d+)$/i);
+      if (!match) return null;
+      return {
+        key,
+        label: `Demo logs · ${match[2]} · Account ${match[1]} · Magic ${match[3]}`
+      };
+    }
+
+    return null;
   }
 
   async function selectLatestTesterFile() {
@@ -1560,20 +1589,56 @@
       : (state.files.size ? "No files match the current filters" : "No log files loaded");
     list.appendChild(placeholder);
 
+    const runGroups = new Map();
+    const ungroupedFiles = [];
     for (const file of files) {
+      const run = getLoggerFileGroup(file);
+      if (!run) {
+        ungroupedFiles.push(file);
+        continue;
+      }
+      if (!runGroups.has(run.key))
+        runGroups.set(run.key, { label: run.label, files: [], lastModified: 0 });
+      const group = runGroups.get(run.key);
+      group.files.push(file);
+      group.lastModified = Math.max(group.lastModified, file.lastModified || 0);
+    }
+
+    const appendFileOption = (parent, file) => {
       const option = document.createElement("option");
       option.value = file.key;
-      if (/(^|\/)tester\/logs\//.test(file.path.replace(/\\/g, "/").toLowerCase()))
-        option.className = "tester-log-option";
       const modified = file.lastModified ? new Date(file.lastModified).toLocaleString() : "Modified time unavailable";
       const rowSummary = file.lazyLog
         ? (file.loadedRowCount ? `${file.loadedRowCount.toLocaleString()} loaded` : "Not opened")
         : ((file.rowCount === null) ? "Not opened" : `${file.rowCount.toLocaleString()} rows`);
       const fileType = getFileTypeLabel(file);
+      if (fileType === "EA event log")
+        option.className = "ea-event-log-option";
+      else if (/(^|\/)tester\/logs\//.test(file.path.replace(/\\/g, "/").toLowerCase()))
+        option.className = "tester-log-option";
       const pathLabel = file.path.replace(/\//g, "\\");
       option.textContent = `${pathLabel} · ${fileType} · ${displayEnv(file.env)} · ${modified} · ${rowSummary}`;
       option.title = `${fileType}\n${file.path}\nLast modified: ${modified}\n${formatBytes(file.size)}`;
-      list.appendChild(option);
+      parent.appendChild(option);
+    };
+
+    const displayGroups = Array.from(runGroups.values());
+    if (ungroupedFiles.length) {
+      const lastModified = ungroupedFiles.reduce((latest, file) =>
+        Math.max(latest, file.lastModified || 0), 0);
+      displayGroups.push({
+        label: "Other files without an EA logger group",
+        files: ungroupedFiles,
+        lastModified
+      });
+    }
+
+    for (const groupData of displayGroups.sort((a, b) => b.lastModified - a.lastModified)) {
+      const group = document.createElement("optgroup");
+      group.label = `${groupData.label} · ${groupData.files.length} file(s)`;
+      for (const file of groupData.files)
+        appendFileOption(group, file);
+      list.appendChild(group);
     }
     const selected = files.find(file => state.selectedFiles.has(file.key));
     list.value = selected ? selected.key : "";
