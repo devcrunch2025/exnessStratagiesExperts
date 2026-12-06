@@ -115,6 +115,22 @@
     border-bottom: 1px solid var(--line);
     font-size: 12px;
   }
+  th.sortable { padding: 0; }
+  th.sortable button {
+    width: 100%;
+    height: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+  }
+  th.sortable button:hover { color: #fff; }
+  table.orders-csv { width: max-content; min-width: 100%; table-layout: auto; }
+  table.orders-csv th, table.orders-csv td { width: auto; min-width: 110px; max-width: 340px; }
+  table.orders-csv td { overflow-wrap: anywhere; }
   td { padding: 6px 10px; border-bottom: 1px solid #202b3c; vertical-align: top; }
   tbody tr:hover { background: #131d2b; }
   th:nth-child(1), td:nth-child(1) { width: 12%; }
@@ -134,6 +150,7 @@
   td.order-sell { color: #ff6b78; font-weight: 600; }
   td.result-profit { color: #39d98a; font-weight: 600; }
   td.result-loss { color: #ff6b78; font-weight: 600; }
+  td.result-breakeven { color: #f7c66a; font-weight: 600; }
   td.activity { font-weight: 600; }
   td.reason, td.method { overflow-wrap: anywhere; }
   td.raw-details { min-width: 0; overflow-wrap: anywhere; }
@@ -265,11 +282,11 @@
     <section class="content" aria-label="Log contents">
   <div class="table-wrap" id="tableWrap">
     <table id="logTable">
-      <thead><tr id="tableHeader"><th>Time</th><th>Activity</th><th>Order</th><th>Method</th><th>Result</th><th>Reason</th><th>Log details</th></tr></thead>
-      <tbody id="rows"><tr><td class="empty" colspan="7">No logs loaded yet.</td></tr></tbody>
+      <thead><tr id="tableHeader"><th>Time</th><th>Activity</th><th>Order</th><th>Entry Method</th><th>Exit Method</th><th>Order Comment</th><th>Result</th><th>Reason</th><th>Log details</th></tr></thead>
+      <tbody id="rows"><tr><td class="empty" colspan="9">No logs loaded yet.</td></tr></tbody>
     </table>
   </div>
-  <nav class="pager" aria-label="Table pagination">
+  <nav class="pager" id="pager" aria-label="Table pagination">
     <button id="previousPage" type="button" disabled>Previous</button>
     <span id="pageIndicator" aria-live="polite">Page 0 of 0</span>
     <button id="nextPage" type="button" disabled>Next</button>
@@ -280,11 +297,13 @@
 <script>
 (() => {
   "use strict";
-  const state = { rows: [], files: new Map(), selectedFiles: new Set(), envFilter: "ALL", filtered: [], currentPage: 1, pageSize: 100, viewMode: "structured", busy: false, autoScroll: true, directoryHandle: null, directoryNeedsPermission: false, monitor: null, fullSearch: null, searchToken: 0 };
+  const state = { rows: [], files: new Map(), selectedFiles: new Set(), envFilter: "ALL", filtered: [], currentPage: 1, pageSize: 100, sortKey: "", sortDirection: 1, viewMode: "structured", busy: false, autoScroll: true, directoryHandle: null, directoryNeedsPermission: false, monitor: null, fullSearch: null, searchToken: 0 };
   const byId = id => document.getElementById(id);
   const rowsEl = byId("rows");
   const structuredHeaders = [
-    ["Time"], ["Activity"], ["Order"], ["Method"], ["Result"], ["Reason"], ["Log details"]
+    ["Time", "time"], ["Activity", "activity"], ["Order", "order"],
+    ["Entry Method", "entryMethod"], ["Exit Method", "exitMethod"],
+    ["Order Comment", "orderComment"], ["Result", "result"], ["Reason", "reason"], ["Log details"]
   ];
   const serverMode = window.location.protocol === "http:" &&
     (window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") &&
@@ -803,14 +822,23 @@
       ? `${primaryReason} — ${csvExplanation}`
       : primaryReason;
     const methodDisplay = getMethodDisplay(strategy, closeMethod, activity, line, reasonDisplay);
+    const entryMethod = strategy || getLogValue(line, "MethodName") ||
+      getLogValue(line, "OpenMethod") || getLogValue(line, "Method") ||
+      getLogValue(line, "StrategyName") || getLogValue(line, "Strategy") ||
+      getLogValue(line, "Strat") ||
+      ((methodDisplay.match(/(?:^| · )Entry:\s*([^·]+)/) || [])[1] || "").trim() ||
+      (["Profit", "Loss", "Breakeven", "Order closed"].includes(activity) ||
+       /^Reason:|^Method not recorded$/.test(methodDisplay) ? "" : methodDisplay);
+    const orderComment = getCsvValue(csvColumns, csvValues, ["OrderComment"]) ||
+      getLogValue(line, "OrderComment") || getLogValue(line, "Comment");
     const result = net;
     return {
       date: stamp.date, time: stamp.time, env, level, path, fileKey,
       text, raw: line,
-      event, eventCode, activity, methodDisplay, reasonDisplay,
+      event, eventCode, activity, methodDisplay, entryMethod, orderComment, reasonDisplay,
       ticket: ticket ? `#${ticket.replace(/^#/, "")}` : "",
       symbol, order, result, outcomeCategory, resultTone, direction, strategy, closeMethod, reason, explanation,
-      search: [line, text, path, event, activity, ticket, symbol, order, result, outcomeCategory, direction, methodDisplay, closeMethod, reasonDisplay, explanation].join(" ").toLowerCase(),
+      search: [line, text, path, event, activity, ticket, symbol, order, result, outcomeCategory, direction, methodDisplay, entryMethod, orderComment, closeMethod, reasonDisplay, explanation].join(" ").toLowerCase(),
       details: csvColumns ? csvColumns.map((key, index) => [key, csvValues[index] || ""]) : null
     };
   }
@@ -1056,6 +1084,7 @@
     let csvColumns = null;
     if (/\.csv$/i.test(fileEntry.path) && lines.length)
       csvColumns = parseCsvLine(lines.shift());
+    fileEntry.csvColumns = csvColumns;
 
     const records = [];
     for (const line of lines) {
@@ -1384,6 +1413,8 @@
     state.fullSearch = null;
     stopActiveMonitor();
     state.viewMode = "structured";
+    state.sortKey = "";
+    state.sortDirection = 1;
     state.selectedFiles.clear();
     state.selectedFiles.add(fileEntry.key);
     state.rows = [];
@@ -1693,7 +1724,14 @@
     if (!visible.length) {
       const tr = rowsEl.insertRow();
       const td = tr.insertCell();
-      td.colSpan = state.viewMode === "full" ? 2 : 7;
+      const selectedDetails = selectedFile && selectedFile.records && selectedFile.records[0]
+        ? selectedFile.records[0].details : null;
+      const ordersColumnCount = selectedDetails
+        ? selectedDetails.length
+        : (selectedFile && selectedFile.csvColumns ? selectedFile.csvColumns.length : 0);
+      td.colSpan = isOrdersCsv(selectedFile) && ordersColumnCount
+        ? ordersColumnCount
+        : (state.viewMode === "full" ? 2 : structuredHeaders.length);
       td.className = "empty";
       td.textContent = isFullSearchActive(selectedFile)
         ? (state.fullSearch.searching
@@ -1711,22 +1749,93 @@
     }
   }
 
+  function isOrdersCsv(fileEntry) {
+    return !!(fileEntry && /_orders\.csv$/i.test(fileEntry.path));
+  }
+
+  function getCsvColumns(fileEntry) {
+    const record = state.rows[0] || (fileEntry && fileEntry.records && fileEntry.records[0]);
+    if (record && record.details) return record.details;
+    return fileEntry && fileEntry.csvColumns
+      ? fileEntry.csvColumns.map(name => [name, ""])
+      : [];
+  }
+
+  function getSortValue(record, key) {
+    if (key.indexOf("csv:") === 0) {
+      const index = Number(key.slice(4));
+      return record.details && record.details[index] ? record.details[index][1] : "";
+    }
+    if (key === "time") return `${record.date || ""} ${record.time || ""}`;
+    return record[key] || "";
+  }
+
+  function compareSortValues(left, right) {
+    const a = String(left).trim();
+    const b = String(right).trim();
+    if (!a || !b) return a ? 1 : (b ? -1 : 0);
+    const numericA = Number(a.replace(/[$,%\s]/g, "").replace(/,/g, ""));
+    const numericB = Number(b.replace(/[$,%\s]/g, "").replace(/,/g, ""));
+    if (Number.isFinite(numericA) && Number.isFinite(numericB) &&
+        /^[+-]?[\d,$%\s.]+$/.test(a) && /^[+-]?[\d,$%\s.]+$/.test(b))
+      return numericA - numericB;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  }
+
+  function appendSortableHeader(header, label, key) {
+    const th = document.createElement("th");
+    th.className = "sortable";
+    if (state.sortKey === key)
+      th.setAttribute("aria-sort", state.sortDirection === 1 ? "ascending" : "descending");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = `${label}${state.sortKey === key ? (state.sortDirection === 1 ? " ▲" : " ▼") : " ↕"}`;
+    button.addEventListener("click", () => {
+      if (state.sortKey === key) state.sortDirection *= -1;
+      else {
+        state.sortKey = key;
+        state.sortDirection = 1;
+      }
+      state.currentPage = 1;
+      renderPage();
+    });
+    th.appendChild(button);
+    header.appendChild(th);
+  }
+
   function renderPage() {
     rowsEl.replaceChildren();
     const fullLog = state.viewMode === "full";
     const selectedFile = getSelectedFileEntry();
     const fullSearchActive = isFullSearchActive(selectedFile);
     const lazyLog = !!(selectedFile && selectedFile.lazyLog && !fullSearchActive);
+    const ordersCsv = isOrdersCsv(selectedFile);
+    const csvColumns = ordersCsv ? getCsvColumns(selectedFile) : [];
     const header = byId("tableHeader");
-    const headers = fullLog ? [["Time"], ["Message"]] : structuredHeaders;
     header.replaceChildren();
-    for (const [label, title] of headers) {
-      const th = document.createElement("th");
-      th.textContent = label;
-      if (title) th.title = title;
-      header.appendChild(th);
+    if (ordersCsv) {
+      csvColumns.forEach(([name], index) => {
+        const label = ({
+          MethodName: "Entry Method",
+          ClosingFunction: "Exit Method",
+          OrderComment: "Order Comment"
+        })[name] || name;
+        appendSortableHeader(header, label, `csv:${index}`);
+      });
+    } else {
+      const headers = fullLog ? [["Time", "time"], ["Message", "raw"]] : structuredHeaders;
+      for (const [label, key] of headers) {
+        if (key) appendSortableHeader(header, label, key);
+        else {
+          const th = document.createElement("th");
+          th.textContent = label;
+          header.appendChild(th);
+        }
+      }
     }
-    byId("logTable").classList.toggle("full-log", fullLog);
+    byId("logTable").classList.toggle("full-log", fullLog && !ordersCsv);
+    byId("logTable").classList.toggle("orders-csv", ordersCsv);
+    byId("pager").hidden = ordersCsv;
     const viewModeToggle = byId("viewModeToggle");
     viewModeToggle.textContent = fullLog ? "Structured view" : "Full EA log";
     viewModeToggle.title = fullLog
@@ -1734,7 +1843,7 @@
       : "Show the selected log as full Time and Message rows";
     viewModeToggle.setAttribute("aria-pressed", fullLog ? "true" : "false");
     const totalPages = lazyLog ? null : Math.ceil(state.filtered.length / state.pageSize);
-    if (!lazyLog && !totalPages) {
+    if (!lazyLog && !ordersCsv && !totalPages) {
       state.currentPage = 1;
       byId("previousPage").disabled = true;
       byId("nextPage").disabled = true;
@@ -1744,13 +1853,36 @@
       return;
     }
 
-    if (!lazyLog)
+    if (!lazyLog && !ordersCsv)
       state.currentPage = Math.min(state.currentPage, totalPages);
-    const start = lazyLog ? 0 : (state.currentPage - 1) * state.pageSize;
-    const end = lazyLog ? state.filtered.length : Math.min(start + state.pageSize, state.filtered.length);
+    const sortedRows = state.sortKey
+      ? state.filtered.slice().sort((a, b) => compareSortValues(getSortValue(a, state.sortKey), getSortValue(b, state.sortKey)) * state.sortDirection)
+      : state.filtered;
+    const start = lazyLog || ordersCsv ? 0 : (state.currentPage - 1) * state.pageSize;
+    const end = lazyLog || ordersCsv ? sortedRows.length : Math.min(start + state.pageSize, sortedRows.length);
     for (let i = start; i < end; i++) {
-      const record = state.filtered[i];
+      const record = sortedRows[i];
       const tr = rowsEl.insertRow();
+      if (ordersCsv) {
+        const fields = record.details || [];
+        const values = new Map(fields);
+        const outcomeCategory = getOutcomeCategory(values.get("Outcome") || "", values.get("NetProfitUSD") || "");
+        for (const [name, value] of fields) {
+          const cell = makeCell(tr, "", value || "—");
+          const normalizedName = name.toLowerCase();
+          if (normalizedName === "type" || normalizedName === "ordertype") {
+            const type = String(value).toUpperCase();
+            if (type.includes("BUY")) cell.classList.add("order-buy");
+            if (type.includes("SELL")) cell.classList.add("order-sell");
+          } else if (normalizedName === "outcome") {
+            cell.classList.add(`result-${outcomeCategory.toLowerCase()}`);
+          } else if (/^(?:netprofitusd|cumulativeaccountnetusd|functioncumulativenetusd)$/i.test(name)) {
+            const category = getOutcomeCategory("", value);
+            if (category !== "unknown") cell.classList.add(`result-${category.toLowerCase()}`);
+          }
+        }
+        continue;
+      }
       if (fullLog) {
         makeCell(tr, "full-time", record.date ? `${record.date} ${record.time}` : "—");
         makeCell(tr, "full-message", record.raw || record.text || "—");
@@ -1763,7 +1895,9 @@
       const orderCell = makeCell(tr, "order", orderText || "—");
       if (record.direction === "BUY") orderCell.classList.add("order-buy");
       if (record.direction === "SELL") orderCell.classList.add("order-sell");
-      makeCell(tr, "method", record.methodDisplay || "—");
+      makeCell(tr, "method", record.entryMethod || "—");
+      makeCell(tr, "close-method", record.closeMethod || "—");
+      makeCell(tr, "order-comment", record.orderComment || "—");
       const resultCell = makeCell(tr, "result", record.result || "—");
       if (record.resultTone === "PROFIT") resultCell.classList.add("result-profit");
       if (record.resultTone === "LOSS") resultCell.classList.add("result-loss");
@@ -1771,11 +1905,13 @@
       const explanation = makeCell(tr, "raw-details", "");
       renderDetails(explanation, record);
     }
-    byId("previousPage").disabled = state.currentPage <= 1;
-    byId("nextPage").disabled = lazyLog
+    byId("previousPage").disabled = ordersCsv || state.currentPage <= 1;
+    byId("nextPage").disabled = ordersCsv || (lazyLog
       ? (!selectedFile.pageCache.has(state.currentPage + 1) && !selectedFile.hasMore)
-      : state.currentPage >= totalPages;
-    byId("pageIndicator").textContent = lazyLog
+      : state.currentPage >= totalPages);
+    byId("pageIndicator").textContent = ordersCsv
+      ? `${sortedRows.length.toLocaleString()} rows · all shown`
+      : lazyLog
       ? `Page ${state.currentPage} · ${state.filtered.length.toLocaleString()} shown${selectedFile.hasMore ? " · older lines available" : " · oldest page"}`
       : `Page ${state.currentPage} of ${totalPages} · ${start + 1}–${end} of ${state.filtered.length.toLocaleString()} rows`;
   }

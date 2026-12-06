@@ -312,7 +312,7 @@ bool EnableBounceBackDetection = false;
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =5000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
+double FLIPBasketSupportStopLossRaw =10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
 double FlipBaksetOrderStopLossRaw = 200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -750,7 +750,7 @@ double InpType3TriggerLossUSD               = 2.0;   // Min loss in USD (>$2.00)
 double InpType3LotMultiplier                = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpType3BasketProfitUSD              = 1.0;   // Net profit target in USD ($1.00) to close parent + recovery basket
 double InpType3StopLossRaw                  = 4000;//3000;//300.0; // StopLoss raw points ($300) for Type 3 Recovery order
-double InpType3TakeProfitRaw                = 5000.0; // TakeProfit raw points ($500) for Type 3 Recovery order
+double InpType3TakeProfitRaw                = 10000;; // TakeProfit raw points ($500) for Type 3 Recovery order
 int    InpType3MaxActiveOrders              = 1;     // Max simultaneous active Type 3 Recovery orders (default 1)
 
 // ===== RECOVERY ATTEMPT SHIELD SETTINGS =====
@@ -765,7 +765,7 @@ int    InpHedgeRecoveryMinElapsedMin        = 15;    // Min elapsed minutes afte
 double InpHedgeRecoveryLotMultiplier        = 2.0;   // Hedge recovery lot multiplier (2.0x parent lot)
 double InpHedgeRecoveryBasketProfitUSD      = 2.0;   // Net profit target in USD ($2.00) to close parent + hedge basket
 double InpHedgeRecoveryStopLossRaw          = 4000;//3000;//300.0; // StopLoss raw points ($300) for Hedge Recovery order
-double InpHedgeRecoveryTakeProfitRaw        = 5000.0; // TakeProfit raw points ($500) for Hedge Recovery order
+double InpHedgeRecoveryTakeProfitRaw        = 10000;; // TakeProfit raw points ($500) for Hedge Recovery order
 int    InpHedgeRecoveryMaxActiveOrders      = 1;     // Max simultaneous active Hedge Recovery orders (default 1)
 
 // ===== $100 ADVERSE OPPOSITE 2X REVERSE ORDER (1-TIME PER ORDER) =====
@@ -775,8 +775,8 @@ double InpReverse100MinLossUSD              = 0.0;   // Minimum floating loss US
 double InpReverse100LotMultiplier           = 2.0;   // Opposite reverse order lot multiplier (2.0 = 2X parent open lot)
 int    InpReverse100MaxActiveOrders         = 2;     // Max simultaneous active _REV reverse orders allowed at a time (1-2 recommended)
 double InpReverse100BasketProfitUSD         = 2.0;   // Combined Parent + 2X Reverse basket net profit target ($2.00) via ManageRecoveryBasket
-double InpReverse100StopLossRaw             = 5000;//4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
-double InpReverse100TakeProfitRaw           = 5000.0; // Initial TakeProfit raw distance ($500)
+double InpReverse100StopLossRaw             = 10000;//4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
+double InpReverse100TakeProfitRaw           = 10000;; // Initial TakeProfit raw distance ($500)
 bool   InpReverse100IncludeHorizontal       = true;  // Include Horizontal line orders (EQH / EQL) as qualifying parents
 bool   InpReverse100IncludeFlipSupport      = false; // Exclude internal non-horizontal FLIPBasketSupport orders (default false)
 bool   InpReverse100SkipPartialClosed       = false;//true;  // Do not create _REV recovery orders for partially closed orders (comments like "from #...")
@@ -1213,11 +1213,11 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 5000;//3000;//2000;//5000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
+double StopLossRawPriceGap = 10000;//3000;//2000;//10000;//500.0;                  // Default raw price gap ($500 BTC price points) for StopLoss
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Dynamic StopLossRawPriceGap: $500 default, $1000 when MathAbs(EMA Angle) < 3
-double InpStopLossLowAngleRawPriceGap      = 5000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
+double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Raw price gap ($1000) for StopLoss when MathAbs(EMA Angle) < threshold
 double InpStopLossLowAngleThreshold        = 3.0;    // EMA angle threshold (degrees) below which StopLoss uses $1000
-double TakeProfitRawPriceGap = 5000.0;  // Raw price gap ($500 BTC price points) for TakeProfit
+double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($500 BTC price points) for TakeProfit
 double StopLossUSD =30;//20;//10;//6;//10;//6;//5;//10;//2;// 10;
 
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
@@ -1357,7 +1357,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 5000;//200.0; // Fixed fallback when ATR stop is unavailable
+ double InpSpikeOrderStopLossRawPriceGap       = 10000;//200.0; // Fixed fallback when ATR stop is unavailable
  bool   InpSpikeUseAtrStop                      = true;  // Spike Orders: use volatility-based M1 ATR stop
  int    InpSpikeAtrPeriod                      = 14;
  double InpSpikeAtrMultiplier                  = 1.75;
@@ -8061,7 +8061,7 @@ double GetFLIPBasketSupportStopLossDistanceRaw()
       return FLIPBasketSupportStopLossRaw;
    if(StopLossRawPriceGap > 0.0)
       return StopLossRawPriceGap;
-   return 5000.0;
+   return 10000;;
   }
 
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
@@ -15050,9 +15050,9 @@ double GetDynamicStopLossRawPriceGap()
   {
   // Widen the regular stop-loss gap for accounts with more than $400 equity
   // or a balance multiplier above 1X.
-  double effectiveStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 5000.0;
+  double effectiveStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000;;
   if(AccountEquity() > 400.0 || balancelomultipler > 1)
-     effectiveStopLossRawPriceGap = 5000.0;
+     effectiveStopLossRawPriceGap = StopLossRawPriceGap;//10000;//10000;;
 
   InpStopLossLowAngleRawPriceGap = effectiveStopLossRawPriceGap;
   InpStopLossLowAngleThreshold= StopLossRawPriceGap;
@@ -15066,7 +15066,7 @@ double GetDynamicStopLossRawPriceGap()
    double emaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double threshold = (InpStopLossLowAngleThreshold > 0.0) ? InpStopLossLowAngleThreshold : 3.0;
    if(MathAbs(emaAngle) < threshold)
-      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 5000.0;
+      return (InpStopLossLowAngleRawPriceGap > 0.0) ? InpStopLossLowAngleRawPriceGap : 10000;;
 
    return defaultGap;
   }
@@ -15280,7 +15280,7 @@ bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStar
 
    double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
    double slDistance = (InpDirectHLineStopLossRaw > 0.0) ? InpDirectHLineStopLossRaw : 1000.0;
-   double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+   double tpDistance = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
 
    double stopLoss   = NormalizeDouble((orderType == OP_BUY) ? (entryPrice - slDistance) : (entryPrice + slDistance), Digits);
    double takeProfit = NormalizeDouble((orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance), Digits);
@@ -15427,7 +15427,7 @@ void ProcessActiveHLineLossRecoveryEntries()
       double lots = NormalizeLots(0.01);
       double entry = NormalizeDouble(Ask, Digits);
       double slGap = GetDynamicStopLossRawPriceGap();
-      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
       if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
          double stopLoss = NormalizeDouble(entry - slGap, Digits);
@@ -15456,7 +15456,7 @@ void ProcessActiveHLineLossRecoveryEntries()
       double lots = NormalizeLots(0.01);
       double entry = NormalizeDouble(Bid, Digits);
       double slGap = GetDynamicStopLossRawPriceGap();
-      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 5000.0;
+      double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
       if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
          double stopLoss = NormalizeDouble(entry + slGap, Digits);
