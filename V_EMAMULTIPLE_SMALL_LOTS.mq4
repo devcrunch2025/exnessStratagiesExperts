@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.24"
-#property description "V-SMALL-4024 | ManageProfitLadderWithRawPriceGap aligned schedule: +$50 at $200, +$100 at $400, +$150 at $600"
+#property version     "40.26"
+#property description "V-SMALL-4026 | Disable HLine Live SL modification (InpEnableHLineProfitLiveSLModify=false)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4024 -EMA30  New Stoploss ordermodify";
-string glbVersionShort = "V-SMALL-4024";
+string glbVersion      = "LIVE  V-SMALL -4027 -EMA30  New Stoploss ordermodify Disable Horizontal stoploss modify";
+string glbVersionShort = "V-SMALL-4027";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -494,10 +494,10 @@ int    InpHorizontalLineMinActiveWaitSeconds      = 150;           // Activation
 bool   InpModifyOppositeOrderSLToLinePrice        = true;          // On new/active horizontal line: try to modify opposite order SL to Line price
 bool   InpModifyLinePriceSLOnlyFirstOrder         = true;          // Modify SL with Line Price ONLY for the FIRST (oldest) open order
 double InpLinePriceSLOffsetRaw                    = 200;//3000;//1000;//200;//100;//50.0;          // Offset in USD ($50) added to Line Price for StopLoss modification (Line Price + 50)
-bool   InpEnableHLineProfitLiveSLModify   = true;  // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
+bool   InpEnableHLineProfitLiveSLModify   = false; // DISABLED: Do not modify profitable order SL to live price on opposite horizontal line start
 double InpHLineModifyProfitThresholdUSD   = 0.50;  // Minimum order profit in USD ($0.50) to modify SL to live price on opposite horizontal line
 bool   InpHLineModifyUsesMultiplier       = true;  // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
-bool   InpEnableHLineEndedProfitLiveSLModify      = true;          // USER RULE: When ANY horizontal line ends (Red or Green): modify open order SL to live price if profit > $0.50
+bool   InpEnableHLineEndedProfitLiveSLModify      = false;         // DISABLED: Do not modify open order SL to live price when horizontal line ends
 double InpHLineEndedProfitThresholdUSD            = 0.50;          // Minimum individual order profit in USD ($0.50) to modify SL to live price on horizontal line ended
 bool   InpHLineEndedModifyUsesMultiplier          = true;          // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
 int    InpHLineEndedActiveWindowSeconds           = 300;           // Window in seconds (default: 300s = 5min) after line ends to keep protecting orders with live price SL

@@ -2605,7 +2605,41 @@ body {
       { key: "netProfit", label: "Net P&L $", type: "number", cls: e => `num ${usdCls(e.netProfit)}`, render: e => fmtUSD(e.netProfit) }
     ], enrichedExitReasons);
 
-    $("panel-combos").innerHTML = `${exitReasonTable}${comboSizeTable}${combosPagerHtml}${multiComboTable}<div class="two-col">${closingFnTable}${methodTable}</div>`;
+    const isMethod6Hit = (s) => /Method\s*6|Combination profit market close|CloseMarketOrderDirect/i.test(String(s || ""));
+    const method6Baskets = (r.multiOrderBaskets || []).filter(b =>
+      isMethod6Hit(b.primaryClosingFn) ||
+      isMethod6Hit(b.primaryExitReason) ||
+      (b.members || []).some(m => isMethod6Hit(m.closingFunction) || isMethod6Hit(m.exitReason))
+    );
+    const method6Orders = (r.orders || []).filter(o =>
+      isMethod6Hit(o.closingFunction) || isMethod6Hit(o.closeCaller) || isMethod6Hit(o.exitReason) || isMethod6Hit(o.lastModifyCaller)
+    );
+    let m6Cum = 0;
+    const m6CumByRef = new Map();
+    for (const b of [...method6Baskets].sort((a, b2) => String(a.time || "").localeCompare(String(b2.time || "")))) {
+      m6Cum += Number(b.comboNet || 0);
+      m6CumByRef.set(b, Number(m6Cum.toFixed(2)));
+    }
+    const method6LedgerRows = method6Baskets.map(b => ({ ...b, m6Cum: m6CumByRef.get(b) || 0 }));
+    const m6TotalNet = Number(method6Orders.reduce((s, o) => s + Number(o.netProfit || 0), 0).toFixed(2));
+    const m6ComboTotalNet = Number(m6Cum.toFixed(2));
+    const m6Wins = method6Orders.filter(o => Number(o.netProfit || 0) >= 0).length;
+    const m6Losses = method6Orders.length - m6Wins;
+    const m6WinRate = method6Orders.length ? ((m6Wins / method6Orders.length) * 100).toFixed(1) : "0.0";
+    const m6SummaryBanner = `<div class="banner ${m6TotalNet >= 0 ? "good" : "warn"}"><span><strong>METHOD 6 Combination Closed Results:</strong> ${method6LedgerRows.length} combo groups (Combo Net <strong class="${usdCls(m6ComboTotalNet)}">${fmtUSD(m6ComboTotalNet)}</strong>) · ${method6Orders.length} total Method 6 orders (${m6Wins}W / ${m6Losses}L · ${m6WinRate}% Win · Total Net <strong class="${usdCls(m6TotalNet)}">${fmtUSD(m6TotalNet)}</strong>)</span></div>`;
+
+    const method6Table = buildSortableTable("tbl-method6-combos", `METHOD 6 Combination Closed Ledger (${method6LedgerRows.length} combo closes)`, [
+      { key: "time", label: `Close Time (${r.tz.toUpperCase()})` },
+      { key: "size", label: "Closed Orders", type: "number", cls: "num", render: b => `<span class="pill info">${b.size} orders (${b.buyCount}B / ${b.sellCount}S)</span>` },
+      { key: "outcome", label: "Result", render: b => `<span class="pill ${b.outcome === "PROFIT" ? "good" : b.outcome === "LOSS" ? "bad" : ""}">${esc(b.outcome)}</span>` },
+      { key: "comboNet", label: "Method 6 Net $", type: "number", cls: b => `num ${usdCls(b.comboNet)}`, render: b => fmtUSD(b.comboNet) },
+      { key: "m6Cum", label: "Method 6 Cumulative $", type: "number", cls: b => `num ${usdCls(b.m6Cum)}`, render: b => fmtUSD(b.m6Cum) },
+      { key: "primaryClosingFn", label: "Closed By Method" },
+      { key: "primaryExitReason", label: "Exit Reason" },
+      { key: "members", label: "Member Orders (Click #Ticket for Journey)", sortable: false, render: b => (b.members || []).map(m => `<div style="margin-block:0.12rem;">${ticketLink(m.ticket, r.env, r.runId)} ${esc(m.type)} ${Number(m.lots).toFixed(2)}L <span class="${usdCls(m.netProfit)}">${fmtUSD(m.netProfit)}</span> <span class="neu">${esc(m.comment)}</span></div>`).join("") }
+    ], method6LedgerRows, "No METHOD 6 combination closes found in this filter.");
+
+    $("panel-combos").innerHTML = `${exitReasonTable}${m6SummaryBanner}${method6Table}${comboSizeTable}${combosPagerHtml}${multiComboTable}<div class="two-col">${closingFnTable}${methodTable}</div>`;
 
     // 5. Order Lifecycle Table (paginated for instant rendering)
     const visibleOrders = (r.orders || []).slice(0, state.ordersLimit);
