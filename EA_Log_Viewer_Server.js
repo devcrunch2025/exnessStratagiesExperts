@@ -4,9 +4,10 @@ const fs = require("node:fs/promises");
 const fsSync = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const { ReportEngine, listCanonicalFiles, resolveSafeFile } = require("./EA_Log_Report_Engine");
 
 const HOST = "127.0.0.1";
-const PORT = 1234;
+const PORT = Number(process.env.PORT) || 1234;
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const LOG_ROOTS = [
@@ -16,14 +17,11 @@ const LOG_ROOTS = [
   "MQL4/Logs",
   "tester/logs"
 ];
-const LOG_EXTENSIONS = new Set([".log", ".txt", ".csv"]);
+const HTML_ROUTES = new Set(["/", "/EA_Log_Viewer.html", "/tester", "/demo", "/live", "/compare", "/logs"]);
 const ALLOWED_HOSTS = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`]);
 const ALLOWED_ORIGINS = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
 
-function isWithinDirectory(parent, candidate) {
-  const relative = path.relative(parent, candidate);
-  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
-}
+const reportEngine = new ReportEngine(TERMINAL_ROOT, LOG_ROOTS);
 
 function setCommonHeaders(response) {
   response.setHeader("X-Content-Type-Options", "nosniff");
@@ -35,78 +33,6 @@ function sendJson(response, statusCode, value) {
   setCommonHeaders(response);
   response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
-}
-
-async function getAvailableLogRoots() {
-  const roots = [];
-  for (const relativeRoot of LOG_ROOTS) {
-    try {
-      const root = await fs.realpath(path.resolve(TERMINAL_ROOT, relativeRoot));
-      if (!isWithinDirectory(TERMINAL_ROOT, root))
-        continue;
-      const stat = await fs.stat(root);
-      if (stat.isDirectory())
-        roots.push(root);
-    } catch (error) {
-      if (error.code !== "ENOENT" && error.code !== "ENOTDIR")
-        throw error;
-    }
-  }
-  return roots;
-}
-
-async function scanDirectory(directory, allowedRoot, files) {
-  const entries = await fs.readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isSymbolicLink())
-      continue;
-
-    const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await scanDirectory(fullPath, allowedRoot, files);
-      continue;
-    }
-    if (!entry.isFile() || !LOG_EXTENSIONS.has(path.extname(entry.name).toLowerCase()))
-      continue;
-
-    const resolvedPath = await fs.realpath(fullPath);
-    if (!isWithinDirectory(allowedRoot, resolvedPath))
-      continue;
-    const stat = await fs.stat(resolvedPath);
-    files.push({
-      path: path.relative(TERMINAL_ROOT, resolvedPath).split(path.sep).join("/"),
-      name: path.basename(resolvedPath),
-      size: stat.size,
-      lastModified: stat.mtimeMs
-    });
-  }
-}
-
-async function listLogFiles() {
-  const files = [];
-  const roots = await getAvailableLogRoots();
-  for (const root of roots)
-    await scanDirectory(root, root, files);
-  return files.sort((a, b) => b.lastModified - a.lastModified || a.path.localeCompare(b.path));
-}
-
-async function resolveLogFile(relativePath) {
-  if (typeof relativePath !== "string" || !relativePath.trim())
-    throw Object.assign(new Error("A log file path is required."), { statusCode: 400 });
-
-  const candidate = path.resolve(TERMINAL_ROOT, relativePath);
-  if (!isWithinDirectory(TERMINAL_ROOT, candidate) || !LOG_EXTENSIONS.has(path.extname(candidate).toLowerCase()))
-    throw Object.assign(new Error("That path is not an allowed log file."), { statusCode: 403 });
-
-  const realPath = await fs.realpath(candidate);
-  const roots = await getAvailableLogRoots();
-  if (!roots.some(root => isWithinDirectory(root, realPath)))
-    throw Object.assign(new Error("That file is outside the configured MT4 log folders."), { statusCode: 403 });
-
-  const stat = await fs.stat(realPath);
-  if (!stat.isFile())
-    throw Object.assign(new Error("The requested path is not a file."), { statusCode: 400 });
-  return { realPath, stat };
 }
 
 async function handleRequest(request, response) {
@@ -126,7 +52,7 @@ async function handleRequest(request, response) {
   }
 
   const url = new URL(request.url, `http://${request.headers.host}`);
-  if (url.pathname === "/" || url.pathname === "/EA_Log_Viewer.html") {
+  if (HTML_ROUTES.has(url.pathname)) {
     try {
       const html = await fs.readFile(VIEWER_FILE);
       response.writeHead(200, {
@@ -143,7 +69,21 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/files") {
     try {
-      sendJson(response, 200, await listLogFiles());
+      const files = await listCanonicalFiles(TERMINAL_ROOT, LOG_ROOTS);
+      sendJson(response, 200, files.map(f => ({
+        path: f.path,
+        name: f.name,
+        size: f.size,
+        lastModified: f.lastModified,
+        env: f.env,
+        kind: f.kind,
+        runId: f.runId,
+        runLabel: f.runLabel,
+        fileDate: f.fileDate,
+        account: f.account,
+        magic: f.magic,
+        source: f.source
+      })));
     } catch (error) {
       console.error("Could not scan configured MT4 log folders:", error);
       sendJson(response, 500, { error: "Could not scan the configured MT4 log folders." });
@@ -151,9 +91,65 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/api/report-meta") {
+    try {
+      sendJson(response, 200, await reportEngine.getReportMeta());
+    } catch (error) {
+      console.error("Could not build report metadata:", error);
+      sendJson(response, 500, { error: "Could not build report metadata." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/report") {
+    try {
+      const params = Object.fromEntries(url.searchParams.entries());
+      sendJson(response, 200, await reportEngine.buildReport(params));
+    } catch (error) {
+      console.error("Could not generate report:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not generate report." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/tester-runs") {
+    try {
+      const params = Object.fromEntries(url.searchParams.entries());
+      sendJson(response, 200, await reportEngine.buildTesterRunsBreakdown(params));
+    } catch (error) {
+      console.error("Could not list tester runs:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not list tester runs." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/compare") {
+    try {
+      const limit = Number(url.searchParams.get("limit")) || 25;
+      sendJson(response, 200, await reportEngine.buildComparison(limit));
+    } catch (error) {
+      console.error("Could not build comparison:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not build comparison." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/ticket") {
+    try {
+      const env = url.searchParams.get("env") || "DEMO";
+      const ticket = url.searchParams.get("ticket");
+      const runId = url.searchParams.get("runId") || "";
+      sendJson(response, 200, await reportEngine.buildTicketJourney(env, ticket, runId));
+    } catch (error) {
+      console.error("Could not build ticket journey:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not inspect ticket." });
+    }
+    return;
+  }
+
   if (url.pathname === "/api/file") {
     try {
-      const { realPath, stat } = await resolveLogFile(url.searchParams.get("path"));
+      const { realPath, stat } = await resolveSafeFile(TERMINAL_ROOT, LOG_ROOTS, url.searchParams.get("path"));
       const rangeHeader = request.headers.range;
       if (rangeHeader) {
         const range = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
@@ -180,10 +176,8 @@ async function handleRequest(request, response) {
         const rangeStream = fsSync.createReadStream(realPath, { start, end });
         rangeStream.on("error", error => {
           console.error("Could not stream an MT4 log range:", error);
-          if (response.headersSent)
-            response.destroy(error);
-          else
-            sendJson(response, 500, { error: "Could not read the requested log range." });
+          if (response.headersSent) response.destroy(error);
+          else sendJson(response, 500, { error: "Could not read the requested log range." });
         });
         rangeStream.pipe(response);
         return;
@@ -196,16 +190,13 @@ async function handleRequest(request, response) {
       const stream = fsSync.createReadStream(realPath);
       stream.on("error", error => {
         console.error("Could not stream an MT4 log file:", error);
-        if (response.headersSent)
-          response.destroy(error);
-        else
-          sendJson(response, 500, { error: "Could not read the requested log file." });
+        if (response.headersSent) response.destroy(error);
+        else sendJson(response, 500, { error: "Could not read the requested log file." });
       });
       stream.pipe(response);
     } catch (error) {
       const statusCode = error.statusCode || (error.code === "ENOENT" ? 404 : 500);
-      if (statusCode === 500)
-        console.error("Could not resolve an MT4 log file:", error);
+      if (statusCode === 500) console.error("Could not resolve an MT4 log file:", error);
       sendJson(response, statusCode, { error: error.message || "Could not read the requested log file." });
     }
     return;
@@ -213,12 +204,11 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/file-info") {
     try {
-      const { stat } = await resolveLogFile(url.searchParams.get("path"));
+      const { stat } = await resolveSafeFile(TERMINAL_ROOT, LOG_ROOTS, url.searchParams.get("path"));
       sendJson(response, 200, { size: stat.size, lastModified: stat.mtimeMs });
     } catch (error) {
       const statusCode = error.statusCode || (error.code === "ENOENT" ? 404 : 500);
-      if (statusCode === 500)
-        console.error("Could not inspect an MT4 log file:", error);
+      if (statusCode === 500) console.error("Could not inspect an MT4 log file:", error);
       sendJson(response, statusCode, { error: error.message || "Could not inspect the requested log file." });
     }
     return;
@@ -230,10 +220,8 @@ async function handleRequest(request, response) {
 const server = http.createServer((request, response) => {
   handleRequest(request, response).catch(error => {
     console.error("Unhandled local viewer request error:", error);
-    if (!response.headersSent)
-      sendJson(response, 500, { error: "The local viewer could not complete the request." });
-    else
-      response.destroy(error);
+    if (!response.headersSent) sendJson(response, 500, { error: "The local viewer could not complete the request." });
+    else response.destroy(error);
   });
 });
 

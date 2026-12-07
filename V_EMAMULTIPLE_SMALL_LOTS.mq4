@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4005 -EMA30  HTML Monitor Stoplosswar 10000/1000 ";
-string glbVersionShort = "V-SMALL-4005";
+string glbVersion      = "LIVE  V-SMALL -4006 -EMA30  HTML Monitor Stoplosswar 10000/1000 ";
+string glbVersionShort = "V-SMALL-4006";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -610,7 +610,7 @@ bool   InpDeleteOppositePendingOnSweep            = true;          // Delete ope
 bool   InpDeleteOppositePendingOnHLineStart       = true;          // Delete only regular SSL pending orders when the matching EMA-aligned circle/line gate activates
 
 // ===== EMA FLIP WIDE SL BREATHING PROTECTION =====
-bool   InpEnableEmaFlipWideBreathingSL     = true;   // On EMA flip, modify losing orders with wide breathing SL
+bool   InpEnableEmaFlipWideBreathingSL     = false;  // Disabled: On EMA flip, do not modify losing orders with wide breathing SL
 double InpEmaFlipWideBreathingMultiplier   = 4.0;    // Multiplier for EMA distance buffer (4X buffer)
 double InpEmaFlipWideBreathingSafeExtraRaw = 100.0;  // Extra safe distance in USD ($100 raw) added to buffer
 double InpEmaFlipWideBreathingMinFloorRaw  = 4000;//3000;//2000;//1000.0; // Minimum Stop Loss breathing buffer in USD ($1000 raw) on EMA flip
@@ -1359,7 +1359,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 1000.0;// Fixed StopLoss raw gap ($1000) for Spike/Fall/Hike orders
+ double InpSpikeOrderStopLossRawPriceGap       = 5000.0;// Fixed StopLoss raw gap ($1000) for Spike/Fall/Hike orders
  bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
  int    InpSpikeAtrPeriod                      = 14;
  double InpSpikeAtrMultiplier                  = 1.75;
@@ -7415,6 +7415,9 @@ void Check50PctDrawdownReliefTightenSL()
 //+------------------------------------------------------------------+
 void ApplyEmaFlipWideBreathingProtection(int prevDirection, int newDirection)
   {
+   if(!InpEnableEmaFlipWideBreathingSL)
+      return;
+
    PruneEmaFlipBreathingTickets();
    RefreshRates();
    double minStopDist = MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
