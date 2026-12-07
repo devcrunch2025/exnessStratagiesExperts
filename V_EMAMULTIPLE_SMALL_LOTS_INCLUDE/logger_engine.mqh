@@ -1878,13 +1878,16 @@ void LogClosedOrderRecord(int ticket)
    EnsureDailyLogFilesReady(false);
    WriteReportLineToFile(GetActiveLogFileName(), csvLine, true);
 
+   double openEmaAngle30 = (aIdx >= 0) ? g_activeOrderLogInfo[aIdx].openEmaAngle30 : 0.0;
+   double closeAngle30   = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    LogEAEvent("INFO", "ORDER_CLOSED",
-              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Method=%s | ClosingFunction=%s | Caller=%s | Reason=%s | Mods=%d | LastMod=%s | CreateBy=%s | Bal=$%.2f Eq=$%.2f",
+              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Method=%s | ClosingFunction=%s | Caller=%s | Reason=%s | Mods=%d | LastMod=%s | CreateBy=%s | OpenEMADir=%+d OpenAngle30=%.1f | CloseEMADir=%+d CloseAngle30=%.1f | Bal=$%.2f Eq=$%.2f",
                            ticket, typeStr, lots, DoubleToString(openPrice, Digits), DoubleToString(closePrice, Digits),
                            (netProfit >= 0 ? "+" : "-"), MathAbs(netProfit), outcome, strategy, strategy, closingFunction,
                            NormalizeLogField(closeCaller), NormalizeLogField(reason), modCount,
                            NormalizeLogField(lastModCaller != "" ? lastModCaller : "NONE"),
                            NormalizeLogField(createCaller),
+                           openEmaDir, openEmaAngle30, closeEmaDir, closeAngle30,
                            AccountBalance(), AccountEquity()));
 
    Print(">>> [ORDER LOGGED] #", ticket, " Method=", strategy, " ", typeStr, " Lots=", DoubleToString(lots, 2),

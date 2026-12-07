@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.12"
-#property description "V-SMALL-4012 | Disable SecureOneDollarProfit (SecureOneDollarProfitPerOrder = 0)"
+#property version     "40.16"
+#property description "V-SMALL-4016 | Allow MOM orders when EMA direction and angle mismatch"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4012 -EMA30  NoSecure1Dollar";
-string glbVersionShort = "V-SMALL-4012";
+string glbVersion      = "LIVE  V-SMALL -4014 -EMA30  OrderCloseEmaLog";
+string glbVersionShort = "V-SMALL-4016";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1407,8 +1407,8 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  // ===== SPIKE $2 MINIMUM PROFIT LADDER & TIERED 50/65/75% PROTECT =====
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Enable Step Profit Ladder with Tiered Profit Protection
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 0.50;//2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
- double InpSpikeLadderStepUSD                  = 2;//5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
+ double InpSpikeMinProfitToProtectUSD          =5;// 2;//0.50;//2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
+ double InpSpikeLadderStepUSD                  = 10;//5;//2;//5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
  double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($2..$50): Base protected profit % (50% early breathing room)
  bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($2-$50) -> 65% ($50-$100) -> 75% ($100+)
  double InpSpikeTier2ProfitUSD                 = 50.0;  // Spike Ladder Tier 2 profit threshold ($50 * mult -> lock 65%)
@@ -19765,8 +19765,10 @@ bool IsIndividualProfitLadderPausedForOrder(int orderType)
    if((alignedDir * curAngle) <= 4.0)
       return false;
 
-   bool circleSeen = (orderType == OP_BUY) ? g_profitLadderRedCircleSeenInBullish : g_profitLadderGreenCircleSeenInBearish;
-   if(circleSeen)
+   bool circleOrLineActive = (orderType == OP_BUY)
+      ? (IsLsdSweepRedLineActive() || (g_lastEqHighLineStart > 0 && g_lastEqHighLineStart == Time[0]))
+      : (IsLsdSweepGreenLineActive() || (g_lastEqLowLineStart > 0 && g_lastEqLowLineStart == Time[0]));
+   if(circleOrLineActive)
       return false;
 
    if(InpHoldLadderAlsoUnlockOnWeakEma && IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
@@ -20799,8 +20801,9 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   bool blockBuyOnBullishMismatch = (isSslOrder && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < 0.0);
-   bool blockSellOnBearishMismatch = (isSslOrder && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 0.0);
+   bool isMomOrder = (StringFind(comment, "MOM", 0) >= 0);
+   bool blockBuyOnBullishMismatch = (isSslOrder && !isMomOrder && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < 0.0);
+   bool blockSellOnBearishMismatch = (isSslOrder && !isMomOrder && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 0.0);
    if(blockBuyOnBullishMismatch || blockSellOnBearishMismatch)
      {
       string side = isBuyOrder ? "BUY" : "SELL";

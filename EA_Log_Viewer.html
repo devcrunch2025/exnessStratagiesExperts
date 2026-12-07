@@ -1872,6 +1872,8 @@ body {
             runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0,
             closingFunction: kv.ClosingFunction || "", caller: kv.Caller || "", reason: kv.Reason || "",
             mods: Number(kv.Mods) || 0, lastMod: kv.LastMod || "", createBy: kv.CreateBy || "",
+            openEMADir: kv.OpenEMADir || "", openAngle30: kv.OpenAngle30 || "",
+            closeEMADir: kv.CloseEMADir || "", closeAngle30: kv.CloseAngle30 || "",
             timeGst, timeSrv, msGst
           });
         } else if (tag === "ORDER_BLOCKED") {
@@ -3056,7 +3058,7 @@ body {
         pushStage(20, { timeGst: ord.openTimeGst, timeSrv: ord.openTimeSrv, msGst: Date.parse(ord.openTimeGst.replace(" ", "T") + "Z"), stage: "OPENED (From CSV)", detail: `${ord.type} ${ord.lots}L @ ${ord.openPrice} | InitialSL=${ord.initialSL || ord.sl} InitialTP=${ord.initialTP || ord.tp} | Caller=${ord.createCaller || ord.methodName} | Why=${ord.createReason || ord.orderComment}` });
       }
       for (const m of modifications) {
-        pushStage(30, { timeGst: m.timeGst, timeSrv: m.timeSrv, msGst: m.msGst, stage: `MODIFIED #${m.step || "?"} (${m.caller})`, detail: `Why=${m.why} | SL: ${m.oldSL} -> ${m.newSL} | TP: ${m.oldTP} -> ${m.newTP} | LivePx=${m.livePx} | FloatPL=${m.floatPL} | EMADir=${m.emaDir} Dist=${m.emaDist}` });
+        pushStage(30, { timeGst: m.timeGst, timeSrv: m.timeSrv, msGst: m.msGst, stage: `MODIFIED #${m.step || "?"} (${m.caller})`, detail: `Why=${m.why} | SL: ${m.oldSL} -> ${m.newSL} | TP: ${m.oldTP} -> ${m.newTP} | LivePx=${m.livePx} | FloatPL=${m.floatPL} | EMADir=${m.emaDir || "-"} Angle30=${m.angle30 || "-"} Dist=${m.emaDist || "-"}` });
       }
       for (const pc of partialCloses) {
         pushStage(35, { timeGst: pc.timeGst, timeSrv: pc.timeSrv, msGst: pc.msGst, stage: `PARTIAL CLOSE (${pc.caller})`, detail: `Closed ${pc.closedLots}L of ${pc.origLots}L @ ${pc.closePrice} | Child=#${pc.childTicket || "NONE"} (${pc.remLots}L) | EstPL=${pc.estPL} | Why=${pc.why}` });
@@ -3068,7 +3070,10 @@ body {
         pushStage(50, { timeGst: deletion.timeGst, timeSrv: deletion.timeSrv, msGst: deletion.msGst, stage: `DELETED PENDING (${deletion.caller})`, detail: `${deletion.orderType} ${deletion.lots}L @ ${deletion.price} | Why=${deletion.why} | CreatedBy=${deletion.createCaller}` });
       }
       if (ord) {
-        pushStage(60, { timeGst: ord.closeTimeGst, timeSrv: ord.closeTimeSrv, msGst: Date.parse(ord.closeTimeGst.replace(" ", "T") + "Z"), stage: `CLOSED (${ord.closingFunction})`, detail: `Close @ ${ord.closePrice} | FinalSL=${ord.sl} FinalTP=${ord.tp} | Net=${fmtUSD(ord.netProfit)} | Caller=${ord.closeCaller || ord.closingFunction} | Reason=${ord.exitReason}` });
+        const emaDiag = closedLog && (closedLog.openEMADir || closedLog.closeEMADir)
+          ? ` | OpenEMA=${closedLog.openEMADir || "-"}(${closedLog.openAngle30 || "-"}) -> CloseEMA=${closedLog.closeEMADir || "-"}(${closedLog.closeAngle30 || "-"})`
+          : "";
+        pushStage(60, { timeGst: ord.closeTimeGst, timeSrv: ord.closeTimeSrv, msGst: Date.parse(ord.closeTimeGst.replace(" ", "T") + "Z"), stage: `CLOSED (${ord.closingFunction})`, detail: `Close @ ${ord.closePrice} | FinalSL=${ord.sl} FinalTP=${ord.tp} | Net=${fmtUSD(ord.netProfit)} | Caller=${ord.closeCaller || ord.closingFunction} | Reason=${ord.exitReason}${emaDiag}` });
       }
       timeline.sort((a, b) => ((a.msGst || 0) - (b.msGst || 0)) || ((a._rank || 0) - (b._rank || 0)));
       const relatedOrders = (state.report.orders || []).filter(ro => ro.ticket === tNum || ro.parentTicket === tNum || (ord && (ro.rootTicket === ord.rootTicket || ro.ticket === ord.parentTicket)));
@@ -3104,7 +3109,8 @@ body {
           { key: "why", label: "Reason / Rules" },
           { key: "oldSL", label: "SL Change", render: m => `<span class="mono">${Number(m.oldSL).toFixed(2)} → ${Number(m.newSL).toFixed(2)}</span>` },
           { key: "oldTP", label: "TP Change", render: m => `<span class="mono">${Number(m.oldTP).toFixed(2)} → ${Number(m.newTP).toFixed(2)}</span>` },
-          { key: "livePx", label: "Live / FloatPL", render: m => `<span class="mono">${m.livePx}</span> <span class="kpi-sub">${esc(m.floatPL)}</span>` }
+          { key: "livePx", label: "Live / FloatPL", render: m => `<span class="mono">${m.livePx}</span> <span class="kpi-sub">${esc(m.floatPL)}</span>` },
+          { key: "emaDir", label: "EMA / Angle30", render: m => `<span class="mono">${esc(m.emaDir || "-")}</span> <span class="kpi-sub">${esc(m.angle30 || "-")}</span>` }
         ], j.modifications)
       : "";
 

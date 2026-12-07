@@ -3538,6 +3538,17 @@ void ManageSpikeProfitLadder()
    if(minToProtect <= 0.0)
       minToProtect = 1.0 * mult;
 
+   int postEndMinutes = (InpSpikeLadderPostEndMinutes > 0) ? InpSpikeLadderPostEndMinutes : 0;
+   if(s_spikeLifecycleState != 1 &&
+      g_spikeLadderExtendedCoverageActive &&
+      g_spikeLadderPostEndTime > 0 &&
+      now >= g_spikeLadderPostEndTime &&
+      (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60))
+     {
+      g_spikeLadderExtendedCoverageActive = false;
+      g_spikeLadderPostEndTime            = 0;
+     }
+
    int    spikeBuyCount = 0, spikeSellCount = 0;
    double spikeBuyLots  = 0.0, spikeSellLots = 0.0;
    double spikeBuyPL    = 0.0, spikeSellPL   = 0.0;
@@ -3598,16 +3609,6 @@ void ManageSpikeProfitLadder()
      }
 
    int totalBucketOrders = spikeBuyCount + spikeSellCount;
-   int postEndMinutes = (InpSpikeLadderPostEndMinutes > 0) ? InpSpikeLadderPostEndMinutes : 0;
-   if(g_spikeLadderExtendedCoverageActive &&
-      g_spikeLadderPostEndTime > 0 &&
-      now >= g_spikeLadderPostEndTime &&
-      (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60) &&
-      totalBucketOrders == 0)
-     {
-      g_spikeLadderExtendedCoverageActive = false;
-      g_spikeLadderPostEndTime            = 0;
-     }
 
    bool hasRedHLine   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
    bool hasGreenHLine = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0);
