@@ -1797,12 +1797,12 @@ body {
         const timeSrv = `${dateGst} ${srvClock}`;
         const msGst = parseMs(timeGst);
         if (tag === "SESSION_START" || tag === "SessionStart" || tag === "OnInit") {
-          const verM = body.match(/Ver(?:sion)?=([^\s|]+)/i);
+          const verM = body.match(/Ver(?:sion)?=([^|]+)/i);
           const balM = body.match(/Bal(?:ance)?=\$?([\d.,]+)/i);
           const eqM = body.match(/Eq(?:uity)?=\$?([\d.,]+)/i);
           sessions.push({
             timeGst, timeSrv, type: tag,
-            version: verM ? verM[1] : "", balance: balM ? balM[1] : "", equity: eqM ? eqM[1] : "", reason: body
+            version: verM ? verM[1].trim().replace(/\s+/g, " ") : "", balance: balM ? balM[1] : "", equity: eqM ? eqM[1] : "", reason: body
           });
         } else if (tag === "ORDER_PLACED" || tag === "ORDER_OPENED") {
           const kv = parseClientKv(body);
@@ -2584,15 +2584,28 @@ body {
       { key: "profitFactor", label: "PF", type: "number", cls: "num" }
     ], r.methodStats);
 
+    const exitOrderTypesMap = new Map();
+    for (const o of (r.orders || [])) {
+      const k = `${o.exitReason || ""}|||${o.closingFunction || ""}`;
+      if (!exitOrderTypesMap.has(k)) exitOrderTypesMap.set(k, new Map());
+      const lbl = `${o.type || ""} ${o.normalizedComment || o.orderComment || o.methodName || "-"}`.trim();
+      exitOrderTypesMap.get(k).set(lbl, (exitOrderTypesMap.get(k).get(lbl) || 0) + 1);
+    }
+    const enrichedExitReasons = (r.exitReasonStats || []).map(e => {
+      const m = exitOrderTypesMap.get(`${e.exitReason || ""}|||${e.closingFunction || ""}`);
+      const orderTypes = m ? Array.from(m.entries()).sort((a, b) => b[1] - a[1]).map(([lbl, cnt]) => `${lbl} (${cnt})`).join(", ") : "-";
+      return { ...e, orderTypes };
+    });
     const exitReasonTable = buildSortableTable("tbl-exit-reasons", "Specific Exit Triggers (Why Closed)", [
       { key: "exitReason", label: "Exit Reason" },
+      { key: "orderTypes", label: "Order Types" },
       { key: "closingFunction", label: "Closing Function" },
       { key: "trades", label: "Count", type: "number", cls: "num" },
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: e => `${e.winRate}%` },
       { key: "netProfit", label: "Net P&L $", type: "number", cls: e => `num ${usdCls(e.netProfit)}`, render: e => fmtUSD(e.netProfit) }
-    ], r.exitReasonStats);
+    ], enrichedExitReasons);
 
-    $("panel-combos").innerHTML = `${comboSizeTable}${combosPagerHtml}${multiComboTable}<div class="two-col">${closingFnTable}${methodTable}</div>${exitReasonTable}`;
+    $("panel-combos").innerHTML = `${exitReasonTable}${comboSizeTable}${combosPagerHtml}${multiComboTable}<div class="two-col">${closingFnTable}${methodTable}</div>`;
 
     // 5. Order Lifecycle Table (paginated for instant rendering)
     const visibleOrders = (r.orders || []).slice(0, state.ordersLimit);
@@ -2615,6 +2628,17 @@ body {
         return `<div><span class="pill ${pillCls}">${cnt} mod${cnt === 1 ? "" : "s"}</span></div>${o.lastModifyCaller ? `<div class="kpi-sub">${esc(o.lastModifyCaller)}: ${esc(o.lastModifyReason || "")}</div>` : `<div class="kpi-sub">Unmodified (${o.sl > 0 ? "SL " + Number(o.sl).toFixed(2) : "No SL"})</div>`}`;
       }},
       { key: "closingFunction", label: "Why Closed & By Which Method", render: o => `<div><strong>${esc(o.closingFunction)}</strong>${o.closeCaller && o.closeCaller !== o.closingFunction ? ` <span class="kpi-sub">(${esc(o.closeCaller)})</span>` : ""}</div><div class="kpi-sub">${esc(o.exitReason)}</div>${o.rescuedInBasket ? `<span class="pill good">RESCUED IN BASKET</span>` : ""}` },
+      { key: "dayEquityWhy", label: "Why Closed (DayProfit / DayStepLadderEquity)", sortVal: o => {
+        const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
+        if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return "DayStepLadderEquity";
+        if (/DayProfit|ManageDayProfit/i.test(txt)) return "DayProfit";
+        return o.exitReason || "-";
+      }, render: o => {
+        const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
+        if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return `<span class="pill info">DayStepLadderEquity</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
+        if (/DayProfit|ManageDayProfit/i.test(txt)) return `<span class="pill good">DayProfit</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
+        return `<span class="kpi-sub">${esc(o.exitReason || "-")}</span>`;
+      }},
       { key: "comboSize", label: "Closed With (Combo)", type: "number", render: o => o.comboSize >= 2
         ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}">${o.comboSize} orders: ${fmtUSD(o.comboNet)}</span><div class="kpi-sub" title="${esc(o.comboMembersSummary || "")}">${o.comboOutcome}</div>`
         : `<span class="pill">1 (Solo)</span>` },

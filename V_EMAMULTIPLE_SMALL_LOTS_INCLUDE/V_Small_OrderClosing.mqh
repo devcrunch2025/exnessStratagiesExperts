@@ -3350,7 +3350,9 @@ double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double m
 
    if(InpEnableSpikeTieredProtectPct)
      {
-      if(InpSpikeTier3ProfitUSD > 0.0 && peakPL >= (InpSpikeTier3ProfitUSD * mult))
+      if(InpSpikeTier4ProfitUSD > 0.0 && peakPL >= (InpSpikeTier4ProfitUSD * mult))
+         outUsedPct = MathMax(outUsedPct, InpSpikeTier4ProtectPct);
+      else if(InpSpikeTier3ProfitUSD > 0.0 && peakPL >= (InpSpikeTier3ProfitUSD * mult))
          outUsedPct = MathMax(outUsedPct, InpSpikeTier3ProtectPct);
       else if(InpSpikeTier2ProfitUSD > 0.0 && peakPL >= (InpSpikeTier2ProfitUSD * mult))
          outUsedPct = MathMax(outUsedPct, InpSpikeTier2ProtectPct);

@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.16"
-#property description "V-SMALL-4016 | Allow MOM orders when EMA direction and angle mismatch"
+#property version     "40.20"
+#property description "V-SMALL-4020 | ManageProfitLadder $100 price step (5X) when EMADirection and Angle30 (>4) align"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -45,7 +45,7 @@ CheckBasketProfitClose  Total open basket profit
 */
 
 string glbVersion      = "LIVE  V-SMALL -4014 -EMA30  OrderCloseEmaLog";
-string glbVersionShort = "V-SMALL-4016";
+string glbVersionShort = "V-SMALL-4020";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1224,7 +1224,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 double StopLossRawPriceGap = 10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
-double SpikeFallHikeStopLossRawPriceGap = 1000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
+double SpikeFallHikeStopLossRawPriceGap = 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
@@ -1368,7 +1368,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
  double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
  double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 5000.0;// Fixed StopLoss raw gap ($1000) for Spike/Fall/Hike orders
+ double InpSpikeOrderStopLossRawPriceGap       = 2000.0;// Fixed StopLoss raw gap ($2000) for Spike/Fall/Hike orders
  bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
  int    InpSpikeAtrPeriod                      = 14;
  double InpSpikeAtrMultiplier                  = 1.75;
@@ -1407,14 +1407,16 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  // ===== SPIKE $2 MINIMUM PROFIT LADDER & TIERED 50/65/75% PROTECT =====
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Enable Step Profit Ladder with Tiered Profit Protection
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          =5;// 2;//0.50;//2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
- double InpSpikeLadderStepUSD                  = 10;//5;//2;//5.0;   // Spike Ladder: Step size ($5.00 * multiplier, #1090 cadence)
- double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($2..$50): Base protected profit % (50% early breathing room)
- bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($2-$50) -> 65% ($50-$100) -> 75% ($100+)
- double InpSpikeTier2ProfitUSD                 = 50.0;  // Spike Ladder Tier 2 profit threshold ($50 * mult -> lock 65%)
- double InpSpikeTier2ProtectPct                = 65.0;  // Spike Ladder Tier 2 protected profit % (65%)
- double InpSpikeTier3ProfitUSD                 = 100.0; // Spike Ladder Tier 3 profit threshold ($100 * mult -> lock 75%)
- double InpSpikeTier3ProtectPct                = 75.0;  // Spike Ladder Tier 3 protected profit % (75%)
+ double InpSpikeMinProfitToProtectUSD          = 10.0;  // Spike Ladder: Minimum profit to start protecting ($10.00 * multiplier -> 50%)
+ double InpSpikeLadderStepUSD                  = 10.0;  // Spike Ladder: Step size ($10.00 * multiplier)
+ double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($10..$20): Base protected profit % (50%)
+ bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($10) -> 70% ($20) -> 90% ($30) -> 100% ($40)
+ double InpSpikeTier2ProfitUSD                 = 20.0;  // Spike Ladder Tier 2 profit threshold ($20 * mult -> lock 70%)
+ double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
+ double InpSpikeTier3ProfitUSD                 = 30.0;  // Spike Ladder Tier 3 profit threshold ($30 * mult -> lock 90%)
+ double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 protected profit % (90%)
+ double InpSpikeTier4ProfitUSD                 = 40.0;  // Spike Ladder Tier 4 profit threshold ($40 * mult -> lock 100%)
+ double InpSpikeTier4ProtectPct                = 100.0; // Spike Ladder Tier 4 protected profit % (100%)
  int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
  bool   InpSpikeCloseOnOppositeHLineAt50       = true;  // Spike Ladder: Close Spike bucket immediately on opposite HLine when climax min reached
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
@@ -28845,7 +28847,11 @@ void ManageProfitLadder()
       if(orderLots <= 0)
          continue;
 
-      double ladder1Profit = OriginalLadder1ProfitUSD * orderLots * 100.0;
+      int alignedDir = (orderType == OP_BUY) ? 1 : -1;
+      double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      double ladderGapMult = (EMADirection == alignedDir && (alignedDir * curAngle) > 4.0) ? 5.0 : 1.0;
+
+      double ladder1Profit = OriginalLadder1ProfitUSD * orderLots * 100.0 * ladderGapMult;
       // double currentSL = OrderStopLoss();
       double open=OrderOpenPrice();
       double sl=OrderStopLoss();
@@ -28876,8 +28882,8 @@ void ManageProfitLadder()
 
       // -----------------------------------------------------------------------------
 
-      double ladder2Profit = OriginalLadder2ProfitUSD * orderLots * 100.0;
-      double ladder1StopMaxPrice = OriginalLadder1StopMaxPriceUSD * orderLots * 100.0;
+      double ladder2Profit = OriginalLadder2ProfitUSD * orderLots * 100.0 * ladderGapMult;
+      double ladder1StopMaxPrice = OriginalLadder1StopMaxPriceUSD * orderLots * 100.0 * ladderGapMult;
 
       // ladder2Profit=ladder2Profit*balancelomultipler; // orderLots already scaled by balancelomultipler
 
