@@ -3373,7 +3373,8 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
                            const double &curSLs[], const double &curTPs[],
                            double &ioPeakPL, int &ioLadderLevel, int &ioLastPartialLevel,
                            bool hasOppositeHLine, double oppHLinePrice,
-                           double minToProtect, double stepUSD, double mult)
+                           double minToProtect, double stepUSD, double mult,
+                           bool isSpikeEnded = false, bool isPostEndExpired = false)
   {
    int count = ArraySize(tickets);
    if(count <= 0)
@@ -3387,11 +3388,56 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
    if(bucketPL > ioPeakPL)
       ioPeakPL = bucketPL;
 
+   bool   isBuy   = (dirType == OP_BUY);
+   string dirName = isBuy ? "BUY" : "SELL";
+
+   // Post-SPIKE_END protection & cleanup so spike orders never sit open 5+ hours bleeding
+   if(isSpikeEnded && InpEnableSpikePostEndCleanup)
+     {
+      double smallPeakMin = (InpSpikePostEndSmallPeakMinUSD > 0.0) ? (InpSpikePostEndSmallPeakMinUSD * mult) : (1.0 * mult);
+      double maxPostLoss  = (InpSpikePostEndMaxLossUSD > 0.0) ? (InpSpikePostEndMaxLossUSD * mult) : (5.0 * mult);
+
+      // 1. Cut dead spike bucket if post-end loss hits -$5*mult OR 30m post-end elapsed without ever hitting $10 Tier 1
+      if(bucketPL <= -maxPostLoss || (isPostEndExpired && ioPeakPL < minToProtect))
+        {
+         string cutReason = (bucketPL <= -maxPostLoss)
+                            ? StringFormat("Spike %s Post-End Loss Cut: PL=$%.2f <= -$%.2f (Peak=$%.2f)", dirName, bucketPL, maxPostLoss, ioPeakPL)
+                            : StringFormat("Spike %s Post-End Timeout (%dm): Peak=$%.2f < Min=$%.2f, Closed=$%.2f", dirName, InpSpikeLadderPostEndMinutes, ioPeakPL, minToProtect, bucketPL);
+         double cutSigPx = isBuy ? Ask : Bid;
+         DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), cutSigPx, cutReason);
+         Print(">>> [SPIKE POST-END CUT - ", dirName, "] ", cutReason);
+         CloseSpikeLadderBucketOrders(dirType, tickets, cutReason);
+         CleanupStaleSpikePendingOrders((isBuy ? OP_BUYSTOP : OP_SELLSTOP), 0.0);
+         ioPeakPL           = 0.0;
+         ioLadderLevel      = 0;
+         ioLastPartialLevel = 0;
+         return;
+        }
+
+      // 2. If peak stayed below Tier 1 ($10) but reached >=$1.00, lock 50% (min $0.50) after SPIKE_END
+      if(ioPeakPL < minToProtect && ioPeakPL >= smallPeakMin)
+        {
+         double smallFloor = MathMax(0.50 * mult, ioPeakPL * 0.50);
+         if(bucketPL <= smallFloor)
+           {
+            string smReason = StringFormat("Spike %s Post-End Small Peak 50%% Retrace: Peak=$%.2f, Closed=$%.2f <= Floor=$%.2f",
+                                           dirName, ioPeakPL, bucketPL, smallFloor);
+            double smSigPx = isBuy ? Ask : Bid;
+            DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), smSigPx, smReason);
+            Print(">>> [SPIKE POST-END SMALL PROFIT - ", dirName, "] ", smReason);
+            CloseSpikeLadderBucketOrders(dirType, tickets, smReason);
+            CleanupStaleSpikePendingOrders((isBuy ? OP_BUYSTOP : OP_SELLSTOP), 0.0);
+            ioPeakPL           = 0.0;
+            ioLadderLevel      = 0;
+            ioLastPartialLevel = 0;
+            return;
+           }
+        }
+     }
+
    if(ioPeakPL < minToProtect)
       return;
 
-   bool   isBuy   = (dirType == OP_BUY);
-   string dirName = isBuy ? "BUY" : "SELL";
    color  slClr   = isBuy ? clrLimeGreen : clrTomato;
 
    double usedPct        = 50.0;
@@ -3562,15 +3608,8 @@ void ManageSpikeProfitLadder()
       minToProtect = 1.0 * mult;
 
    int postEndMinutes = (InpSpikeLadderPostEndMinutes > 0) ? InpSpikeLadderPostEndMinutes : 0;
-   if(s_spikeLifecycleState != 1 &&
-      g_spikeLadderExtendedCoverageActive &&
-      g_spikeLadderPostEndTime > 0 &&
-      now >= g_spikeLadderPostEndTime &&
-      (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60))
-     {
-      g_spikeLadderExtendedCoverageActive = false;
-      g_spikeLadderPostEndTime            = 0;
-     }
+   bool isSpikeEndedNow = (s_spikeLifecycleState != 1 && g_spikeLadderPostEndTime > 0 && now >= g_spikeLadderPostEndTime);
+   bool isPostEndExpired = (isSpikeEndedNow && postEndMinutes > 0 && (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60));
 
    int    spikeBuyCount = 0, spikeSellCount = 0;
    double spikeBuyLots  = 0.0, spikeSellLots = 0.0;
@@ -3632,17 +3671,29 @@ void ManageSpikeProfitLadder()
      }
 
    int totalBucketOrders = spikeBuyCount + spikeSellCount;
+   if(s_spikeLifecycleState != 1 && totalBucketOrders > 0 && g_spikeLadderPostEndTime <= 0)
+     {
+      g_spikeLadderPostEndTime = (s_lastSpikeEndTime > 0 && s_lastSpikeEndTime <= now) ? s_lastSpikeEndTime : now;
+      isSpikeEndedNow  = true;
+      isPostEndExpired = (postEndMinutes > 0 && (now - g_spikeLadderPostEndTime) >= (postEndMinutes * 60));
+     }
 
    bool hasRedHLine   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0);
    bool hasGreenHLine = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0);
 
    ManageSpikeBucketSide(OP_BUY, spikeBuyPL, spikeBuyLots, spikeBuyTickets, spikeBuyOpenPrices, spikeBuySLs, spikeBuyTPs,
                          g_spikeBuyBucketPeakPL, g_spikeBuyBucketLadderLevel, g_spikeBuyLastPartialLevel, hasRedHLine, g_lastEqHighPrice,
-                         minToProtect, stepUSD, mult);
+                         minToProtect, stepUSD, mult, isSpikeEndedNow, isPostEndExpired);
 
    ManageSpikeBucketSide(OP_SELL, spikeSellPL, spikeSellLots, spikeSellTickets, spikeSellOpenPrices, spikeSellSLs, spikeSellTPs,
                          g_spikeSellBucketPeakPL, g_spikeSellBucketLadderLevel, g_spikeSellLastPartialLevel, hasGreenHLine, g_lastEqLowPrice,
-                         minToProtect, stepUSD, mult);
+                         minToProtect, stepUSD, mult, isSpikeEndedNow, isPostEndExpired);
+
+   if(isPostEndExpired && g_spikeBuyBucketPeakPL <= 0.0 && g_spikeSellBucketPeakPL <= 0.0)
+     {
+      g_spikeLadderExtendedCoverageActive = false;
+      g_spikeLadderPostEndTime            = 0;
+     }
   }
 
 //+------------------------------------------------------------------+
