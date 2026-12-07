@@ -124,7 +124,7 @@ double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentag
  bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
 
 //--- Basket Loss De-Risk & Breakeven Protection ---
-bool   InpEnableBasketDeRiskOnLoss         = true;  // Enable basket de-risking when basket loss >= $10 * mult
+bool   InpEnableBasketDeRiskOnLoss         = false;//true;  // Enable basket de-risking when basket loss >= $10 * mult
 double InpBasketDeRiskTriggerLossUSD       = 10.0;  // Basket floating loss threshold ($10 * multiplier) to activate protection
 double InpBasketDeRiskOrderProfitDistRaw   = 50.0;  // Raw price distance ($50) in profit to move below order SL to openPrice (Option 1)
 bool   InpBasketDeRiskOlderOrderExitAtBE   = true;  // Exit oldest losing order(s) at openPrice ($0 loss) on bounce
