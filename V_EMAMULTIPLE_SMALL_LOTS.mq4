@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.26"
-#property description "V-SMALL-4026 | Disable HLine Live SL modification (InpEnableHLineProfitLiveSLModify=false)"
+#property version     "40.28"
+#property description "V-SMALL-4028 | Safe-side Spike Ladder: child shield, post-partial peak adjust, profitable SL guard, 50/65/80/90% tiers"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4027 -EMA30  New Stoploss ordermodify Disable Horizontal stoploss modify";
-string glbVersionShort = "V-SMALL-4027";
+string glbVersion      = "LIVE  V-SMALL -4028 -EMA30  Safe-Side Spike Ladder";
+string glbVersionShort = "V-SMALL-4028";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1410,13 +1410,13 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpSpikeMinProfitToProtectUSD          = 10.0;  // Spike Ladder: Minimum profit to start protecting ($10.00 * multiplier -> 50%)
  double InpSpikeLadderStepUSD                  = 10.0;  // Spike Ladder: Step size ($10.00 * multiplier)
  double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder Tier 1 ($10..$20): Base protected profit % (50%)
- bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($10) -> 70% ($20) -> 90% ($30) -> 100% ($40)
- double InpSpikeTier2ProfitUSD                 = 20.0;  // Spike Ladder Tier 2 profit threshold ($20 * mult -> lock 70%)
- double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
- double InpSpikeTier3ProfitUSD                 = 30.0;  // Spike Ladder Tier 3 profit threshold ($30 * mult -> lock 90%)
- double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 protected profit % (90%)
- double InpSpikeTier4ProfitUSD                 = 40.0;  // Spike Ladder Tier 4 profit threshold ($40 * mult -> lock 100%)
- double InpSpikeTier4ProtectPct                = 100.0; // Spike Ladder Tier 4 protected profit % (100%)
+ bool   InpEnableSpikeTieredProtectPct         = true;  // Enable Tiered Spike Protect: 50% ($10) -> 65% ($20) -> 80% ($40) -> 90% ($75)
+ double InpSpikeTier2ProfitUSD                 = 20.0;  // Spike Ladder Tier 2 profit threshold ($20 * mult -> lock 65%)
+ double InpSpikeTier2ProtectPct                = 65.0;  // Spike Ladder Tier 2 protected profit % (65%)
+ double InpSpikeTier3ProfitUSD                 = 40.0;  // Spike Ladder Tier 3 profit threshold ($40 * mult -> lock 80%)
+ double InpSpikeTier3ProtectPct                = 80.0;  // Spike Ladder Tier 3 protected profit % (80%)
+ double InpSpikeTier4ProfitUSD                 = 75.0;  // Spike Ladder Tier 4 profit threshold ($75 * mult -> lock 90%)
+ double InpSpikeTier4ProtectPct                = 90.0;  // Spike Ladder Tier 4 protected profit % (90%)
  int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
  bool   InpSpikeCloseOnOppositeHLineAt50       = true;  // Spike Ladder: Close Spike bucket immediately on opposite HLine when climax min reached
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)

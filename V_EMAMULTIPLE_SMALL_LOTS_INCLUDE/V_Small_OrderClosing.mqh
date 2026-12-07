@@ -63,7 +63,7 @@ void ModifyPairProfitWithStopLoss()
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
 
-      string cmt = OrderComment();
+      string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       int tkt    = OrderTicket();
 
       // Exclude recovery and isolated Type 3 orders (M7_ always dedicated; SPIKE controlled by InpIsolateSpikeFromStandardExits)
@@ -1018,7 +1018,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
 
-      string cmt = OrderComment();
+      string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       int tkt    = OrderTicket();
 
       // Exclude recovery and isolated Type 3 orders (M7_ always dedicated; SPIKE allowed in #1090 Method 6 when InpIsolateSpikeFromStandardExits=false & not shielded)
@@ -1538,7 +1538,7 @@ void CloseProfitableOrderCombinations()
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
 
-      string cmt = OrderComment();
+      string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       int tkt    = OrderTicket();
 
       // Exclude recovery and isolated Type 3 orders (SPIKE allowed in #1090 Method 4 when InpIsolateSpikeFromStandardExits=false & not shielded)
@@ -3302,7 +3302,7 @@ void CloseAllOpenSpikeOrders(int orderType, string reason = "")
       if(OrderType() != orderType)
          continue;
 
-      string cmt = OrderComment();
+      string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       if(StringFind(cmt, "SPIKE") < 0)
          continue;
 
@@ -3430,20 +3430,29 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
 
       bool partialDone = false;
       double closedLots = 0.0;
+      double realizedPartialPL = 0.0;
       if(largestTicket > 0 && OrderSelect(largestTicket, SELECT_BY_TICKET, MODE_TRADES))
         {
-         double availableLots = NormalizeDouble(OrderLots() - minLot, 3);
-         closedLots = MathMin(availableLots, OrderLots() * InpSpikePartialClosePct / 100.0);
+         double curOrdLots = OrderLots();
+         double curOrdPL   = OrderProfit() + OrderSwap() + OrderCommission();
+         double availableLots = NormalizeDouble(curOrdLots - minLot, 3);
+         closedLots = MathMin(availableLots, curOrdLots * InpSpikePartialClosePct / 100.0);
          closedLots = NormalizeDouble(MathFloor(closedLots / lotStep + 1e-8) * lotStep, 3);
          if(closedLots >= lotStep && availableLots >= lotStep)
+           {
+            realizedPartialPL = (curOrdLots > 0.0) ? (curOrdPL * (closedLots / curOrdLots)) : 0.0;
             partialDone = SafeOrderCloseMarket(largestTicket, closedLots, Slippage, clrGold, "ManageSpikeLadderPartial", StringFormat("%s Spike Ladder=%d partial profit", dirName, curLevel));
+           }
         }
 
       if(partialDone)
         {
          ioLastPartialLevel = curLevel;
-         PrintFormat(">>> [SPIKE PARTIAL PROFIT] %s Ladder=%d | Closed %.2f lots from largest profitable order | BucketPL=$%.2f",
-                     dirName, curLevel, closedLots, bucketPL);
+         if(realizedPartialPL > 0.0)
+            ioPeakPL = MathMax(0.0, ioPeakPL - realizedPartialPL);
+         PrintFormat(">>> [SPIKE PARTIAL PROFIT] %s Ladder=%d | Closed %.2f lots (EstPL=+$%.2f) -> Adjusted Peak=$%.2f | BucketPL=$%.2f",
+                     dirName, curLevel, closedLots, realizedPartialPL, ioPeakPL, bucketPL);
+         return; // Re-collect updated bucket/child tickets cleanly on next tick
         }
      }
 
@@ -3494,12 +3503,24 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
    double minModGap = GetEffectiveMinSLModifyGap();
    for(int k = 0; k < count; k++)
      {
+      double orderOpen = openPrices[k];
+      double liveRawProfit = isBuy ? (Bid - orderOpen) : (orderOpen - Ask);
+      if(liveRawProfit < 50.0)
+         continue;
+
+      double minSafeProfitSL = isBuy ? NormalizeDouble(orderOpen + 10.0, Digits)
+                                     : NormalizeDouble(orderOpen - 10.0, Digits);
+      if(isBuy && targetSL < minSafeProfitSL)
+         continue;
+      if(!isBuy && targetSL > minSafeProfitSL)
+         continue;
+
       double curSL = curSLs[k];
       bool improves = isBuy ? (curSL == 0.0 || targetSL >= curSL + minModGap)
                             : (curSL == 0.0 || targetSL <= curSL - minModGap);
       if(targetSL > 0.0 && improves)
         {
-         SafeOrderModify(tickets[k], openPrices[k], targetSL, curTPs[k], 0, slClr, "SpikeLadderTieredSL");
+         SafeOrderModify(tickets[k], orderOpen, targetSL, curTPs[k], 0, slClr, "SpikeLadderTieredSL");
         }
      }
   }
@@ -3564,7 +3585,7 @@ void ManageSpikeProfitLadder()
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
 
-      string cmt = OrderComment();
+      string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       bool isSpikeOrder = (StringFind(cmt, "SPIKE") >= 0);
       bool isExtendedLadderOrder = (IsType3ManagedOrder(OrderTicket(), cmt) ||
                                     StringFind(cmt, "HIKE") >= 0 ||

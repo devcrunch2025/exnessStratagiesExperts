@@ -586,6 +586,8 @@ bool ShouldShieldSpikeOrderFromExit(int ticket, string comment = "", bool checkA
          openTime = OrderOpenTime();
         }
      }
+   if(ticket > 0)
+      cmt = GetEffectiveOrderComment(ticket, cmt);
    if(StringFind(cmt, "SPIKE") < 0)
       return false;
 
