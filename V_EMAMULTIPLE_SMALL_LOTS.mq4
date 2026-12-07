@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "20.04"
-#property description "V-SMALL-2004 | Hide Blue & Yellow PATTERN_MARKER circles + $500 Red/Green circle gap + 2x size + Keep H-Lines"
+#property version     "40.12"
+#property description "V-SMALL-4012 | Disable SecureOneDollarProfit (SecureOneDollarProfitPerOrder = 0)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,15 +44,15 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4006 -EMA30  HTML Monitor Stoplosswar 10000/1000 ";
-string glbVersionShort = "V-SMALL-4006";
+string glbVersion      = "LIVE  V-SMALL -4012 -EMA30  NoSecure1Dollar";
+string glbVersionShort = "V-SMALL-4012";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          = 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     = 5;//5;//2;//5/5;//1;//5.0;  // Collect $5 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquityTrailStepUSD     = 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
 double DailyEquitySafetyFloor      = 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
@@ -85,9 +85,9 @@ bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trad
  bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
 
 //--- Dynamic Hourly Target Decay (V-SMALL-1024) ---
-bool   InpEnableHourlyTargetDecay        = true;   // Enable Hourly Target Decay ($1*mult/hr down to min floor)
-double InpHourlyTargetDecayUSD           = 1.0;    // Hourly Target Decay Step in USD ($1.00 * multiplier)
-double InpMinTargetProfitFloorUSD        = 1.0;    // Minimum Target Profit Floor ($1.00 * multiplier minimum profit)
+bool   InpEnableHourlyTargetDecay        = true;   // Enabled: decay DailyEquityStopUSD hourly down to InpMinTargetProfitFloorUSD
+double InpHourlyTargetDecayUSD           = 1;//5;//1.0;    // Hourly Target Decay Step in USD ($1.00 * multiplier)
+double InpMinTargetProfitFloorUSD        = 1;//5;//1.0;    // Minimum Target Profit Floor ($1.00 * multiplier minimum profit)
 bool   InpEnableFloatingLossLiveSL       = false;  // Disabled: do not purely close loss orders at $10 loss
 double InpMaxFloatingLossUSD             = 10.0;   // Obsolete (pure $10 loss close disabled)
 bool   InpPauseOnFloatingLossExit        = false;  // Obsolete (pure $10 loss close disabled)
@@ -135,7 +135,7 @@ double protectgapOnOrderclose=31;//30;//101;//1000;//303;//11111111111111
 
 
 //Chance 1 - Universal Common Profit Ladder (ALL Lots: Type 1 Table A vs Type 2 Table B)
-double SecureOneDollarProfitPerOrder         = 5;    // 1X set modify order at profit $1(any lot)
+double SecureOneDollarProfitPerOrder         = 0;    // Disabled (was 5): 1X set modify order at profit $1(any lot)
 double InpLadderStepExtraMoveRaw             = 25.0; // [Legacy Unused] Former extra move for angle >= 4 (Type 1 Table A L1 trigger is $125)
 double InpLadderStepExtraSLRaw               = 50.0; // Shared Type 1 / Type 2 Level 1 raw BTC price locked on SL
 double InpLadderStepIncrementRaw             = 50.0; // Type 1 Table A: Each post-L1 trigger and SL-lock increment ($50 raw price gap)
@@ -329,6 +329,7 @@ int    FLIPBasketSupportMinCloseGapSeconds = 300;   // Minimum 5-minute gap (300
 double FLIPBasketSupportRecreateMinAngle = 5.0;     // Minimum MathAbs(GlobalEmaAngle30) (> 5.0) required for recreated support order
 double FLIPBasketSupportRecreateOppositeMinLossUSD = 5.0; // Minimum loss (>$5.00) on opposite order type required for recreated support order
 bool   FLIPBasketSupportBlockOnWeakEma = true;     // Block FLIPBasketSupport order creation when IsEmaWEAKDistanceReduced50PercentFromPeak is weak
+bool   FLIPBasketSupportCloseOnEmaFlip = false;    // Disabled: Do not auto-close FLIPBasketSupport orders solely on EMA flip
 int    FLIPBasketSupportMinFlipElapsedSeconds =60*1;// 900; // Minimum 15 minutes (60*15 = 900s) elapsed after EMA flip time
 int    g_flipBasketSupportCreatedInCycle = 0;      // Number of FLIPBasketSupport orders created in current flip cycle
 datetime LastClosedFLIPBasketSupportTime = 0;       // Timestamp of most recently closed FLIPBasketSupport order
@@ -477,7 +478,7 @@ bool   InpEnableEqhEqlSslOppositeBlock            = true;          // Horizontal
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip or qualifying opposite-line-ended SSL signal
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
- bool InpHoldProfitLadderUntilEmaCircle      = false;//true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip
+ bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
  int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
@@ -602,6 +603,7 @@ bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathA
 bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset active SSLS/BSLS opposite-order block when a new horizontal signal (EQH-R/EQH-G) is detected
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
 bool   InpDeleteOppositePendingOnEmaFlip          = false;         // Delete opposite pending orders when EMA direction flips
+bool   InpEnableCloseOppositeOnEmaDirectionChange = false;         // Disabled: Do not close opposite orders on EMA direction change (> $100 EMA dist)
 bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
 double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders only in the 0 to -$1 loss band
 double InpOppositeEmaMonitorMaxDistanceRaw       = 50.0;          // Exclude accidental-order monitoring when order/EMA gap exceeds $50
@@ -837,6 +839,13 @@ bool   InpLogToCommonFolder                 = true;                    // Also w
 void     MarkServerError(int err, string operation, int ticket = -1, string details = "");
 void     LogEAError(int errCode, string operation, int ticket = -1, string details = "");
 void     LogEAEvent(string level, string category, string message);
+void     RecordOrderCloseReason(int ticket, string reason);
+void     RecordOrderCloseReasonWithCaller(int ticket, string caller, string reason);
+string   GetOrderCloseReason(int ticket);
+void     RegisterCreatedOrderLifecycle(int ticket, string createCaller = "", string createReason = "", string slNote = "");
+void     LogOrderModifiedEvent(int ticket, string callerName, string modReason, double oldOpen, double newOpen, double oldSL, double newSL, double oldTP, double newTP);
+void     LogOrderPartialCloseEvent(int origTicket, double closedLots, double remLotsBeforeSplit, double closePrice, double estRealizedPL, string callerName, string closeReason);
+void     LogOrderPendingDeletedEvent(int ticket, string deleteCaller, string deleteReason, int snapType = -1, double snapLots = 0.0, double snapPrice = 0.0, double snapSL = 0.0, double snapTP = 0.0, string snapComment = "");
 
 // Function Prototypes for Liquidity Sweep Detector
 void     ResumeDailyEquityTradingManual();
@@ -1378,7 +1387,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpFastSpikeMinAngle                   = 1.5;   // [Legacy Unused for Spike] EMA angle parameter kept for compatibility
  int    InpFastSpikeLookbackBars               = 5;     // Fast Spike: Lookback bars for slope telemetry (default 5 bars)
  bool   InpFastSpikeCloseOppositeOrders        = false; // Disabled (#1090): Do not force-close opposite orders at market loss on spike detect
-bool   InpCloseOppositeLossOnSpikeOrM7        = true;  // Close only losing opposite SSL market orders while Spike/M7 is active
+bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close losing opposite SSL market orders while Spike/M7 is active
  bool   InpFastSpikeMarketOrder                = true;  // Fast Spike: Open direct market order without waiting for pending fill
  bool   InpEnableType3SpikeVelocityFilter      = true;  // Type 3 Spike Velocity: Confirm Spike on true 5-min distance expansion or 1-bar flash burst
  double InpType3Spike5MinDistanceChange        = 500.0; // Type 3 Spike Velocity: Min net 5-min EMA distance expansion ($500 in 5m beats normal $300 waves)
@@ -2514,7 +2523,7 @@ void AdjustOrderSendParamsForMarket(int orderType, double &sendPrice, double &sa
 //| Shared market-close retry helper that checks OrderCloseTime()==0 |
 //| on every attempt so already-closed tickets never emit Err 4108.  |
 //+------------------------------------------------------------------+
-bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage, color arrowColor, int &outErr, string logContext = "OrderClose")
+bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage, color arrowColor, int &outErr, string logContext = "OrderClose", string closeReason = "")
   {
    outErr = 0;
    int maxAttempts = 4;
@@ -2532,9 +2541,12 @@ bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage
       if(curType != OP_BUY && curType != OP_SELL)
          return false;
 
-      double curLots = OrderLots();
+      double fullOrderLots = OrderLots();
+      double curLots = fullOrderLots;
       if(requestedLots > 0.0 && requestedLots < curLots)
          curLots = requestedLots;
+      double estClosePL = (fullOrderLots > 0.0) ? ((OrderProfit() + OrderSwap() + OrderCommission()) * (curLots / fullOrderLots)) : 0.0;
+      bool   isPartialClose = (fullOrderLots - curLots >= 0.005);
 
       RefreshRates();
       double closePrice = (curType == OP_BUY) ? Bid : Ask;
@@ -2549,6 +2561,12 @@ bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage
       ResetLastError();
       if(OrderClose(ticket, curLots, closePrice, slippage, clr))
         {
+         string effCaller = (logContext != "" ? logContext : "OrderClose");
+         string effReason = (closeReason != "" ? closeReason : effCaller);
+         if(GetOrderCloseReason(ticket) == "")
+            RecordOrderCloseReasonWithCaller(ticket, effCaller, effReason);
+         if(isPartialClose)
+            LogOrderPartialCloseEvent(ticket, curLots, fullOrderLots, closePrice, estClosePL, effCaller, effReason);
          Print(logContext, ": closed Ticket #", ticket, " at ", DoubleToString(closePrice, Digits), " Lots=", DoubleToString(curLots, 2));
          InvalidateTotalEAOrdersCache();
          outErr = 0;
@@ -2581,7 +2599,7 @@ bool TryCloseOpenOrderWithRetries(int ticket, double requestedLots, int slippage
 //+------------------------------------------------------------------+
 //| Safely close a market order directly                             |
 //+------------------------------------------------------------------+
-bool SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColor)
+bool SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColor, string closeCaller = "", string closeReason = "")
   {
    if(!g_eqDdForceCloseBudget && TradeOperationFailedThisTick)
       return false;
@@ -2604,7 +2622,8 @@ bool SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColo
       return false;
 
    int err = 0;
-   if(TryCloseOpenOrderWithRetries(ticket, lots, slippage, arrowColor, err, "OrderCloseMarket"))
+   string effCaller = (closeCaller != "" ? closeCaller : "OrderCloseMarket");
+   if(TryCloseOpenOrderWithRetries(ticket, lots, slippage, arrowColor, err, effCaller, closeReason))
       return true;
 
    BlockTradeErrorUntilNextTick(key);
@@ -3200,7 +3219,7 @@ void CheckEmaFlipHalfDistancePartialLossCut()
          continue;
 
       ResetLastError();
-      bool closed = SafeOrderCloseMarket(tkt, halfLots, 20, clrOrangeRed);
+      bool closed = SafeOrderCloseMarket(tkt, halfLots, 20, clrOrangeRed, "CheckEmaFlipHalfDistancePartialLossCut", StringFormat("EmaFlip 50pct SL risk partial cut (Loss=$%.2f >= HalfSL=$%.2f)", currentLossUSD, halfLossTargetUSD));
       if(closed)
         {
          RegisterEmaFlipCutTicket(tkt);
@@ -3252,7 +3271,7 @@ void CheckMaxLossCap001Lots()
         {
          int tkt = OrderTicket();
          ResetLastError();
-         bool closed = SafeOrderCloseMarket(tkt, oLots, Slippage, clrRed);
+         bool closed = SafeOrderCloseMarket(tkt, oLots, Slippage, clrRed, "CheckMaxLossCap001Lots", StringFormat("0.01L MaxLossCap hit ($%.2f <= -$%.2f)", pl, maxLossUSD));
          if(closed)
            {
             Print(">>> [0.01 MAX LOSS CAP HIT] Ticket #", tkt, " (", (oType == OP_BUY ? "BUY " : "SELL "),
@@ -3441,7 +3460,7 @@ void Check90PctSLAdversePartialCutAndDoubleSL()
       // ACTION 2: Now close 50% LOT at market
       RefreshRates();
       ResetLastError();
-      bool closed = SafeOrderCloseMarket(tkt, halfLots, Slippage, clrOrangeRed);
+      bool closed = SafeOrderCloseMarket(tkt, halfLots, Slippage, clrOrangeRed, "Emergency90PercentSLCut", StringFormat("90pct SL adverse partial cut (Adv=$%.1f >= $%.1f)", adverseDist, thresholdDist));
       if(!closed)
         {
          Print(">>> [90% SL ADVERSE FAILED] Could not close 50% LOT for #", tkt, " Err=", GetLastError());
@@ -4555,7 +4574,7 @@ void ManageEquityDrawdownForSide(int sideType)
       ResetLastError();
       color closeClr = isFullClose ? clrRed : clrOrangeRed;
       g_eqDdForceCloseBudget = true;
-      bool closed = SafeOrderCloseMarket(tkt, closeLots, Slippage, closeClr);
+      bool closed = SafeOrderCloseMarket(tkt, closeLots, Slippage, closeClr, "CheckEquityDrawdownTierCut", StringFormat("%s EqDD Tier%d Cut (DD=%.2f%%)", sideName, activeTier, sideDdPct));
       g_eqDdForceCloseBudget = false;
 
       if(closed)
@@ -5499,7 +5518,7 @@ void ExecuteHourlySideLossCutForSide(int sideType, double balance, double sideNe
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, clrOrangeRed);
+      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, clrOrangeRed, "CheckHourlySideLossCut", StringFormat("1H %s Loss Cut -%.0f%%L (DD=%.2f%%)", sideName, cutPct, sideLossPct));
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -5647,7 +5666,7 @@ bool ExecuteHourlyPlanACloseAll(double dayOpenEq, double curEquity, double dayPr
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr);
+      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr, "CheckHourlyPlanAClose", "1H Plan-A Close");
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -5799,7 +5818,7 @@ bool ExecuteHourlyPlanCCloseAll(double dayOpenEq, double curEquity, double dayPr
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr);
+      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr, "CheckHourlyPlanCClose", "15M_PLAN_C_DAY_PROFIT_10PCT");
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -5955,7 +5974,7 @@ bool ExecuteHourlyPlanDCloseAll(double dayOpenEq, double curEquity, double dayPr
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr);
+      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr, "CheckMinutePlanDClose", closeReasonTag);
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -6509,7 +6528,7 @@ void ManagePriceGap1000DayProfit5PctCloseAll()
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr);
+      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr, "CheckPriceGapClose", StringFormat("PriceGap > $%.0f Close", gapReq));
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -6929,7 +6948,7 @@ void ProcessAdversePriceStepCutForSide(int sideType, double balance, double equi
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, closeClr);
+      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, closeClr, "CheckStepLossPartialCut", StringFormat("StepLoss Partial -%.0f%%L%s (Adv=$%.1f)", cutPct, (isEmergency ? " EMERG" : ""), advMove));
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -6977,7 +6996,7 @@ void ProcessAdversePriceStepCutForSide(int sideType, double balance, double equi
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, closeClr);
+      bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, closeClr, "CheckStepLossWorst001Close", StringFormat("StepLoss Worst 0.01L Close%s (Adv=$%.1f)", (isEmergency ? " EMERG" : ""), advMove));
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -7879,6 +7898,7 @@ void CloseFLIPBasketSupportOrders(int targetType = -1, bool closeLsdOrders = fal
             closed = OrderClose(ticket, lots, closePrice, Slippage, (oType == OP_BUY ? clrRed : clrBlue));
             if(closed)
               {
+               RecordOrderCloseReasonWithCaller(ticket, "CloseFLIPBasketSupportOrders", "FLIP basket support cleanup close");
                LastClosedFLIPBasketSupportTime = TimeCurrent();
                if(ticket == g_lastActiveFLIPBasketSupportTicket)
                   g_lastActiveFLIPBasketSupportTicket = -1;
@@ -7892,7 +7912,7 @@ void CloseFLIPBasketSupportOrders(int targetType = -1, bool closeLsdOrders = fal
          if(!closed)
            {
             Print("Direct OrderClose failed for FLIPBasketSupport #", ticket, ", trying SafeOrderCloseMarket...");
-            if(SafeOrderCloseMarket(ticket, lots, Slippage, (oType == OP_BUY ? clrRed : clrBlue)))
+            if(SafeOrderCloseMarket(ticket, lots, Slippage, (oType == OP_BUY ? clrRed : clrBlue), "CloseFLIPBasketSupportOrders", "FLIP basket support cleanup close"))
               {
                LastClosedFLIPBasketSupportTime = TimeCurrent();
                if(ticket == g_lastActiveFLIPBasketSupportTicket)
@@ -7904,7 +7924,7 @@ void CloseFLIPBasketSupportOrders(int targetType = -1, bool closeLsdOrders = fal
       else
          if(oType == OP_BUYSTOP || oType == OP_SELLSTOP || oType == OP_BUYLIMIT || oType == OP_SELLLIMIT)
            {
-            SafeOrderDelete(ticket, clrYellow);
+            SafeOrderDelete(ticket, clrYellow, "CloseFLIPBasketSupportOrders", "FLIP basket support pending cleanup");
             LastClosedFLIPBasketSupportTime = TimeCurrent();
             if(ticket == g_lastActiveFLIPBasketSupportTicket)
                g_lastActiveFLIPBasketSupportTicket = -1;
@@ -8131,6 +8151,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
       if(ticket > 0)
         {
          InvalidateTotalEAOrdersCache();
+         RegisterCreatedOrderLifecycle(ticket, "PlaceFLIPBasketSupportOrder", "FLIP basket support opposite order (" + comment + ")");
          return ticket;
         }
 
@@ -8161,6 +8182,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
            {
             Print("FLIPBasketSupport Order #", ticket, " opened with SL and no TP after invalid TP/SL settings.");
             InvalidateTotalEAOrdersCache();
+            RegisterCreatedOrderLifecycle(ticket, "PlaceFLIPBasketSupportOrder", "FLIP basket support opposite order (" + comment + ")", "DroppedTP_AfterErr130");
             return ticket;
            }
          err = GetLastError();
@@ -8716,7 +8738,8 @@ void ManageFLIPBasketSupportTrailingStopLoss()
            {
             ResetLastError();
             SafeOrderModify(ticket, openPrice, initialSL, curTP, 0,
-                            (oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? clrLimeGreen : clrTomato);
+                            (oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? clrLimeGreen : clrTomato,
+                            "ManageFLIPBasketSupportTrailingSL", "Initial default SL applied");
             if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
                curSL = OrderStopLoss();
 
@@ -8766,7 +8789,7 @@ void ManageFLIPBasketSupportTrailingStopLoss()
          if(curSL == 0.0 || targetSL > curSL + (Point * 0.5))
            {
             ResetLastError();
-            bool modified = SafeOrderModify(ticket, openPrice, targetSL, curTP, 0, clrLimeGreen);
+            bool modified = SafeOrderModify(ticket, openPrice, targetSL, curTP, 0, clrLimeGreen, "ManageFLIPBasketSupportTrailingSL", StringFormat("Step-trail #%d (+%.1f pts)", steps, favorableMove));
             double actualSL = curSL;
             if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
                actualSL = OrderStopLoss();
@@ -8807,7 +8830,7 @@ void ManageFLIPBasketSupportTrailingStopLoss()
             if(curSL == 0.0 || targetSL < curSL - (Point * 0.5))
               {
                ResetLastError();
-               bool modified = SafeOrderModify(ticket, openPrice, targetSL, curTP, 0, clrTomato);
+               bool modified = SafeOrderModify(ticket, openPrice, targetSL, curTP, 0, clrTomato, "ManageFLIPBasketSupportTrailingSL", StringFormat("Step-trail #%d (+%.1f pts)", steps, favorableMove));
                double actualSL = curSL;
                if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
                   actualSL = OrderStopLoss();
@@ -9199,7 +9222,7 @@ void     RegisterEquityHitSecuredOrder(int ticket);
 bool     IsEquityHitSecuredOrder(int ticket);
 void     PruneEquityHitSecuredTickets();
 void     ResetEquityHitSecuredTickets();
-bool     SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColor);
+bool     SafeOrderCloseMarket(int ticket, double lots, int slippage, color arrowColor, string closeCaller = "", string closeReason = "");
 void     DrawTargetEquityHitCircle(datetime time, double price, double targetVal, int step);
 double   GetEmaAngleBreakevenBreathingSL(int orderType, double openPrice, double proposedSL, double curAngle = 0.0);
 double   GetEmaAngleDegrees(int lookbackBars = 5);
@@ -10715,7 +10738,7 @@ void Manage50EmaClosures()
                if(distanceUSD >= 50.0)
                  {
                   Print("CLOSING BUY: Price is below 50 EMA by $", DoubleToString(distanceUSD, 2));
-                  SafeOrderClose(OrderTicket(), lots, type, Slippage, clrRed);
+                  SafeOrderClose(OrderTicket(), lots, type, Slippage, clrRed, "ExitByEma50Distance50", StringFormat("BUY below 50 EMA by $%.2f >= $50", distanceUSD));
                  }
               }
 
@@ -10731,7 +10754,7 @@ void Manage50EmaClosures()
                   if(distanceUSD >= 50.0)
                     {
                      Print("CLOSING SELL: Price is above 50 EMA by $", DoubleToString(distanceUSD, 2));
-                     SafeOrderClose(OrderTicket(), lots, type, Slippage, clrBlue);
+                     SafeOrderClose(OrderTicket(), lots, type, Slippage, clrBlue, "ExitByEma50Distance50", StringFormat("SELL above 50 EMA by $%.2f >= $50", distanceUSD));
                     }
                  }
            }
@@ -10988,7 +11011,7 @@ int DeleteOppositePendingOrdersOnEmaFlip(int newDirection)
 
       int ticket = OrderTicket();
       string comment = OrderComment();
-      if(SafeOrderDelete(ticket, clrOrange))
+      if(SafeOrderDelete(ticket, clrOrange, "DeleteOppositePendingOnEmaFlip", StringFormat("EMA flipped to %s", newDirText)))
         {
          deleted++;
          string pendingTypeText = (orderType == OP_BUYSTOP) ? "BUY STOP" :
@@ -11056,7 +11079,7 @@ void MonitorOppositeEmaOrders()
                         orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
       if(isPending)
         {
-         if(SafeOrderDelete(ticket, clrOrange))
+         if(SafeOrderDelete(ticket, clrOrange, "MonitorOppositeEmaOrders", StringFormat("Opposite %s pending vs EMA dir %+d", comment, EMADirection)))
             PrintFormat(">>> [OPPOSITE EMA PENDING DELETED] EMADirection=%+d | Ticket #%d | %s",
                         EMADirection, ticket, comment);
          continue;
@@ -11072,7 +11095,7 @@ void MonitorOppositeEmaOrders()
       if(!smallOppositeLoss)
          continue;
 
-      if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrOrangeRed))
+      if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrOrangeRed, "MonitorOppositeEmaOrders", StringFormat("Small accidental opposite EMA loss (PL=$%.2f, EMADir=%+d)", netPL, EMADirection)))
          PrintFormat(">>> [OPPOSITE EMA MARKET CLOSED] EMADirection=%+d | Ticket #%d | NetPL=$%.2f | Small accidental loss",
                      EMADirection, ticket, netPL);
      }
@@ -11194,8 +11217,9 @@ void TrackEmaFlip()
       if(InpResetSweepOppositeBlockOnEmaFlip && g_sweepOppositeBlockSignal != "None")
          ResetSweepOppositeBlockState(StringFormat("%s block cleared: EMA flipped (%d -> %d)", g_sweepOppositeBlockSignal, prevDir, currentDirection));
 
-      // Close previous FLIPBasketSupport orders immediately on flip change
-      CloseFLIPBasketSupportOrders();
+      // Close previous FLIPBasketSupport orders immediately on flip change (disabled when FLIPBasketSupportCloseOnEmaFlip=false)
+      if(FLIPBasketSupportCloseOnEmaFlip)
+         CloseFLIPBasketSupportOrders();
       CheckAndCloseOrphanFLIPBasketSupportOrders();
 
       // Reset support order creation flag for this flip cycle
@@ -11287,15 +11311,18 @@ void TrackEmaFlip()
      }
 
 // Safety enforcement: If price changes flip direction, ensure any opposite regular FLIPBasketSupport order is closed (exclude LSD)
-   if(currentDirection == 1 && HasOpenFLIPBasketSupportOrder(OP_SELL, true))
+   if(FLIPBasketSupportCloseOnEmaFlip)
      {
-      CloseFLIPBasketSupportOrders(OP_SELL, false);
-     }
-   else
-      if(currentDirection == -1 && HasOpenFLIPBasketSupportOrder(OP_BUY, true))
+      if(currentDirection == 1 && HasOpenFLIPBasketSupportOrder(OP_SELL, true))
         {
-         CloseFLIPBasketSupportOrders(OP_BUY, false);
+         CloseFLIPBasketSupportOrders(OP_SELL, false);
         }
+      else
+         if(currentDirection == -1 && HasOpenFLIPBasketSupportOrder(OP_BUY, true))
+           {
+            CloseFLIPBasketSupportOrders(OP_BUY, false);
+           }
+     }
 
 // MIX V1020 + V1021: Deferred check during cycle when EMAdistance gap > MinEmaDistance (Strategy 1)
    if(InpEnableV1020EmaTrendSupport && currentDirection != 0 && !FLIPBasketSupportOpenedThisCycle)
@@ -11807,7 +11834,13 @@ int OnInit()
          continue;
       int initOrderType = OrderType();
       if(initOrderType == OP_BUYSTOP || initOrderType == OP_SELLSTOP || initOrderType == OP_BUYLIMIT || initOrderType == OP_SELLLIMIT)
-         OrderDelete(OrderTicket(), clrNONE);
+        {
+         int snapTkt = OrderTicket();
+         double snapLots = OrderLots(), snapPx = OrderOpenPrice(), snapSL = OrderStopLoss(), snapTP = OrderTakeProfit();
+         string snapCmt = OrderComment();
+         if(OrderDelete(snapTkt, clrNONE))
+            LogOrderPendingDeletedEvent(snapTkt, "TrackEmaFlipReset", "EA init/flip reset pending cleanup", initOrderType, snapLots, snapPx, snapSL, snapTP, snapCmt);
+        }
      }
    double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
    if(ema > 0)
@@ -13013,8 +13046,14 @@ void PauseDailyEquityTradingManual()
       int pType = OrderType();
       if(pType == OP_BUYSTOP || pType == OP_SELLSTOP || pType == OP_BUYLIMIT || pType == OP_SELLLIMIT)
         {
-         if(OrderDelete(OrderTicket()))
+         int pTkt = OrderTicket();
+         double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
+         string pCmt = OrderComment();
+         if(OrderDelete(pTkt))
+           {
             deletedPending++;
+            LogOrderPendingDeletedEvent(pTkt, "ManualPause", "Manual Pause Trading deleted pending", pType, pLots, pPx, pSL, pTP, pCmt);
+           }
         }
      }
 
@@ -13037,7 +13076,7 @@ void PauseDailyEquityTradingManual()
                int closeTicket = OrderTicket();
                if(OrderClose(closeTicket, OrderLots(), Bid, Slippage, clrOrange))
                  {
-                  RecordOrderCloseReason(closeTicket, "MANUAL_PAUSE_CLOSE");
+                  RecordOrderCloseReasonWithCaller(closeTicket, "ManualPause", "MANUAL_PAUSE_CLOSE");
                   closedOrders++;
                  }
               }
@@ -13048,7 +13087,7 @@ void PauseDailyEquityTradingManual()
                   int closeTicket = OrderTicket();
                   if(OrderClose(closeTicket, OrderLots(), Ask, Slippage, clrOrange))
                     {
-                     RecordOrderCloseReason(closeTicket, "MANUAL_PAUSE_CLOSE");
+                     RecordOrderCloseReasonWithCaller(closeTicket, "ManualPause", "MANUAL_PAUSE_CLOSE");
                      closedOrders++;
                     }
                  }
@@ -13164,6 +13203,8 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
   
   void CloseOppositeOrdersOnEmaDirectionChange()
   {
+   if(!InpEnableCloseOppositeOnEmaDirectionChange)
+      return;
   
 
    double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
@@ -13486,9 +13527,14 @@ void CheckForNewDay()
          if(oType == OP_BUYSTOP || oType == OP_SELLSTOP || oType == OP_BUYLIMIT || oType == OP_SELLLIMIT)
            {
             int pTkt = OrderTicket();
+            double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
+            string pCmt = OrderComment();
             ResetLastError();
             if(OrderDelete(pTkt, clrGray))
+              {
                deletedPending++;
+               LogOrderPendingDeletedEvent(pTkt, "DailySessionReset", "New daily Dubai 20:00 session pending cleanup", oType, pLots, pPx, pSL, pTP, pCmt);
+              }
            }
         }
 
@@ -14749,7 +14795,7 @@ void CheckBasketLossDeRiskAndBreakevenProtection()
               {
                PrintFormat(">>> [BASKET DE-RISK OLDER ORDER EXIT] BUY Order #%d bounced back to OpenPrice=%.2f (Bid=%.2f) | Closing at Breakeven ($0 Loss)!",
                            oldestBuyTicket, oOpen, Bid);
-               SafeOrderCloseMarket(oldestBuyTicket, OrderLots(), Slippage, clrGold);
+               SafeOrderCloseMarket(oldestBuyTicket, OrderLots(), Slippage, clrGold, "ManageBasketDeRisk", "Oldest BUY bounced back to breakeven ($0 loss)");
               }
             // Otherwise, set TakeProfit to OpenPrice if not already set and valid
             else
@@ -14827,7 +14873,7 @@ void CheckBasketLossDeRiskAndBreakevenProtection()
               {
                PrintFormat(">>> [BASKET DE-RISK OLDER ORDER EXIT] SELL Order #%d bounced back to OpenPrice=%.2f (Ask=%.2f) | Closing at Breakeven ($0 Loss)!",
                            oldestSellTicket, oOpen, Ask);
-               SafeOrderCloseMarket(oldestSellTicket, OrderLots(), Slippage, clrGold);
+               SafeOrderCloseMarket(oldestSellTicket, OrderLots(), Slippage, clrGold, "ManageBasketDeRisk", "Oldest SELL bounced back to breakeven ($0 loss)");
               }
             // Otherwise, set TakeProfit to OpenPrice if not already set and valid
             else
@@ -14973,7 +15019,7 @@ bool HarvestProfitFundedBasket(double basketProfit)
          continue;
 
       int ticket = OrderTicket();
-      if(SafeOrderCloseMarket(ticket, closeLots, Slippage, clrGold))
+      if(SafeOrderCloseMarket(ticket, closeLots, Slippage, clrGold, "CheckProfitFundedHarvest", StringFormat("Profit-funded basket harvest ($%.2f)", basketProfit)))
          closedLots += closeLots;
      }
 
@@ -15042,7 +15088,8 @@ bool CreateProfitFundedOrderIfEligible()
    double tp = (orderType == OP_BUY) ? entry + tpGap : entry - tpGap;
    int ticket = SafeOrderSend(Symbol(), orderType, lots, NormalizeDouble(entry, Digits), Slippage,
                               NormalizeDouble(sl, Digits), NormalizeDouble(tp, Digits),
-                              comment, MagicNumber, clrGold);
+                              comment, MagicNumber, clrGold,
+                              "OpenProfitFundedOrder", StringFormat("Profit-funded ledger cycle (BalLedger=$%.2f, EMADir=%+d)", g_profitFundedRealizedProfit, EMADirection));
    if(ticket <= 0)
       return false;
 
@@ -15348,7 +15395,8 @@ bool SendDirectHLineStartOrder(int orderType, string orderTag, datetime lineStar
    color  arrowClr   = (orderType == OP_BUY) ? BuyColor : SellColor;
 
    int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                              orderTag, MagicNumber, arrowClr);
+                              orderTag, MagicNumber, arrowClr,
+                              "CreateDirectHLineOrder", StringFormat("Direct HLine order %s (LinePx=%.2f)", orderTag, linePrice));
    if(ticket > 0)
      {
       OrderCreatedThisCandle = true;
@@ -15495,7 +15543,8 @@ void ProcessActiveHLineLossRecoveryEntries()
          double takeProfit = NormalizeDouble(entry + tpGap, Digits);
          int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, entry, Slippage,
                                     stopLoss, takeProfit, "EQL_LOSS_RECOVERY_BUY",
-                                    MagicNumber, BuyColor);
+                                    MagicNumber, BuyColor,
+                                    "CheckEqlLossRecovery", StringFormat("EQL green line loss recovery (EQL=%.2f, OppLoss=$%.2f)", g_lastEqLowPrice, oppositeLossUSD));
          if(ticket > 0)
            {
             g_lastGreenLineLossRecoveryBuyStart = g_lastEqLowLineStart;
@@ -15524,7 +15573,8 @@ void ProcessActiveHLineLossRecoveryEntries()
          double takeProfit = NormalizeDouble(entry - tpGap, Digits);
          int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, entry, Slippage,
                                     stopLoss, takeProfit, "EQH_LOSS_RECOVERY_SELL",
-                                    MagicNumber, SellColor);
+                                    MagicNumber, SellColor,
+                                    "CheckEqhLossRecovery", StringFormat("EQH red line loss recovery (EQH=%.2f, OppLoss=$%.2f)", g_lastEqHighPrice, oppositeLossUSD));
          if(ticket > 0)
            {
             g_lastRedLineLossRecoverySellStart = g_lastEqHighLineStart;
@@ -15599,7 +15649,8 @@ void OnTick()
     UpdateRangeBlockPreviewOnly();
    PollTesterChartButtonClicks();
    
-   CloseOppositeOrdersOnEmaDirectionChange();
+   if(InpEnableCloseOppositeOnEmaDirectionChange)
+      CloseOppositeOrdersOnEmaDirectionChange();
 
    double eqSurplusTrigger = 10.0 * ((balancelomultipler > 0) ? balancelomultipler : 1);
    if((AccountEquity() - AccountBalance()) > eqSurplusTrigger)
@@ -16354,10 +16405,17 @@ int CloseAllPendingOrdersOnSSLChange(int fromDirection, int toDirection)
          double lots = OrderLots();
          double openPrice = OrderOpenPrice();
 
+         double pSL = OrderStopLoss();
+         double pTP = OrderTakeProfit();
+         string pCmt = OrderComment();
+
          ResetLastError();
          if(OrderDelete(ticket, clrYellow))
            {
             deletedCount++;
+            LogOrderPendingDeletedEvent(ticket, "DeletePendingOrdersOnSslChange",
+                                        StringFormat("SSL direction changed (%d -> %d)", fromDirection, toDirection),
+                                        type, lots, openPrice, pSL, pTP, pCmt);
             Print(">>> [SSL SIGNAL CHANGE] Deleted Pending Order #", ticket,
                   " (", typeStr, " ", DoubleToString(lots, 2), " @ ", DoubleToString(openPrice, Digits), ")");
            }
@@ -16394,9 +16452,14 @@ void ForceDeleteAllPendingOrders()
       int type = OrderType();
       if(type == OP_BUYSTOP || type == OP_SELLSTOP || type == OP_BUYLIMIT || type == OP_SELLLIMIT)
         {
+         int pTkt = OrderTicket();
+         double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
+         string pCmt = OrderComment();
          ResetLastError();
-         if(!OrderDelete(OrderTicket(), clrYellow))
-            Print("Force delete failed for ticket: ", OrderTicket(), " Error: ", GetLastError());
+         if(!OrderDelete(pTkt, clrYellow))
+            Print("Force delete failed for ticket: ", pTkt, " Error: ", GetLastError());
+         else
+            LogOrderPendingDeletedEvent(pTkt, "ForceDeleteAllPendingOrders", "Forced pending order flatten/cleanup", type, pLots, pPx, pSL, pTP, pCmt);
         }
      }
   }
@@ -16515,12 +16578,16 @@ void CheckAndDeleteRemainingSamePendingOnOpen()
             double delPx   = OrderOpenPrice();
             string delCmt  = OrderComment();
 
-            bool deleted = SafeOrderDelete(delTkt, clrYellow);
+            string delReason = StringFormat("Same-side pending #%d opened as %s", triggerTkt, marketName);
+            bool deleted = SafeOrderDelete(delTkt, clrYellow, "CheckAndDeleteRemainingSamePendingOnOpen", delReason);
             if(!deleted)
               {
                RefreshRates();
                ResetLastError();
+               double snapSL = OrderStopLoss(), snapTP = OrderTakeProfit();
                deleted = OrderDelete(delTkt, clrYellow);
+               if(deleted)
+                  LogOrderPendingDeletedEvent(delTkt, "CheckAndDeleteRemainingSamePendingOnOpen", delReason, targetPendingType, delLots, delPx, snapSL, snapTP, delCmt);
               }
 
             if(deleted)
@@ -16558,7 +16625,7 @@ void CheckMomentumExhaustionExits()
          if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
            {
             if(OrderSymbol()==Symbol() && OrderMagicNumber()==MagicNumber && (OrderProfit() + OrderSwap() + OrderCommission()) > 0)
-               SafeOrderClose(OrderTicket(), OrderLots(), OrderType(), Slippage, clrYellow);
+               SafeOrderClose(OrderTicket(), OrderLots(), OrderType(), Slippage, clrYellow, "CheckMomentumExhaustionExits", StringFormat("M1 ADX dropped below 35 (%.1f -> %.1f) in profit", adxPrev, adxMain));
            }
         }
      }
@@ -16649,7 +16716,7 @@ bool ModifyOrderStopLossByTicket(int ticket, double newStopLoss)
      }
 
 // Send the modification request
-   bool modified =SafeOrderModify(ticket, openPrice, newStopLoss, currentTP, 0, clrYellow);
+   bool modified =SafeOrderModify(ticket, openPrice, newStopLoss, currentTP, 0, clrYellow, "ModifyOrderStopLossByTicket", "Direct SL update by ticket");
 
    if(!modified)
      {
@@ -17301,7 +17368,7 @@ void ManageEmaAngleOppositeClose()
                if(currentSign == 1 && orderType == OP_SELL)
                  {
                   Print("EMA ANGLE TRIGGER (> 5° for 30m): Closing SELL order. Angle: ", DoubleToString(emaAngle, 2));
-                  SafeOrderClose(OrderTicket(), OrderLots(), OP_SELL, Slippage, clrRed);
+                  SafeOrderClose(OrderTicket(), OrderLots(), OP_SELL, Slippage, clrRed, "CheckEmaAngleExtremeExits", StringFormat("EMA angle > +5 deg for 30m (%.2f deg)", emaAngle));
                  }
 
                // If EMA angle < -5 continuously for 30m, close all BUY orders
@@ -17309,7 +17376,7 @@ void ManageEmaAngleOppositeClose()
                   if(currentSign == -1 && orderType == OP_BUY)
                     {
                      Print("EMA ANGLE TRIGGER (< -5° for 30m): Closing BUY order. Angle: ", DoubleToString(emaAngle, 2));
-                     SafeOrderClose(OrderTicket(), OrderLots(), OP_BUY, Slippage, clrRed);
+                     SafeOrderClose(OrderTicket(), OrderLots(), OP_BUY, Slippage, clrRed, "CheckEmaAngleExtremeExits", StringFormat("EMA angle < -5 deg for 30m (%.2f deg)", emaAngle));
                     }
               }
            }
@@ -17573,14 +17640,14 @@ void CancelPendingReEntryOnLoss(int checkDirection = 0)
         {
          Print("REENTRY CANCELLED | Deleting pending Buy ReEntry Ticket #", OrderTicket(),
                " because SSL Buy position is in loss (PL: $", DoubleToString(GetOpenPL(OP_BUY), 2), ")");
-         SafeOrderDelete(OrderTicket(), clrYellow);
+         SafeOrderDelete(OrderTicket(), clrYellow, "CancelReEntryOnSideLoss", "SSL Buy position in floating loss");
         }
       else
          if(sellInLoss && (oType == OP_SELLSTOP || oType == OP_SELLLIMIT))
            {
             Print("REENTRY CANCELLED | Deleting pending Sell ReEntry Ticket #", OrderTicket(),
                   " because SSL Sell position is in loss (PL: $", DoubleToString(GetOpenPL(OP_SELL), 2), ")");
-            SafeOrderDelete(OrderTicket(), clrYellow);
+            SafeOrderDelete(OrderTicket(), clrYellow, "CancelReEntryOnSideLoss", "SSL Sell position in floating loss");
            }
      }
   }
@@ -17612,7 +17679,7 @@ void CancelPendingProfitReEntryOnEmaMismatch()
 
       int ticket = OrderTicket();
       string side = isBuyPending ? "BUY" : "SELL";
-      if(SafeOrderDelete(ticket, clrOrange))
+      if(SafeOrderDelete(ticket, clrOrange, "CancelPendingProfitReEntryOnEmaMismatch", StringFormat("Pending ReEntry vs EMADir=%+d", EMADirection)))
          PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | EMADirection=%+d",
                      side, ticket, EMADirection);
      }
@@ -17818,7 +17885,7 @@ void CleanupStaleSpikePendingOrders(int pendingType, double maxDistUSD = 50.0)
       double dist = (pendingType == OP_BUYSTOP) ? MathAbs(Ask - openPx) : MathAbs(Bid - openPx);
       if(dist > maxDistUSD)
         {
-         SafeOrderDelete(OrderTicket(), clrOrange);
+         SafeOrderDelete(OrderTicket(), clrOrange, "DeleteStaleSpikePendingOrders", StringFormat("SPIKE pending too far ($%.2f > $%.2f)", dist, maxDistUSD));
          InvalidateTotalEAOrdersCache();
          PrintFormat(">>> [STALE SPIKE PENDING DELETED] Deleted #%d Entry=%.2f Dist=$%.2f > $%.2f to place fresh order near market",
                      OrderTicket(), openPx, dist, maxDistUSD);
@@ -17880,7 +17947,7 @@ void DeleteAllPendingEAOrders()
          continue;
       int type=OrderType();
       if(type==OP_BUYSTOP || type==OP_SELLSTOP || type==OP_BUYLIMIT || type==OP_SELLLIMIT)
-         SafeOrderDelete(OrderTicket(),clrRed);
+         SafeOrderDelete(OrderTicket(),clrRed, "DeleteAllPendingEAOrders", "Bulk pending order deletion");
      }
   }
 
@@ -17915,7 +17982,7 @@ bool DeleteOldestPendingEAOrder(string reason = "Make room for new order")
      {
       Print(">>> [TOO MANY ORDERS AUTO-CLEANUP] Deleting oldest pending order #", oldestTicket,
             " (created ", TimeToString(oldestTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS), ") | Reason: ", reason);
-      bool del = SafeOrderDelete(oldestTicket, clrYellow);
+      bool del = SafeOrderDelete(oldestTicket, clrYellow, "DeleteOldestPendingEAOrder", reason);
       if(del)
         {
          InvalidateTotalEAOrdersCache();
@@ -18969,7 +19036,7 @@ void ManageDubaiNightOneSideCloseAll()
          RefreshRates();
          ResetLastError();
          g_eqDdForceCloseBudget = true;
-         bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr);
+         bool ok = SafeOrderCloseMarket(tkt, oLots, Slippage, cClr, "CheckDubaiNightProtection", "Dubai Night Full Close");
          g_eqDdForceCloseBudget = false;
 
          if(ok)
@@ -19109,7 +19176,7 @@ void ManageDubaiNightOneSideCloseAll()
       RefreshRates();
       ResetLastError();
       g_eqDdForceCloseBudget = true;
-      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, cClr);
+      bool ok = SafeOrderCloseMarket(tkt, closeLots, Slippage, cClr, "CheckDubaiNightProtection", StringFormat("Dubai Night Path-B %.0f%% Cut", (cutFrac * 100.0)));
       g_eqDdForceCloseBudget = false;
 
       if(ok)
@@ -19692,6 +19759,10 @@ bool IsIndividualProfitLadderPausedForOrder(int orderType)
 
    int alignedDir = (orderType == OP_BUY) ? 1 : -1;
    if(EMADirection != alignedDir)
+      return false;
+
+   double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   if((alignedDir * curAngle) <= 4.0)
       return false;
 
    bool circleSeen = (orderType == OP_BUY) ? g_profitLadderRedCircleSeenInBullish : g_profitLadderGreenCircleSeenInBearish;
@@ -20651,7 +20722,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor)
+int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
@@ -21345,6 +21416,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       ClearLastOrderCreationBlock();
       InvalidateTotalEAOrdersCache();
       RegisterPostOrderSLTPVerification(ticket,safeSL,takeProfit);
+      RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, (safeSL == 0.0 ? "NoSLRequested" : ""));
       return ticket;
      }
    int err=GetLastError();
@@ -21354,6 +21426,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       ClearLastOrderCreationBlock();
       if(OrderSelect(existing,SELECT_BY_TICKET,MODE_TRADES))
          RegisterPostOrderSLTPVerification(existing,safeSL,takeProfit);
+      RegisterCreatedOrderLifecycle(existing, createCaller, createReason, "MatchedExistingOrder");
       ServerRecoveryPending=false;
       return existing;
      }
@@ -21377,6 +21450,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
             Print(">>> [OFF-QUOTES RETRY SUCCESS] Order #", ticket, " placed successfully after transient quote recovery!");
             InvalidateTotalEAOrdersCache();
             RegisterPostOrderSLTPVerification(ticket, retrySL, retryTP);
+            RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, StringFormat("QuoteRetrySuccessAfterErr%d", err));
             ServerRecoveryPending = false;
             TradeOperationFailedThisTick = false;
             return ticket;
@@ -21406,6 +21480,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
             ClearLastOrderCreationBlock();
             Print(">>> [RETRY SUCCESS AFTER ERR 148] Order #", ticket, " placed successfully after freeing pending slot!");
             InvalidateTotalEAOrdersCache();
+            RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, "FreedPendingSlotAfterErr148");
             ServerRecoveryPending = false;
             TradeOperationFailedThisTick = false;
             return ticket;
@@ -21439,6 +21514,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          Print(">>> [ERR 130 ADAPTIVE RETRY SUCCESS] Order #", ticket, " placed with expanded stop clearance (", DoubleToString(widePrice, Digits), ")!");
          InvalidateTotalEAOrdersCache();
          RegisterPostOrderSLTPVerification(ticket, wideSL, wideTP);
+         RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, "WidenedStopsAfterErr130");
          ServerRecoveryPending = false;
          TradeOperationFailedThisTick = false;
          return ticket;
@@ -21464,6 +21540,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          ClearLastOrderCreationBlock();
          Print(">>> [RETRY SUCCESS] Order #", ticket, " successfully opened WITHOUT SL/TP!");
          InvalidateTotalEAOrdersCache();
+         RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, StringFormat("RetriedWithoutSLTP_AfterErr%d", err));
          ServerRecoveryPending = false;
          TradeOperationFailedThisTick = false;
          return ticket;
@@ -21488,7 +21565,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 //+------------------------------------------------------------------+
 //| Safely modify in-profit orders or close in-loss orders by ticket |
 //+------------------------------------------------------------------+
-bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, color arrowColor)
+bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, color arrowColor, string closeCaller = "", string closeReason = "")
   {
    if(TradeOperationFailedThisTick)
       return false;
@@ -21532,7 +21609,7 @@ bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, col
          return false;
 
       ResetLastError();
-      bool modResult =SafeOrderModify(ticket, openPrice, newStopLoss, currentTP, 0, arrowColor);
+      bool modResult =SafeOrderModify(ticket, openPrice, newStopLoss, currentTP, 0, arrowColor, (closeCaller != "" ? closeCaller : "SafeOrderCloseNew"), (closeReason != "" ? closeReason : "Profit lock SL instead of close"));
 
       if(modResult)
         {
@@ -21554,11 +21631,19 @@ bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, col
       if(!CanSendTradeRequest("OrderClose", "Ticket=" + IntegerToString(ticket)))
          return false;
 
+      double fullLotsCloseNew = OrderLots();
+      double estPLCloseNew = (fullLotsCloseNew > 0.0) ? ((OrderProfit() + OrderSwap() + OrderCommission()) * (lots / fullLotsCloseNew)) : 0.0;
+      bool isPartialCloseNew = (fullLotsCloseNew - lots >= 0.005);
       ResetLastError();
       bool closeResult = OrderClose(ticket, lots, closePrice, slippage, arrowColor);
 
       if(closeResult)
         {
+         string effCaller = (closeCaller != "" ? closeCaller : "SafeOrderCloseNew");
+         string effReason = (closeReason != "" ? closeReason : "In-loss close in SafeOrderCloseNew");
+         RecordOrderCloseReasonWithCaller(ticket, effCaller, effReason);
+         if(isPartialCloseNew)
+            LogOrderPartialCloseEvent(ticket, lots, fullLotsCloseNew, closePrice, estPLCloseNew, effCaller, effReason);
          InvalidateTotalEAOrdersCache();
          return true;
         }
@@ -21578,7 +21663,7 @@ bool SafeOrderCloseNew(int ticket, double lots, int orderType, int slippage, col
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-bool SafeOrderClose(int ticket, double lots, int orderType, int slippage, color arrowColor)
+bool SafeOrderClose(int ticket, double lots, int orderType, int slippage, color arrowColor, string closeCaller = "", string closeReason = "")
   {
    if(TradeOperationFailedThisTick)
       return false;
@@ -21600,7 +21685,7 @@ bool SafeOrderClose(int ticket, double lots, int orderType, int slippage, color 
 // Server error condition: direct market close allowed ONLY on server error
    if(ServerRecoveryPending || !IsConnected())
      {
-      return SafeOrderCloseMarket(ticket, lots, slippage, arrowColor);
+      return SafeOrderCloseMarket(ticket, lots, slippage, arrowColor, (closeCaller != "" ? closeCaller : "SafeOrderClose_FallbackMarket"), (closeReason != "" ? closeReason : "SafeOrderClose market fallback"));
      }
 
    double pl = OrderProfit() + OrderSwap() + OrderCommission();
@@ -21690,7 +21775,7 @@ bool SafeOrderClose(int ticket, double lots, int orderType, int slippage, color 
    ResetLastError();
 
 // Execute Modify instead of direct Close
-   bool result = SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, arrowColor);
+   bool result = SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, arrowColor, (closeCaller != "" ? closeCaller : "SafeOrderClose_SLProtect"), (closeReason != "" ? closeReason : "SafeOrderClose converted to SL protection"));
 
    if(result)
      {
@@ -21714,7 +21799,7 @@ bool SafeOrderClose(int ticket, double lots, int orderType, int slippage, color 
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-bool SafeOrderCloseOld(int ticket,double lots,int orderType,int slippage,color arrowColor)
+bool SafeOrderCloseOld(int ticket,double lots,int orderType,int slippage,color arrowColor,string closeCaller = "",string closeReason = "")
   {
    if(TradeOperationFailedThisTick)
       return false;
@@ -21729,7 +21814,7 @@ bool SafeOrderCloseOld(int ticket,double lots,int orderType,int slippage,color a
    if(!CanSendTradeRequest("OrderClose","Ticket="+IntegerToString(ticket)))
       return false;
    int err=0;
-   if(TryCloseOpenOrderWithRetries(ticket,0.0,slippage,arrowColor,err,"SafeOrderCloseOld"))
+   if(TryCloseOpenOrderWithRetries(ticket,0.0,slippage,arrowColor,err,(closeCaller != "" ? closeCaller : "SafeOrderCloseOld"),closeReason))
       return true;
    BlockTradeErrorUntilNextTick(key);
    MarkServerError(err,"OrderClose");
@@ -22022,7 +22107,7 @@ double GetTrendAwareStopLoss(int orderType, double standardGapUSD, double curSL 
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProfit,datetime expiration,color arrowColor,string callerName = "")
+bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProfit,datetime expiration,color arrowColor,string callerName = "",string modifyReason = "")
   {
    if(TradeOperationFailedThisTick)
       return false;
@@ -22034,6 +22119,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
    int orderType=OrderType();
 
    string comment = OrderComment();
+   string modRuleNotes = "";
+   string effModCaller = (callerName != "" ? callerName : "UnspecifiedModify");
 
    RefreshRates();
    double requestedSL = (stopLoss > 0.0) ? NormalizeDouble(stopLoss, Digits) : 0.0;
@@ -22084,6 +22171,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                            " | SL adjusted from ", DoubleToString(requestedSL, Digits), " to ", DoubleToString(wideSL, Digits),
                            " (MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2), " > ", DoubleToString(InpDoubleSlGapAngle, 1), " deg)");
                      requestedSL = wideSL;
+                     if(StringFind(modRuleNotes, "DoubleSLGap") < 0) modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
                     }
                  }
                else
@@ -22101,6 +22189,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                               " | SL adjusted from ", DoubleToString(requestedSL, Digits), " to ", DoubleToString(wideSL, Digits),
                               " (MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2), " > ", DoubleToString(InpDoubleSlGapAngle, 1), " deg)");
                         requestedSL = wideSL;
+                        if(StringFind(modRuleNotes, "DoubleSLGap") < 0) modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
                        }
                     }
               }
@@ -22115,6 +22204,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
             Print(">>> [LOSS MODIFICATION PREVENTED] BUY #", ticket, " requestedSL=", DoubleToString(requestedSL, Digits),
                   " clamped to floor=", DoubleToString(beFloor, Digits), " (Rule: Breakeven / Breathing Floor)");
             requestedSL = beFloor;
+            if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0) modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
            }
          else
             if(orderType == OP_SELL && requestedSL > beFloor)
@@ -22122,6 +22212,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                Print(">>> [LOSS MODIFICATION PREVENTED] SELL #", ticket, " requestedSL=", DoubleToString(requestedSL, Digits),
                      " clamped to floor=", DoubleToString(beFloor, Digits), " (Rule: Breakeven / Breathing Floor)");
                requestedSL = beFloor;
+               if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0) modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
               }
         }
 
@@ -22141,6 +22232,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " aligned to Proportional Ladder SL=", DoubleToString(propLadderSL, Digits),
                      " (Locks +$", DoubleToString(propLadderSL - oOpen, 2), " pts with breathing cushion)");
                requestedSL = propLadderSL;
+               if(StringFind(modRuleNotes, "CommonLadderAlign") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
               }
             else
                if(orderType == OP_SELL && requestedSL < propLadderSL && (curExistingSL <= 0.0 || propLadderSL < curExistingSL))
@@ -22150,6 +22242,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         " aligned to Proportional Ladder SL=", DoubleToString(propLadderSL, Digits),
                         " (Locks +$", DoubleToString(oOpen - propLadderSL, 2), " pts with breathing cushion)");
                   requestedSL = propLadderSL;
+                  if(StringFind(modRuleNotes, "CommonLadderAlign") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
                  }
            }
          else
@@ -22164,6 +22257,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " clamped to Breakeven/Floor=", DoubleToString(beFloor, Digits),
                      " (Price has not reached Level 1 step gap yet)");
                requestedSL = beFloor;
+               if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
               }
             else
                if(orderType == OP_SELL && requestedSL < beFloor && (curExistingSL <= 0.0 || beFloor < curExistingSL))
@@ -22173,6 +22267,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         " clamped to Breakeven/Floor=", DoubleToString(beFloor, Digits),
                         " (Price has not reached Level 1 step gap yet)");
                   requestedSL = beFloor;
+                  if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
                  }
            }
         }
@@ -22204,6 +22299,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         ") - Tightened SL from ", DoubleToString(requestedSL, Digits),
                         " to Live Price SL=", DoubleToString(livePriceSL, Digits), " to avoid extra loss");
                   requestedSL = livePriceSL;
+                  if(StringFind(modRuleNotes, "TrendAwareSL") < 0) modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
                  }
               }
            }
@@ -22222,6 +22318,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                            ") - Tightened SL from ", DoubleToString(requestedSL, Digits),
                            " to Live Price SL=", DoubleToString(livePriceSL, Digits), " to avoid extra loss");
                      requestedSL = livePriceSL;
+                     if(StringFind(modRuleNotes, "TrendAwareSL") < 0) modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
                     }
                  }
               }
@@ -22244,6 +22341,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " (extra -50 raw gap based on order price, MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2),
                      " > ", DoubleToString(InpEmaAngleBreakevenBreathingAngle, 1), " deg)");
                requestedSL = breathingSL;
+               if(StringFind(modRuleNotes, "BEBreathingSL") < 0) modRuleNotes += (modRuleNotes == "" ? "BEBreathingSL" : "+BEBreathingSL");
               }
            }
         }
@@ -22259,7 +22357,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
             double curPL = OrderProfit() + OrderSwap() + OrderCommission();
             Print(">>> [INVALID SL - JUST CLOSE ORDER] Closing Ticket #", ticket, " at market immediately (P/L: $", DoubleToString(curPL, 2), ")...");
             int closeErr = 0;
-            if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(InvalidSL)"))
+            if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "SafeOrderModify:" + effModCaller, "Modify invalid SL fallback close (" + effModCaller + ")"))
               {
                ServerRecoveryPending = false;
                TradeOperationFailedThisTick = false;
@@ -22270,7 +22368,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
             if(orderType == OP_BUYSTOP || orderType == OP_SELLSTOP || orderType == OP_BUYLIMIT || orderType == OP_SELLLIMIT)
               {
                Print(">>> [INVALID SL - DELETE PENDING] Deleting pending Ticket #", ticket, " due to invalid SL...");
-               SafeOrderDelete(ticket, clrYellow);
+               SafeOrderDelete(ticket, clrYellow, "SafeOrderModify:" + effModCaller, "Modify invalid SL pending delete (" + effModCaller + ")");
                InvalidateTotalEAOrdersCache();
                return true;
               }
@@ -22301,7 +22399,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                double curPL = OrderProfit() + OrderSwap() + OrderCommission();
                Print(">>> [INVALID TP - JUST CLOSE ORDER] Closing Ticket #", ticket, " at market immediately (P/L: $", DoubleToString(curPL, 2), ")...");
                int closeErr = 0;
-               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(InvalidTP)"))
+               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), closeErr, "SafeOrderModify:" + effModCaller, "Modify invalid TP fallback close (" + effModCaller + ")"))
                  {
                   ServerRecoveryPending = false;
                   TradeOperationFailedThisTick = false;
@@ -22312,7 +22410,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                if(orderType == OP_BUYSTOP || orderType == OP_SELLSTOP || orderType == OP_BUYLIMIT || orderType == OP_SELLLIMIT)
                  {
                   Print(">>> [INVALID TP - DELETE PENDING] Deleting pending Ticket #", ticket, " due to invalid TP...");
-                  SafeOrderDelete(ticket, clrYellow);
+                  SafeOrderDelete(ticket, clrYellow, "SafeOrderModify:" + effModCaller, "Modify invalid TP pending delete (" + effModCaller + ")");
                   InvalidateTotalEAOrdersCache();
                   return true;
                  }
@@ -22343,6 +22441,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
    if(sameSL && sameTP)
       return true;
 
+   double postRulesSL = requestedSL;
    bool modified = false;
    int err = 0;
    int maxAttempts = 4;
@@ -22359,7 +22458,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
         }
 
       orderType = OrderType();
-      double liveOpenPrice = (orderType == OP_BUY || orderType == OP_SELL) ? OrderOpenPrice() : openPrice;
+      double preModOpen = OrderOpenPrice();
+      double liveOpenPrice = (orderType == OP_BUY || orderType == OP_SELL) ? preModOpen : openPrice;
       double curLiveSL = OrderStopLoss();
       double curLiveTP = OrderTakeProfit();
 
@@ -22429,7 +22529,17 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 
       modified = OrderModify(ticket, liveOpenPrice, requestedSL, requestedTP, expiration, arrowColor);
       if(modified)
+        {
+         string effReason = (modifyReason != "") ? modifyReason : effModCaller;
+         string retryRuleNote = (requestedSL > 0.0 && MathAbs(requestedSL - postRulesSL) > Point * 0.5) ? "RetrySafetyClamp" : "";
+         string allRules = modRuleNotes;
+         if(retryRuleNote != "")
+            allRules = (allRules == "" ? retryRuleNote : allRules + "+" + retryRuleNote);
+         if(allRules != "")
+            effReason = effReason + " [Rules:" + allRules + "]";
+         LogOrderModifiedEvent(ticket, effModCaller, effReason, preModOpen, liveOpenPrice, curLiveSL, requestedSL, curLiveTP, requestedTP);
          return true;
+        }
 
       err = GetLastError();
       if(err == 1) // ERR_NO_RESULT: server already matches requested SL/TP
@@ -22490,7 +22600,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      ", Caller=", callerName, ")...");
 
                int closeErr = 0;
-               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (curType == OP_BUY ? clrRed : clrBlue), closeErr, "OrderClose(ModFallback)"))
+               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (curType == OP_BUY ? clrRed : clrBlue), closeErr, "SafeOrderModify:" + effModCaller, StringFormat("Modify Err=%d fallback close (%s)", err, closeReason)))
                  {
                   ServerRecoveryPending = false;
                   TradeOperationFailedThisTick = false;
@@ -22508,7 +22618,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
          else
             if(curType == OP_BUYSTOP || curType == OP_SELLSTOP || curType == OP_BUYLIMIT || curType == OP_SELLLIMIT)
               {
-               if(SafeOrderDelete(ticket, clrYellow))
+               if(SafeOrderDelete(ticket, clrYellow, "SafeOrderModify:" + effModCaller, StringFormat("Modify Err=%d pending delete", err)))
                  {
                   Print("PENDING ORDER DELETED on modify error fallback: Ticket #", ticket);
                   InvalidateTotalEAOrdersCache();
@@ -22540,7 +22650,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
 //|                                                                  |
 //+------------------------------------------------------------------+
 bool ReducePendingOrderLotTo01() { return true; }
-bool ForceDeletePendingOrder(int ticket,color arrowColor) { return SafeOrderDelete(ticket, arrowColor); }
+bool ForceDeletePendingOrder(int ticket,color arrowColor,string deleteCaller = "ForceDeletePendingOrder",string deleteReason = "Force delete pending") { return SafeOrderDelete(ticket, arrowColor, deleteCaller, deleteReason); }
 
 //+------------------------------------------------------------------+
 //|                                                                  |
@@ -22549,7 +22659,7 @@ bool ForceDeletePendingOrder(int ticket,color arrowColor) { return SafeOrderDele
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-bool SafeOrderDelete(int ticket,color arrowColor)
+bool SafeOrderDelete(int ticket,color arrowColor,string deleteCaller = "",string deleteReason = "")
   {
    if(TradeOperationFailedThisTick)
       return false;
@@ -22574,6 +22684,11 @@ bool SafeOrderDelete(int ticket,color arrowColor)
       return false;
    if(!CanSendTradeRequest("OrderDelete","Ticket="+IntegerToString(ticket)))
       return false;
+   double snapLots = OrderLots();
+   double snapPx   = OrderOpenPrice();
+   double snapSL   = OrderStopLoss();
+   double snapTP   = OrderTakeProfit();
+   string snapCmt  = OrderComment();
    bool result = false;
    int err = 0;
    int maxDeleteAttempts = 3;
@@ -22593,6 +22708,9 @@ bool SafeOrderDelete(int ticket,color arrowColor)
       result = OrderDelete(ticket, arrowColor);
       if(result)
         {
+         LogOrderPendingDeletedEvent(ticket, (deleteCaller != "" ? deleteCaller : "SafeOrderDelete"),
+                                     (deleteReason != "" ? deleteReason : "Pending order deleted"),
+                                     oType, snapLots, snapPx, snapSL, snapTP, snapCmt);
          InvalidateTotalEAOrdersCache();
          return true;
         }
@@ -25268,8 +25386,8 @@ void ManageRecoveryBasket()
          if(isRev100)
            {
             g_eqDdForceCloseBudget = true;
-            bool recClosed = SafeOrderCloseMarket(recoveryTicket, recoveryLots, Slippage, (recoveryType == OP_BUY ? clrRed : clrBlue));
-            bool parClosed = SafeOrderCloseMarket(parentCurrentTicket, parentLots, Slippage, (parentType == OP_BUY ? clrRed : clrBlue));
+            bool recClosed = SafeOrderCloseMarket(recoveryTicket, recoveryLots, Slippage, (recoveryType == OP_BUY ? clrRed : clrBlue), "CheckRecoveryBasketClose", "RECOVERY_BASKET_PROFIT");
+            bool parClosed = SafeOrderCloseMarket(parentCurrentTicket, parentLots, Slippage, (parentType == OP_BUY ? clrRed : clrBlue), "CheckRecoveryBasketClose", "RECOVERY_BASKET_PARENT_SACRIFICE");
             g_eqDdForceCloseBudget = false;
             PrintFormat(">>> [REVERSE $100 BASKET CLOSED] Recovery #%d (%s %.2fL, %s$%.2f, Closed=%s) + Parent #%d (Root #%d, %s %.2fL, %s$%.2f, Closed=%s) = Net +$%.2f >= Target $%.2f",
                         recoveryTicket, (recoveryType == OP_BUY ? "BUY" : "SELL"), recoveryLots,
@@ -25280,8 +25398,8 @@ void ManageRecoveryBasket()
            }
          else
            {
-            SafeOrderClose(recoveryTicket, recoveryLots, recoveryType, Slippage, (recoveryType == OP_BUY ? clrRed : clrBlue));
-            SafeOrderClose(parentCurrentTicket, parentLots, parentType, Slippage, (parentType == OP_BUY ? clrRed : clrBlue));
+            SafeOrderClose(recoveryTicket, recoveryLots, recoveryType, Slippage, (recoveryType == OP_BUY ? clrRed : clrBlue), "CheckRecoveryBasketClose", "RECOVERY_BASKET_PROFIT");
+            SafeOrderClose(parentCurrentTicket, parentLots, parentType, Slippage, (parentType == OP_BUY ? clrRed : clrBlue), "CheckRecoveryBasketClose", "RECOVERY_BASKET_PARENT_SACRIFICE");
             static datetime lastRecoveryLogTime = 0;
             if(TimeCurrent() - lastRecoveryLogTime >= 5)
               {
@@ -26636,11 +26754,12 @@ void ManageReverse100AdverseStepPartialClose()
          color  closeClr       = InpReverse100StepCutIconColor;
          string reasonPrefix   = isRevOrder ? "REV100" : "STEP100";
 
-         RecordOrderCloseReason(curTicket, StringFormat("%s_STEP%d_%.0f_PARTIAL", reasonPrefix, nextStep, stepTriggerRaw));
+         string revStepReason = StringFormat("%s_STEP%d_%.0f_PARTIAL", reasonPrefix, nextStep, stepTriggerRaw);
+         RecordOrderCloseReason(curTicket, revStepReason);
 
          ResetLastError();
          g_eqDdForceCloseBudget = true;
-         bool closedOk = SafeOrderCloseMarket(curTicket, closeLot, Slippage, closeClr);
+         bool closedOk = SafeOrderCloseMarket(curTicket, closeLot, Slippage, closeClr, "ManageReverse100AdverseStepPartialClose", revStepReason);
          g_eqDdForceCloseBudget = false;
 
          if(!closedOk)
@@ -26930,7 +27049,8 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    double takeProfit = (orderType == OP_BUY) ? (entryPrice + tpDistance) : (entryPrice - tpDistance);
    takeProfit = NormalizeDouble(takeProfit, Digits);
 
-   int ticket = SafeOrderSend(Symbol(), orderType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor);
+   int ticket = SafeOrderSend(Symbol(), orderType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor,
+                              "CreateCircleOrder", StringFormat("Circle order (%s, %s)", (direction == 1 ? "BULLISH" : "BEARISH"), orderComment));
    if(ticket > 0)
      {
       OrderCreatedThisCandle = true;
@@ -27195,7 +27315,8 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
    stopLoss = NormalizeDouble(stopLoss, Digits);
    double takeProfit = (pendingType == OP_BUYSTOP) ? (entryPrice + tpDistance) : (entryPrice - tpDistance);
    takeProfit = NormalizeDouble(takeProfit, Digits);
-   int ticket = SafeOrderSend(Symbol(), pendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor);
+   int ticket = SafeOrderSend(Symbol(), pendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor,
+                              "CreateReEntryPending", StringFormat("Profit ReEntry #%d after closed #%d", requestedReEntryNumber, closedOrderType));
    if(ticket < 0)
      {
       if(ServerRecoveryPending)
@@ -27391,7 +27512,8 @@ void OpenBuy(string MOMorder="")
    int ticket = 0;
    if(isMarketOrder)
      {
-      ticket = SafeOrderSend(Symbol(), OP_BUY, Lots, Ask, Slippage, stopLoss, takeProfit, buyComment, MagicNumber, BuyColor);
+      ticket = SafeOrderSend(Symbol(), OP_BUY, Lots, Ask, Slippage, stopLoss, takeProfit, buyComment, MagicNumber, BuyColor,
+                             "OpenBuy", StringFormat("SSL BUY Market (%s | EMADir=%+d)", buyComment, EMADirection));
       if(ticket > 0)
         {
          if(isSpikeOrder)
@@ -27407,7 +27529,8 @@ void OpenBuy(string MOMorder="")
      }
    else
      {
-      ticket = SafeOrderSend(Symbol(), OP_BUYSTOP, Lots, entryPrice, Slippage, stopLoss, takeProfit, buyComment, MagicNumber, BuyColor);
+      ticket = SafeOrderSend(Symbol(), OP_BUYSTOP, Lots, entryPrice, Slippage, stopLoss, takeProfit, buyComment, MagicNumber, BuyColor,
+                             "OpenBuy", StringFormat("SSL BUY STOP (%s | EMADir=%+d, Gap=%.2f)", buyComment, EMADirection, pendingGap));
       if(ticket > 0)
         {
          if(isSpikeOrder)
@@ -27546,7 +27669,8 @@ void OpenSell(string MOMorder="")
    int ticket = 0;
    if(isMarketOrder)
      {
-      ticket = SafeOrderSend(Symbol(), OP_SELL, Lots, Bid, Slippage, stopLoss, takeProfit, sellComment, MagicNumber, SellColor);
+      ticket = SafeOrderSend(Symbol(), OP_SELL, Lots, Bid, Slippage, stopLoss, takeProfit, sellComment, MagicNumber, SellColor,
+                             "OpenSell", StringFormat("SSL SELL Market (%s | EMADir=%+d)", sellComment, EMADirection));
       if(ticket > 0)
         {
          if(isSpikeOrder)
@@ -27562,7 +27686,8 @@ void OpenSell(string MOMorder="")
      }
    else
      {
-      ticket = SafeOrderSend(Symbol(), OP_SELLSTOP, Lots, entryPrice, Slippage, stopLoss, takeProfit, sellComment, MagicNumber, SellColor);
+      ticket = SafeOrderSend(Symbol(), OP_SELLSTOP, Lots, entryPrice, Slippage, stopLoss, takeProfit, sellComment, MagicNumber, SellColor,
+                             "OpenSell", StringFormat("SSL SELL STOP (%s | EMADir=%+d, Gap=%.2f)", sellComment, EMADirection, pendingGap));
       if(ticket > 0)
         {
          if(isSpikeOrder)
@@ -27979,9 +28104,13 @@ void ManageEquityStepLoss()
             double closePrice = (targetOrderType == OP_BUY) ? Bid : Ask;
             double lotsToClose = 0.01;
 
+            double eqStepEstPL = (largestLotSize > 0.0) ? ((OrderProfit() + OrderSwap() + OrderCommission()) * (lotsToClose / largestLotSize)) : 0.0;
             bool success = OrderClose(largestOrderTicket, lotsToClose, closePrice, 20, clrRed);
             if(success)
               {
+               string eqStepReason = StringFormat("Equity Step Loss partial 0.01L (TotalPL=$%.2f)", totalBasketProfit);
+               RecordOrderCloseReasonWithCaller(largestOrderTicket, "EquityStepLossPartialClose", eqStepReason);
+               LogOrderPartialCloseEvent(largestOrderTicket, lotsToClose, largestLotSize, closePrice, eqStepEstPL, "EquityStepLossPartialClose", eqStepReason);
                Print("Equity Step Loss Triggered at Total P/L: $", DoubleToString(totalBasketProfit, 2),
                      " | Closed 0.01 lots from Largest Order Ticket #", largestOrderTicket,
                      " (Initial Lots: ", largestLotSize, ")");
@@ -28252,11 +28381,15 @@ void ManagePartialClosesLoss()
       RefreshRates();
       double closePrice = (orderType == OP_BUY) ? Bid : Ask;
 
+      double partEstPL = (orderLots > 0.0) ? (currentProfit * (lotsToClose / orderLots)) : currentProfit;
       ResetLastError();
       bool success = OrderClose(currentTicket, lotsToClose, closePrice, Slippage, (orderType == OP_BUY ? clrRed : clrBlue));
 
       if(success)
         {
+         string lossGapReason = StringFormat("PartialLossGap100 (%s, PL=$%.2f)", triggerReason, currentProfit);
+         RecordOrderCloseReasonWithCaller(currentTicket, "ManagePartialClosesLoss", lossGapReason);
+         LogOrderPartialCloseEvent(currentTicket, lotsToClose, orderLots, closePrice, partEstPL, "ManagePartialClosesLoss", lossGapReason);
          UpdateTicketClosePrice(baseTicket, closePrice);
 
          Print(">>> [PARTIAL LOSS CLOSE SUCCESS] Ticket #", currentTicket,
@@ -28347,10 +28480,14 @@ void ManagePartialClosesLossOld()
                double closePrice = (orderType == OP_BUY) ? Bid : Ask;
 
                // Slippage set to 20 to prevent Error 138 during fast market movement
+               double oldPartEstPL = (orderLots > 0.0) ? (currentProfit * (lotsToClose / orderLots)) : currentProfit;
                bool success = OrderClose(currentTicket, lotsToClose, closePrice, 20, clrRed);
 
                if(success)
                  {
+                  string oldLossReason = StringFormat("PartialLossOldGap100 (PL=$%.2f)", currentProfit);
+                  RecordOrderCloseReasonWithCaller(currentTicket, "ManagePartialClosesLossOld", oldLossReason);
+                  LogOrderPartialCloseEvent(currentTicket, lotsToClose, orderLots, closePrice, oldPartEstPL, "ManagePartialClosesLossOld", oldLossReason);
                   // Save this close price exclusively referenced to this unique order ticket in the array
                   UpdateTicketClosePrice(baseTicket, closePrice);
                   Print("Partial Loss Cut Success: Ticket #", currentTicket,
@@ -28433,10 +28570,14 @@ void ManagePartialCloses()
                string origComment = GetEffectiveOrderComment(closedTicket, rawOrigComment);
 
                // Use higher slippage (20) to prevent Error 138 during fast market movement
+               double profPartEstPL = (orderLots > 0.0) ? (currentProfit * (lotsToClose / orderLots)) : currentProfit;
                bool success = OrderClose(closedTicket, lotsToClose, closePrice, 20, (actionType == "PROFIT" ? clrOrange : clrRed));
 
                if(success)
                  {
+                  string profPartReason = StringFormat("PartialClose[%s] %.2fL (PL=$%.2f >= Min=$%d)", actionType, lotsToClose, currentProfit, minimum_Profit);
+                  RecordOrderCloseReasonWithCaller(closedTicket, "ManagePartialCloses", profPartReason);
+                  LogOrderPartialCloseEvent(closedTicket, lotsToClose, orderLots, closePrice, profPartEstPL, "ManagePartialCloses", profPartReason);
                   g_lastLossCloseTime = TimeCurrent();
                   g_lastClosedPrice   = closePrice;
 
@@ -28483,7 +28624,7 @@ void ManagePartialCloses()
                            if(needModify)
                              {
                               ResetLastError();
-                              bool modified = SafeOrderModify(rTicket, openPrice, beSL, curTP, 0, clrLime);
+                              bool modified = SafeOrderModify(rTicket, openPrice, beSL, curTP, 0, clrLime, "ManagePartialCloses_RunnerBE", "Runner protected at breakeven after partial close");
                               Print(">>> [RUNNER PROTECTED] Partial close child #", rTicket,
                                     " | Type=", (orderType == OP_BUY ? "BUY" : "SELL"),
                                     " | SL moved to Breakeven @ ", DoubleToString(beSL, Digits),
@@ -28658,7 +28799,7 @@ void ManageSingleOrderReverseMomentumShield()
    string side = (orderType == OP_BUY) ? "BUY" : "SELL";
    PrintFormat(">>> [SINGLE ORDER REVERSE SHIELD] Closing %s #%d | EMA Dir=%d Angle=%.2f | NetPL=$%.2f | MaxLoss=$%.2f | AdverseRaw=%.1f",
                side, ticket, EMADirection, GlobalEmaAngle30, netPL, maxLoss, adverseRaw);
-   SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrRed);
+   SafeOrderCloseMarket(ticket, OrderLots(), Slippage, clrRed, "SingleOrderReverseShield", StringFormat("Reverse shield (NetPL=$%.2f, Adv=%.1f, Angle=%.2f)", netPL, adverseRaw, GlobalEmaAngle30));
   }
 
 //+------------------------------------------------------------------+
@@ -28858,7 +28999,7 @@ void ManageProfitLadder()
                continue;
            }
          ResetLastError();
-         SafeOrderModify(OrderTicket(), OrderOpenPrice(), newStopLoss, desiredTakeProfit, 0, clrLimeGreen);
+         SafeOrderModify(OrderTicket(), OrderOpenPrice(), newStopLoss, desiredTakeProfit, 0, clrLimeGreen, "ManageProfitLadder", StringFormat("Profit ladder step (Gap=$%.2f)", priceDistance));
         }
 
       if(orderType == OP_SELL)
@@ -28882,7 +29023,7 @@ void ManageProfitLadder()
                continue;
            }
          ResetLastError();
-         SafeOrderModify(OrderTicket(), OrderOpenPrice(), newStopLoss, desiredTakeProfit, 0, clrTomato);
+         SafeOrderModify(OrderTicket(), OrderOpenPrice(), newStopLoss, desiredTakeProfit, 0, clrTomato, "ManageProfitLadder", StringFormat("Profit ladder step (Gap=$%.2f)", priceDistance));
         }
      }
   }

@@ -282,7 +282,7 @@ void CleanupType1StallPendingAndArmedOrders()
          int tkt = OrderTicket();
          PrintFormat(">>> [TYPE 1 STALL PENDING CANCELLED] #%d %s (%s) -> waiting for next signal.",
                      tkt, OrderComment(), (flipped ? "EMA Flipped Opposite" : "Breakout Window Expired"));
-         SafeOrderDelete(tkt, clrGray);
+         SafeOrderDelete(tkt, clrGray, "Type1StallPending", (flipped ? "EMA flipped opposite" : "Breakout window expired"));
         }
      }
 
@@ -405,7 +405,7 @@ void ManageType1ProfitBooking()
         {
          PrintFormat(">>> [TYPE 1 STALL COLLECT CLOSE] #%d %s | PeakMove=$%.1f, CurMove=$%.1f, Retrace=$%.1f, Stall=%ds, P/L=$%.2f",
                      tkt, (isBuy ? "BUY" : "SELL"), peakMove, curMove, retrace, elapsedStall, netPL);
-         if(SafeOrderCloseMarket(tkt, OrderLots(), Slippage, (isBuy ? clrLime : clrOrangeRed)))
+         if(SafeOrderCloseMarket(tkt, OrderLots(), Slippage, (isBuy ? clrLime : clrOrangeRed), "Type1StallCollectClose", StringFormat("Sideways stall close (Peak=$%.1f, Retrace=$%.1f, PL=$%.2f)", peakMove, retrace, netPL)))
            {
             int peakSlot = FindType1TicketSlot(g_t1PeakTickets, tkt);
             if(peakSlot >= 0)

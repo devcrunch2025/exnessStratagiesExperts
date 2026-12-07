@@ -194,7 +194,7 @@ int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bo
       if(StringFind(cmt, "SPIKE") >= 0)
          continue;
 
-      if(SafeOrderDelete(tkt, delClr))
+      if(SafeOrderDelete(tkt, delClr, "DeleteOppositePendingOnLine", reason))
         {
          deletedCount++;
          InvalidateTotalEAOrdersCache();
@@ -1514,7 +1514,7 @@ void ManageLsdSweepLineStopLossProtection()
          if(InpSweepLineAction == SWEEP_LINE_CLOSE_ALL_OPPOSITE)
            {
             ResetLastError();
-            bool closed = SafeOrderClose(ticket, lots, OP_SELL, Slippage, clrLime);
+            bool closed = SafeOrderClose(ticket, lots, OP_SELL, Slippage, clrLime, "ManageLsdSweepLineExit", "LSD Sweep BUY line ended close/SL");
             if(closed)
               {
                Print(">>> [LSD_SWEEP GREEN LINE ACTION] Closed SELL Order #", ticket,
@@ -1560,7 +1560,7 @@ void ManageLsdSweepLineStopLossProtection()
          if(InpSweepLineAction == SWEEP_LINE_CLOSE_ALL_OPPOSITE)
            {
             ResetLastError();
-            bool closed = SafeOrderClose(ticket, lots, OP_BUY, Slippage, clrTomato);
+            bool closed = SafeOrderClose(ticket, lots, OP_BUY, Slippage, clrTomato, "ManageLsdSweepLineExit", "LSD Sweep SELL line ended close/SL");
             if(closed)
               {
                Print(">>> [LSD_SWEEP RED LINE ACTION] Closed BUY Order #", ticket,
@@ -1747,9 +1747,14 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
             finalErr = GetLastError();
          else
             if(stopLoss > 0.0 || takeProfit > 0.0)
-               SafeOrderModify(ticket, OrderOpenPrice(), stopLoss, takeProfit, 0, SellColor);
+              {
+               RegisterCreatedOrderLifecycle(ticket, "CreateEqhRedShortOrder", "EQH-R Red Line Short", "OpenedWithoutSLTP_AddingAfter");
+               SafeOrderModify(ticket, OrderOpenPrice(), stopLoss, takeProfit, 0, SellColor, "CreateEqhRedShortOrder", "Restore SL/TP after naked open");
+              }
         }
      }
+   else
+      RegisterCreatedOrderLifecycle(ticket, "CreateEqhRedShortOrder", "EQH-R Red Line Short");
 
    if(ticket > 0)
      {
@@ -1908,9 +1913,14 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
             recErr = GetLastError();
          else
             if(recSL > 0.0 || recTP > 0.0)
-               SafeOrderModify(recTicket, livePrice, recSL, recTP, 0, arrowColor);
+              {
+               RegisterCreatedOrderLifecycle(recTicket, "CreateHorizontalLineRecoveryOrder", "HLine recovery (" + recComment + ")", "OpenedWithoutSLTP_AddingAfter");
+               SafeOrderModify(recTicket, livePrice, recSL, recTP, 0, arrowColor, "CreateHorizontalLineRecoveryOrder", "Restore SL/TP after naked open");
+              }
         }
      }
+   else
+      RegisterCreatedOrderLifecycle(recTicket, "CreateHorizontalLineRecoveryOrder", "HLine recovery (" + recComment + ")");
 
    if(recTicket > 0)
      {
@@ -2112,7 +2122,7 @@ bool TryModifyOrderStopLossToLinePrice(int ticket, double linePrice, string line
             " SL with ", lineName, " Price+50: NewSL=", DoubleToString(targetSL, Digits),
             " (OldSL=", DoubleToString(curSL, Digits), ", LinePrice=", DoubleToString(linePrice, Digits),
             ", Offset=+$", DoubleToString(offset, 2), ")");
-      bool res = SafeOrderModify(ticket, oOpen, targetSL, curTP, 0, (oType == OP_BUY ? clrGold : clrOrange));
+      bool res = SafeOrderModify(ticket, oOpen, targetSL, curTP, 0, (oType == OP_BUY ? clrGold : clrOrange), "HLineFirstOrderSL", StringFormat("%s Price+$%.0f SL modify", lineName, offset));
       return res;
      }
 
@@ -2316,7 +2326,7 @@ void CheckNewRedLineCloseBuyAndOpenSell()
          if(pType == OP_BUYSTOP || pType == OP_BUYLIMIT)
            {
             Print(">>> [NEW RED LINE] Deleting pending BUY order #", OrderTicket(), " Type=", pType, " Lots=", DoubleToString(OrderLots(), 2));
-            SafeOrderDelete(OrderTicket(), clrYellow);
+            SafeOrderDelete(OrderTicket(), clrYellow, "OnNewEqhRedLine", "New EQH-R Red line cancels pending BUY");
            }
         }
 
@@ -2365,9 +2375,16 @@ void CheckNewRedLineCloseBuyAndOpenSell()
                     {
                      Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
                            " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY"))
                        {
-                        bool closeRes = OrderClose(tkt, OrderLots(), Bid, Slippage, clrYellow);
+                        double eqhBuyLots = OrderLots(), eqhBuyPL = OrderProfit() + OrderSwap() + OrderCommission();
+                        double eqhClosePx = NormalizeDouble(Bid, Digits);
+                        bool closeRes = OrderClose(tkt, eqhBuyLots, eqhClosePx, Slippage, clrYellow);
+                        if(closeRes)
+                          {
+                           RecordOrderCloseReasonWithCaller(tkt, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
+                           LogOrderPartialCloseEvent(tkt, eqhBuyLots, eqhBuyLots, eqhClosePx, eqhBuyPL, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
+                          }
                        }
                     }
                  }
@@ -2530,9 +2547,14 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
             finalErr = GetLastError();
          else
             if(stopLoss > 0.0 || takeProfit > 0.0)
-               SafeOrderModify(ticket, OrderOpenPrice(), stopLoss, takeProfit, 0, BuyColor);
+              {
+               RegisterCreatedOrderLifecycle(ticket, "CreateEqhGreenLongOrder", "EQH-G Green Line Long", "OpenedWithoutSLTP_AddingAfter");
+               SafeOrderModify(ticket, OrderOpenPrice(), stopLoss, takeProfit, 0, BuyColor, "CreateEqhGreenLongOrder", "Restore SL/TP after naked open");
+              }
         }
      }
+   else
+      RegisterCreatedOrderLifecycle(ticket, "CreateEqhGreenLongOrder", "EQH-G Green Line Long");
 
    if(ticket > 0)
      {
@@ -2732,7 +2754,7 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
          if(pType == OP_SELLSTOP || pType == OP_SELLLIMIT)
            {
             Print(">>> [NEW GREEN LINE] Deleting pending SELL order #", OrderTicket(), " Type=", pType, " Lots=", DoubleToString(OrderLots(), 2));
-            SafeOrderDelete(OrderTicket(), clrYellow);
+            SafeOrderDelete(OrderTicket(), clrYellow, "OnNewEqlGreenLine", "New EQL-G Green line cancels pending SELL");
            }
         }
 
@@ -2781,9 +2803,16 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
                     {
                      Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
                            " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow))
+                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL"))
                        {
-                        bool closeRes = OrderClose(tkt, OrderLots(), Ask, Slippage, clrYellow);
+                        double eqlSellLots = OrderLots(), eqlSellPL = OrderProfit() + OrderSwap() + OrderCommission();
+                        double eqlClosePx = NormalizeDouble(Ask, Digits);
+                        bool closeRes = OrderClose(tkt, eqlSellLots, eqlClosePx, Slippage, clrYellow);
+                        if(closeRes)
+                          {
+                           RecordOrderCloseReasonWithCaller(tkt, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
+                           LogOrderPartialCloseEvent(tkt, eqlSellLots, eqlSellLots, eqlClosePx, eqlSellPL, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
+                          }
                        }
                     }
                  }
@@ -3052,7 +3081,7 @@ void ManageHorizontalOrderEndedStopLoss()
             " is open but line has ended. Modifying SL to $", DoubleToString(gap, 2), " gap from market: NewSL=",
             DoubleToString(newSL, Digits), " (OldSL=", DoubleToString(curSL, Digits), ")");
 
-      bool modOk = SafeOrderModify(tkt, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrOrange);
+      bool modOk = SafeOrderModify(tkt, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrOrange, "HLineEndedGapSL", StringFormat("%s line ended -> SL gap $%.2f", lineTypeStr, gap));
       if(modOk)
         {
          if(isOrderLineEnded && eqhLineEnded)
@@ -3125,7 +3154,7 @@ void Check1HourHorizontalLinePendingOrders()
               {
                PrintFormat(">>> [1H HLINE ENDED] Deleting unfilled Red line Sell pending order #%d (Type=%d, Entry=%.2f, LineStart=%s)",
                            s_last1hPendingRedTicket, pType, OrderOpenPrice(), TimeToString(s_last1hPendingRedLineStart, TIME_DATE|TIME_MINUTES));
-               SafeOrderDelete(s_last1hPendingRedTicket, clrRed);
+               SafeOrderDelete(s_last1hPendingRedTicket, clrRed, "Check1HourHLinePending", "1H Red horizontal line ended");
               }
            }
          s_last1hPendingRedTicket = 0;
@@ -3140,7 +3169,7 @@ void Check1HourHorizontalLinePendingOrders()
               {
                PrintFormat(">>> [1H HLINE ENDED] Deleting unfilled Green line Buy pending order #%d (Type=%d, Entry=%.2f, LineStart=%s)",
                            s_last1hPendingGreenTicket, pType, OrderOpenPrice(), TimeToString(s_last1hPendingGreenLineStart, TIME_DATE|TIME_MINUTES));
-               SafeOrderDelete(s_last1hPendingGreenTicket, clrGreen);
+               SafeOrderDelete(s_last1hPendingGreenTicket, clrGreen, "Check1HourHLinePending", "1H Green horizontal line ended");
               }
            }
          s_last1hPendingGreenTicket = 0;
@@ -3221,10 +3250,16 @@ void Check1HourHorizontalLinePendingOrders()
                     {
                      ResetLastError();
                      tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, 0, 0, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
-                     if(tkt > 0 && (stopLoss > 0.0 || takeProfit > 0.0))
-                        SafeOrderModify(tkt, targetPrice, stopLoss, takeProfit, 0, SellColor);
+                     if(tkt > 0)
+                       {
+                        RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-R 1H Resistance Pending", "OpenedWithoutSLTP_AddingAfter");
+                        if(stopLoss > 0.0 || takeProfit > 0.0)
+                           SafeOrderModify(tkt, targetPrice, stopLoss, takeProfit, 0, SellColor, "Check1HourHLinePending", "Restore SL/TP after naked open");
+                       }
                     }
                  }
+               else
+                  RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-R 1H Resistance Pending");
 
                if(tkt > 0)
                  {
@@ -3323,10 +3358,16 @@ void Check1HourHorizontalLinePendingOrders()
                     {
                      ResetLastError();
                      tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, 0, 0, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);
-                     if(tkt > 0 && (stopLoss > 0.0 || takeProfit > 0.0))
-                        SafeOrderModify(tkt, targetPrice, stopLoss, takeProfit, 0, BuyColor);
+                     if(tkt > 0)
+                       {
+                        RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-G 1H Support Pending", "OpenedWithoutSLTP_AddingAfter");
+                        if(stopLoss > 0.0 || takeProfit > 0.0)
+                           SafeOrderModify(tkt, targetPrice, stopLoss, takeProfit, 0, BuyColor, "Check1HourHLinePending", "Restore SL/TP after naked open");
+                       }
                     }
                  }
+               else
+                  RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-G 1H Support Pending");
 
                if(tkt > 0)
                  {
@@ -3408,7 +3449,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                         " Entry=", DoubleToString(OrderOpenPrice(), Digits),
                         " (RedLine=", DoubleToString(redLinePrice, Digits),
                         " Ask=", DoubleToString(Ask, Digits), ")");
-                  SafeOrderDelete(OrderTicket(), clrRed);
+                  SafeOrderDelete(OrderTicket(), clrRed, "RedLineEndedBreakout100", StringFormat("Red line +$%.0f breakout pending cleanup", triggerGap));
                  }
               }
            }
@@ -3453,7 +3494,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                      "). Modifying open SELL Order #", OrderTicket(), " SL to ", DoubleToString(targetSL, Digits),
                      " (OldSL=", DoubleToString(curSL, Digits), ")");
 
-               SafeOrderModify(OrderTicket(), OrderOpenPrice(), targetSL, OrderTakeProfit(), 0, clrRed);
+               SafeOrderModify(OrderTicket(), OrderOpenPrice(), targetSL, OrderTakeProfit(), 0, clrRed, "RedLineEndedBreakout100", StringFormat("Red line +$%.0f breakout tighten SELL SL", triggerGap));
               }
            }
 
@@ -3497,7 +3538,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                         " Entry=", DoubleToString(OrderOpenPrice(), Digits),
                         " (GreenLine=", DoubleToString(greenLinePrice, Digits),
                         " Bid=", DoubleToString(Bid, Digits), ")");
-                  SafeOrderDelete(OrderTicket(), clrGreen);
+                  SafeOrderDelete(OrderTicket(), clrGreen, "GreenLineEndedBreakout100", StringFormat("Green line -$%.0f breakout pending cleanup", triggerGap));
                  }
               }
            }
@@ -3542,7 +3583,7 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                      "). Modifying open BUY Order #", OrderTicket(), " SL to ", DoubleToString(targetSL, Digits),
                      " (OldSL=", DoubleToString(curSL, Digits), ")");
 
-               SafeOrderModify(OrderTicket(), OrderOpenPrice(), targetSL, OrderTakeProfit(), 0, clrGreen);
+               SafeOrderModify(OrderTicket(), OrderOpenPrice(), targetSL, OrderTakeProfit(), 0, clrGreen, "GreenLineEndedBreakout100", StringFormat("Green line -$%.0f breakout tighten BUY SL", triggerGap));
               }
            }
 
@@ -3876,7 +3917,7 @@ void CleanDuplicateLsdLinePendingOrders()
          Print(">>> [LSD CLEANUP] Duplicate pending order #", pendingTkt,
                " detected for EQH-R line (Start: ", TimeToStr(eqhStart, TIME_DATE|TIME_MINUTES),
                ", Total orders for line: ", cnt, "). Deleting duplicate pending order!");
-         if(!SafeOrderDelete(pendingTkt, clrRed))
+         if(!SafeOrderDelete(pendingTkt, clrRed, "CleanupDuplicateLsdPending", "Duplicate EQH-R pending removed"))
             break;
         }
      }
@@ -3895,7 +3936,7 @@ void CleanDuplicateLsdLinePendingOrders()
          Print(">>> [LSD CLEANUP] Duplicate pending order #", pendingTkt,
                " detected for EQH-G line (Start: ", TimeToStr(eqlStart, TIME_DATE|TIME_MINUTES),
                ", Total orders for line: ", cnt, "). Deleting duplicate pending order!");
-         if(!SafeOrderDelete(pendingTkt, clrRed))
+         if(!SafeOrderDelete(pendingTkt, clrRed, "CleanupDuplicateLsdPending", "Duplicate EQH-G pending removed"))
             break;
         }
      }

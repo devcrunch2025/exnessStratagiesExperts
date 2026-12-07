@@ -8,9 +8,11 @@ struct OrderCloseReasonRecord
   {
    int    ticket;
    string reason;
+   string caller;
   };
-OrderCloseReasonRecord g_orderCloseReasonRegistry[500];
-int g_orderCloseReasonCount = 0;
+OrderCloseReasonRecord g_orderCloseReasonRegistry[4000];
+int g_orderCloseReasonCount  = 0;
+int g_orderCloseReasonCursor = 0;
 
 struct BasketOutcomeRecord
   {
@@ -18,7 +20,7 @@ struct BasketOutcomeRecord
    int    recoveryTicket;
    double netProfit;
   };
-BasketOutcomeRecord g_basketOutcomeRegistry[300];
+BasketOutcomeRecord g_basketOutcomeRegistry[1000];
 int g_basketOutcomeCount = 0;
 
 struct ActiveOrderLogInfo
@@ -26,14 +28,31 @@ struct ActiveOrderLogInfo
    int      ticket;
    double   openEmaDist;
    int      openEmaDir;
+   double   openEmaAngle30;
+   int      openSslDir;
+   string   createCaller;
+   string   createReason;
+   double   initialSL;
+   double   initialTP;
+   int      modCount;
+   string   lastModCaller;
+   string   lastModReason;
+   double   lastModSL;
+   double   lastModTP;
+   datetime lastModTime;
+   bool     openEventLogged;
+   int      parentTicket;
+   string   modTrail;
   };
-ActiveOrderLogInfo g_activeOrderLogInfo[500];
-int g_activeOrderLogCount = 0;
-int g_trackedPendingOrderLogTickets[500];
+ActiveOrderLogInfo g_activeOrderLogInfo[4000];
+int g_activeOrderLogCount  = 0;
+int g_activeOrderLogCursor = 0;
+int g_trackedPendingOrderLogTickets[1000];
 int g_trackedPendingOrderLogCount = 0;
 
-int g_loggedHistoryTickets[3000];
-int g_loggedHistoryTicketsCount = 0;
+int g_loggedHistoryTickets[6000];
+int g_loggedHistoryTicketsCount  = 0;
+int g_loggedHistoryTicketsCursor = 0;
 
 // Cumulative P/L Tracking per Function
 double g_cumAccountNetUSD           = 0.0;
@@ -371,7 +390,7 @@ void EnsureFileHasHeader(string fileName, string headerLine, bool forceOverwrite
 //+------------------------------------------------------------------+
 string GetOrderCsvHeaderLine()
   {
-   return "Ticket,ParentTicket,Symbol,Type,Lots,OpenTime,OpenPrice,CloseTime,ClosePrice,DurationMin,NetProfitUSD,CumulativeAccountNetUSD,ClosingFunction,FunctionCumulativeNetUSD,Outcome,MethodName,ExitReason,LossReasonWithinTick,WasLossInBasketNetWin,StopLoss,TakeProfit,OpenEmaDist,CloseEmaDist,EmaDirClose,EmaFlipElapsedMin,OrderComment,OscillationRangeUSD,OscillationRegime";
+   return "Ticket,ParentTicket,Symbol,Type,Lots,OpenTime,OpenPrice,CloseTime,ClosePrice,DurationMin,NetProfitUSD,CumulativeAccountNetUSD,ClosingFunction,FunctionCumulativeNetUSD,Outcome,MethodName,ExitReason,LossReasonWithinTick,WasLossInBasketNetWin,StopLoss,TakeProfit,OpenEmaDist,CloseEmaDist,EmaDirClose,EmaFlipElapsedMin,OrderComment,OscillationRangeUSD,OscillationRegime,CreateCaller,CreateReason,InitialSL,InitialTP,ModCount,LastModifyCaller,LastModifyReason,LifecycleNote";
   }
 
 //+------------------------------------------------------------------+
@@ -605,6 +624,207 @@ void WriteReportLineToFile(string fileName, string lineText, bool appendMode)
      }
   }
 
+string NormalizeLogField(string text)
+  {
+   string res = text;
+   int len = StringLen(res);
+   for(int i = 0; i < len; i++)
+     {
+      ushort ch = StringGetChar(res, i);
+      if(ch == '|' || ch == '\r' || ch == '\n')
+         StringSetCharacter(res, i, ';');
+     }
+   return res;
+  }
+
+string AppendTrailStep(string trail, string stepText)
+  {
+   if(stepText == "")
+      return trail;
+   string combined = (trail == "") ? stepText : (trail + " -> " + stepText);
+   int maxLen = 220;
+   if(StringLen(combined) > maxLen)
+      combined = "..." + StringSubstr(combined, StringLen(combined) - (maxLen - 3));
+   return combined;
+  }
+
+int ExtractParentTicketFromComment(string comment)
+  {
+   int pos = StringFind(comment, "from #");
+   if(pos < 0)
+      pos = StringFind(comment, "to #");
+   if(pos < 0)
+      return 0;
+   int start = StringFind(comment, "#", pos);
+   if(start < 0)
+      return 0;
+   start++;
+   string digits = "";
+   int len = StringLen(comment);
+   for(int i = start; i < len; i++)
+     {
+      ushort ch = StringGetChar(comment, i);
+      if(ch >= '0' && ch <= '9')
+         digits += ShortToString(ch);
+      else
+         break;
+     }
+   return (digits != "") ? (int)StringToInteger(digits) : 0;
+  }
+
+void DeriveOrderCreateContextFromComment(string comment, int orderType, string &outCaller, string &outReason)
+  {
+   string cmt = comment;
+   if(StringFind(cmt, "from #") >= 0)
+     {
+      if(outCaller == "") outCaller = "PartialCloseSplit";
+      if(outReason == "") outReason = "Partial-close remainder split (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "SSL Profit ReEntry") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckSslProfitReEntry";
+      if(outReason == "") outReason = cmt;
+      return;
+     }
+   if(StringFind(cmt, "_LSD") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckLsdStructuralRecoveryOrders";
+      if(outReason == "") outReason = "LSD horizontal-line recovery (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "1h Pending") >= 0)
+     {
+      if(outCaller == "") outCaller = "Check1HourHorizontalLinePendingOrders";
+      if(outReason == "") outReason = "1H horizontal-line pending (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "EQH-R Short") >= 0 || StringFind(cmt, "EQH-G Long") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckLiquiditySweepDirectOrder";
+      if(outReason == "") outReason = "Horizontal-line immediate entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "HorizRec") >= 0 || StringFind(cmt, "HLINE_") >= 0)
+     {
+      if(outCaller == "") outCaller = "HorizontalLineRecovery";
+      if(outReason == "") outReason = "Horizontal-line recovery (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "_TYPE3") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckType3WeakEmaRecoveryOrders";
+      if(outReason == "") outReason = "Type3 weak-EMA recovery (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "_HEDGE") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckTrendShiftHedgeRecoveryOrders";
+      if(outReason == "") outReason = "Trend-shift hedge recovery (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "_REV") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckReverse100OppositeOrders";
+      if(outReason == "") outReason = "Reverse-100 opposite recovery (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "RECOVERY_") == 0)
+     {
+      if(outCaller == "") outCaller = "CheckRecoveryOrders";
+      if(outReason == "") outReason = "Type1 recovery order (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "M7_") == 0)
+     {
+      if(outCaller == "") outCaller = "CheckStrategy2CandleRiseFall";
+      if(outReason == "") outReason = "Two-Way engine entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "FLIP") >= 0)
+     {
+      if(outCaller == "") outCaller = "CheckFLIPBasketSupport";
+      if(outReason == "") outReason = "FLIP basket support (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "Method 6") >= 0 || StringFind(cmt, "M6") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateMethod6PendingOrderAfterClose";
+      if(outReason == "") outReason = "Method 6 post-win pending (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "SSL Long") >= 0 || StringFind(cmt, "SSL Short") >= 0)
+     {
+      if(outCaller == "") outCaller = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "OpenBuy" : "OpenSell";
+      if(outReason == "") outReason = "Main SSL entry (" + cmt + ")";
+      return;
+     }
+   if(outCaller == "") outCaller = "EA_OrderSend";
+   if(outReason == "") outReason = (cmt != "" ? cmt : GetLoggerOrderTypeName(orderType));
+  }
+
+int FindActiveOrderLogIndex(int ticket)
+  {
+   for(int i = 0; i < g_activeOrderLogCount; i++)
+     {
+      if(g_activeOrderLogInfo[i].ticket == ticket)
+         return i;
+     }
+   return -1;
+  }
+
+void ResetActiveOrderLogSlot(int idx, int ticket)
+  {
+   g_activeOrderLogInfo[idx].ticket          = ticket;
+   g_activeOrderLogInfo[idx].openEmaDist     = 0.0;
+   g_activeOrderLogInfo[idx].openEmaDir      = 0;
+   g_activeOrderLogInfo[idx].openEmaAngle30  = 0.0;
+   g_activeOrderLogInfo[idx].openSslDir      = 0;
+   g_activeOrderLogInfo[idx].createCaller    = "";
+   g_activeOrderLogInfo[idx].createReason    = "";
+   g_activeOrderLogInfo[idx].initialSL       = 0.0;
+   g_activeOrderLogInfo[idx].initialTP       = 0.0;
+   g_activeOrderLogInfo[idx].modCount        = 0;
+   g_activeOrderLogInfo[idx].lastModCaller   = "";
+   g_activeOrderLogInfo[idx].lastModReason   = "";
+   g_activeOrderLogInfo[idx].lastModSL       = 0.0;
+   g_activeOrderLogInfo[idx].lastModTP       = 0.0;
+   g_activeOrderLogInfo[idx].lastModTime     = 0;
+   g_activeOrderLogInfo[idx].openEventLogged = false;
+   g_activeOrderLogInfo[idx].parentTicket    = 0;
+   g_activeOrderLogInfo[idx].modTrail        = "";
+  }
+
+int AllocateActiveOrderLogIndex(int ticket)
+  {
+   int existing = FindActiveOrderLogIndex(ticket);
+   if(existing >= 0)
+      return existing;
+   if(g_activeOrderLogCount < 4000)
+     {
+      int idx = g_activeOrderLogCount;
+      g_activeOrderLogCount++;
+      ResetActiveOrderLogSlot(idx, ticket);
+      return idx;
+     }
+   // Registry full: prefer evicting an already-logged history slot so open trades stay intact
+   for(int scan = 0; scan < 4000; scan++)
+     {
+      int probe = (g_activeOrderLogCursor + scan) % 4000;
+      int tkt = g_activeOrderLogInfo[probe].ticket;
+      if(tkt <= 0 || !OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
+        {
+         g_activeOrderLogCursor = (probe + 1) % 4000;
+         ResetActiveOrderLogSlot(probe, ticket);
+         return probe;
+        }
+     }
+   int fallback = g_activeOrderLogCursor % 4000;
+   g_activeOrderLogCursor = (fallback + 1) % 4000;
+   ResetActiveOrderLogSlot(fallback, ticket);
+   return fallback;
+  }
+
 //+------------------------------------------------------------------+
 //| RecordOrderCloseReason: Registers explicit close reason          |
 //+------------------------------------------------------------------+
@@ -619,11 +839,38 @@ void RecordOrderCloseReason(int ticket, string reason)
          return;
         }
      }
-   if(g_orderCloseReasonCount < 500)
+   int slot = -1;
+   if(g_orderCloseReasonCount < 4000)
      {
-      g_orderCloseReasonRegistry[g_orderCloseReasonCount].ticket = ticket;
-      g_orderCloseReasonRegistry[g_orderCloseReasonCount].reason = reason;
+      slot = g_orderCloseReasonCount;
       g_orderCloseReasonCount++;
+     }
+   else
+     {
+      slot = g_orderCloseReasonCursor % 4000;
+      g_orderCloseReasonCursor = (slot + 1) % 4000;
+     }
+   g_orderCloseReasonRegistry[slot].ticket = ticket;
+   g_orderCloseReasonRegistry[slot].reason = reason;
+   g_orderCloseReasonRegistry[slot].caller = "";
+  }
+
+void RecordOrderCloseReasonWithCaller(int ticket, string caller, string reason)
+  {
+   if(ticket <= 0) return;
+   string combined = reason;
+   if(caller != "" && reason != "" && StringFind(reason, "[By:") < 0)
+      combined = reason + " [By:" + caller + "]";
+   else if(caller != "" && reason == "")
+      combined = caller;
+   RecordOrderCloseReason(ticket, combined);
+   for(int i = 0; i < g_orderCloseReasonCount; i++)
+     {
+      if(g_orderCloseReasonRegistry[i].ticket == ticket)
+        {
+         g_orderCloseReasonRegistry[i].caller = caller;
+         break;
+        }
      }
   }
 
@@ -640,13 +887,23 @@ string GetOrderCloseReason(int ticket)
    return "";
   }
 
+string GetOrderCloseCaller(int ticket)
+  {
+   for(int i = 0; i < g_orderCloseReasonCount; i++)
+     {
+      if(g_orderCloseReasonRegistry[i].ticket == ticket)
+         return g_orderCloseReasonRegistry[i].caller;
+     }
+   return "";
+  }
+
 //+------------------------------------------------------------------+
 //| RecordBasketOutcome: Records parent/child basket net result      |
 //+------------------------------------------------------------------+
 void RecordBasketOutcome(int parentTicket, int recoveryTicket, double netProfit)
   {
    if(parentTicket <= 0 || recoveryTicket <= 0) return;
-   if(g_basketOutcomeCount < 300)
+   if(g_basketOutcomeCount < 1000)
      {
       g_basketOutcomeRegistry[g_basketOutcomeCount].parentTicket   = parentTicket;
       g_basketOutcomeRegistry[g_basketOutcomeCount].recoveryTicket = recoveryTicket;
@@ -689,6 +946,20 @@ string GetLoggerOrderTypeName(int orderType)
    return "UNKNOWN";
   }
 
+void TrackPendingTicketForActivation(int ticket)
+  {
+   for(int i = 0; i < g_trackedPendingOrderLogCount; i++)
+     {
+      if(g_trackedPendingOrderLogTickets[i] == ticket)
+         return;
+     }
+   if(g_trackedPendingOrderLogCount < 1000)
+     {
+      g_trackedPendingOrderLogTickets[g_trackedPendingOrderLogCount] = ticket;
+      g_trackedPendingOrderLogCount++;
+     }
+  }
+
 void LogOrderOpenedDiagnostic(int ticket, int orderType, bool pendingActivated)
   {
    if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
@@ -700,17 +971,271 @@ void LogOrderOpenedDiagnostic(int ticket, int orderType, bool pendingActivated)
    if(method == "")
       method = "UNSPECIFIED";
 
+   int idx = FindActiveOrderLogIndex(ticket);
+   string createCaller = (idx >= 0) ? g_activeOrderLogInfo[idx].createCaller : "";
+   string createReason = (idx >= 0) ? g_activeOrderLogInfo[idx].createReason : "";
+   if(createCaller == "" || createReason == "")
+      DeriveOrderCreateContextFromComment(method, orderType, createCaller, createReason);
+
+   int parentTkt = (idx >= 0 && g_activeOrderLogInfo[idx].parentTicket > 0)
+                   ? g_activeOrderLogInfo[idx].parentTicket
+                   : ExtractParentTicketFromComment(method);
+
+   double emaDist = (idx >= 0) ? g_activeOrderLogInfo[idx].openEmaDist : 0.0;
+   int    emaDir  = (idx >= 0) ? g_activeOrderLogInfo[idx].openEmaDir  : EMADirection;
+   double angle30 = (idx >= 0) ? g_activeOrderLogInfo[idx].openEmaAngle30 : ((GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30));
+   int    sslDir  = (idx >= 0) ? g_activeOrderLogInfo[idx].openSslDir  : GetCurrentSSLDirection();
+   if(idx >= 0 && emaDist <= 0.0)
+     {
+      double emaNow = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+      emaDist = (emaNow > 0.0) ? MathAbs(Close[0] - emaNow) : 0.0;
+     }
+
    bool isPending = IsLoggerPendingOrderType(orderType);
    string eventCode = isPending ? "ORDER_PLACED" : "ORDER_OPENED";
    string eventLabel = isPending ? "PENDING ORDER PLACED" : "ORDER OPENED";
-   string activationNote = pendingActivated ? " | Trigger=Pending order activated" : "";
+   string activationNote = "";
+   if(pendingActivated)
+      activationNote = " | Trigger=Pending order activated";
+   else if(parentTkt > 0)
+      activationNote = StringFormat(" | Trigger=Partial-close split from #%d", parentTkt);
 
    LogEAEvent("INFO", eventCode,
-              StringFormat("%s #%d %s %.2fL | Type=%s | Method=%s | Reason=%s | Price=%s | SL=%s | TP=%s%s | Source=ORDER_LOGGER",
-                           eventLabel, ticket, side, OrderLots(), typeName, method, method,
+              StringFormat("%s #%d %s %.2fL | Type=%s | Method=%s | Reason=%s | Caller=%s | Why=%s | Price=%s | SL=%s | TP=%s%s | EMADir=%+d | EMADist=$%.1f | Angle30=%.1f | SSLDir=%+d | Bal=$%.2f | Eq=$%.2f | Source=ORDER_LOGGER",
+                           eventLabel, ticket, side, OrderLots(), typeName,
+                           NormalizeLogField(method), NormalizeLogField(createReason),
+                           NormalizeLogField(createCaller), NormalizeLogField(createReason),
                            DoubleToString(OrderOpenPrice(), Digits),
                            DoubleToString(OrderStopLoss(), Digits),
-                           DoubleToString(OrderTakeProfit(), Digits), activationNote));
+                           DoubleToString(OrderTakeProfit(), Digits), activationNote,
+                           emaDir, emaDist, angle30, sslDir, AccountBalance(), AccountEquity()));
+  }
+
+void RegisterCreatedOrderLifecycle(int ticket, string createCaller = "", string createReason = "", string slNote = "")
+  {
+   if(ticket <= 0)
+      return;
+   bool inTrades = OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES);
+   if(!inTrades && !OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
+      return;
+
+   int currentType = OrderType();
+   string cmt = OrderComment();
+   int idx = AllocateActiveOrderLogIndex(ticket);
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   g_activeOrderLogInfo[idx].openEmaDist    = (ema > 0.0) ? MathAbs(Close[0] - ema) : 0.0;
+   g_activeOrderLogInfo[idx].openEmaDir     = EMADirection;
+   g_activeOrderLogInfo[idx].openEmaAngle30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   g_activeOrderLogInfo[idx].openSslDir     = GetCurrentSSLDirection();
+   g_activeOrderLogInfo[idx].initialSL      = OrderStopLoss();
+   g_activeOrderLogInfo[idx].initialTP      = OrderTakeProfit();
+
+   string caller = createCaller;
+   string reason = createReason;
+   DeriveOrderCreateContextFromComment(cmt, currentType, caller, reason);
+
+   int parentTkt = ExtractParentTicketFromComment(cmt);
+   if(parentTkt > 0)
+     {
+      g_activeOrderLogInfo[idx].parentTicket = parentTkt;
+      int pIdx = FindActiveOrderLogIndex(parentTkt);
+      if(pIdx >= 0)
+        {
+         if(createCaller == "" && g_activeOrderLogInfo[pIdx].createCaller != "")
+            caller = g_activeOrderLogInfo[pIdx].createCaller;
+         if(createReason == "" && g_activeOrderLogInfo[pIdx].createReason != "")
+            reason = "Split from #" + IntegerToString(parentTkt) + " (" + g_activeOrderLogInfo[pIdx].createReason + ")";
+         g_activeOrderLogInfo[idx].lastModCaller = g_activeOrderLogInfo[pIdx].lastModCaller;
+         g_activeOrderLogInfo[idx].lastModReason = g_activeOrderLogInfo[pIdx].lastModReason;
+         g_activeOrderLogInfo[idx].modCount      = g_activeOrderLogInfo[pIdx].modCount;
+         g_activeOrderLogInfo[idx].modTrail      = AppendTrailStep(g_activeOrderLogInfo[pIdx].modTrail, "SplitChild#" + IntegerToString(ticket));
+        }
+     }
+   if(slNote != "" && StringFind(reason, slNote) < 0)
+      reason = reason + " [" + slNote + "]";
+
+   g_activeOrderLogInfo[idx].createCaller = caller;
+   g_activeOrderLogInfo[idx].createReason = reason;
+   if(g_activeOrderLogInfo[idx].modTrail == "")
+      g_activeOrderLogInfo[idx].modTrail = "Created:" + caller;
+
+   if(IsLoggerPendingOrderType(currentType) && inTrades)
+      TrackPendingTicketForActivation(ticket);
+
+   if(inTrades && OrderCloseTime() == 0 && !g_activeOrderLogInfo[idx].openEventLogged)
+     {
+      LogOrderOpenedDiagnostic(ticket, currentType, false);
+      g_activeOrderLogInfo[idx].openEventLogged = true;
+     }
+  }
+
+void LogOrderModifiedEvent(int ticket, string callerName, string modReason,
+                           double oldOpen, double newOpen,
+                           double oldSL, double newSL,
+                           double oldTP, double newTP)
+  {
+   if(!InpEnableOrderLogger || ticket <= 0)
+      return;
+   if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES))
+      return;
+
+   int oType = OrderType();
+   string typeStr = GetLoggerOrderTypeName(oType);
+   double lots = OrderLots();
+   double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+   string cmt = OrderComment();
+   double livePx = (oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? Bid : Ask;
+
+   int idx = AllocateActiveOrderLogIndex(ticket);
+   if(g_activeOrderLogInfo[idx].createCaller == "")
+      DeriveOrderCreateContextFromComment(cmt, oType, g_activeOrderLogInfo[idx].createCaller, g_activeOrderLogInfo[idx].createReason);
+   if(g_activeOrderLogInfo[idx].initialSL == 0.0 && oldSL > 0.0)
+      g_activeOrderLogInfo[idx].initialSL = oldSL;
+   if(g_activeOrderLogInfo[idx].initialTP == 0.0 && oldTP > 0.0)
+      g_activeOrderLogInfo[idx].initialTP = oldTP;
+
+   string effCaller = (callerName != "") ? callerName : "UnspecifiedModify";
+   string effReason = (modReason != "") ? modReason : effCaller;
+
+   g_activeOrderLogInfo[idx].modCount++;
+   g_activeOrderLogInfo[idx].lastModCaller = effCaller;
+   g_activeOrderLogInfo[idx].lastModReason = effReason;
+   g_activeOrderLogInfo[idx].lastModSL     = newSL;
+   g_activeOrderLogInfo[idx].lastModTP     = newTP;
+   g_activeOrderLogInfo[idx].lastModTime   = TimeCurrent();
+   g_activeOrderLogInfo[idx].modTrail      = AppendTrailStep(
+      g_activeOrderLogInfo[idx].modTrail,
+      StringFormat("Mod#%d:%s(SL=%s,TP=%s)", g_activeOrderLogInfo[idx].modCount, effCaller,
+                   DoubleToString(newSL, Digits), DoubleToString(newTP, Digits)));
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   double emaDist = (ema > 0.0) ? MathAbs(livePx - ema) : 0.0;
+   double angle30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+
+   LogEAEvent("INFO", "ORDER_MODIFIED",
+              StringFormat("ORDER MODIFIED #%d %s %.2fL | Type=%s | Step=#%d | Caller=%s | Why=%s | OldSL=%s -> NewSL=%s | OldTP=%s -> NewTP=%s | OldOpen=%s -> NewOpen=%s | LivePx=%s | FloatPL=%s$%.2f | EMADir=%+d | EMADist=$%.1f | Angle30=%.1f | Cmt=%s",
+                           ticket, ((oType == OP_BUY || oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? "BUY" : "SELL"),
+                           lots, typeStr, g_activeOrderLogInfo[idx].modCount,
+                           NormalizeLogField(effCaller), NormalizeLogField(effReason),
+                           DoubleToString(oldSL, Digits), DoubleToString(newSL, Digits),
+                           DoubleToString(oldTP, Digits), DoubleToString(newTP, Digits),
+                           DoubleToString(oldOpen, Digits), DoubleToString(newOpen, Digits),
+                           DoubleToString(livePx, Digits),
+                           (netPL >= 0.0 ? "+" : "-"), MathAbs(netPL),
+                           EMADirection, emaDist, angle30, NormalizeLogField(cmt)));
+  }
+
+void LogOrderPartialCloseEvent(int origTicket, double closedLots, double remLotsBeforeSplit,
+                               double closePrice, double estRealizedPL,
+                               string callerName, string closeReason)
+  {
+   if(!InpEnableOrderLogger || origTicket <= 0)
+      return;
+
+   string effCaller = (callerName != "") ? callerName : "PartialClose";
+   string effReason = (closeReason != "") ? closeReason : effCaller;
+
+   int childTicket = 0;
+   double childLots = 0.0;
+   int ordType = -1;
+   string cmt = "";
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderTicket();
+      string oc = OrderComment();
+      if(t != origTicket && StringFind(oc, "from #" + IntegerToString(origTicket)) >= 0)
+        {
+         childTicket = t;
+         childLots = OrderLots();
+         ordType = OrderType();
+         cmt = oc;
+         break;
+        }
+     }
+
+   if(childTicket > 0)
+     {
+      RegisterCreatedOrderLifecycle(childTicket, effCaller,
+                                    "Partial-close child remainder from #" + IntegerToString(origTicket) + " (" + effReason + ")");
+     }
+   else if(OrderSelect(origTicket, SELECT_BY_TICKET, MODE_HISTORY))
+     {
+      ordType = OrderType();
+      cmt = OrderComment();
+     }
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   double emaDist = (ema > 0.0 && closePrice > 0.0) ? MathAbs(closePrice - ema) : 0.0;
+   double angle30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   string sideStr = (ordType == OP_BUY) ? "BUY" : ((ordType == OP_SELL) ? "SELL" : "ORDER");
+
+   LogEAEvent("INFO", "ORDER_PARTIAL_CLOSE",
+              StringFormat("PARTIAL CLOSE #%d %s Closed=%.2fL Orig=%.2fL Child=%s RemLots=%.2fL @ %s | EstPL=%s$%.2f | Caller=%s | Why=%s | EMADir=%+d | EMADist=$%.1f | Angle30=%.1f | Cmt=%s",
+                           origTicket, sideStr, closedLots, remLotsBeforeSplit,
+                           (childTicket > 0 ? ("#" + IntegerToString(childTicket)) : "NONE"),
+                           childLots, DoubleToString(closePrice, Digits),
+                           (estRealizedPL >= 0.0 ? "+" : "-"), MathAbs(estRealizedPL),
+                           NormalizeLogField(effCaller), NormalizeLogField(effReason),
+                           EMADirection, emaDist, angle30, NormalizeLogField(cmt)));
+  }
+
+void LogOrderPendingDeletedEvent(int ticket, string deleteCaller, string deleteReason,
+                                 int snapType = -1, double snapLots = 0.0, double snapPrice = 0.0,
+                                 double snapSL = 0.0, double snapTP = 0.0, string snapComment = "")
+  {
+   if(!InpEnableOrderLogger || ticket <= 0)
+      return;
+   if(IsOrderAlreadyLogged(ticket))
+      return;
+
+   int oType = snapType;
+   double lots = snapLots;
+   double openPx = snapPrice;
+   double sl = snapSL;
+   double tp = snapTP;
+   string cmt = snapComment;
+
+   if(oType < 0)
+     {
+      if(OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
+        {
+         oType = OrderType();
+         lots = OrderLots();
+         openPx = OrderOpenPrice();
+         sl = OrderStopLoss();
+         tp = OrderTakeProfit();
+         cmt = OrderComment();
+        }
+     }
+
+   if(!IsLoggerPendingOrderType(oType))
+      return;
+
+   MarkOrderAsLogged(ticket);
+   int idx = FindActiveOrderLogIndex(ticket);
+   string createCaller = (idx >= 0 && g_activeOrderLogInfo[idx].createCaller != "") ? g_activeOrderLogInfo[idx].createCaller : "";
+   string createReason = (idx >= 0 && g_activeOrderLogInfo[idx].createReason != "") ? g_activeOrderLogInfo[idx].createReason : "";
+   if(createCaller == "" || createReason == "")
+      DeriveOrderCreateContextFromComment(cmt, oType, createCaller, createReason);
+
+   string effCaller = (deleteCaller != "") ? deleteCaller : "SafeOrderDelete";
+   string effReason = (deleteReason != "") ? deleteReason : effCaller;
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   double emaDist = (ema > 0.0) ? MathAbs(Close[0] - ema) : 0.0;
+   string sideStr = (oType == OP_BUYSTOP || oType == OP_BUYLIMIT) ? "BUY" : "SELL";
+
+   LogEAEvent("INFO", "ORDER_DELETED",
+              StringFormat("PENDING DELETED #%d %s %.2fL | Type=%s | Price=%s | SL=%s | TP=%s | CreateCaller=%s | CreateWhy=%s | Caller=%s | Why=%s | EMADir=%+d | EMADist=$%.1f | Bal=$%.2f | Eq=$%.2f | Cmt=%s",
+                           ticket, sideStr, lots, GetLoggerOrderTypeName(oType),
+                           DoubleToString(openPx, Digits), DoubleToString(sl, Digits), DoubleToString(tp, Digits),
+                           NormalizeLogField(createCaller), NormalizeLogField(createReason),
+                           NormalizeLogField(effCaller), NormalizeLogField(effReason),
+                           EMADirection, emaDist, AccountBalance(), AccountEquity(), NormalizeLogField(cmt)));
   }
 
 //+------------------------------------------------------------------+
@@ -722,25 +1247,59 @@ void RegisterActiveOrderForLog(int ticket, bool logOpenEvent = true)
       return;
 
    int currentType = OrderType();
-   for(int i = 0; i < g_activeOrderLogCount; i++)
+   int existingIdx = FindActiveOrderLogIndex(ticket);
+   if(existingIdx >= 0)
      {
-      if(g_activeOrderLogInfo[i].ticket == ticket)
-         return;
-     }
-   if(g_activeOrderLogCount < 500)
-     {
-      g_activeOrderLogInfo[g_activeOrderLogCount].ticket = ticket;
-      double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
-      g_activeOrderLogInfo[g_activeOrderLogCount].openEmaDist = (ema > 0.0) ? MathAbs(Close[0] - ema) : 0.0;
-      g_activeOrderLogInfo[g_activeOrderLogCount].openEmaDir  = EMADirection;
-      g_activeOrderLogCount++;
-      if(IsLoggerPendingOrderType(currentType) && g_trackedPendingOrderLogCount < 500)
+      if(logOpenEvent && !g_activeOrderLogInfo[existingIdx].openEventLogged)
         {
-         g_trackedPendingOrderLogTickets[g_trackedPendingOrderLogCount] = ticket;
-         g_trackedPendingOrderLogCount++;
-        }
-      if(logOpenEvent)
          LogOrderOpenedDiagnostic(ticket, currentType, false);
+         g_activeOrderLogInfo[existingIdx].openEventLogged = true;
+        }
+      return;
+     }
+
+   int idx = AllocateActiveOrderLogIndex(ticket);
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+   g_activeOrderLogInfo[idx].openEmaDist    = (ema > 0.0) ? MathAbs(Close[0] - ema) : 0.0;
+   g_activeOrderLogInfo[idx].openEmaDir     = EMADirection;
+   g_activeOrderLogInfo[idx].openEmaAngle30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   g_activeOrderLogInfo[idx].openSslDir     = GetCurrentSSLDirection();
+   g_activeOrderLogInfo[idx].initialSL      = OrderStopLoss();
+   g_activeOrderLogInfo[idx].initialTP      = OrderTakeProfit();
+
+   string cmt = OrderComment();
+   string caller = "";
+   string reason = "";
+   DeriveOrderCreateContextFromComment(cmt, currentType, caller, reason);
+
+   int parentTkt = ExtractParentTicketFromComment(cmt);
+   if(parentTkt > 0)
+     {
+      g_activeOrderLogInfo[idx].parentTicket = parentTkt;
+      int pIdx = FindActiveOrderLogIndex(parentTkt);
+      if(pIdx >= 0)
+        {
+         if(g_activeOrderLogInfo[pIdx].createCaller != "")
+            caller = g_activeOrderLogInfo[pIdx].createCaller;
+         if(g_activeOrderLogInfo[pIdx].createReason != "")
+            reason = "Partial split from #" + IntegerToString(parentTkt) + " (" + g_activeOrderLogInfo[pIdx].createReason + ")";
+         g_activeOrderLogInfo[idx].lastModCaller = g_activeOrderLogInfo[pIdx].lastModCaller;
+         g_activeOrderLogInfo[idx].lastModReason = g_activeOrderLogInfo[pIdx].lastModReason;
+         g_activeOrderLogInfo[idx].modCount      = g_activeOrderLogInfo[pIdx].modCount;
+         g_activeOrderLogInfo[idx].modTrail      = AppendTrailStep(g_activeOrderLogInfo[pIdx].modTrail, "SplitChild#" + IntegerToString(ticket));
+        }
+     }
+   g_activeOrderLogInfo[idx].createCaller = caller;
+   g_activeOrderLogInfo[idx].createReason = reason;
+   if(g_activeOrderLogInfo[idx].modTrail == "")
+      g_activeOrderLogInfo[idx].modTrail = "Created:" + caller;
+
+   if(IsLoggerPendingOrderType(currentType))
+      TrackPendingTicketForActivation(ticket);
+   if(logOpenEvent)
+     {
+      LogOrderOpenedDiagnostic(ticket, currentType, false);
+      g_activeOrderLogInfo[idx].openEventLogged = true;
      }
   }
 
@@ -762,6 +1321,13 @@ bool LogPendingOrderActivations()
       int ticket = g_trackedPendingOrderLogTickets[index];
       if(!OrderSelect(ticket, SELECT_BY_TICKET, MODE_TRADES) || OrderCloseTime() > 0)
         {
+         if(!IsOrderAlreadyLogged(ticket) && OrderSelect(ticket, SELECT_BY_TICKET, MODE_HISTORY))
+           {
+            int histType = OrderType();
+            if(IsLoggerPendingOrderType(histType))
+               LogOrderPendingDeletedEvent(ticket, "PendingRemovedOrExpired", "Pending order cancelled/expired before fill",
+                                           histType, OrderLots(), OrderOpenPrice(), OrderStopLoss(), OrderTakeProfit(), OrderComment());
+           }
          RemoveTrackedPendingOrderLogTicket(index);
          continue;
         }
@@ -776,6 +1342,9 @@ bool LogPendingOrderActivations()
       if(currentType == OP_BUY || currentType == OP_SELL)
         {
          LogOrderOpenedDiagnostic(ticket, currentType, true);
+         int idx = FindActiveOrderLogIndex(ticket);
+         if(idx >= 0)
+            g_activeOrderLogInfo[idx].openEventLogged = true;
          activationLogged = true;
         }
       RemoveTrackedPendingOrderLogTicket(index);
@@ -798,10 +1367,18 @@ bool IsOrderAlreadyLogged(int ticket)
 
 void MarkOrderAsLogged(int ticket)
   {
-   if(g_loggedHistoryTicketsCount < 3000)
+   if(IsOrderAlreadyLogged(ticket))
+      return;
+   if(g_loggedHistoryTicketsCount < 6000)
      {
       g_loggedHistoryTickets[g_loggedHistoryTicketsCount] = ticket;
       g_loggedHistoryTicketsCount++;
+     }
+   else
+     {
+      int slot = g_loggedHistoryTicketsCursor % 6000;
+      g_loggedHistoryTickets[slot] = ticket;
+      g_loggedHistoryTicketsCursor = (slot + 1) % 6000;
      }
   }
 
@@ -839,11 +1416,11 @@ string CategorizeOrderStrategy(int ticket, string comment)
 //+------------------------------------------------------------------+
 string GetClosingFunctionName(string reason, string strategy)
   {
-   if(reason == "MANUAL_PAUSE_CLOSE")
+   if(StringFind(reason, "MANUAL_PAUSE_CLOSE") >= 0)
       return "MANUAL_PAUSE";
-   if(reason == "STEP_TRAILING_SL_PROFIT")
+   if(StringFind(reason, "STEP_TRAILING_SL_PROFIT") >= 0)
       return "STEP_TRAILING_PROFIT";
-   if(reason == "STEP_TRAILING_SL_BE")
+   if(StringFind(reason, "STEP_TRAILING_SL_BE") >= 0)
       return "BREAKEVEN_TRAILING_STOP";
    if(StringFind(reason, "SELL Basket Profit Hit") >= 0 || StringFind(reason, "SELL Basket Micro-Trail Hit") >= 0)
       return "SELL_BASKET_CLOSE";
@@ -853,10 +1430,21 @@ string GetClosingFunctionName(string reason, string strategy)
       return "COMBINATION_PROFIT_CLOSE";
    if(StringFind(reason, "RECOVERY_BASKET") >= 0)
       return "RECOVERY_BASKET_CLOSE";
-   if(reason == "STOP_LOSS_HIT" || StringFind(reason, "[sl]") >= 0)
+   if(StringFind(reason, "STOP_LOSS_HIT") >= 0 || StringFind(reason, "[sl]") >= 0)
       return "STOP_LOSS_HIT";
-   if(reason == "LOSS_CLOSE_LOGIC")
+   if(StringFind(reason, "TAKE_PROFIT_HIT") >= 0 || StringFind(reason, "[tp]") >= 0)
+      return "TAKE_PROFIT_HIT";
+   if(StringFind(reason, "LOSS_CLOSE_LOGIC") >= 0)
       return "LOSS_CLOSE_LOGIC";
+   if(StringFind(reason, "PROFIT_CLOSE_LOGIC") >= 0)
+      return "PROFIT_CLOSE_LOGIC";
+   if(StringFind(reason, "[By:") >= 0)
+     {
+      int byPos = StringFind(reason, "[By:");
+      int endPos = StringFind(reason, "]", byPos);
+      if(endPos > byPos + 4)
+         return StringSubstr(reason, byPos + 4, endPos - (byPos + 4));
+     }
    if(strategy == "PARTIAL_CLOSE_RUNNER")
       return "PARTIAL_CLOSE_RUNNER";
    return "OTHER_LOGIC_CLOSE";
@@ -867,6 +1455,13 @@ string GetClosingFunctionName(string reason, string strategy)
 //+------------------------------------------------------------------+
 string DetermineOrderCloseReason(int ticket, string comment, double openPrice, double closePrice, double sl, double tp, double netProfit, string strategy)
   {
+   int idx = FindActiveOrderLogIndex(ticket);
+   string modAttr = "";
+   if(idx >= 0 && g_activeOrderLogInfo[idx].lastModCaller != "")
+      modAttr = " [SetBy:" + g_activeOrderLogInfo[idx].lastModCaller + " - " + g_activeOrderLogInfo[idx].lastModReason + "]";
+   else if(idx >= 0 && g_activeOrderLogInfo[idx].createCaller != "")
+      modAttr = " [InitialBy:" + g_activeOrderLogInfo[idx].createCaller + "]";
+
    // 1. Explicit registered reason
    string explicitReason = GetOrderCloseReason(ticket);
    if(explicitReason != "")
@@ -877,23 +1472,23 @@ string DetermineOrderCloseReason(int ticket, string comment, double openPrice, d
    bool hasTpComment = (StringFind(comment, "[tp]") >= 0 || StringFind(comment, "[tp ") >= 0);
 
    if(hasTpComment || (tp > 0.0 && MathAbs(closePrice - tp) <= Point * 10))
-      return "TAKE_PROFIT_HIT";
+      return "TAKE_PROFIT_HIT" + modAttr;
 
    if(hasSlComment || (sl > 0.0 && MathAbs(closePrice - sl) <= Point * 10))
      {
       if(netProfit > 0.05)
-         return "STEP_TRAILING_SL_PROFIT";
+         return "STEP_TRAILING_SL_PROFIT" + modAttr;
       if(MathAbs(netProfit) <= 0.05)
-         return "STEP_TRAILING_SL_BE";
-      return "STOP_LOSS_HIT";
+         return "STEP_TRAILING_SL_BE" + modAttr;
+      return "STOP_LOSS_HIT" + modAttr;
      }
 
    // 3. Fallback based on outcome
    if(netProfit > 0.05)
-      return "PROFIT_CLOSE_LOGIC";
+      return "PROFIT_CLOSE_LOGIC" + modAttr;
    if(netProfit < -0.05)
-      return "LOSS_CLOSE_LOGIC";
-   return "BREAKEVEN_CLOSE";
+      return "LOSS_CLOSE_LOGIC" + modAttr;
+   return "BREAKEVEN_CLOSE" + modAttr;
   }
 
 //+------------------------------------------------------------------+
@@ -913,16 +1508,16 @@ string ExplainLossReasonWithinTick(int ticket, double netProfit, string exitReas
      }
 
    // 2. Initial StopLoss hit
-   if(exitReason == "STOP_LOSS_HIT" || (sl > 0.0 && MathAbs(closePrice - sl) <= Point * 10))
+   if(StringFind(exitReason, "STOP_LOSS_HIT") == 0 || (sl > 0.0 && MathAbs(closePrice - sl) <= Point * 10))
      {
       double rawLossGap = MathAbs(closePrice - openPrice);
-      return "Initial SL ($" + DoubleToString(rawLossGap, 1) + " raw gap) hit due to adverse market move";
+      return "SL ($" + DoubleToString(rawLossGap, 1) + " raw gap) hit: " + exitReason;
      }
 
    // 3. Trailing StopLoss Breakeven / Pullback
-   if(exitReason == "STEP_TRAILING_SL_BE")
+   if(StringFind(exitReason, "STEP_TRAILING_SL_BE") == 0)
      {
-      return "Price reversed after +100 move and hit breakeven step-trailing stop";
+      return "Price reversed and hit breakeven trailing stop: " + exitReason;
      }
 
    // 4. Trend Flip / Signal change
@@ -948,11 +1543,14 @@ void InitTesterOrderLogger()
    if(!InpEnableOrderLogger)
       return;
 
-   g_orderCloseReasonCount     = 0;
-   g_basketOutcomeCount        = 0;
-   g_activeOrderLogCount       = 0;
+   g_orderCloseReasonCount       = 0;
+   g_orderCloseReasonCursor      = 0;
+   g_basketOutcomeCount          = 0;
+   g_activeOrderLogCount         = 0;
+   g_activeOrderLogCursor        = 0;
    g_trackedPendingOrderLogCount = 0;
-   g_loggedHistoryTicketsCount = 0;
+   g_loggedHistoryTicketsCount   = 0;
+   g_loggedHistoryTicketsCursor  = 0;
 
    g_cumAccountNetUSD           = 0.0;
    g_cumFuncNet_StepTrailProfit = 0.0;
@@ -1157,15 +1755,33 @@ void LogClosedOrderRecord(int ticket)
 
    double openEmaDist = 0.0;
    int    openEmaDir  = 0;
-   for(int a = 0; a < g_activeOrderLogCount; a++)
+   string createCaller = "";
+   string createReason = "";
+   double initialSL    = 0.0;
+   double initialTP    = 0.0;
+   int    modCount     = 0;
+   string lastModCaller = "";
+   string lastModReason = "";
+   string modTrail      = "";
+
+   int aIdx = FindActiveOrderLogIndex(ticket);
+   if(aIdx >= 0)
      {
-      if(g_activeOrderLogInfo[a].ticket == ticket)
-        {
-         openEmaDist = g_activeOrderLogInfo[a].openEmaDist;
-         openEmaDir  = g_activeOrderLogInfo[a].openEmaDir;
-         break;
-        }
+      openEmaDist   = g_activeOrderLogInfo[aIdx].openEmaDist;
+      openEmaDir    = g_activeOrderLogInfo[aIdx].openEmaDir;
+      createCaller  = g_activeOrderLogInfo[aIdx].createCaller;
+      createReason  = g_activeOrderLogInfo[aIdx].createReason;
+      initialSL     = g_activeOrderLogInfo[aIdx].initialSL;
+      initialTP     = g_activeOrderLogInfo[aIdx].initialTP;
+      modCount      = g_activeOrderLogInfo[aIdx].modCount;
+      lastModCaller = g_activeOrderLogInfo[aIdx].lastModCaller;
+      lastModReason = g_activeOrderLogInfo[aIdx].lastModReason;
+      modTrail      = g_activeOrderLogInfo[aIdx].modTrail;
      }
+   if(createCaller == "" || createReason == "")
+      DeriveOrderCreateContextFromComment(rawComment, oType, createCaller, createReason);
+   if(parentTicket <= 0)
+      parentTicket = ExtractParentTicketFromComment(rawComment);
 
    double closeEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
    double closeEmaDist = (closeEma > 0.0) ? MathAbs(closePrice - closeEma) : 0.0;
@@ -1176,6 +1792,14 @@ void LogClosedOrderRecord(int ticket)
    int flipElapsedMin = (flipTime > 0 && closeTime >= flipTime) ? (int)((closeTime - flipTime) / 60) : 0;
 
    string closingFunction = GetClosingFunctionName(reason, strategy);
+   string closeCaller = GetOrderCloseCaller(ticket);
+   if(closeCaller == "" && lastModCaller != "" &&
+      (StringFind(reason, "STEP_TRAILING_SL") == 0 || StringFind(reason, "STOP_LOSS_HIT") == 0 || StringFind(reason, "TAKE_PROFIT_HIT") == 0))
+      closeCaller = lastModCaller;
+   if(closeCaller == "" && StringFind(reason, "[By:") < 0)
+      closeCaller = closingFunction;
+
+   string lifecycleNote = AppendTrailStep(modTrail, "Closed:" + closeCaller + "(" + closingFunction + ")");
 
    g_cumAccountNetUSD += netProfit;
    double funcCumNet = 0.0;
@@ -1230,12 +1854,12 @@ void LogClosedOrderRecord(int ticket)
       funcCumNet = g_cumFuncNet_Other;
      }
 
-   // CSV Columns: Ticket,ParentTicket,Symbol,Type,Lots,OpenTime,OpenPrice,CloseTime,ClosePrice,DurationMin,NetProfitUSD,CumulativeAccountNetUSD,ClosingFunction,FunctionCumulativeNetUSD,Outcome,MethodName,ExitReason,LossReasonWithinTick,WasLossInBasketNetWin,StopLoss,TakeProfit,OpenEmaDist,CloseEmaDist,EmaDirClose,EmaFlipElapsedMin,OrderComment
-      double rH = 0.0, rL = 0.0, rPos = 50.0;
+   // CSV Columns: Ticket..OscillationRegime,CreateCaller,CreateReason,InitialSL,InitialTP,ModCount,LastModifyCaller,LastModifyReason,LifecycleNote
+   double rH = 0.0, rL = 0.0, rPos = 50.0;
    double rWidth = GetCurrentOscillationRange(rH, rL, rPos);
    string regimeStr = GetOscillationRegimeName(rWidth);
 
-   string csvLine = StringFormat("%d,%d,%s,%s,%.2f,%s,%.2f,%s,%.2f,%.1f,%.2f,%.2f,%s,%.2f,%s,%s,%s,%s,%s,%.2f,%.2f,%.1f,%.1f,%d,%d,%s,%.2f,%s",
+   string csvLine = StringFormat("%d,%d,%s,%s,%.2f,%s,%.2f,%s,%.2f,%.1f,%.2f,%.2f,%s,%.2f,%s,%s,%s,%s,%s,%.2f,%.2f,%.1f,%.1f,%d,%d,%s,%.2f,%s,%s,%s,%.2f,%.2f,%d,%s,%s,%s",
                                  ticket, parentTicket, symbol, typeStr, lots,
                                  TimeToString(openTime, TIME_DATE|TIME_SECONDS), openPrice,
                                  TimeToString(closeTime, TIME_DATE|TIME_SECONDS), closePrice,
@@ -1245,15 +1869,22 @@ void LogClosedOrderRecord(int ticket)
                                  SanitizeCsvField(reason), SanitizeCsvField(lossExplanation),
                                  (wasRescuedInBasket ? "YES" : "NO"),
                                  sl, tp, openEmaDist, closeEmaDist, closeEmaDir, flipElapsedMin,
-                                 SanitizeCsvField(rawComment), rWidth, regimeStr);
+                                 SanitizeCsvField(rawComment), rWidth, regimeStr,
+                                 SanitizeCsvField(createCaller), SanitizeCsvField(createReason),
+                                 initialSL, initialTP, modCount,
+                                 SanitizeCsvField(lastModCaller), SanitizeCsvField(lastModReason),
+                                 SanitizeCsvField(lifecycleNote));
 
    EnsureDailyLogFilesReady(false);
    WriteReportLineToFile(GetActiveLogFileName(), csvLine, true);
 
    LogEAEvent("INFO", "ORDER_CLOSED",
-              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Method=%s | ClosingFunction=%s | Reason=%s | Bal=$%.2f Eq=$%.2f",
+              StringFormat("#%d %s %.2fL | Open=%s Close=%s | Net=%s$%.2f [%s] | Strat=%s | Method=%s | ClosingFunction=%s | Caller=%s | Reason=%s | Mods=%d | LastMod=%s | CreateBy=%s | Bal=$%.2f Eq=$%.2f",
                            ticket, typeStr, lots, DoubleToString(openPrice, Digits), DoubleToString(closePrice, Digits),
-                           (netProfit >= 0 ? "+" : "-"), MathAbs(netProfit), outcome, strategy, strategy, closingFunction, reason,
+                           (netProfit >= 0 ? "+" : "-"), MathAbs(netProfit), outcome, strategy, strategy, closingFunction,
+                           NormalizeLogField(closeCaller), NormalizeLogField(reason), modCount,
+                           NormalizeLogField(lastModCaller != "" ? lastModCaller : "NONE"),
+                           NormalizeLogField(createCaller),
                            AccountBalance(), AccountEquity()));
 
    Print(">>> [ORDER LOGGED] #", ticket, " Method=", strategy, " ", typeStr, " Lots=", DoubleToString(lots, 2),

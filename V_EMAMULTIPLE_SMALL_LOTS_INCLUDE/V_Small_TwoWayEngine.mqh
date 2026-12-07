@@ -79,14 +79,14 @@ void PurgeTwoWayPendingStopsOnHLine(int sideToPurge)
         {
          PrintFormat(">>> [TWO-WAY ENGINE PIVOT] Purging pending SELL #%d (Type=%d, Lots=%.2f) to protect floor!",
                      OrderTicket(), pType, OrderLots());
-         SafeOrderDelete(OrderTicket(), clrRed);
+         SafeOrderDelete(OrderTicket(), clrRed, "PurgeOppositePendingOnTwoWayPivot", "Two-Way engine pivot floor/ceiling purge");
         }
       // Purge BUY pending (BUYSTOP / BUYLIMIT) when red line starts at top
       if(sideToPurge == 1 && (pType == OP_BUYSTOP || pType == OP_BUYLIMIT))
         {
          PrintFormat(">>> [TWO-WAY ENGINE PIVOT] Purging pending BUY #%d (Type=%d, Lots=%.2f) to protect ceiling!",
                      OrderTicket(), pType, OrderLots());
-         SafeOrderDelete(OrderTicket(), clrGreen);
+         SafeOrderDelete(OrderTicket(), clrGreen, "PurgeOppositePendingOnTwoWayPivot", "Two-Way engine pivot ceiling purge");
         }
      }
   }
@@ -121,7 +121,7 @@ void CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir)
            {
             PrintFormat(">>> [TWO-WAY ENGINE RUNNER CUT] Climax fall detected (EMA Dist=$%.2f >= $%.2f). Liquidating counter-trend BUY #%d (P/L=$%.2f) to protect equity!",
                         emaDist, minClimax, OrderTicket(), pl);
-            SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, clrYellow);
+            SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, clrYellow, "CheckTwoWayClimaxRunnerLiquidation", StringFormat("Climax fall BUY liquidation (Dist=$%.2f)", emaDist));
            }
         }
 
@@ -133,7 +133,7 @@ void CheckTwoWayClimaxRunnerLiquidation(double emaDist, int emaDir)
            {
             PrintFormat(">>> [TWO-WAY ENGINE RUNNER CUT] Climax rocket detected (EMA Dist=$%.2f >= $%.2f). Liquidating counter-trend SELL #%d (P/L=$%.2f) to protect equity!",
                         emaDist, minClimax, OrderTicket(), pl);
-            SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, clrYellow);
+            SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, clrYellow, "CheckTwoWayClimaxRunnerLiquidation", StringFormat("Climax rocket SELL liquidation (Dist=$%.2f)", emaDist));
            }
         }
      }
@@ -413,7 +413,7 @@ void CloseOppositeLossOrdersOnSpikeOrM7(int activeDir)
       double lots = OrderLots();
       PrintFormat(">>> [SPIKE/M7 SSL OPPOSITE LOSS CLOSE] ActiveDir=%+d | Closing opposite SSL %s #%d | NetPL=$%.2f | Lots=%.2f",
                   activeDir, (oppositeType == OP_BUY ? "BUY" : "SELL"), ticket, netPL, lots);
-      SafeOrderCloseMarket(ticket, lots, Slippage, clrOrangeRed);
+      SafeOrderCloseMarket(ticket, lots, Slippage, clrOrangeRed, "CheckM7OppositeLossClose", StringFormat("M7 active dir %+d closing opposite SSL loss ($%.2f)", activeDir, netPL));
      }
   }
 
@@ -719,7 +719,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             DrawSpikeLifecycleSignal("SPIKE_REV_END", 1, liveEma, StringFormat("Rebound BUY #%d reached yellow 200 EMA (Bid=%.2f >= EMA=%.2f) | P/L=$%.2f", tkt, Bid, liveEma, OrderProfit()));
             PrintFormat(">>> [TWO-WAY ENGINE PROFIT] Rebound BUY #%d reached yellow 200 EMA (Bid=%.2f >= EMA=%.2f). Closing with FULL PROFIT! P/L=$%.2f",
                         tkt, Bid, liveEma, OrderProfit());
-            SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrGold);
+            SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrGold, "TwoWayReboundEmaTouchClose", StringFormat("Rebound BUY reached yellow EMA (Bid=%.2f >= EMA=%.2f)", Bid, liveEma));
             continue;
            }
 
@@ -730,7 +730,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(openPrice + 10.0, Digits);
             if(targetSL > curSL && targetSL < (Bid - minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrAqua);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrAqua, "TwoWayRebound_BE", StringFormat("Breakeven lock (+%.1f pts)", profitPts));
                curSL = targetSL;
               }
            }
@@ -741,7 +741,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(Bid - InpTwoWayTrailStepUSD, Digits);
             if(targetSL > curSL && targetSL < (Bid - minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrAqua);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrAqua, "TwoWayRebound_Trail", StringFormat("Step-trail ratchet (+%.1f pts)", profitPts));
               }
            }
         }
@@ -755,7 +755,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             DrawSpikeLifecycleSignal("SPIKE_REV_END", -1, liveEma, StringFormat("Rebound SELL #%d reached yellow 200 EMA (Ask=%.2f <= EMA=%.2f) | P/L=$%.2f", tkt, Ask, liveEma, OrderProfit()));
             PrintFormat(">>> [TWO-WAY ENGINE PROFIT] Rebound SELL #%d reached yellow 200 EMA (Ask=%.2f <= EMA=%.2f). Closing with FULL PROFIT! P/L=$%.2f",
                         tkt, Ask, liveEma, OrderProfit());
-            SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrGold);
+            SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrGold, "TwoWayReboundEmaTouchClose", StringFormat("Rebound SELL reached yellow EMA (Ask=%.2f <= EMA=%.2f)", Ask, liveEma));
             continue;
            }
 
@@ -766,7 +766,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(openPrice - 10.0, Digits);
             if((curSL == 0.0 || targetSL < curSL) && targetSL > (Ask + minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrMagenta);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrMagenta, "TwoWayRebound_BE", StringFormat("Breakeven lock (+%.1f pts)", profitPts));
                curSL = targetSL;
               }
            }
@@ -777,7 +777,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(Ask + InpTwoWayTrailStepUSD, Digits);
             if((curSL == 0.0 || targetSL < curSL) && targetSL > (Ask + minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrMagenta);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrMagenta, "TwoWayRebound_Trail", StringFormat("Step-trail ratchet (+%.1f pts)", profitPts));
               }
            }
         }
@@ -794,7 +794,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(openPrice - 10.0, Digits);
             if((curSL == 0.0 || targetSL < curSL) && targetSL > (Ask + minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed, "TwoWayWaterfall_BE", StringFormat("Tier1 BE lock (+%.1f pts)", profitPts));
                curSL = targetSL;
               }
            }
@@ -804,7 +804,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(Ask + trailDist, Digits);
             if((curSL == 0.0 || (curSL - targetSL) >= 10.0) && targetSL > (Ask + minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed, "TwoWayWaterfall_Trail", StringFormat("Tier2 trail ratchet (+%.1f pts)", profitPts));
               }
            }
         }
@@ -821,7 +821,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(openPrice + 10.0, Digits);
             if((curSL == 0.0 || targetSL > curSL) && targetSL < (Bid - minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime, "TwoWayWaterfall_BE", StringFormat("Tier1 BE lock (+%.1f pts)", profitPts));
                curSL = targetSL;
               }
            }
@@ -831,7 +831,7 @@ void ManageTwoWayReboundAndWaterfallOrders()
             double targetSL = NormalizeDouble(Bid - trailDist, Digits);
             if((curSL == 0.0 || (targetSL - curSL) >= 10.0) && targetSL < (Bid - minStopDist))
               {
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime, "TwoWayWaterfall_Trail", StringFormat("Tier2 trail ratchet (+%.1f pts)", profitPts));
               }
            }
         }
@@ -845,13 +845,13 @@ void ManageTwoWayReboundAndWaterfallOrders()
            {
             double targetSL = NormalizeDouble(openPrice - 10.0, Digits);
             if((curSL == 0.0 || targetSL < curSL) && targetSL > (Ask + minStopDist))
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed, "TwoWayStrat2_BE", StringFormat("Strat2 BE lock (+%.1f pts)", profitPts));
            }
          if(profitPts >= (trailDist * 1.5))
            {
             double targetSL = NormalizeDouble(Ask + trailDist, Digits);
             if((curSL == 0.0 || (curSL - targetSL) >= 10.0) && targetSL > (Ask + minStopDist))
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrOrangeRed, "TwoWayStrat2_Trail", StringFormat("Strat2 trail ratchet (+%.1f pts)", profitPts));
            }
         }
 
@@ -864,13 +864,13 @@ void ManageTwoWayReboundAndWaterfallOrders()
            {
             double targetSL = NormalizeDouble(openPrice + 10.0, Digits);
             if((curSL == 0.0 || targetSL > curSL) && targetSL < (Bid - minStopDist))
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime, "TwoWayStrat2_BE", StringFormat("Strat2 BE lock (+%.1f pts)", profitPts));
            }
          if(profitPts >= (trailDist * 1.5))
            {
             double targetSL = NormalizeDouble(Bid - trailDist, Digits);
             if((curSL == 0.0 || (targetSL - curSL) >= 10.0) && targetSL < (Bid - minStopDist))
-               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime);
+               SafeOrderModify(tkt, openPrice, targetSL, OrderTakeProfit(), 0, clrLime, "TwoWayStrat2_Trail", StringFormat("Strat2 trail ratchet (+%.1f pts)", profitPts));
            }
         }
      }

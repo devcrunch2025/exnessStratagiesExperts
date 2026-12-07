@@ -345,6 +345,14 @@ function parseOrderCsvText(text, desc) {
     const partialRef = extractPartialRef(orderComment);
     const outcome = get("Outcome");
     const rescuedFlag = get("WasLossInBasketNetWin").toUpperCase() === "YES" || outcome === "BASKET_NET_WIN";
+    const createCaller = get("CreateCaller");
+    const createReason = get("CreateReason");
+    const initialSL = Number(get("InitialSL")) || 0;
+    const initialTP = Number(get("InitialTP")) || 0;
+    const modCount = Number(get("ModCount")) || 0;
+    const lastModifyCaller = get("LastModifyCaller");
+    const lastModifyReason = get("LastModifyReason");
+    const lifecycleNote = get("LifecycleNote");
 
     orders.push({
       ticket,
@@ -400,7 +408,15 @@ function parseOrderCsvText(text, desc) {
       commentFamily: classifyCommentFamily(normalizedComment),
       partialRef,
       oscRangeUSD: Number(get("OscillationRangeUSD")) || 0,
-      oscRegime: get("OscillationRegime") || ""
+      oscRegime: get("OscillationRegime") || "",
+      createCaller,
+      createReason,
+      initialSL,
+      initialTP,
+      modCount,
+      lastModifyCaller,
+      lastModifyReason,
+      lifecycleNote
     });
   }
   return orders;
@@ -425,6 +441,9 @@ function parseEaLogText(text, desc) {
   const sessions = [];
   const placements = [];
   const openings = [];
+  const modifications = [];
+  const partialCloses = [];
+  const deletions = [];
   const closedLogs = [];
   const blockedEvents = [];
   const errorEvents = [];
@@ -507,10 +526,18 @@ function parseEaLogText(text, desc) {
         orderType: kv.Type || "",
         method: kv.Method || "",
         reason: kv.Reason || "",
+        caller: kv.Caller || "",
+        why: kv.Why || kv.Reason || "",
         price: Number(kv.Price) || 0,
         sl: Number(kv.SL) || 0,
         tp: Number(kv.TP) || 0,
         trigger: kv.Trigger || "",
+        emaDir: kv.EMADir || "",
+        emaDist: kv.EMADist || "",
+        angle30: kv.Angle30 || "",
+        sslDir: kv.SSLDir || "",
+        bal: kv.Bal || "",
+        eq: kv.Eq || "",
         timeGst: timeGstStr,
         timeSrv: timeSrvStr,
         dateGst,
@@ -524,6 +551,129 @@ function parseEaLogText(text, desc) {
       };
       if (tag === "ORDER_PLACED") placements.push(item);
       else openings.push(item);
+      continue;
+    }
+
+    if (tag === "ORDER_MODIFIED") {
+      const kv = parseKvSegments(body);
+      const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+      const ticket = tm ? Number(tm[1]) : 0;
+      const splitArrow = raw => {
+        if (!raw) return ["", ""];
+        const pts = String(raw).split("->").map(s => s.trim());
+        const right = pts[1] !== undefined ? pts[1].replace(/^New(?:SL|TP|Open)=/i, "").trim() : "";
+        return [pts[0] || "", right];
+      };
+      const [oldSL, newSL] = splitArrow(kv.OldSL);
+      const [oldTP, newTP] = splitArrow(kv.OldTP);
+      const [oldOpen, newOpen] = splitArrow(kv.OldOpen);
+      modifications.push({
+        runId: desc.runId,
+        ticket,
+        dir: tm ? tm[2].toUpperCase() : "",
+        lots: tm ? Number(tm[3]) : 0,
+        orderType: kv.Type || "",
+        step: Number((kv.Step || "").replace("#", "")) || 0,
+        caller: kv.Caller || "",
+        why: kv.Why || "",
+        oldSL: Number(oldSL) || 0,
+        newSL: Number(newSL) || 0,
+        oldTP: Number(oldTP) || 0,
+        newTP: Number(newTP) || 0,
+        oldOpen: Number(oldOpen) || 0,
+        newOpen: Number(newOpen) || 0,
+        livePx: Number(kv.LivePx) || 0,
+        floatPL: kv.FloatPL || "",
+        emaDir: kv.EMADir || "",
+        emaDist: kv.EMADist || "",
+        angle30: kv.Angle30 || "",
+        comment: kv.Cmt || "",
+        timeGst: timeGstStr,
+        timeSrv: timeSrvStr,
+        dateGst,
+        dateSrv,
+        hourGst,
+        hourSrv,
+        msGst: gstMs,
+        msSrv: srvMs,
+        sourceFile: desc.path,
+        raw: body
+      });
+      continue;
+    }
+
+    if (tag === "ORDER_PARTIAL_CLOSE") {
+      const kv = parseKvSegments(body);
+      const tm = body.match(/#(\d+)\s+(BUY|SELL|ORDER)\s+/i);
+      const ticket = tm ? Number(tm[1]) : 0;
+      const closedM = body.match(/\bClosed=([\d.]+)L?/i);
+      const origM = body.match(/\bOrig=([\d.]+)L?/i);
+      const childM = body.match(/\bChild=#(\d+)/i);
+      const remM = body.match(/\bRemLots=([\d.]+)L?/i);
+      const atM = body.match(/@\s*([\d.]+)/);
+      partialCloses.push({
+        runId: desc.runId,
+        ticket,
+        dir: tm ? tm[2].toUpperCase() : "",
+        closedLots: closedM ? Number(closedM[1]) : 0,
+        origLots: origM ? Number(origM[1]) : 0,
+        childTicket: childM ? Number(childM[1]) : 0,
+        remLots: remM ? Number(remM[1]) : 0,
+        closePrice: atM ? Number(atM[1]) : 0,
+        estPL: kv.EstPL || "",
+        caller: kv.Caller || "",
+        why: kv.Why || "",
+        emaDir: kv.EMADir || "",
+        emaDist: kv.EMADist || "",
+        angle30: kv.Angle30 || "",
+        comment: kv.Cmt || "",
+        timeGst: timeGstStr,
+        timeSrv: timeSrvStr,
+        dateGst,
+        dateSrv,
+        hourGst,
+        hourSrv,
+        msGst: gstMs,
+        msSrv: srvMs,
+        sourceFile: desc.path,
+        raw: body
+      });
+      continue;
+    }
+
+    if (tag === "ORDER_DELETED") {
+      const kv = parseKvSegments(body);
+      const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+      const ticket = tm ? Number(tm[1]) : 0;
+      deletions.push({
+        runId: desc.runId,
+        ticket,
+        dir: tm ? tm[2].toUpperCase() : "",
+        lots: tm ? Number(tm[3]) : 0,
+        orderType: kv.Type || "",
+        price: Number(kv.Price) || 0,
+        sl: Number(kv.SL) || 0,
+        tp: Number(kv.TP) || 0,
+        createCaller: kv.CreateCaller || "",
+        createWhy: kv.CreateWhy || "",
+        caller: kv.Caller || "",
+        why: kv.Why || "",
+        emaDir: kv.EMADir || "",
+        emaDist: kv.EMADist || "",
+        bal: kv.Bal || "",
+        eq: kv.Eq || "",
+        comment: kv.Cmt || "",
+        timeGst: timeGstStr,
+        timeSrv: timeSrvStr,
+        dateGst,
+        dateSrv,
+        hourGst,
+        hourSrv,
+        msGst: gstMs,
+        msSrv: srvMs,
+        sourceFile: desc.path,
+        raw: body
+      });
       continue;
     }
 
@@ -545,7 +695,11 @@ function parseEaLogText(text, desc) {
         strat: kv.Strat || "",
         method: kv.Method || kv.Strat || "",
         closingFunction: kv.ClosingFunction || "",
+        caller: kv.Caller || "",
         reason: kv.Reason || "",
+        mods: Number(kv.Mods) || 0,
+        lastMod: kv.LastMod || "",
+        createBy: kv.CreateBy || "",
         bal: kv.Bal || "",
         eq: kv.Eq || "",
         timeGst: timeGstStr,
@@ -555,6 +709,7 @@ function parseEaLogText(text, desc) {
         hourGst,
         hourSrv,
         msGst: gstMs,
+        msSrv: srvMs,
         sourceFile: desc.path,
         raw: body
       });
@@ -672,6 +827,9 @@ function parseEaLogText(text, desc) {
     sessions,
     placements,
     openings,
+    modifications,
+    partialCloses,
+    deletions,
     closedLogs,
     blockedEvents,
     errorEvents,
@@ -749,7 +907,7 @@ class ReportEngine {
             account: f.account,
             magic: f.magic,
             testStartDate: f.testStartDate || f.fileDate,
-            currentRunDate: f.currentRunDate || f.fileDate,
+            currentRunDate: f.currentRunDate || "",
             runTime: f.runTime || "",
             minDate: f.fileDate,
             maxDate: f.fileDate,
@@ -773,8 +931,14 @@ class ReportEngine {
       }
     }
 
-    const testerRuns = Array.from(testerRunsMap.values()).sort((a, b) => b.lastModified - a.lastModified);
-    const defaultTesterRun = testerRuns.find(r => r.hasOrders)?.runId || testerRuns[0]?.runId || "__ALL__";
+    const testerRuns = Array.from(testerRunsMap.values()).sort((a, b) => {
+      const da = `${a.currentRunDate || "0000-00-00"} ${a.runTime || "00:00:00"}`;
+      const db = `${b.currentRunDate || "0000-00-00"} ${b.runTime || "00:00:00"}`;
+      if (db !== da) return db.localeCompare(da);
+      return (b.lastModified || 0) - (a.lastModified || 0);
+    });
+    const latestRealRun = testerRuns.find(r => r.csvBytes > 0 || r.logBytes > 0) || testerRuns[0];
+    const defaultTesterRun = latestRealRun?.runId || "__ALL__";
     const testerExecDates = Array.from(new Set(testerRuns.map(r => r.currentRunDate).filter(Boolean))).sort((a, b) => b.localeCompare(a));
     const testerStartDates = Array.from(new Set(testerRuns.map(r => r.testStartDate).filter(Boolean))).sort((a, b) => b.localeCompare(a));
 
@@ -815,17 +979,48 @@ class ReportEngine {
 
     const placementByTicket = new Map();
     const openingByTicket = new Map();
+    const modificationsByTicket = new Map();
+    const partialClosesByTicket = new Map();
+    const deletionByTicket = new Map();
     const closeLogByTicket = new Map();
     const errorsByTicket = new Map();
     const allBlocked = [];
     const allErrors = [];
     const allProtections = [];
     const allSessions = [];
+    const allModifications = [];
+    const allPartialCloses = [];
+    const allDeletions = [];
 
     for (const log of parsedLogs) {
       for (const s of log.sessions) allSessions.push(s);
       for (const p of log.placements) if (p.ticket > 0) placementByTicket.set(`${p.runId}|${p.ticket}`, p);
       for (const o of log.openings) if (o.ticket > 0) openingByTicket.set(`${o.runId}|${o.ticket}`, o);
+      for (const m of (log.modifications || [])) {
+        allModifications.push(m);
+        if (m.ticket > 0) {
+          const mk = `${m.runId}|${m.ticket}`;
+          if (!modificationsByTicket.has(mk)) modificationsByTicket.set(mk, []);
+          modificationsByTicket.get(mk).push(m);
+        }
+      }
+      for (const pc of (log.partialCloses || [])) {
+        allPartialCloses.push(pc);
+        if (pc.ticket > 0) {
+          const pk1 = `${pc.runId}|${pc.ticket}`;
+          if (!partialClosesByTicket.has(pk1)) partialClosesByTicket.set(pk1, []);
+          partialClosesByTicket.get(pk1).push(pc);
+        }
+        if (pc.childTicket > 0) {
+          const pk2 = `${pc.runId}|${pc.childTicket}`;
+          if (!partialClosesByTicket.has(pk2)) partialClosesByTicket.set(pk2, []);
+          partialClosesByTicket.get(pk2).push(pc);
+        }
+      }
+      for (const d of (log.deletions || [])) {
+        allDeletions.push(d);
+        if (d.ticket > 0) deletionByTicket.set(`${d.runId}|${d.ticket}`, d);
+      }
       for (const c of log.closedLogs) if (c.ticket > 0) closeLogByTicket.set(`${c.runId}|${c.ticket}`, c);
       for (const b of log.blockedEvents) allBlocked.push(b);
       for (const e of log.errorEvents) {
@@ -891,6 +1086,8 @@ class ReportEngine {
       const rootInfo = resolveRoot(o);
       const pl = placementByTicket.get(ok);
       const op = openingByTicket.get(ok);
+      const mods = modificationsByTicket.get(ok) || [];
+      const pcs = partialClosesByTicket.get(ok) || [];
       const cl = closeLogByTicket.get(ok);
       const tErrs = errorsByTicket.get(ok) || [];
 
@@ -900,11 +1097,24 @@ class ReportEngine {
       o.placementTimeSrv = pl ? pl.timeSrv : "";
       o.placementType = pl ? pl.orderType : (op ? op.orderType : o.type);
       o.placementMethod = (op && op.method) || (pl && pl.method) || o.cleanComment || o.methodName;
-      o.placementReason = (pl && pl.reason) || (op && op.reason) || o.cleanComment || o.methodName;
+      o.placementReason = (pl && (pl.why || pl.reason)) || (op && (op.why || op.reason)) || o.createReason || o.cleanComment || o.methodName;
+      o.createCaller = o.createCaller || (op && op.caller) || (pl && pl.caller) || (cl && cl.createBy) || "";
+      o.createReason = o.createReason || (op && (op.why || op.reason)) || (pl && (pl.why || pl.reason)) || o.cleanComment || o.methodName;
+      o.initialSL = o.initialSL || (pl ? pl.sl : (op ? op.sl : 0));
+      o.initialTP = o.initialTP || (pl ? pl.tp : (op ? op.tp : 0));
       o.placementPrice = pl ? pl.price : (op ? op.price : o.openPrice);
-      o.placementSL = pl ? pl.sl : (op ? op.sl : o.sl);
-      o.placementTP = pl ? pl.tp : (op ? op.tp : o.tp);
+      o.placementSL = o.initialSL;
+      o.placementTP = o.initialTP;
       o.openTrigger = (op && op.trigger) || (pl ? "Pending order activated" : "Direct / logged open");
+      o.openEmaDirLog = (op && op.emaDir) || (pl && pl.emaDir) || "";
+      o.openEmaAngleLog = (op && op.angle30) || (pl && pl.angle30) || "";
+      o.openSslDirLog = (op && op.sslDir) || (pl && pl.sslDir) || "";
+      o.modifications = mods;
+      o.modCount = Math.max(o.modCount || 0, mods.length);
+      o.lastModifyCaller = o.lastModifyCaller || (mods.length ? mods[mods.length - 1].caller : (cl ? cl.lastMod : "")) || "";
+      o.lastModifyReason = o.lastModifyReason || (mods.length ? mods[mods.length - 1].why : "") || "";
+      o.partialCloses = pcs;
+      o.closeCaller = (cl && cl.caller) || "";
       o.logCloseReason = cl ? cl.reason : "";
       o.errorCount = tErrs.length;
       o.errors = tErrs;
@@ -922,7 +1132,11 @@ class ReportEngine {
       allProtections,
       allSessions,
       allPlacements: Array.from(placementByTicket.values()),
-      allOpenings: Array.from(openingByTicket.values())
+      allOpenings: Array.from(openingByTicket.values()),
+      allModifications,
+      allPartialCloses,
+      allDeletions,
+      allClosedLogs: Array.from(closeLogByTicket.values())
     };
   }
 
@@ -1083,7 +1297,7 @@ class ReportEngine {
         else if (comboSizeFilter === "MULTI" && o.comboSize < 2) return false;
       }
       if (query) {
-        const hay = `${o.ticket} ${o.parentTicket} ${o.rootTicket} ${o.orderComment} ${o.rootComment} ${o.methodName} ${o.closingFunction} ${o.exitReason} ${o.lossReason} ${o.placementReason} ${o.openTimeGst} ${o.closeTimeGst}`.toLowerCase();
+        const hay = `${o.ticket} ${o.parentTicket} ${o.rootTicket} ${o.orderComment} ${o.rootComment} ${o.methodName} ${o.closingFunction} ${o.exitReason} ${o.lossReason} ${o.placementReason} ${o.createCaller} ${o.createReason} ${o.lastModifyCaller} ${o.lastModifyReason} ${o.closeCaller} ${o.lifecycleNote} ${o.openTimeGst} ${o.closeTimeGst}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -1778,10 +1992,31 @@ class ReportEngine {
         netProfit: Number(b.net.toFixed(2))
       })),
       slHits: [...slHits].reverse().slice(0, 300),
-      openOrUnclosedPlacements: bundle.allPlacements
-        .filter(p => !closedTicketSet.has(`${p.runId}|${p.ticket}`) && inDateWindow(tz === "server" ? p.dateSrv : p.dateGst))
-        .slice(-200)
-        .reverse(),
+      openOrUnclosedPlacements: (() => {
+        const delMap = new Map((bundle.allDeletions || []).map(d => [`${d.runId}|${d.ticket}`, d]));
+        const modCountMap = new Map();
+        for (const m of (bundle.allModifications || [])) {
+          const mk = `${m.runId}|${m.ticket}`;
+          modCountMap.set(mk, (modCountMap.get(mk) || 0) + 1);
+        }
+        const combinedMap = new Map();
+        for (const p of [...(bundle.allPlacements || []), ...(bundle.allOpenings || [])]) {
+          const k = `${p.runId}|${p.ticket}`;
+          if (closedTicketSet.has(k) || !inDateWindow(tz === "server" ? p.dateSrv : p.dateGst)) continue;
+          const del = delMap.get(k);
+          const mods = modCountMap.get(k) || 0;
+          combinedMap.set(k, {
+            ...p,
+            status: del ? `DELETED PENDING (${del.timeGst})` : (p.tag === "ORDER_PLACED" ? "PENDING / UNCLOSED" : "STILL OPEN / UNCLOSED"),
+            createCaller: p.caller || "",
+            createWhy: p.why || p.reason || p.method || "",
+            deleteCaller: del ? del.caller : "",
+            deleteWhy: del ? del.why : "",
+            modCount: mods
+          });
+        }
+        return Array.from(combinedMap.values()).slice(-250).reverse();
+      })(),
       orders: [...filteredOrders].reverse().slice(0, 2500),
       totalMatchingOrders: filteredOrders.length
     };
@@ -1960,30 +2195,102 @@ class ReportEngine {
         (order && (o.ticket === order.rootTicket || o.rootTicket === order.rootTicket || o.ticket === order.parentTicket))
     );
 
-    const placement = bundle.allPlacements.find(p => p.ticket === tId) || null;
-    const opening = bundle.allOpenings.find(p => p.ticket === tId) || null;
-    const errors = bundle.allErrors.filter(e => e.ticket === tId);
+    const targetRunKey = order ? order.runId : (runId && runId !== "__ALL__" ? runId : "");
+    const matchTkt = item => item.ticket === tId && (!targetRunKey || !item.runId || item.runId === targetRunKey);
+    const placement = bundle.allPlacements.find(matchTkt) || null;
+    const opening = bundle.allOpenings.find(matchTkt) || null;
+    const closedLog = (bundle.allClosedLogs || []).find(matchTkt) || null;
+    const deletion = (bundle.allDeletions || []).find(matchTkt) || null;
+    const modifications = (bundle.allModifications || [])
+      .filter(matchTkt)
+      .sort((a, b) => (a.msGst - b.msGst) || (a.step - b.step));
+    const partialCloses = (bundle.allPartialCloses || [])
+      .filter(pc => (pc.ticket === tId || pc.childTicket === tId) && (!targetRunKey || !pc.runId || pc.runId === targetRunKey))
+      .sort((a, b) => a.msGst - b.msGst);
+    const errors = bundle.allErrors.filter(matchTkt);
 
     const timeline = [];
+    const pushStage = (rank, item) => timeline.push({ ...item, _rank: rank });
+
     if (placement) {
-      timeline.push({ timeGst: placement.timeGst, timeSrv: placement.timeSrv, stage: "PLACED (Pending/Signal)", detail: `${placement.orderType} @ ${placement.price} | SL=${placement.sl} | TP=${placement.tp} | Method=${placement.method} | Reason=${placement.reason}` });
-    }
-    if (opening) {
-      timeline.push({ timeGst: opening.timeGst, timeSrv: opening.timeSrv, stage: "OPENED (Market Active)", detail: `${opening.dir} ${opening.lots.toFixed(2)}L @ ${opening.price} | SL=${opening.sl} | TP=${opening.tp} | Trigger=${opening.trigger} | Method=${opening.method}` });
-    } else if (order) {
-      timeline.push({ timeGst: order.openTimeGst, timeSrv: order.openTimeSrv, stage: "OPENED (From CSV)", detail: `${order.type} ${order.lots.toFixed(2)}L @ ${order.openPrice} | SL=${order.sl} | TP=${order.tp} | OpenEMA=${order.openEmaDist} | Comment=${order.orderComment}` });
-    }
-    for (const err of errors) {
-      timeline.push({ timeGst: err.timeGst, timeSrv: err.timeSrv, stage: `ERROR #${err.errCode} (${err.op})`, detail: `${err.errDesc} | Caller=${err.caller} | ${err.details}` });
-    }
-    if (order) {
-      timeline.push({
-        timeGst: order.closeTimeGst,
-        timeSrv: order.closeTimeSrv,
-        stage: `CLOSED (${order.closingFunction})`,
-        detail: `Close @ ${order.closePrice} | Net=${order.netProfit >= 0 ? "+" : ""}$${order.netProfit.toFixed(2)} [${order.outcome}] | ExitReason=${order.exitReason} | LossReason=${order.lossReason} | CloseWith=${order.comboSize} orders (Combo Net ${order.comboNet >= 0 ? "+" : ""}$${order.comboNet.toFixed(2)})`
+      pushStage(10, {
+        timeGst: placement.timeGst,
+        timeSrv: placement.timeSrv,
+        msGst: placement.msGst,
+        stage: "PLACED (Pending Signal)",
+        detail: `${placement.orderType} @ ${placement.price} | SL=${placement.sl} | TP=${placement.tp} | Caller=${placement.caller || placement.method} | Why=${placement.why || placement.reason} | EMA=${placement.emaDir || "?"} Dist=${placement.emaDist || "?"} Ang=${placement.angle30 || "?"}`
       });
     }
+    if (opening) {
+      pushStage(20, {
+        timeGst: opening.timeGst,
+        timeSrv: opening.timeSrv,
+        msGst: opening.msGst,
+        stage: "OPENED (Market Active)",
+        detail: `${opening.dir} ${opening.lots.toFixed(2)}L @ ${opening.price} | InitialSL=${opening.sl} | InitialTP=${opening.tp} | Trigger=${opening.trigger} | Caller=${opening.caller || opening.method} | Why=${opening.why || opening.reason} | EMA=${opening.emaDir || "?"} Dist=${opening.emaDist || "?"} Ang=${opening.angle30 || "?"}`
+      });
+    } else if (order) {
+      pushStage(20, {
+        timeGst: order.openTimeGst,
+        timeSrv: order.openTimeSrv,
+        msGst: order.openMsGst,
+        stage: "OPENED (From CSV)",
+        detail: `${order.type} ${order.lots.toFixed(2)}L @ ${order.openPrice} | InitialSL=${order.initialSL || order.sl} | InitialTP=${order.initialTP || order.tp} | Caller=${order.createCaller || order.methodName} | Why=${order.createReason || order.orderComment} | OpenEMA=$${order.openEmaDist}`
+      });
+    }
+    for (const mod of modifications) {
+      pushStage(30, {
+        timeGst: mod.timeGst,
+        timeSrv: mod.timeSrv,
+        msGst: mod.msGst,
+        stage: `MODIFIED #${mod.step || "?"} (${mod.caller})`,
+        detail: `Why=${mod.why} | SL: ${mod.oldSL} -> ${mod.newSL} | TP: ${mod.oldTP} -> ${mod.newTP}${mod.oldOpen !== mod.newOpen ? ` | Open: ${mod.oldOpen} -> ${mod.newOpen}` : ""} | LivePx=${mod.livePx} | FloatPL=${mod.floatPL} | EMA=${mod.emaDir} Dist=${mod.emaDist} Ang=${mod.angle30}`
+      });
+    }
+    for (const pc of partialCloses) {
+      pushStage(35, {
+        timeGst: pc.timeGst,
+        timeSrv: pc.timeSrv,
+        msGst: pc.msGst,
+        stage: `PARTIAL CLOSE (${pc.caller})`,
+        detail: `Closed ${pc.closedLots.toFixed(2)}L of ${pc.origLots.toFixed(2)}L @ ${pc.closePrice} | Child=#${pc.childTicket || "NONE"} (${pc.remLots.toFixed(2)}L) | EstPL=${pc.estPL} | Why=${pc.why}`
+      });
+    }
+    for (const err of errors) {
+      pushStage(40, {
+        timeGst: err.timeGst,
+        timeSrv: err.timeSrv,
+        msGst: err.msGst,
+        stage: `ERROR #${err.errCode} (${err.op})`,
+        detail: `${err.errDesc} | Caller=${err.caller} | ${err.details}`
+      });
+    }
+    if (deletion) {
+      pushStage(50, {
+        timeGst: deletion.timeGst,
+        timeSrv: deletion.timeSrv,
+        msGst: deletion.msGst,
+        stage: `DELETED PENDING (${deletion.caller})`,
+        detail: `${deletion.orderType} ${deletion.lots.toFixed(2)}L @ ${deletion.price} cancelled before fill | Why=${deletion.why} | CreatedBy=${deletion.createCaller} (${deletion.createWhy}) | EMADir=${deletion.emaDir} Dist=${deletion.emaDist}`
+      });
+    }
+    if (order) {
+      pushStage(60, {
+        timeGst: order.closeTimeGst,
+        timeSrv: order.closeTimeSrv,
+        msGst: order.closeMsGst,
+        stage: `CLOSED (${order.closingFunction})`,
+        detail: `Close @ ${order.closePrice} | FinalSL=${order.sl} FinalTP=${order.tp} | Net=${order.netProfit >= 0 ? "+" : ""}$${order.netProfit.toFixed(2)} [${order.outcome}] | Caller=${order.closeCaller || order.closingFunction} | ExitReason=${order.exitReason} | LossReason=${order.lossReason} | TotalMods=${order.modCount}${order.lastModifyCaller ? ` (LastMod=${order.lastModifyCaller})` : ""} | CloseWith=${order.comboSize} orders (Combo Net ${order.comboNet >= 0 ? "+" : ""}$${order.comboNet.toFixed(2)})`
+      });
+    }
+
+    timeline.sort((a, b) => {
+      const ma = Number.isFinite(a.msGst) ? a.msGst : 0;
+      const mb = Number.isFinite(b.msGst) ? b.msGst : 0;
+      if (ma !== mb) return ma - mb;
+      return (a._rank || 0) - (b._rank || 0);
+    });
+    for (const step of timeline) delete step._rank;
 
     // Find nearby blocked events within +-120 seconds of open if order exists
     let nearbyBlocks = [];
@@ -2000,6 +2307,10 @@ class ReportEngine {
       order,
       placement,
       opening,
+      closedLog,
+      deletion,
+      modifications,
+      partialCloses,
       errors,
       timeline,
       comboGroup,

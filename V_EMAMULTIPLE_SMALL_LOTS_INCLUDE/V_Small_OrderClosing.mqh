@@ -734,6 +734,9 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
       return;
      }
 
+   string m6LossReason = StringFormat("Method 6 Partial Loss Cut (NetCombo=+$%.2f >= $%.2f)", netProfitUSD, activeThresholdUSD);
+   RecordOrderCloseReasonWithCaller(lossTkt, "Method6", m6LossReason);
+   LogOrderPartialCloseEvent(lossTkt, partialLots, lossLots, lossClosePrice, partialLossUSD, "Method6", m6LossReason);
    RecordMethodModification(lossTkt, 6, 2, partialLossUSD);
    Print(">>> [METHOD 6: PARTIAL LOSS CUT EXECUTED] Ticket #", lossTkt,
          " closed ", DoubleToString(partialLots, 2), "L of ", DoubleToString(lossLots, 2), "L at ",
@@ -761,6 +764,10 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
 
       if(winClosed)
         {
+         string m6WinReason = StringFormat("Method 6 Winner %s Close (Realized=+$%.2f)", (isFullWinClose ? "Full" : "Half"), winRealizedPL);
+         RecordOrderCloseReasonWithCaller(winTkt, "Method6", m6WinReason);
+         if(!isFullWinClose)
+            LogOrderPartialCloseEvent(winTkt, winCloseLots, (winCloseLots * 2.0), winClosePrice, winRealizedPL, "Method6", m6WinReason);
          RecordMethodModification(winTkt, 6, 2, winRealizedPL);
          if(isFullWinClose)
            {
@@ -1425,7 +1432,7 @@ bool CloseMarketOrderDirect(int ticket)
      {
       RefreshRates();
       ResetLastError();
-      closed = SafeOrderCloseMarket(ticket, lots, Slippage, (type == OP_BUY ? clrRed : clrBlue));
+      closed = SafeOrderCloseMarket(ticket, lots, Slippage, (type == OP_BUY ? clrRed : clrBlue), "CloseMarketOrderDirect", "Combination profit market close");
       if(closed)
          return true;
       int err = GetLastError();
@@ -1921,7 +1928,7 @@ void SecureDistanceProfitLadder()
       if(canModify)
         {
          ResetLastError();
-         bool modified =SafeOrderModify(OrderTicket(), openPrice, newSL, OrderTakeProfit(), 0, clrDodgerBlue);
+         bool modified =SafeOrderModify(OrderTicket(), openPrice, newSL, OrderTakeProfit(), 0, clrDodgerBlue, "SecuredDistanceLadder", StringFormat("Distance ladder %dX (+$%.2f price gap)", ladderLevel, lockedDistance));
 
          if(modified)
            {
@@ -2196,7 +2203,7 @@ void SecureOneDollarProfit()
       if(canModify)
         {
          ResetLastError();
-         bool modified = SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, (type == OP_BUY ? clrGreen : clrTomato));
+         bool modified = SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, (type == OP_BUY ? clrGreen : clrTomato), "CommonProfitLadder", StringFormat("Profit ladder Level %d (PL=$%.2f >= $%.2f)", ladderLevel, curPL, minProfitUSD));
 
          if(modified)
            {
@@ -2259,6 +2266,10 @@ void SecureOneDollarProfit()
 
                         if(halfClosed)
                           {
+                           string ladHalfReason = StringFormat("Ladder Level %d half-close (PL=$%.2f)", ladderLevel, curPL);
+                           double estHalfPL = (normLotsL > 0.0) ? (curPL * (halfCloseLots / normLotsL)) : 0.0;
+                           RecordOrderCloseReasonWithCaller(ticket, "CommonProfitLadderHalfClose", ladHalfReason);
+                           LogOrderPartialCloseEvent(ticket, halfCloseLots, normLotsL, closePx, estHalfPL, "CommonProfitLadderHalfClose", ladHalfReason);
                            double remLotsL = NormalizeDouble(normLotsL - halfCloseLots, 2);
                            Print(">>> [LADDER HALF-CLOSE] Level=", ladderLevel,
                                  " | Ticket=#", ticket,
@@ -2636,12 +2647,12 @@ void CloseOppositeOrdersOnEmaDistance()
       if(type == OP_BUY && Bid < buyCutoff && EMADirection == -1)
         {
          Print("EMA DISTANCE TRIGGER: Closing PRE-FLIP BUY.");
-         SafeOrderClose(OrderTicket(), OrderLots(), type, Slippage, clrRed);
+         SafeOrderClose(OrderTicket(), OrderLots(), type, Slippage, clrRed, "CheckPreFlipEmaDistanceClose", "Pre-flip BUY below EMA cutoff");
         }
       if(type == OP_SELL && Ask > sellCutoff && EMADirection == 1)
         {
          Print("EMA DISTANCE TRIGGER: Closing PRE-FLIP SELL.");
-         SafeOrderClose(OrderTicket(), OrderLots(), type, Slippage, clrBlue);
+         SafeOrderClose(OrderTicket(), OrderLots(), type, Slippage, clrBlue, "CheckPreFlipEmaDistanceClose", "Pre-flip SELL above EMA cutoff");
         }
      }
   }
@@ -2744,7 +2755,7 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
       if(shouldModify && proposedSL > 0.0)
         {
          ResetLastError();
-         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), safeModifyCaller);
+         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), (safeModifyCaller != "" ? safeModifyCaller : "ModifyOpenOrdersToCurrentPriceSL"), reason);
          if(modified)
            {
             modifiedCount++;
@@ -2809,12 +2820,14 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
         {
          int    tkt    = OrderTicket();
          double lots   = OrderLots();
-         bool   closed = SafeOrderCloseMarket(tkt, lots, Slippage, (oType == OP_BUY ? clrTomato : clrOrangeRed));
+         bool   closed = SafeOrderCloseMarket(tkt, lots, Slippage, (oType == OP_BUY ? clrTomato : clrOrangeRed), "CloseLosingOrdersAndLiveSLProfitOrders", reason);
          if(!closed)
            {
             RefreshRates();
             double cPx = (oType == OP_BUY) ? Bid : Ask;
             closed = OrderClose(tkt, lots, cPx, Slippage, clrTomato);
+            if(closed)
+               RecordOrderCloseReasonWithCaller(tkt, "CloseLosingOrdersAndLiveSLProfitOrders", reason);
            }
          if(closed)
            {
@@ -2891,7 +2904,7 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
          if(shouldModify && proposedSL > 0.0)
            {
             ResetLastError();
-            bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato));
+            bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), "CloseLosingOrdersAndLiveSLProfitOrders_LiveSL", reason);
             if(modified)
               {
                modifiedProfCount++;
@@ -3043,7 +3056,7 @@ void CloseOppositeLosingOrdersBeforeSignal(int newSignalType)
                " | Loss: $", DoubleToString(orderPL, 2),
                " | Threshold: $", DoubleToString(lossThreshold, 2));
 
-         SafeOrderClose(ticket, lots, orderType, Slippage, (orderType == OP_BUY ? clrRed : clrBlue));
+         SafeOrderClose(ticket, lots, orderType, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), "CloseOppositeLosingOrdersPreFlip", StringFormat("Pre-flip opposite loss $%.2f <= $%.2f", orderPL, lossThreshold));
         }
      }
   }
@@ -3181,20 +3194,20 @@ void CloseAllOpenBuyOrders(string reason = "")
 
       if(ServerRecoveryPending || !IsConnected())
         {
-         SafeOrderCloseMarket(tkt, lts, Slippage, clrRed);
+         SafeOrderCloseMarket(tkt, lts, Slippage, clrRed, "CloseAllOpenBuyOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
          continue;
         }
 
       // Protect recovery orders: never close recovery orders via regular basket close
       if(IsAnyRecoveryOrder(tkt))
          continue;
-      RecordOrderCloseReason(tkt, (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
-      SafeOrderClose(tkt, lts, OP_BUY, Slippage, clrRed);
+      RecordOrderCloseReasonWithCaller(tkt, "CloseAllOpenBuyOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
+      SafeOrderClose(tkt, lts, OP_BUY, Slippage, clrRed, "CloseAllOpenBuyOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
      }
 
    for(int p = 0; p < pendingCount; p++)
      {
-      SafeOrderDelete(pendingTickets[p], clrYellow);
+      SafeOrderDelete(pendingTickets[p], clrYellow, "CloseAllOpenBuyOrders", (reason != "" ? reason : "Buy basket profit pending cleanup"));
      }
 
    InvalidateTotalEAOrdersCache();
@@ -3254,20 +3267,20 @@ void CloseAllOpenSellOrders(string reason = "")
 
       if(ServerRecoveryPending || !IsConnected())
         {
-         SafeOrderCloseMarket(tkt, lts, Slippage, clrBlue);
+         SafeOrderCloseMarket(tkt, lts, Slippage, clrBlue, "CloseAllOpenSellOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
          continue;
         }
 
       // Protect recovery orders: never close recovery orders via regular basket close
       if(IsAnyRecoveryOrder(tkt))
          continue;
-      RecordOrderCloseReason(tkt, (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
-      SafeOrderClose(tkt, lts, OP_SELL, Slippage, clrBlue);
+      RecordOrderCloseReasonWithCaller(tkt, "CloseAllOpenSellOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
+      SafeOrderClose(tkt, lts, OP_SELL, Slippage, clrBlue, "CloseAllOpenSellOrders", (reason != "" ? reason : "BASKET_PROFIT_CLOSE"));
      }
 
    for(int p = 0; p < pendingCount; p++)
      {
-      SafeOrderDelete(pendingTickets[p], clrYellow);
+      SafeOrderDelete(pendingTickets[p], clrYellow, "CloseAllOpenSellOrders", (reason != "" ? reason : "Sell basket profit pending cleanup"));
      }
 
    InvalidateTotalEAOrdersCache();
@@ -3421,7 +3434,7 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
          closedLots = MathMin(availableLots, OrderLots() * InpSpikePartialClosePct / 100.0);
          closedLots = NormalizeDouble(MathFloor(closedLots / lotStep + 1e-8) * lotStep, 3);
          if(closedLots >= lotStep && availableLots >= lotStep)
-            partialDone = SafeOrderCloseMarket(largestTicket, closedLots, Slippage, clrGold);
+            partialDone = SafeOrderCloseMarket(largestTicket, closedLots, Slippage, clrGold, "ManageSpikeLadderPartial", StringFormat("%s Spike Ladder=%d partial profit", dirName, curLevel));
         }
 
       if(partialDone)
@@ -3833,7 +3846,7 @@ void ModifyOpenOrdersToSecureProfitNEW()
          if(MathAbs(newSL - currentSL) > Point / 2.0)
            {
             ResetLastError();
-            bool modified =SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrOrange);
+            bool modified =SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrOrange, "ProtectLossOrderGap50", "Protect losing order with $50 gap SL");
 
             if(modified)
               {
@@ -3911,7 +3924,9 @@ void ModifyOpenOrdersToSecureProfitNEW()
                               newSL,
                               currentTP,
                               0,
-                              type == OP_BUY ? clrGreen : clrRed
+                              type == OP_BUY ? clrGreen : clrRed,
+                              "ProtectProfitOrderGap20",
+                              StringFormat("Profit lock $20 pts behind price (PL=$%.2f)", orderProfit)
                            );
 
             if(modified)
@@ -4039,13 +4054,13 @@ void ModifyOpenOrdersToSecureProfit()
          if(type == OP_BUY)
            {
             if(newSL >= beFloorETH && (currentSL == 0.0 || newSL >= currentSL + slGapMinETH))
-               SafeOrderModify(ticket, openPrice, NormalizeDouble(newSL, Digits), currentTP, 0, clrGreen);
+               SafeOrderModify(ticket, openPrice, NormalizeDouble(newSL, Digits), currentTP, 0, clrGreen, "EquityTargetHit_WinSL", "Daily equity target hit: ladder/BE SL lock");
            }
          else
             if(type == OP_SELL)
               {
                if(newSL <= beFloorETH && (currentSL == 0.0 || newSL <= currentSL - slGapMinETH))
-                  SafeOrderModify(ticket, openPrice, NormalizeDouble(newSL, Digits), currentTP, 0, clrRed);
+                  SafeOrderModify(ticket, openPrice, NormalizeDouble(newSL, Digits), currentTP, 0, clrRed, "EquityTargetHit_WinSL", "Daily equity target hit: ladder/BE SL lock");
               }
          // Register winning order as secured by Equity Target Hit
          RegisterEquityHitSecuredOrder(ticket);
@@ -4115,14 +4130,14 @@ void ModifyOpenOrdersToSecureProfit()
          PrintFormat(">>> [EQUITY TARGET HIT - CLOSE LOSING ORDER] Closing losing Order #%d (Type=%s, Lots=%.2f, P/L=$-%.2f). Equity target reached!",
                      lTkt, (lType == OP_BUY ? "BUY" : "SELL"), lLot, MathAbs(lPL));
 
-         bool closeOk = SafeOrderCloseMarket(lTkt, lLot, Slippage, clrOrange);
+         bool closeOk = SafeOrderCloseMarket(lTkt, lLot, Slippage, clrOrange, "EquityTargetHit_CloseLoss", StringFormat("Daily equity target hit: close loser (PL=$-%.2f)", MathAbs(lPL)));
          if(!closeOk)
            {
             for(int retry = 0; retry < 3; retry++)
               {
                Sleep(100);
                RefreshRates();
-               if(SafeOrderCloseMarket(lTkt, lLot, Slippage, clrOrange))
+               if(SafeOrderCloseMarket(lTkt, lLot, Slippage, clrOrange, "EquityTargetHit_CloseLoss", StringFormat("Daily equity target hit: close loser (PL=$-%.2f)", MathAbs(lPL))))
                   break;
               }
            }
@@ -4160,7 +4175,7 @@ void ModifyOpenOrdersToSecureProfitOLD()
                // Only update if the new SL is higher than the entry price and better than the current SL
                // if(newSL > openPrice && (currentSL == 0 || newSL > currentSL))
                  {
-                  modified =SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, clrGreen);
+                  modified =SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, clrGreen, "ModifyOpenOrdersToSecureProfitOLD", "Secure profit BUY SL");
                  }
               }
             else
@@ -4172,7 +4187,7 @@ void ModifyOpenOrdersToSecureProfitOLD()
                   // Only update if the new SL is lower than the entry price and better than the current SL
                   // if(newSL < openPrice && (currentSL == 0 || newSL < currentSL))
                     {
-                     modified =SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, clrRed);
+                     modified =SafeOrderModify(ticket, openPrice, newSL, currentTP, 0, clrRed, "ModifyOpenOrdersToSecureProfitOLD", "Secure profit SELL SL");
                     }
                  }
 
@@ -4250,7 +4265,7 @@ void CloseAndDeleteNonEmaMatchingOrders()
          continue;
 
       double lots = OrderLots();
-      SafeOrderClose(ticket, lots, type, Slippage, (type == OP_BUY ? clrRed : clrBlue));
+      SafeOrderClose(ticket, lots, type, Slippage, (type == OP_BUY ? clrRed : clrBlue), "CloseNonMatchingOrders", "Cleanup non-matching comment order");
      }
 
 // 3. Delete non-matching pending orders
@@ -4262,7 +4277,7 @@ void CloseAndDeleteNonEmaMatchingOrders()
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
 
-      SafeOrderDelete(pendingTicket, clrRed);
+      SafeOrderDelete(pendingTicket, clrRed, "CloseNonMatchingOrders", "Cleanup non-matching pending order");
      }
   }
 //+------------------------------------------------------------------+
@@ -4314,11 +4329,14 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
          if(pType == OP_BUYSTOP || pType == OP_SELLSTOP || pType == OP_BUYLIMIT || pType == OP_SELLLIMIT)
            {
             int pTicket = OrderTicket();
+            double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
+            string pCmt = OrderComment();
             ResetLastError();
-            if(!SafeOrderDelete(pTicket, clrRed))
+            if(!SafeOrderDelete(pTicket, clrRed, "TradingStopFlatten", "Trading stop flattened pending order"))
               {
                ResetLastError();
-               OrderDelete(pTicket, clrRed);
+               if(OrderDelete(pTicket, clrRed))
+                  LogOrderPendingDeletedEvent(pTicket, "TradingStopFlatten", "Trading stop flattened pending order", pType, pLots, pPx, pSL, pTP, pCmt);
               }
            }
         }
@@ -4348,7 +4366,7 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
             color closeClr = (mType == OP_BUY ? clrRed : clrBlue);
 
             // True market close via SafeOrderCloseMarket
-            bool closed = SafeOrderCloseMarket(mTicket, mLots, Slippage, closeClr);
+            bool closed = SafeOrderCloseMarket(mTicket, mLots, Slippage, closeClr, "TradingStopFlatten", "Trading stop flattened market order");
             if(!closed)
               {
                // Fallback direct OrderClose if SafeOrderCloseMarket failed
@@ -4356,7 +4374,8 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
                RefreshRates();
                double closePrice = (mType == OP_BUY) ? Bid : Ask;
                closePrice = NormalizeDouble(closePrice, Digits);
-               OrderClose(mTicket, mLots, closePrice, Slippage, closeClr);
+               if(OrderClose(mTicket, mLots, closePrice, Slippage, closeClr))
+                  RecordOrderCloseReasonWithCaller(mTicket, "TradingStopFlatten", "Trading stop flattened market order");
               }
            }
         }
@@ -4439,7 +4458,7 @@ bool CloseAllEAOrdersForLadderReset()
       if(type!=OP_BUY && type!=OP_SELL)
          continue;
       double lots=OrderLots();
-      if(!SafeOrderCloseMarket(ticket,lots,Slippage,(type==OP_BUY ? clrRed : clrBlue)))
+      if(!SafeOrderCloseMarket(ticket,lots,Slippage,(type==OP_BUY ? clrRed : clrBlue),"TradingStopPassCleanup","Trading stop remaining pass close"))
          anyRemaining=true;
      }
    for(int q=0; q<pendingCount; q++)
@@ -4452,7 +4471,7 @@ bool CloseAllEAOrdersForLadderReset()
       int type=OrderType();
       if(type!=OP_BUYSTOP && type!=OP_SELLSTOP && type!=OP_BUYLIMIT && type!=OP_SELLLIMIT)
          continue;
-      if(!SafeOrderDelete(ticket,clrRed))
+      if(!SafeOrderDelete(ticket,clrRed,"TradingStopPassCleanup","Trading stop remaining pass pending delete"))
          anyRemaining=true;
      }
    for(int j=OrdersTotal()-1; j>=0; j--)
@@ -4824,7 +4843,7 @@ void DeleteOppositePendingOrders(int newSignalType)
                           (newSignalType == OP_SELL && (orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)));
 
       if(deleteOrder)
-         SafeOrderDelete(OrderTicket(), clrYellow);
+         SafeOrderDelete(OrderTicket(), clrYellow, "DeleteOppositePendingOrders", "Opposite new SSL signal deletes pending");
      }
   }
 //+------------------------------------------------------------------+
@@ -4884,7 +4903,7 @@ void CloseOppositeProfitableOrdersOnSignal(int newSignalType)
             Print("PROFITABLE OPPOSITE CLOSE: Ticket #", ticket, " | Type: ", GetOrderTypeText(orderType),
                   " | Profit: $", DoubleToString(orderPL, 2), " | Reaching threshold ($", DoubleToString(profitThreshold, 2), ")");
 
-            SafeOrderClose(ticket, lots, orderType, Slippage, (orderType == OP_BUY ? clrRed : clrBlue));
+            SafeOrderClose(ticket, lots, orderType, Slippage, (orderType == OP_BUY ? clrRed : clrBlue), "CloseOppositeProfitableOrdersOnSignal", StringFormat("Opposite profitable >= $%.2f on conflicting EMA/SSL", profitThreshold));
            }
         }
      }
@@ -4961,7 +4980,7 @@ void CloseOppositeOrders(int newSignalType)
                      if(OrderStopLoss() == 0 || newSL > OrderStopLoss())
                        {
                         Print("OPPOSITE SIGNAL: Locking Buy profit at threshold SL.");
-                        SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrLimeGreen);
+                        SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrLimeGreen, "CloseOppositeOrders", "Opposite signal locking BUY profit threshold SL");
                        }
                     }
                   else
@@ -4972,7 +4991,7 @@ void CloseOppositeOrders(int newSignalType)
                         if(OrderStopLoss() == 0 || newSL < OrderStopLoss())
                           {
                            Print("OPPOSITE SIGNAL: Locking Sell profit at threshold SL.");
-                           SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrTomato);
+                           SafeOrderModify(ticket, OrderOpenPrice(), newSL, OrderTakeProfit(), 0, clrTomato, "CloseOppositeOrders", "Opposite signal locking SELL profit threshold SL");
                           }
                        }
                  }
@@ -4988,7 +5007,7 @@ void CloseOppositeOrders(int newSignalType)
                if(distanceToEma > 100.0)
                  {
                   Print("CLOSE EXECUTED: Fighting EMA & SSL + Distance > 100.");
-                  SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue));
+                  SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue), "CloseOppositeOrders", "Fighting EMA & SSL + distance > 100");
                  }
               }
         }
@@ -5036,7 +5055,7 @@ void CloseOppositeOrdersold2(int newSignalType)
          // If it is below the threshold, it is ignored and left running.
          if(orderPL > profitThreshold)
            {
-            SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue));
+            SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue), "CloseOppositeOrdersold2", StringFormat("Opposite profit > $%.2f", profitThreshold));
            }
         }
      }
@@ -5066,7 +5085,7 @@ void CloseOppositeOrdersold(int newSignalType)
 
       if((newSignalType == OP_BUY && orderType == OP_SELL && EMADirection == 1) || (newSignalType == OP_SELL && orderType == OP_BUY && EMADirection == -1))
         {
-         SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue));
+         SafeOrderClose(ticket, lots, orderType, Slippage, (orderType==OP_SELL ? clrRed : clrBlue), "CloseOppositeOrdersold", "Opposite order vs EMA/SSL");
         }
      }
   }
@@ -5097,7 +5116,7 @@ void CloseAllOrders()
       int orderType = OrderType();
       if(orderType == OP_BUY || orderType == OP_SELL)
         {
-         SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, (orderType == OP_BUY ? clrRed : clrBlue));
+         SafeOrderCloseMarket(OrderTicket(), OrderLots(), Slippage, (orderType == OP_BUY ? clrRed : clrBlue), "CloseAllOrders", "CloseAllOrders flatten");
         }
      }
   }
@@ -5561,7 +5580,7 @@ void ModifyAllOrdersWithEquityLadderSL(double slGapRaw)
       if(shouldModify && proposedSL > 0.0)
         {
          ResetLastError();
-         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato));
+         bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), "EquityLadder5_LiveSL", StringFormat("Equity ladder $5 step SL (Gap=$%.1f)", slGapRaw));
          if(modified)
            {
             modifiedCount++;

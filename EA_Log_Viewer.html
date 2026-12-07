@@ -998,7 +998,7 @@ body {
     </div>
 
     <search class="filter-panel" aria-label="Report filters">
-      <form id="report-filter-form">
+      <form id="report-filter-form" autocomplete="off">
         <div class="filter-grid">
           <div class="field" id="tester-exec-field" hidden>
             <label for="f-execDate">Tested On (PC Date)</label>
@@ -1110,6 +1110,7 @@ body {
           <button type="button" class="btn btn-sm" data-preset="today">Today</button>
           <button type="button" class="btn btn-sm" data-preset="3d">Last 3 Days</button>
           <button type="button" class="btn btn-sm" data-preset="7d">Last 7 Days</button>
+          <button type="button" class="btn btn-sm" id="btn-latest-run" hidden>Latest Test Session</button>
           <button type="button" class="btn btn-sm" id="btn-today-runs" hidden>Today's Separate Runs</button>
           <button type="button" class="btn btn-sm" id="btn-export-orders-csv">Export Filtered Orders CSV</button>
           <span id="filter-match-summary" class="kpi-sub" style="margin-inline-start:auto;"></span>
@@ -1248,7 +1249,8 @@ body {
     clientFileCache: new Map(),
     canonicalFiles: [],
     testerRunsData: null,
-    includeEmptyRuns: false
+    includeEmptyRuns: false,
+    userSelectedTesterRun: false
   };
 
   function saveEnvFilters(route) {
@@ -1373,8 +1375,14 @@ body {
       $("tester-exec-field").hidden = !isTester;
       $("tester-start-field").hidden = !isTester;
       $("tester-run-field").hidden = !isTester;
+      $("btn-latest-run").hidden = !isTester;
       $("btn-today-runs").hidden = !isTester;
       $("tab-runs").hidden = !isTester;
+      if (isTester && !state.userSelectedTesterRun && !state.offlineFilesMap) {
+        state.meta = null;
+        state.files = [];
+        state.canonicalFiles = [];
+      }
       if (!isTester) {
         $("panel-runs").setAttribute("hidden", "");
         if (state.subTab === "runs") selectSubTab("overview");
@@ -1488,63 +1496,220 @@ body {
     announce(`Sorted ${table.caption?.textContent || "table"} by ${btn.textContent.trim()}, ${nextDir}`);
   });
 
-  // Client-side lightweight fallback parser if old server lacks /api/report* OR offline folder loaded
-  async function computeClientSideReport(env, params) {
-    let files = [];
+  function getGstTodayIso() {
+    return new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  async function readFileTextCached(f) {
+    const key = f.path || f.name;
+    const cached = state.clientFileCache.get(key);
+    if (cached && cached.size === f.size && cached.lastModified === f.lastModified) {
+      return cached.text;
+    }
+    const text = f.fileObj
+      ? await f.fileObj.text()
+      : await (await fetch(`/api/file?path=${encodeURIComponent(f.path)}`, { cache: "no-store" })).text();
+    state.clientFileCache.set(key, { size: f.size, lastModified: f.lastModified, text });
+    return text;
+  }
+
+  function parseClientFileDescriptor(raw) {
+    const name = raw.name || (raw.path || "").split("/").pop() || "";
+    const relPath = (raw.path || name).replace(/\\/g, "/");
+    const lower = name.toLowerCase();
+    const upperPath = relPath.toUpperCase();
+
+    let env = "OTHER";
+    if (upperPath.includes("/TESTER/") || name.toUpperCase().startsWith("TESTER_")) env = "TESTER";
+    else if (upperPath.includes("/DEMO/") || name.toUpperCase().startsWith("DEMO_")) env = "DEMO";
+    else if (upperPath.includes("/LIVE/") || name.toUpperCase().startsWith("LIVE_")) env = "LIVE";
+    else if (upperPath.startsWith("LOGS/") || upperPath.startsWith("MQL4/LOGS/") || upperPath.startsWith("TESTER/LOGS/")) env = "TERMINAL_LOG";
+
+    let kind = "other";
+    if (lower.endsWith("_orders.csv")) kind = "orders_csv";
+    else if (lower.endsWith("_summary.txt")) kind = "summary_txt";
+    else if (lower.endsWith("_methods.txt")) kind = "methods_txt";
+    else if (env === "TERMINAL_LOG" && lower.endsWith(".log")) kind = "terminal_log";
+    else if (lower.endsWith(".log")) kind = "ea_log";
+
+    let account = "", fileDate = "", magic = "", runId = "", runLabel = env, testStartDate = "", currentRunDate = "", runTime = "";
+    const m = name.match(/^(TESTER|DEMO|LIVE)_Acc(\d+)_(\d{4}-\d{2}-\d{2})_M(\d+)(?:_(Current(\d{8})_TestStart(\d{8})_At(\d{6})(?:_(\d+))?))?/i);
+    if (m) {
+      env = m[1].toUpperCase();
+      account = m[2];
+      fileDate = m[3];
+      magic = m[4];
+      if (env === "TESTER") {
+        if (m[5]) {
+          runId = m[5];
+          currentRunDate = `${m[6].slice(0, 4)}-${m[6].slice(4, 6)}-${m[6].slice(6, 8)}`;
+          testStartDate = `${m[7].slice(0, 4)}-${m[7].slice(4, 6)}-${m[7].slice(6, 8)}`;
+          runTime = `${m[8].slice(0, 2)}:${m[8].slice(2, 4)}:${m[8].slice(4, 6)}`;
+          const seq = m[9] ? ` #${m[9]}` : "";
+          runLabel = `Start ${testStartDate} | Ran ${currentRunDate} ${runTime}${seq}`;
+        } else {
+          runId = `LEGACY_${fileDate}_Acc${account}_M${magic}`;
+          testStartDate = fileDate;
+          runLabel = `Legacy ${fileDate} | Acc #${account}`;
+        }
+      } else {
+        runId = `${env}_Acc${account}_M${magic}`;
+        runLabel = `${env} Acc #${account} (M${magic})`;
+      }
+    } else {
+      const dm = name.match(/(\d{4})-?(\d{2})-?(\d{2})/);
+      if (dm) fileDate = `${dm[1]}-${dm[2]}-${dm[3]}`;
+      runId = `${env}_DEFAULT`;
+    }
+
+    let canonicalKey = relPath;
+    const eaIdx = upperPath.indexOf("EA_LOGS/");
+    if (eaIdx >= 0) canonicalKey = relPath.slice(eaIdx);
+
+    return {
+      ...raw,
+      path: relPath,
+      canonicalKey,
+      name,
+      env,
+      kind,
+      account,
+      magic,
+      fileDate,
+      runId,
+      shortId: runId.startsWith("Current") ? runId.slice(-10) : runId,
+      runLabel,
+      testStartDate,
+      currentRunDate,
+      runTime
+    };
+  }
+
+  function normalizeMetaDates(m) {
+    if (!m) return m;
+    const runs = m.testerRuns || [];
+    for (const r of runs) {
+      if (!r.shortId && r.runId) r.shortId = r.runId.startsWith("Current") ? r.runId.slice(-10) : r.runId;
+    }
+    if (!m.testerExecDates) {
+      m.testerExecDates = Array.from(new Set(runs.map(r => r.currentRunDate).filter(Boolean))).sort().reverse();
+    }
+    if (!m.testerStartDates) {
+      m.testerStartDates = Array.from(new Set(runs.map(r => r.testStartDate).filter(Boolean))).sort().reverse();
+    }
+    return m;
+  }
+
+  async function buildClientMetaFromFiles() {
+    let rawFiles = [];
     if (state.offlineFilesMap) {
-      files = Array.from(state.offlineFilesMap.values());
+      rawFiles = Array.from(state.offlineFilesMap.values());
     } else {
       if (!state.files.length) {
-        const res = await fetch("/api/files");
+        const res = await fetch("/api/files", { cache: "no-store" });
         state.files = await res.json();
       }
-      files = state.files;
+      rawFiles = state.files;
     }
-    const envFiles = files.filter(f => {
-      const p = (f.path || f.name || "").toUpperCase();
-      return p.includes(`/${env}/`) || (f.name || "").toUpperCase().startsWith(`${env}_`);
+
+    const dedup = new Map();
+    for (const rf of rawFiles) {
+      const d = parseClientFileDescriptor(rf);
+      const prev = dedup.get(d.canonicalKey);
+      if (!prev || d.size > prev.size || (d.size === prev.size && (d.lastModified || 0) > (prev.lastModified || 0))) {
+        dedup.set(d.canonicalKey, d);
+      }
+    }
+    const canonical = Array.from(dedup.values());
+    canonical.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0) || a.path.localeCompare(b.path));
+    state.canonicalFiles = canonical;
+
+    const runMap = new Map();
+    for (const f of canonical) {
+      if (f.env !== "TESTER" || (f.kind !== "orders_csv" && f.kind !== "ea_log")) continue;
+      if (!runMap.has(f.runId)) {
+        runMap.set(f.runId, {
+          runId: f.runId,
+          shortId: f.shortId,
+          label: f.runLabel,
+          account: f.account,
+          magic: f.magic,
+          currentRunDate: f.currentRunDate,
+          testStartDate: f.testStartDate,
+          runTime: f.runTime,
+          minDate: f.fileDate || f.testStartDate || "9999-99-99",
+          maxDate: f.fileDate || f.testStartDate || "0000-00-00",
+          csvBytes: 0,
+          logBytes: 0,
+          hasOrders: false,
+          fileCount: 0,
+          lastModified: f.lastModified || 0
+        });
+      }
+      const r = runMap.get(f.runId);
+      r.fileCount++;
+      if ((f.lastModified || 0) > r.lastModified) r.lastModified = f.lastModified || 0;
+      if (f.fileDate) {
+        if (f.fileDate < r.minDate) r.minDate = f.fileDate;
+        if (f.fileDate > r.maxDate) r.maxDate = f.fileDate;
+      }
+      if (f.kind === "orders_csv") {
+        r.csvBytes += f.size || 0;
+        if ((f.size || 0) > 380) r.hasOrders = true;
+      } else if (f.kind === "ea_log") {
+        r.logBytes += f.size || 0;
+      }
+    }
+
+    const testerRuns = Array.from(runMap.values()).sort((a, b) => {
+      const da = `${a.currentRunDate || "0000-00-00"} ${a.runTime || "00:00:00"}`;
+      const db = `${b.currentRunDate || "0000-00-00"} ${b.runTime || "00:00:00"}`;
+      if (db !== da) return db.localeCompare(da);
+      return (b.lastModified || 0) - (a.lastModified || 0);
     });
-    const csvFiles = envFiles.filter(f => (f.name || "").toLowerCase().endsWith("_orders.csv"));
-    const logFiles = envFiles.filter(f => (f.name || "").toLowerCase().endsWith(".log")).slice(0, 60);
+    const latestReal = testerRuns.find(r => r.csvBytes > 0 || r.logBytes > 0) || testerRuns[0];
+    return normalizeMetaDates({
+      testerRuns,
+      defaultTesterRun: latestReal?.runId || ""
+    });
+  }
 
-    const readText = async f => {
-      if (f.fileObj) return await f.fileObj.text();
-      const r = await fetch(`/api/file?path=${encodeURIComponent(f.path)}`);
-      return await r.text();
-    };
-
-    // Parse CSV files client-side
+  async function parseClientCsvOrders(csvFiles) {
     const orders = [];
     const seenTickets = new Set();
+    const add4h = ms => new Date(ms + 4 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19);
     for (const cf of csvFiles) {
-      const txt = await readText(cf);
+      const txt = await readFileTextCached(cf);
       const lines = txt.split(/\r?\n/);
       if (lines.length < 2) continue;
       const hdr = lines[0].split(",").map(h => h.trim());
       const idx = {};
       hdr.forEach((h, i) => { idx[h] = i; });
+      const dedupRun = cf.runId || cf.name;
       for (let i = 1; i < lines.length; i++) {
         const l = lines[i].trim();
         if (!l) continue;
         const c = l.split(",");
         const g = n => (idx[n] !== undefined ? (c[idx[n]] || "").trim() : "");
         const t = Number(g("Ticket"));
-        if (!t || seenTickets.has(`${cf.name}|${t}`)) continue;
-        seenTickets.add(`${cf.name}|${t}`);
+        if (!t || seenTickets.has(`${dedupRun}|${t}`)) continue;
+        seenTickets.add(`${dedupRun}|${t}`);
         const srvClose = g("CloseTime").replace(/\./g, "-");
         const srvOpen = g("OpenTime").replace(/\./g, "-");
         const cmMs = Date.parse(srvClose.replace(" ", "T") + "Z");
         const omMs = Date.parse(srvOpen.replace(" ", "T") + "Z");
-        const add4h = ms => new Date(ms + 4 * 3600 * 1000).toISOString().replace("T", " ").slice(0, 19);
         const np = Number(g("NetProfitUSD")) || 0;
         const cmt = g("OrderComment");
+        const normCmt = cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim() || "(No Comment)";
         const openPx = Number(g("OpenPrice")) || 0;
         const slPx = Number(g("StopLoss")) || 0;
+        const tpPx = Number(g("TakeProfit")) || 0;
         orders.push({
+          runId: cf.runId || "",
           ticket: t,
           parentTicket: Number(g("ParentTicket")) || 0,
           rootTicket: t,
-          rootComment: cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim() || "(No Comment)",
+          rootComment: normCmt,
           symbol: g("Symbol"),
           type: g("Type").toUpperCase(),
           lots: Number(g("Lots")) || 0,
@@ -1567,7 +1732,7 @@ body {
           closePrice: Number(g("ClosePrice")) || 0,
           sl: slPx,
           slGapPrice: slPx > 0 && openPx > 0 ? Math.abs(openPx - slPx) : 0,
-          tp: Number(g("TakeProfit")) || 0,
+          tp: tpPx,
           netProfit: np,
           accountCumNet: Number(g("CumulativeAccountNetUSD")) || 0,
           closingFunction: g("ClosingFunction") || "OTHER_LOGIC_CLOSE",
@@ -1581,28 +1746,139 @@ body {
           emaDirClose: Number(g("EmaDirClose")) || 0,
           emaFlipElapsedMin: Number(g("EmaFlipElapsedMin")) || 0,
           orderComment: cmt,
-          normalizedComment: cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim() || "(No Comment)",
+          cleanComment: cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim(),
+          normalizedComment: normCmt,
           oscRangeUSD: Number(g("OscillationRangeUSD")) || 0,
-          oscRegime: g("OscillationRegime") || ""
+          oscRegime: g("OscillationRegime") || "",
+          createCaller: g("CreateCaller"),
+          createReason: g("CreateReason"),
+          initialSL: Number(g("InitialSL")) || 0,
+          initialTP: Number(g("InitialTP")) || 0,
+          modCount: Number(g("ModCount")) || 0,
+          lastModifyCaller: g("LastModifyCaller"),
+          lastModifyReason: g("LastModifyReason"),
+          lifecycleNote: g("LifecycleNote")
         });
       }
     }
-    const blockedEvents = [];
-    const errorEvents = [];
-    const protectionEvents = [];
+    orders.sort((a, b) => (a.closeMsSrv - b.closeMsSrv) || (a.ticket - b.ticket));
+    return orders;
+  }
+
+  function parseClientKv(body) {
+    const out = {};
+    for (const part of String(body || "").split("|")) {
+      const idx = part.indexOf("=");
+      if (idx > 0) {
+        out[part.slice(0, idx).trim()] = part.slice(idx + 1).trim();
+      }
+    }
+    return out;
+  }
+
+  async function parseClientEaLogs(logFiles) {
+    const blockedEvents = [], errorEvents = [], protectionEvents = [], sessions = [];
+    const placements = [], openings = [], modifications = [], partialCloses = [], deletions = [], closedLogs = [];
+    const parseMs = ts => Date.parse(String(ts || "").replace(" ", "T") + "Z");
+    const splitArr = raw => {
+      if (!raw) return ["", ""];
+      const p = String(raw).split("->").map(x => x.trim());
+      const right = p[1] !== undefined ? p[1].replace(/^New(?:SL|TP|Open)=/i, "").trim() : "";
+      return [p[0] || "", right];
+    };
     for (const lf of logFiles) {
-      const txt = await readText(lf);
+      const txt = await readFileTextCached(lf);
       for (const line of txt.split(/\r?\n/)) {
         const hm = line.match(/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) GST \| Srv (\d{2}:\d{2}:\d{2})\]\s+\[([^\]]+)\]\s+\[([^\]]+)\]\s+\[([^\]]+)\]\s*(.*)$/);
         if (!hm) continue;
         const [, timeGst, srvClock, , lvl, tag, body] = hm;
         const dateGst = timeGst.slice(0, 10);
         const hourGst = timeGst.slice(11, 13);
-        if (tag === "ORDER_BLOCKED") {
+        const timeSrv = `${dateGst} ${srvClock}`;
+        const msGst = parseMs(timeGst);
+        if (tag === "SESSION_START" || tag === "SessionStart" || tag === "OnInit") {
+          const verM = body.match(/Ver(?:sion)?=([^\s|]+)/i);
+          const balM = body.match(/Bal(?:ance)?=\$?([\d.,]+)/i);
+          const eqM = body.match(/Eq(?:uity)?=\$?([\d.,]+)/i);
+          sessions.push({
+            timeGst, timeSrv, type: tag,
+            version: verM ? verM[1] : "", balance: balM ? balM[1] : "", equity: eqM ? eqM[1] : "", reason: body
+          });
+        } else if (tag === "ORDER_PLACED" || tag === "ORDER_OPENED") {
+          const kv = parseClientKv(body);
+          const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+          const item = {
+            tag, runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0, dir: tm ? tm[2].toUpperCase() : "",
+            lots: tm ? Number(tm[3]) : 0, orderType: kv.Type || "", method: kv.Method || "",
+            reason: kv.Reason || "", caller: kv.Caller || "", why: kv.Why || kv.Reason || "",
+            price: Number(kv.Price) || 0, sl: Number(kv.SL) || 0, tp: Number(kv.TP) || 0,
+            trigger: kv.Trigger || "", emaDir: kv.EMADir || "", emaDist: kv.EMADist || "",
+            angle30: kv.Angle30 || "", sslDir: kv.SSLDir || "", bal: kv.Bal || "", eq: kv.Eq || "",
+            timeGst, timeSrv, dateGst, dateSrv: dateGst, hourGst, msGst
+          };
+          if (tag === "ORDER_PLACED") placements.push(item);
+          else openings.push(item);
+        } else if (tag === "ORDER_MODIFIED") {
+          const kv = parseClientKv(body);
+          const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+          const [oldSL, newSL] = splitArr(kv.OldSL);
+          const [oldTP, newTP] = splitArr(kv.OldTP);
+          const [oldOpen, newOpen] = splitArr(kv.OldOpen);
+          modifications.push({
+            runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0, dir: tm ? tm[2].toUpperCase() : "",
+            lots: tm ? Number(tm[3]) : 0, orderType: kv.Type || "",
+            step: Number((kv.Step || "").replace("#", "")) || 0,
+            caller: kv.Caller || "", why: kv.Why || "",
+            oldSL: Number(oldSL) || 0, newSL: Number(newSL) || 0,
+            oldTP: Number(oldTP) || 0, newTP: Number(newTP) || 0,
+            oldOpen: Number(oldOpen) || 0, newOpen: Number(newOpen) || 0,
+            livePx: Number(kv.LivePx) || 0, floatPL: kv.FloatPL || "",
+            emaDir: kv.EMADir || "", emaDist: kv.EMADist || "", angle30: kv.Angle30 || "",
+            comment: kv.Cmt || "", timeGst, timeSrv, dateGst, dateSrv: dateGst, msGst
+          });
+        } else if (tag === "ORDER_PARTIAL_CLOSE") {
+          const kv = parseClientKv(body);
+          const tm = body.match(/#(\d+)\s+(BUY|SELL|ORDER)\s+/i);
+          const closedM = body.match(/\bClosed=([\d.]+)L?/i);
+          const origM = body.match(/\bOrig=([\d.]+)L?/i);
+          const childM = body.match(/\bChild=#(\d+)/i);
+          const remM = body.match(/\bRemLots=([\d.]+)L?/i);
+          const atM = body.match(/@\s*([\d.]+)/);
+          partialCloses.push({
+            runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0, dir: tm ? tm[2].toUpperCase() : "",
+            closedLots: closedM ? Number(closedM[1]) : 0,
+            origLots: origM ? Number(origM[1]) : 0,
+            childTicket: childM ? Number(childM[1]) : 0,
+            remLots: remM ? Number(remM[1]) : 0,
+            closePrice: atM ? Number(atM[1]) : 0, estPL: kv.EstPL || "",
+            caller: kv.Caller || "", why: kv.Why || "", timeGst, timeSrv, msGst
+          });
+        } else if (tag === "ORDER_DELETED") {
+          const kv = parseClientKv(body);
+          const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+          deletions.push({
+            runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0, dir: tm ? tm[2].toUpperCase() : "",
+            lots: tm ? Number(tm[3]) : 0, orderType: kv.Type || "",
+            price: Number(kv.Price) || 0, sl: Number(kv.SL) || 0, tp: Number(kv.TP) || 0,
+            createCaller: kv.CreateCaller || "", createWhy: kv.CreateWhy || "",
+            caller: kv.Caller || "", why: kv.Why || "",
+            emaDir: kv.EMADir || "", emaDist: kv.EMADist || "",
+            timeGst, timeSrv, dateGst, dateSrv: dateGst, msGst
+          });
+        } else if (tag === "ORDER_CLOSED") {
+          const kv = parseClientKv(body);
+          const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+          closedLogs.push({
+            runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0,
+            closingFunction: kv.ClosingFunction || "", caller: kv.Caller || "", reason: kv.Reason || "",
+            mods: Number(kv.Mods) || 0, lastMod: kv.LastMod || "", createBy: kv.CreateBy || "",
+            timeGst, timeSrv, msGst
+          });
+        } else if (tag === "ORDER_BLOCKED") {
           const gM = body.match(/\|\s*Gate=(.+?)(?:\s*\|\s*Reason=|$)/);
           const rM = body.match(/\|\s*Reason=(.+)$/);
           blockedEvents.push({
-            timeGst, timeSrv: `${dateGst} ${srvClock}`, dateGst, dateSrv: dateGst, hourGst, hourSrv: srvClock.slice(0, 2),
+            timeGst, timeSrv, dateGst, dateSrv: dateGst, hourGst, hourSrv: srvClock.slice(0, 2), msGst,
             direction: body.includes("BUY") ? "BUY" : "SELL",
             method: (body.match(/\|\s*Method=([^|]+)/) || [])[1] || "",
             gate: gM ? gM[1].trim() : "ORDER_BLOCKED",
@@ -1610,14 +1886,68 @@ body {
           });
         } else if (lvl === "ERROR" || tag.startsWith("Err=")) {
           const eM = tag.match(/^Err=(-?\d+):\s*(.*)$/);
+          const kv = parseClientKv(body);
+          const tktM = (kv.Ticket || "").match(/#?(\d+)/);
           errorEvents.push({
-            timeGst, timeSrv: `${dateGst} ${srvClock}`, dateGst, dateSrv: dateGst, hourGst, hourSrv: srvClock.slice(0, 2),
-            errCode: eM ? Number(eM[1]) : -1, errDesc: eM ? eM[2] : tag, op: "", ticket: 0, caller: "", details: body
+            timeGst, timeSrv, dateGst, dateSrv: dateGst, hourGst, hourSrv: srvClock.slice(0, 2), msGst,
+            errCode: eM ? Number(eM[1]) : -1, errDesc: eM ? eM[2] : tag, op: kv.Op || "",
+            ticket: tktM ? Number(tktM[1]) : 0, caller: kv.Caller || "", details: kv.Details || body
           });
-        } else if (/^(DAY_PROFIT_SPIKE_|DEEP_DD_SHIELD|EQ_SEP_PROTECT|RESUME_DAY_TRADING|MANUAL_PAUSE)/.test(tag)) {
-          protectionEvents.push({ tag, timeGst, timeSrv: `${dateGst} ${srvClock}`, dateGst, dateSrv: dateGst, message: body });
+        } else if (/^(DAY_PROFIT_SPIKE_|DEEP_DD_SHIELD|EQ_SEP_PROTECT|RESUME_DAY_TRADING|MANUAL_PAUSE|TRADING_PAUSED|TRADING_RESUMED)/.test(tag)) {
+          protectionEvents.push({ tag, timeGst, timeSrv, dateGst, dateSrv: dateGst, message: body });
         }
       }
+    }
+    return { blockedEvents, errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs };
+  }
+
+  // Client-side parser if old server lacks /api/report* OR offline folder loaded (respects Tester run isolation!)
+  async function computeClientSideReport(env, params) {
+    if (!state.canonicalFiles.length || !state.meta) {
+      await buildClientMetaFromFiles().then(m => { if (!state.meta) state.meta = m; });
+    }
+    let envFiles = state.canonicalFiles.filter(f => f.env === env);
+    let selectedRunMeta = null;
+    const targetRunId = env === "TESTER" ? (params.runId || state.meta?.defaultTesterRun || "") : "";
+    if (env === "TESTER") {
+      if (targetRunId && targetRunId !== "__ALL__") {
+        envFiles = envFiles.filter(f => f.runId === targetRunId);
+        selectedRunMeta = (state.meta?.testerRuns || []).find(r => r.runId === targetRunId) || null;
+      } else {
+        if (params.execDate && params.execDate !== "ALL") envFiles = envFiles.filter(f => f.currentRunDate === params.execDate);
+        if (params.testStartDate && params.testStartDate !== "ALL") envFiles = envFiles.filter(f => f.testStartDate === params.testStartDate);
+      }
+    }
+    const csvFiles = envFiles.filter(f => f.kind === "orders_csv");
+    const logFiles = envFiles.filter(f => f.kind === "ea_log").slice(0, 60);
+
+    const orders = await parseClientCsvOrders(csvFiles);
+    const parsedLogs = await parseClientEaLogs(logFiles);
+    const { blockedEvents, errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs } = parsedLogs;
+    state.clientLifecycle = parsedLogs;
+
+    const modByTkt = new Map();
+    for (const m of modifications) {
+      if (!m.ticket) continue;
+      if (!modByTkt.has(m.ticket)) modByTkt.set(m.ticket, []);
+      modByTkt.get(m.ticket).push(m);
+    }
+    const placeMap = new Map(placements.filter(p => p.ticket > 0).map(p => [p.ticket, p]));
+    const openMap = new Map(openings.filter(o => o.ticket > 0).map(o => [o.ticket, o]));
+    const closeLogMap = new Map(closedLogs.filter(c => c.ticket > 0).map(c => [c.ticket, c]));
+    for (const o of orders) {
+      const pl = placeMap.get(o.ticket);
+      const op = openMap.get(o.ticket);
+      const cl = closeLogMap.get(o.ticket);
+      const mods = modByTkt.get(o.ticket) || [];
+      o.createCaller = o.createCaller || (op && op.caller) || (pl && pl.caller) || (cl && cl.createBy) || "";
+      o.createReason = o.createReason || (op && (op.why || op.reason)) || (pl && (pl.why || pl.reason)) || o.cleanComment || o.methodName;
+      o.initialSL = o.initialSL || (pl ? pl.sl : (op ? op.sl : 0));
+      o.initialTP = o.initialTP || (pl ? pl.tp : (op ? op.tp : 0));
+      o.modCount = Math.max(o.modCount || 0, mods.length);
+      o.lastModifyCaller = o.lastModifyCaller || (mods.length ? mods[mods.length - 1].caller : (cl ? cl.lastMod : "")) || "";
+      o.lastModifyReason = o.lastModifyReason || (mods.length ? mods[mods.length - 1].why : "") || "";
+      o.closeCaller = (cl && cl.caller) || "";
     }
 
     // Group & summarize minimally via shared logic
@@ -1670,7 +2000,25 @@ body {
       if (params.dateTo && d > params.dateTo) return false;
       if (params.direction && params.direction !== "ALL" && o.type !== params.direction) return false;
       if (params.comment && params.comment !== "ALL" && o.normalizedComment !== params.comment) return false;
-      if (params.search && !`${o.ticket} ${o.orderComment} ${o.exitReason} ${o.closingFunction}`.toLowerCase().includes(params.search.toLowerCase())) return false;
+      if (params.method && params.method !== "ALL" && o.methodName !== params.method) return false;
+      if (params.closingFn && params.closingFn !== "ALL" && o.closingFunction !== params.closingFn) return false;
+      if (params.outcome && params.outcome !== "ALL") {
+        const isDirect = o.netProfit > 0.05;
+        const isRawLoss = o.netProfit < -0.05;
+        if (params.outcome === "WIN" && !(isDirect || o.rescuedInBasket)) return false;
+        if (params.outcome === "RESCUED" && !(o.rescuedInBasket && isRawLoss)) return false;
+        if (params.outcome === "PURE_LOSS" && !(isRawLoss && !o.rescuedInBasket)) return false;
+        if (params.outcome === "LOSS" && !isRawLoss) return false;
+        if (params.outcome === "BREAKEVEN" && (isDirect || isRawLoss)) return false;
+      }
+      if (params.comboSize && params.comboSize !== "ALL") {
+        if (params.comboSize === "1" && o.comboSize !== 1) return false;
+        if (params.comboSize === "MULTI" && o.comboSize < 2) return false;
+        if (params.comboSize === "2" && o.comboSize !== 2) return false;
+        if (params.comboSize === "3" && o.comboSize !== 3) return false;
+        if (params.comboSize === "4+" && o.comboSize < 4) return false;
+      }
+      if (params.search && !`${o.ticket} ${o.orderComment} ${o.exitReason} ${o.closingFunction} ${o.methodName} ${o.createCaller} ${o.createReason} ${o.lastModifyCaller} ${o.lastModifyReason} ${o.closeCaller}`.toLowerCase().includes(params.search.toLowerCase())) return false;
       return true;
     });
 
@@ -1681,7 +2029,16 @@ body {
 
     let gp = 0, gl = 0, net = 0, wins = 0, directWins = 0, rescuedWins = 0, pureLosses = 0, breakeven = 0, durSum = 0, cum = 0, peak = 0, maxDd = 0;
     const equitySeries = [], hourlyStats = Array.from({ length: 24 }, (_, h) => ({ hour: String(h).padStart(2, "0"), label: `${String(h).padStart(2, "0")}:00`, trades: 0, wins: 0, losses: 0, winRate: 0, buyNet: 0, sellNet: 0, netProfit: 0, cumNet: 0, grossProfit: 0, grossLoss: 0, avgNet: 0, profitFactor: 0, blockedCount: 0, avgDurationMin: 0 }));
-    const dailyMap = new Map(), cmtMap = new Map(), fnMap = new Map(), methodMap = new Map();
+    const dailyMap = new Map(), cmtMap = new Map(), fnMap = new Map(), methodMap = new Map(), blkMap = new Map(), errMap = new Map();
+    for (const b of filteredBlocked) {
+      if (!blkMap.has(b.gate)) blkMap.set(b.gate, { gate: b.gate, count: 0, sampleReason: b.reason });
+      blkMap.get(b.gate).count++;
+    }
+    for (const e of filteredErrors) {
+      const ek = `${e.errCode}|${e.errDesc}`;
+      if (!errMap.has(ek)) errMap.set(ek, { errCode: e.errCode, errDesc: e.errDesc, count: 0, sampleDetails: e.details });
+      errMap.get(ek).count++;
+    }
     for (let i = 0; i < filtered.length; i++) {
       const o = filtered[i];
       net += o.netProfit; cum += o.netProfit; o.filteredCumNet = Number(cum.toFixed(2)); durSum += o.durationMin;
@@ -1704,7 +2061,7 @@ body {
       if (o.type === "BUY") dr.buyNet += o.netProfit; else dr.sellNet += o.netProfit;
       if (o.netProfit > 0) dr.grossProfit += o.netProfit; else dr.grossLoss += Math.abs(o.netProfit);
       dr.netProfit += o.netProfit;
-      const hr = hourlyStats[Number(o.openHourGst) || 0];
+      const hr = hourlyStats[Number(params.hourBasis === "close" ? o.closeHourGst : o.openHourGst) || 0];
       hr.trades++; if (isWin) hr.wins++; else if (o.netProfit < -0.05) hr.losses++;
       if (o.type === "BUY") hr.buyNet += o.netProfit; else hr.sellNet += o.netProfit;
       hr.netProfit += o.netProfit;
@@ -1722,9 +2079,17 @@ body {
     let hc = 0; hourlyStats.forEach(h => { hc += h.netProfit; h.cumNet = Number(hc.toFixed(2)); h.winRate = h.trades ? Number(((h.wins / h.trades) * 100).toFixed(1)) : 0; h.netProfit = Number(h.netProfit.toFixed(2)); h.buyNet = Number(h.buyNet.toFixed(2)); h.sellNet = Number(h.sellNet.toFixed(2)); });
     let dc = 0; const dailyStats = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)).map(d => { dc += d.netProfit; return { ...d, winRate: d.trades ? Number(((d.wins / d.trades) * 100).toFixed(1)) : 0, cumNet: Number(dc.toFixed(2)), netProfit: Number(d.netProfit.toFixed(2)) }; });
 
+    const detectedVer = sessions.find(s => s.version)?.version;
     return {
-      env, runId: "__CLIENT__", tz: params.tz || "gst",
-      sourceStats: { fileCount: envFiles.length, csvCount: csvFiles.length, logCount: logFiles.length, version: "Client Fallback" },
+      env, runId: targetRunId || "__CLIENT__", tz: params.tz || "gst",
+      runMeta: selectedRunMeta,
+      sourceStats: {
+        account: selectedRunMeta?.account || envFiles[0]?.account || "",
+        fileCount: envFiles.length,
+        csvCount: csvFiles.length,
+        logCount: logFiles.length,
+        version: detectedVer ? `${detectedVer} (Client Fallback)` : "Client Fallback"
+      },
       kpis: {
         closedTrades: filtered.length, wins, directWins, rescuedWins, pureLosses, breakeven,
         winRate: filtered.length ? Number(((wins / filtered.length) * 100).toFixed(2)) : 0,
@@ -1743,51 +2108,170 @@ body {
       exitReasonStats: [],
       comboSizeStats: Object.values(comboBucket).map(b => ({ ...b, winRate: b.events ? Number(((b.winEvents / b.events) * 100).toFixed(1)) : 0, netProfit: Number(b.netProfit.toFixed(2)), avgEventNet: b.events ? Number((b.netProfit / b.events).toFixed(2)) : 0 })),
       multiOrderBaskets: multiOrderBaskets.slice(-400).reverse(),
-      blockedSummary: [], blockedEvents: filteredBlocked.slice(-300).reverse(),
-      errorSummary: [], errorEvents: filteredErrors.slice(-300).reverse(),
+      blockedSummary: Array.from(blkMap.values()).sort((a, b) => b.count - a.count), blockedEvents: filteredBlocked.slice(-300).reverse(),
+      errorSummary: Array.from(errMap.values()).sort((a, b) => b.count - a.count), errorEvents: filteredErrors.slice(-300).reverse(),
       protectionEvents: filteredProtections.slice(-300).reverse(),
-      sessions: [], regimeStats: [], emaDistStats: [], durationStats: [], slHits: [],
-      openOrUnclosedPlacements: [], orders: [...filtered].reverse().slice(0, 1500), totalMatchingOrders: filtered.length
+      sessions: sessions.slice(-120).reverse(), regimeStats: [], emaDistStats: [], durationStats: [], slHits: [],
+      openOrUnclosedPlacements: (() => {
+        const closedSet = new Set(orders.map(o => o.ticket));
+        const delMap = new Map(deletions.filter(d => d.ticket > 0).map(d => [d.ticket, d]));
+        const outMap = new Map();
+        for (const p of [...placements, ...openings]) {
+          if (!p.ticket || closedSet.has(p.ticket) || !dateMatches(params.tz === "server" ? p.dateSrv : p.dateGst)) continue;
+          const del = delMap.get(p.ticket);
+          outMap.set(p.ticket, {
+            ...p,
+            status: del ? `DELETED PENDING (${del.timeGst})` : (p.tag === "ORDER_PLACED" ? "PENDING / UNCLOSED" : "STILL OPEN / UNCLOSED"),
+            createCaller: p.caller || "",
+            createWhy: p.why || p.reason || p.method || "",
+            deleteCaller: del ? del.caller : "",
+            deleteWhy: del ? del.why : "",
+            modCount: (modByTkt.get(p.ticket) || []).length
+          });
+        }
+        return Array.from(outMap.values()).slice(-250).reverse();
+      })(), orders: [...filtered].reverse().slice(0, 1500), totalMatchingOrders: filtered.length
     };
   }
 
   async function ensureMeta() {
-    if (state.meta) return state.meta;
-    if (state.offlineFilesMap) return null;
-    try {
-      const res = await fetch("/api/report-meta");
-      if (!res.ok) {
-        state.serverHasReportApi = false;
-        showBanner("Running with legacy server backend (missing /api/report-meta). Using client-side parser over /api/files. Restart node.bat anytime for full Common\\Files\\EA_Logs + fast server caching.", "warn");
-        return null;
-      }
-      state.meta = await res.json();
-      state.serverHasReportApi = true;
-      populateTesterRunSelect();
+    if (state.meta) {
+      populateTesterFilters();
       return state.meta;
-    } catch (_) {
-      state.serverHasReportApi = false;
-      return null;
     }
+    if (!state.offlineFilesMap) {
+      try {
+        const res = await fetch("/api/report-meta", { cache: "no-store" });
+        if (res.ok) {
+          state.meta = normalizeMetaDates(await res.json());
+          state.serverHasReportApi = true;
+          populateTesterFilters();
+          return state.meta;
+        }
+        state.serverHasReportApi = false;
+      } catch (_) {
+        state.serverHasReportApi = false;
+      }
+    }
+    state.meta = await buildClientMetaFromFiles();
+    if (!state.offlineFilesMap && !state.serverHasReportApi) {
+      showBanner("Running in client-side fallback (old node.bat backend lacks /api/report-meta). Each Strategy Tester run is isolated by its unique run datetime & ID; restart node.bat anytime for full Common\\Files logs + cached server speed.", "warn");
+    }
+    populateTesterFilters();
+    return state.meta;
   }
 
-  function populateTesterRunSelect() {
+  function formatTesterRunOption(r) {
+    const dt = r.currentRunDate ? `${r.currentRunDate} ${r.runTime || "--:--:--"}` : "Legacy";
+    const span = r.testStartDate ? (r.maxDate && r.maxDate > r.testStartDate ? `${r.testStartDate}..${r.maxDate}` : r.testStartDate) : `${r.minDate}..${r.maxDate}`;
+    const tag = r.shortId ? `#${r.shortId}` : r.runId;
+    const extra = r.hasOrders ? fmtBytes(r.csvBytes) : `0 trades · ${fmtBytes(r.logBytes)} log`;
+    return `Ran ${dt} | Start ${span} (${tag} · ${extra})`;
+  }
+
+  function populateTesterFilters() {
+    if (!state.meta) return;
+    const runs = state.meta.testerRuns || [];
+    const latestRun = runs.find(r => r.csvBytes > 0 || r.logBytes > 0) || runs[0] || null;
+    const execSel = $("f-execDate");
+    const saved = state.perEnvFilters.tester || {};
+    const prevExec = state.userSelectedTesterRun ? (execSel.options.length ? execSel.value : (saved.execDate || "")) : "";
+    const execDates = state.meta.testerExecDates || [];
+    const todayIso = getGstTodayIso();
+
+    const execCounts = new Map();
+    for (const r of runs) {
+      if (!r.currentRunDate) continue;
+      execCounts.set(r.currentRunDate, (execCounts.get(r.currentRunDate) || 0) + (r.hasOrders ? 1 : 0));
+    }
+
+    execSel.innerHTML = `<option value="ALL">All Execution Dates (${runs.length} runs)</option>` +
+      execDates.map(d => {
+        const tot = runs.filter(r => r.currentRunDate === d).length;
+        const ordCnt = execCounts.get(d) || 0;
+        const tag = d === todayIso ? " [Today]" : "";
+        return `<option value="${esc(d)}">${esc(d)}${tag} — ${ordCnt} with trades / ${tot} total</option>`;
+      }).join("");
+
+    if (prevExec && Array.from(execSel.options).some(o => o.value === prevExec)) {
+      execSel.value = prevExec;
+    } else if (latestRun && latestRun.currentRunDate && Array.from(execSel.options).some(o => o.value === latestRun.currentRunDate)) {
+      execSel.value = latestRun.currentRunDate;
+    } else if (execDates.includes(todayIso)) {
+      execSel.value = todayIso;
+    } else if (execDates.length) {
+      execSel.value = execDates[0];
+    } else {
+      execSel.value = "ALL";
+    }
+
+    syncTesterStartAndRunOptions();
+  }
+
+  function syncTesterStartAndRunOptions() {
+    if (!state.meta) return;
+    const runs = state.meta.testerRuns || [];
+    const execDate = $("f-execDate").value || "ALL";
+    const byExec = execDate === "ALL" ? runs : runs.filter(r => r.currentRunDate === execDate);
+
+    const startSel = $("f-testStart");
+    const saved = state.perEnvFilters.tester || {};
+    const prevStart = state.userSelectedTesterRun ? (startSel.options.length ? startSel.value : (saved.testStart || "ALL")) : "ALL";
+    const startMap = new Map();
+    for (const r of byExec) {
+      const sd = r.testStartDate || r.minDate;
+      if (!sd) continue;
+      if (!startMap.has(sd)) startMap.set(sd, { total: 0, withOrders: 0 });
+      const s = startMap.get(sd);
+      s.total++;
+      if (r.hasOrders) s.withOrders++;
+    }
+    const startDates = Array.from(startMap.keys()).sort().reverse();
+    startSel.innerHTML = `<option value="ALL">All Simulated Dates (${byExec.length} runs)</option>` +
+      startDates.map(sd => {
+        const c = startMap.get(sd);
+        return `<option value="${esc(sd)}">${esc(sd)} (${c.withOrders} with trades / ${c.total} runs)</option>`;
+      }).join("");
+    startSel.value = prevStart && Array.from(startSel.options).some(o => o.value === prevStart) ? prevStart : "ALL";
+
+    syncTesterRunOptions();
+  }
+
+  function syncTesterRunOptions() {
     const sel = $("f-runId");
     if (!state.meta || !sel) return;
-    const prev = (state.perEnvFilters.tester && state.perEnvFilters.tester.runId) || sel.value;
     const runs = state.meta.testerRuns || [];
-    const nonEmpty = runs.filter(r => r.hasOrders);
-    const list = nonEmpty.length ? nonEmpty : runs;
-    sel.innerHTML = `<option value="__ALL__">All Tester Runs (${runs.length} runs combined)</option>` +
-      list.slice(0, 150).map(r => `<option value="${esc(r.runId)}">${esc(r.label)} (${r.minDate}..${r.maxDate}, ${fmtBytes(r.csvBytes)})</option>`).join("");
-    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
-    else if (state.meta.defaultTesterRun) sel.value = state.meta.defaultTesterRun;
+    const execDate = $("f-execDate").value || "ALL";
+    const testStart = $("f-testStart").value || "ALL";
+    const saved = state.perEnvFilters.tester || {};
+    const prev = state.userSelectedTesterRun ? (sel.options.length ? sel.value : (saved.runId || "")) : "";
+
+    const filtered = runs.filter(r => {
+      if (execDate !== "ALL" && r.currentRunDate !== execDate) return false;
+      if (testStart !== "ALL" && (r.testStartDate || r.minDate) !== testStart) return false;
+      return true;
+    });
+    const realRuns = filtered.filter(r => r.csvBytes > 0 || r.logBytes > 0);
+    const list = realRuns.length ? realRuns : filtered;
+
+    sel.innerHTML = list.slice(0, 180).map(r => `<option value="${esc(r.runId)}">${esc(formatTesterRunOption(r))}</option>`).join("") +
+      `<option value="__ALL__">Combine Listed (${filtered.length} runs merged into 1 chart)</option>`;
+
+    if (state.userSelectedTesterRun && prev && Array.from(sel.options).some(o => o.value === prev)) {
+      sel.value = prev;
+    } else if (list.length) {
+      sel.value = list[0].runId;
+    } else if (state.meta.defaultTesterRun && Array.from(sel.options).some(o => o.value === state.meta.defaultTesterRun)) {
+      sel.value = state.meta.defaultTesterRun;
+    }
   }
 
   function readFilterParams(env) {
     return {
       env,
       runId: env === "TESTER" ? $("f-runId").value : "",
+      execDate: env === "TESTER" ? $("f-execDate").value : "",
+      testStartDate: env === "TESTER" ? $("f-testStart").value : "",
       dateFrom: $("f-dateFrom").value,
       dateTo: $("f-dateTo").value,
       tz: $("f-tz").value,
@@ -1829,7 +2313,7 @@ body {
     let data;
     if (state.serverHasReportApi && !state.offlineFilesMap) {
       const qs = new URLSearchParams(params);
-      const res = await fetch(`/api/report?${qs.toString()}`);
+      const res = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
       data = await res.json();
     } else {
       data = await computeClientSideReport(env, params);
@@ -1837,6 +2321,9 @@ body {
     state.report = data;
     syncDropdownOptions(data.filterOptions);
     renderReport(data);
+    if (env === "TESTER" && state.subTab === "runs") {
+      loadTesterRunsBreakdown();
+    }
   }
 
   function buildSortableTable(id, caption, columns, rows, emptyMsg = "No matching records.") {
@@ -1923,6 +2410,26 @@ body {
       ? `<div class="banner warn" style="margin-block:0.75rem;"><span><strong>No closed trades logged in LIVE yet.</strong> Check the <em>Blocked, Errors &amp; Protections</em> tab — for example, Live logs recorded <code>OnInit</code> warnings where Account Balance ($0.00) was below MinimumOpeningBalanceUSD ($90.00). Once Live trades run, all reports populate here automatically.</span></div>`
       : "";
 
+    let testerRunBanner = "";
+    if (r.env === "TESTER") {
+      const execF = $("f-execDate")?.value || "ALL";
+      const startF = $("f-testStart")?.value || "ALL";
+      const runsList = (state.meta?.testerRuns || []).filter(x =>
+        (execF === "ALL" || x.currentRunDate === execF) &&
+        (startF === "ALL" || (x.testStartDate || x.minDate) === startF) &&
+        (x.hasOrders || x.logBytes > 0)
+      );
+      const curMeta = (state.meta?.testerRuns || []).find(x => x.runId === r.runId) || r.runMeta;
+      if (r.runId === "__ALL__") {
+        testerRunBanner = `<div class="banner warn"><span><strong>Combined View Warning:</strong> Merging ${runsList.length || "multiple"} separate Strategy Tester runs into one timeline. To inspect each test individually, switch to <em>Individual Test Runs</em> or pick one specific run above.</span><button type="button" class="btn btn-sm primary" data-switch-tab="runs">View Each Run Separately (${runsList.length})</button></div>`;
+      } else {
+        const metaText = curMeta
+          ? `Start ${esc(curMeta.testStartDate || curMeta.minDate)}..${esc(curMeta.maxDate)} · Ran ${esc(curMeta.currentRunDate || "-")} ${esc(curMeta.runTime || "")} · ID #${esc(curMeta.shortId || curMeta.runId)}`
+          : `Run ID: ${esc(r.runId || "Single Run")}`;
+        testerRunBanner = `<div class="banner info"><span><strong>Isolated Single Test Run:</strong> <span class="mono">${metaText}</span>${runsList.length > 1 ? ` · <strong>${runsList.length}</strong> separate runs match current filters.` : ""}</span>${runsList.length > 1 ? `<button type="button" class="btn btn-sm" data-switch-tab="runs">See All ${runsList.length} Separate Runs</button>` : ""}</div>`;
+      }
+    }
+
     const dailyTable = buildSortableTable("tbl-daily", "Date-Wise Performance & Cumulative P/L", [
       { key: "date", label: "Date", render: d => `<button type="button" class="link-btn" data-filter-date="${esc(d.date)}">${esc(d.date)}</button>` },
       { key: "trades", label: "Trades", type: "number", cls: "num" },
@@ -1949,7 +2456,7 @@ body {
         ], r.sessions.slice(0, 120))}</details>`
       : "";
 
-    $("panel-overview").innerHTML = `${kpiHtml}${liveEmptyNote}<div class="card"><h2>Cumulative Profit Curve</h2>${buildEquitySvg(r.equitySeries)}</div>${dailyTable}${sessionsHtml}`;
+    $("panel-overview").innerHTML = `${testerRunBanner}${kpiHtml}${liveEmptyNote}<div class="card"><h2>Cumulative Profit Curve</h2>${buildEquitySvg(r.equitySeries)}</div>${dailyTable}${sessionsHtml}`;
 
     // 2. Order Comments Panel
     const maxAbsC = Math.max(1, ...(r.commentStats || []).map(c => Math.abs(c.netProfit)));
@@ -2091,7 +2598,7 @@ body {
       ? `<div class="banner info"><span>Showing ${visibleOrders.length} most recent closed orders (out of ${r.orders.length} loaded / ${r.totalMatchingOrders} matching).</span><div style="display:flex;gap:0.4rem;"><button type="button" class="btn btn-sm" id="btn-more-orders">Load +250 Orders</button><button type="button" class="btn btn-sm" id="btn-all-orders">Show All (${r.orders.length})</button></div></div>`
       : "";
 
-    const ordersTable = buildSortableTable("tbl-orders", "Complete Order Lifecycle: Why Created -> Closed By Which Method -> Combination Result & Cumulative P/L", [
+    const ordersTable = buildSortableTable("tbl-orders", "Complete Order Lifecycle: Why Created -> SL/TP Modifications -> Closed By Which Method & Cumulative P/L", [
       { key: "ticket", label: "Ticket", type: "number", render: o => ticketLink(o.ticket, r.env, r.runId) },
       { key: "type", label: "Dir / Lots", render: o => `<span class="pill ${o.type === "BUY" ? "info" : "warn"}">${esc(o.type)}</span> <span class="mono">${Number(o.lots).toFixed(2)}</span>` },
       { key: "closeTimeGst", label: `Open -> Close (${r.tz.toUpperCase()})`, render: o => {
@@ -2099,8 +2606,13 @@ body {
         const ct = r.tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
         return `<div class="mono">${esc(ot)}</div><div class="mono neu">→ ${esc(ct)} (${o.durationMin}m)</div>`;
       }},
-      { key: "orderComment", label: "Why Created (Comment / Method / EMA Dist)", render: o => `<div><strong>${esc(o.orderComment || "(None)")}</strong></div><div class="kpi-sub">${esc(o.methodName)} · EMA Dist ${o.openEmaDist} · SL Gap $${Math.round(o.slGapPrice)}</div>${o.parentTicket || o.rootTicket !== o.ticket ? `<div class="kpi-sub">Root #${o.rootTicket} (${esc(o.rootComment)})</div>` : ""}` },
-      { key: "closingFunction", label: "Why Closed & By Which Method", render: o => `<div><strong>${esc(o.closingFunction)}</strong></div><div class="kpi-sub">${esc(o.exitReason)}</div>${o.rescuedInBasket ? `<span class="pill good">RESCUED IN BASKET</span>` : ""}` },
+      { key: "createCaller", label: "Why Created (Caller / Signal / EMA Dist)", render: o => `<div><strong>${esc(o.createCaller || o.methodName || "(EA)")}</strong></div><div class="kpi-sub">${esc(o.createReason || o.orderComment || "(None)")} · EMA Dist ${o.openEmaDist} · InitSL ${o.initialSL ? Number(o.initialSL).toFixed(2) : (o.sl ? Number(o.sl).toFixed(2) : "0")}</div>${o.parentTicket || o.rootTicket !== o.ticket ? `<div class="kpi-sub">Root #${o.rootTicket} (${esc(o.rootComment)})</div>` : ""}` },
+      { key: "modCount", label: "Modifications (SL/TP)", type: "number", render: o => {
+        const cnt = Number(o.modCount) || 0;
+        const pillCls = cnt > 0 ? "info" : "";
+        return `<div><span class="pill ${pillCls}">${cnt} mod${cnt === 1 ? "" : "s"}</span></div>${o.lastModifyCaller ? `<div class="kpi-sub">${esc(o.lastModifyCaller)}: ${esc(o.lastModifyReason || "")}</div>` : `<div class="kpi-sub">Unmodified (${o.sl > 0 ? "SL " + Number(o.sl).toFixed(2) : "No SL"})</div>`}`;
+      }},
+      { key: "closingFunction", label: "Why Closed & By Which Method", render: o => `<div><strong>${esc(o.closingFunction)}</strong>${o.closeCaller && o.closeCaller !== o.closingFunction ? ` <span class="kpi-sub">(${esc(o.closeCaller)})</span>` : ""}</div><div class="kpi-sub">${esc(o.exitReason)}</div>${o.rescuedInBasket ? `<span class="pill good">RESCUED IN BASKET</span>` : ""}` },
       { key: "comboSize", label: "Closed With (Combo)", type: "number", render: o => o.comboSize >= 2
         ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}">${o.comboSize} orders: ${fmtUSD(o.comboNet)}</span><div class="kpi-sub" title="${esc(o.comboMembersSummary || "")}">${o.comboOutcome}</div>`
         : `<span class="pill">1 (Solo)</span>` },
@@ -2116,7 +2628,10 @@ body {
           { key: "lots", label: "Lots", type: "number", cls: "num" },
           { key: "price", label: "Price", type: "number", cls: "num" },
           { key: "sl", label: "SL", type: "number", cls: "num" },
-          { key: "method", label: "Method / Comment" }
+          { key: "status", label: "Status", render: p => `<span class="pill ${p.deleteCaller ? "warn" : "info"}">${esc(p.status || "OPEN")}</span>` },
+          { key: "createCaller", label: "Created By / Why", render: p => `<div><strong>${esc(p.createCaller || p.method || "")}</strong></div><div class="kpi-sub">${esc(p.createWhy || p.reason || "")}</div>` },
+          { key: "modCount", label: "Mods", type: "number", cls: "num" },
+          { key: "deleteWhy", label: "Delete / Outcome Reason", render: p => p.deleteCaller ? `<div><strong>${esc(p.deleteCaller)}</strong></div><div class="kpi-sub">${esc(p.deleteWhy || "")}</div>` : `<span class="neu">Active / Pending in session</span>` }
         ], r.openOrUnclosedPlacements)}</details>`
       : "";
 
@@ -2206,6 +2721,212 @@ body {
     $("panel-forensics").innerHTML = `${slTbl}<div class="two-col">${emaTbl}${durTbl}</div>${regTbl}`;
   }
 
+  async function buildClientTesterRunsBreakdown(execDate, testStartDate, includeEmpty, limit = 80) {
+    if (!state.canonicalFiles.length || !state.meta) {
+      await buildClientMetaFromFiles().then(m => { if (!state.meta) state.meta = m; });
+    }
+    let runs = state.meta?.testerRuns || [];
+    if (execDate && execDate !== "ALL") runs = runs.filter(r => r.currentRunDate === execDate);
+    if (testStartDate && testStartDate !== "ALL") runs = runs.filter(r => (r.testStartDate || r.minDate) === testStartDate);
+    if (!includeEmpty) runs = runs.filter(r => r.hasOrders || r.logBytes > 0);
+    runs = runs.slice(0, limit);
+
+    const testerFiles = state.canonicalFiles.filter(f => f.env === "TESTER");
+    const items = [];
+    const batchSize = 6;
+    for (let b = 0; b < runs.length; b += batchSize) {
+      const slice = runs.slice(b, b + batchSize);
+      const batchRes = await Promise.all(slice.map(async r => {
+        const rFiles = testerFiles.filter(f => f.runId === r.runId);
+        const orders = await parseClientCsvOrders(rFiles.filter(f => f.kind === "orders_csv"));
+        const { blockedEvents, errorEvents, sessions } = await parseClientEaLogs(rFiles.filter(f => f.kind === "ea_log").slice(0, 10));
+        let gp = 0, gl = 0, net = 0, wins = 0, peak = 0, maxDd = 0, cum = 0;
+        const cmtMap = new Map(), hrMap = new Map();
+        for (const o of orders) {
+          net += o.netProfit;
+          cum += o.netProfit;
+          if (cum > peak) peak = cum;
+          if (peak - cum > maxDd) maxDd = peak - cum;
+          if (o.netProfit > 0) gp += o.netProfit;
+          else gl += Math.abs(o.netProfit);
+          const w = o.netProfit > 0.05 || o.rescuedInBasket;
+          if (w) wins++;
+          const cn = o.normalizedComment;
+          if (!cmtMap.has(cn)) cmtMap.set(cn, { comment: cn, trades: 0, wins: 0, net: 0 });
+          const cs = cmtMap.get(cn);
+          cs.trades++;
+          if (w) cs.wins++;
+          cs.net += o.netProfit;
+          hrMap.set(o.openHourGst, (hrMap.get(o.openHourGst) || 0) + o.netProfit);
+        }
+        let multiCombos = 0, multiComboNet = 0, lastMs = -1, grp = [];
+        const flushGrp = () => {
+          if (grp.length >= 2) {
+            multiCombos++;
+            multiComboNet += grp.reduce((s, x) => s + x.netProfit, 0);
+          }
+          grp = [];
+        };
+        for (const o of orders) {
+          if (!grp.length || o.closeMsSrv - lastMs <= 2000) {
+            grp.push(o);
+            lastMs = o.closeMsSrv;
+          } else {
+            flushGrp();
+            grp = [o];
+            lastMs = o.closeMsSrv;
+          }
+        }
+        flushGrp();
+
+        const cList = Array.from(cmtMap.values()).map(c => ({ ...c, net: Number(c.net.toFixed(2)) })).sort((a, b) => b.net - a.net);
+        const hSorted = Array.from(hrMap.entries()).sort((a, b) => b[1] - a[1]);
+        const ver = sessions.find(s => s.version)?.version || "";
+        return {
+          runId: r.runId,
+          shortId: r.shortId || r.runId,
+          label: r.label,
+          currentRunDate: r.currentRunDate,
+          runTime: r.runTime,
+          testStartDate: r.testStartDate || r.minDate,
+          dateRange: `${r.minDate} .. ${r.maxDate}`,
+          version: ver,
+          account: r.account,
+          magic: r.magic,
+          fileCount: r.fileCount,
+          trades: orders.length,
+          wins,
+          losses: orders.length - wins,
+          winRate: orders.length ? Number(((wins / orders.length) * 100).toFixed(1)) : 0,
+          grossProfit: Number(gp.toFixed(2)),
+          grossLoss: Number(gl.toFixed(2)),
+          netProfit: Number(net.toFixed(2)),
+          profitFactor: gl > 0 ? Number((gp / gl).toFixed(2)) : gp > 0 ? 99.99 : 0,
+          maxDrawdown: Number(maxDd.toFixed(2)),
+          multiCombos,
+          multiComboNet: Number(multiComboNet.toFixed(2)),
+          blockedCount: blockedEvents.length,
+          errorCount: errorEvents.length,
+          topComments: cList.slice(0, 3),
+          worstComments: [...cList].reverse().filter(c => c.net < 0).slice(0, 3),
+          bestHourGst: hSorted[0] ? `${hSorted[0][0]}:00 (${hSorted[0][1] >= 0 ? "+" : ""}$${hSorted[0][1].toFixed(2)})` : "-",
+          worstHourGst: hSorted.length ? `${hSorted[hSorted.length - 1][0]}:00 ($${hSorted[hSorted.length - 1][1].toFixed(2)})` : "-"
+        };
+      }));
+      items.push(...batchRes);
+    }
+    return { execDate: execDate || "ALL", testStartDate: testStartDate || "ALL", totalRuns: items.length, runs: items };
+  }
+
+  async function loadTesterRunsBreakdown() {
+    if (state.route !== "tester") return;
+    const panel = $("panel-runs");
+    panel.innerHTML = `<div class="card">Building individual run cards for separate tests...</div>`;
+    await ensureMeta();
+    const execDate = $("f-execDate").value || "ALL";
+    const testStartDate = $("f-testStart").value || "ALL";
+    const includeEmpty = !!state.includeEmptyRuns;
+    let data;
+    if (state.serverHasReportApi && !state.offlineFilesMap) {
+      const qs = new URLSearchParams({
+        execDate,
+        testStartDate,
+        includeEmpty: includeEmpty ? "1" : "0",
+        limit: "80"
+      });
+      const res = await fetch(`/api/tester-runs?${qs.toString()}`, { cache: "no-store" });
+      data = await res.json();
+    } else {
+      data = await buildClientTesterRunsBreakdown(execDate, testStartDate, includeEmpty, 80);
+    }
+    state.testerRunsData = data;
+    renderTesterRunsPanel(data);
+  }
+
+  function renderTesterRunsPanel(data) {
+    const panel = $("panel-runs");
+    const runs = data?.runs || [];
+    const activeRunId = $("f-runId").value || "";
+    const profitRuns = runs.filter(r => r.netProfit > 0.05).length;
+    const lossRuns = runs.filter(r => r.netProfit < -0.05).length;
+    const bestRun = runs.reduce((best, r) => (!best || r.netProfit > best.netProfit ? r : best), null);
+    const fmtCmtTags = (list, emptyText) => list && list.length
+      ? list.map(c => `<span class="pill ${usdCls(c.net) === "pos" ? "good" : "bad"}" style="margin:0.1rem 0.25rem 0.1rem 0;">${esc(c.comment)}: ${fmtUSD(c.net)} (${c.trades})</span>`).join("")
+      : `<span class="neu">${esc(emptyText)}</span>`;
+
+    const toolbar = `<div class="card">
+      <div class="runs-toolbar">
+        <div>
+          <h2 style="margin-bottom:0.2rem;">Individual Strategy Tester Runs — Separate Views (${runs.length})</h2>
+          <div class="kpi-sub">PC Execution Date: <strong>${esc(data.execDate)}</strong> · Simulated Start Date: <strong>${esc(data.testStartDate)}</strong> · Each run keeps its own unique ID (<code>CurrentDate_TestStart_AtTime_Tick</code>) and is never merged.</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+          <label class="checkbox-row" style="font-size:0.8rem;">
+            <input type="checkbox" id="chk-include-empty-runs"${state.includeEmptyRuns ? " checked" : ""}>
+            <span>Include 0-trade runs</span>
+          </label>
+          <span class="pill good">${profitRuns} Profitable</span>
+          <span class="pill bad">${lossRuns} Loss</span>
+          ${bestRun ? `<span class="pill info">Best: #${esc(bestRun.shortId)} (${fmtUSD(bestRun.netProfit)})</span>` : ""}
+        </div>
+      </div>
+    </div>`;
+
+    if (!runs.length) {
+      panel.innerHTML = `${toolbar}<div class="card"><p class="kpi-sub">No individual Strategy Tester runs match PC Date <strong>${esc(data.execDate)}</strong> and Simulated Start <strong>${esc(data.testStartDate)}</strong>. Try choosing <em>All Execution Dates</em> or <em>Include 0-trade runs</em>.</p></div>`;
+      return;
+    }
+
+    const cardsHtml = `<div class="runs-card-grid">${runs.map((r, idx) => {
+      const isCur = r.runId === activeRunId;
+      return `<article class="run-card${isCur ? " active" : ""}">
+        <div class="run-card-head">
+          <div>
+            <strong>Test #${idx + 1} · Ran ${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</strong>
+            <div class="kpi-sub mono">Sim ${esc(r.dateRange)} · ID #${esc(r.shortId)}</div>
+          </div>
+          <span class="pill ${usdCls(r.netProfit) === "pos" ? "good" : usdCls(r.netProfit) === "neg" ? "bad" : ""}">${fmtUSD(r.netProfit)}</span>
+        </div>
+        <div class="run-card-metrics">
+          <div class="run-metric"><span class="run-metric-lbl">Trades (W/L)</span><span class="run-metric-val">${r.trades} (${r.wins}/${r.losses})</span></div>
+          <div class="run-metric"><span class="run-metric-lbl">Win % / PF</span><span class="run-metric-val">${r.winRate}% · ${r.profitFactor}</span></div>
+          <div class="run-metric"><span class="run-metric-lbl">Max DD</span><span class="run-metric-val neg">-$${Number(r.maxDrawdown || 0).toFixed(2)}</span></div>
+          <div class="run-metric"><span class="run-metric-lbl">2+ Combos</span><span class="run-metric-val ${usdCls(r.multiComboNet)}">${r.multiCombos} (${fmtUSD(r.multiComboNet)})</span></div>
+        </div>
+        <div class="run-card-meta">
+          <div><strong>Best Hour (GST):</strong> ${esc(r.bestHourGst)} · <strong>Worst:</strong> ${esc(r.worstHourGst)}</div>
+          <div><strong>Blocked / Errors:</strong> ${r.blockedCount} blocked · ${r.errorCount} errors${r.version ? ` · <strong>Ver:</strong> ${esc(r.version)}` : ""}</div>
+          <div><strong>Top Comments:</strong> ${fmtCmtTags(r.topComments, "None")}</div>
+          <div><strong>Worst Comments:</strong> ${fmtCmtTags(r.worstComments, "No losing comments")}</div>
+        </div>
+        <div class="run-card-actions">
+          <span class="kpi-sub">Gross +$${Number(r.grossProfit || 0).toFixed(2)} / -$${Number(r.grossLoss || 0).toFixed(2)}</span>
+          <button type="button" class="btn btn-sm ${isCur ? "primary" : ""}" data-select-tester-run="${esc(r.runId)}">${isCur ? "Currently Viewing" : "Inspect Full Report"}</button>
+        </div>
+      </article>`;
+    }).join("")}</div>`;
+
+    const tbl = buildSortableTable("tbl-tester-runs", "Side-by-Side Test Runs Comparison Table (Click any run to open full forensics)", [
+      { key: "idx", label: "#", type: "number", sortVal: r => runs.indexOf(r) + 1, render: r => `#${runs.indexOf(r) + 1}` },
+      { key: "runTime", label: "Ran Date & Time", sortVal: r => `${r.currentRunDate} ${r.runTime}`, render: r => `<button type="button" class="link-btn mono" data-select-tester-run="${esc(r.runId)}">${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</button>` },
+      { key: "shortId", label: "Unique ID", cls: "mono" },
+      { key: "dateRange", label: "Tested Dates" },
+      { key: "version", label: "EA Ver" },
+      { key: "trades", label: "Trades", type: "number", cls: "num" },
+      { key: "winRate", label: "Win %", type: "number", cls: "num", render: r => `${r.winRate}%` },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: r => `num ${usdCls(r.netProfit)}`, render: r => fmtUSD(r.netProfit) },
+      { key: "profitFactor", label: "PF", type: "number", cls: "num" },
+      { key: "maxDrawdown", label: "Max DD $", type: "number", cls: "num neg", render: r => `-$${Number(r.maxDrawdown || 0).toFixed(2)}` },
+      { key: "multiCombos", label: "2+ Combos", type: "number", cls: "num", render: r => `${r.multiCombos} (${fmtUSD(r.multiComboNet)})` },
+      { key: "blockedCount", label: "Blocked", type: "number", cls: "num" },
+      { key: "bestHourGst", label: "Best Hour" },
+      { key: "topComment", label: "Best Comment", sortVal: r => r.topComments?.[0]?.net || 0, render: r => r.topComments?.[0] ? `${esc(r.topComments[0].comment)} (${fmtUSD(r.topComments[0].net)})` : "-" },
+      { key: "inspect", label: "Open", sortable: false, render: r => `<button type="button" class="btn btn-sm" data-select-tester-run="${esc(r.runId)}">Inspect</button>` }
+    ], runs);
+
+    panel.innerHTML = `${toolbar}${cardsHtml}${tbl}`;
+  }
+
   // Click delegates inside report panels (drilldowns + pagination + Ticket Forensic Journey Dialog)
   document.addEventListener("click", async e => {
     if (e.target.id === "btn-more-orders" && state.report) {
@@ -2258,6 +2979,29 @@ body {
       loadActiveReport();
       return;
     }
+    const switchTabBtn = e.target.closest("[data-switch-tab]");
+    if (switchTabBtn) {
+      selectSubTab(switchTabBtn.dataset.switchTab, true);
+      return;
+    }
+    const selRunBtn = e.target.closest("[data-select-tester-run]");
+    if (selRunBtn) {
+      const targetId = selRunBtn.dataset.selectTesterRun;
+      state.userSelectedTesterRun = true;
+      $("f-dateFrom").value = "";
+      $("f-dateTo").value = "";
+      if (!Array.from($("f-runId").options).some(o => o.value === targetId)) {
+        $("f-execDate").value = "ALL";
+        $("f-testStart").value = "ALL";
+        syncTesterStartAndRunOptions();
+      }
+      if (Array.from($("f-runId").options).some(o => o.value === targetId)) {
+        $("f-runId").value = targetId;
+      }
+      selectSubTab("overview");
+      loadActiveReport();
+      return;
+    }
     const cmpBtn = e.target.closest("[data-open-compare-run]");
     if (cmpBtn) {
       const env = cmpBtn.dataset.env.toLowerCase();
@@ -2266,8 +3010,13 @@ body {
       state.perEnvFilters[env].dateFrom = "";
       state.perEnvFilters[env].dateTo = "";
       if (env === "tester" && run) {
+        state.userSelectedTesterRun = true;
+        state.perEnvFilters[env].execDate = "ALL";
+        state.perEnvFilters[env].testStart = "ALL";
         state.perEnvFilters[env].runId = run;
-        $("f-runId").value = run;
+        if (Array.from($("f-execDate").options).some(o => o.value === "ALL")) $("f-execDate").value = "ALL";
+        if (Array.from($("f-testStart").options).some(o => o.value === "ALL")) $("f-testStart").value = "ALL";
+        if (Array.from($("f-runId").options).some(o => o.value === run)) $("f-runId").value = run;
       }
       setRoute(env, true);
     }
@@ -2284,16 +3033,46 @@ body {
       const res = await fetch(`/api/ticket?env=${encodeURIComponent(env)}&ticket=${encodeURIComponent(ticket)}&runId=${encodeURIComponent(runId || "")}`);
       j = await res.json();
     } else if (state.report) {
-      const ord = (state.report.orders || []).find(o => String(o.ticket) === String(ticket));
-      j = {
-        ticket, env,
-        order: ord,
-        timeline: ord ? [
-          { timeGst: ord.openTimeGst, timeSrv: ord.openTimeSrv, stage: "OPENED", detail: `${ord.type} ${ord.lots}L @ ${ord.openPrice} | SL=${ord.sl} TP=${ord.tp} | ${ord.orderComment}` },
-          { timeGst: ord.closeTimeGst, timeSrv: ord.closeTimeSrv, stage: `CLOSED (${ord.closingFunction})`, detail: `Close @ ${ord.closePrice} | Net=${fmtUSD(ord.netProfit)} | Reason=${ord.exitReason}` }
-        ] : [],
-        comboGroup: null, relatedOrders: [], nearbyBlocks: []
-      };
+      const tNum = Number(ticket);
+      const ord = (state.report.orders || []).find(o => Number(o.ticket) === tNum && (!runId || !o.runId || o.runId === runId)) || null;
+      const targetRunKey = (ord && ord.runId) || (runId && runId !== "__ALL__" && runId !== "__CLIENT__" ? runId : "");
+      const matchT = x => Number(x.ticket) === tNum && (!targetRunKey || !x.runId || x.runId === targetRunKey);
+      const lc = state.clientLifecycle || {};
+      const placement = (lc.placements || []).find(matchT) || null;
+      const opening = (lc.openings || []).find(matchT) || null;
+      const deletion = (lc.deletions || []).find(matchT) || null;
+      const closedLog = (lc.closedLogs || []).find(matchT) || null;
+      const modifications = (lc.modifications || []).filter(matchT).sort((a, b) => (a.msGst - b.msGst) || (a.step - b.step));
+      const partialCloses = (lc.partialCloses || []).filter(pc => (Number(pc.ticket) === tNum || Number(pc.childTicket) === tNum) && (!targetRunKey || !pc.runId || pc.runId === targetRunKey)).sort((a, b) => a.msGst - b.msGst);
+      const errors = (lc.errorEvents || []).filter(matchT);
+      const timeline = [];
+      const pushStage = (rank, item) => timeline.push({ ...item, _rank: rank });
+      if (placement) {
+        pushStage(10, { timeGst: placement.timeGst, timeSrv: placement.timeSrv, msGst: placement.msGst, stage: "PLACED (Pending Signal)", detail: `${placement.orderType} @ ${placement.price} | SL=${placement.sl} TP=${placement.tp} | Caller=${placement.caller || placement.method} | Why=${placement.why || placement.reason}` });
+      }
+      if (opening) {
+        pushStage(20, { timeGst: opening.timeGst, timeSrv: opening.timeSrv, msGst: opening.msGst, stage: "OPENED (Market Active)", detail: `${opening.dir} ${opening.lots}L @ ${opening.price} | InitialSL=${opening.sl} InitialTP=${opening.tp} | Trigger=${opening.trigger} | Caller=${opening.caller || opening.method} | Why=${opening.why || opening.reason}` });
+      } else if (ord) {
+        pushStage(20, { timeGst: ord.openTimeGst, timeSrv: ord.openTimeSrv, msGst: Date.parse(ord.openTimeGst.replace(" ", "T") + "Z"), stage: "OPENED (From CSV)", detail: `${ord.type} ${ord.lots}L @ ${ord.openPrice} | InitialSL=${ord.initialSL || ord.sl} InitialTP=${ord.initialTP || ord.tp} | Caller=${ord.createCaller || ord.methodName} | Why=${ord.createReason || ord.orderComment}` });
+      }
+      for (const m of modifications) {
+        pushStage(30, { timeGst: m.timeGst, timeSrv: m.timeSrv, msGst: m.msGst, stage: `MODIFIED #${m.step || "?"} (${m.caller})`, detail: `Why=${m.why} | SL: ${m.oldSL} -> ${m.newSL} | TP: ${m.oldTP} -> ${m.newTP} | LivePx=${m.livePx} | FloatPL=${m.floatPL} | EMADir=${m.emaDir} Dist=${m.emaDist}` });
+      }
+      for (const pc of partialCloses) {
+        pushStage(35, { timeGst: pc.timeGst, timeSrv: pc.timeSrv, msGst: pc.msGst, stage: `PARTIAL CLOSE (${pc.caller})`, detail: `Closed ${pc.closedLots}L of ${pc.origLots}L @ ${pc.closePrice} | Child=#${pc.childTicket || "NONE"} (${pc.remLots}L) | EstPL=${pc.estPL} | Why=${pc.why}` });
+      }
+      for (const e of errors) {
+        pushStage(40, { timeGst: e.timeGst, timeSrv: e.timeSrv, msGst: e.msGst, stage: `ERROR #${e.errCode} (${e.op})`, detail: `${e.errDesc} | ${e.details}` });
+      }
+      if (deletion) {
+        pushStage(50, { timeGst: deletion.timeGst, timeSrv: deletion.timeSrv, msGst: deletion.msGst, stage: `DELETED PENDING (${deletion.caller})`, detail: `${deletion.orderType} ${deletion.lots}L @ ${deletion.price} | Why=${deletion.why} | CreatedBy=${deletion.createCaller}` });
+      }
+      if (ord) {
+        pushStage(60, { timeGst: ord.closeTimeGst, timeSrv: ord.closeTimeSrv, msGst: Date.parse(ord.closeTimeGst.replace(" ", "T") + "Z"), stage: `CLOSED (${ord.closingFunction})`, detail: `Close @ ${ord.closePrice} | FinalSL=${ord.sl} FinalTP=${ord.tp} | Net=${fmtUSD(ord.netProfit)} | Caller=${ord.closeCaller || ord.closingFunction} | Reason=${ord.exitReason}` });
+      }
+      timeline.sort((a, b) => ((a.msGst || 0) - (b.msGst || 0)) || ((a._rank || 0) - (b._rank || 0)));
+      const relatedOrders = (state.report.orders || []).filter(ro => ro.ticket === tNum || ro.parentTicket === tNum || (ord && (ro.rootTicket === ord.rootTicket || ro.ticket === ord.parentTicket)));
+      j = { ticket, env, order: ord, placement, opening, deletion, closedLog, modifications, partialCloses, errors, timeline, comboGroup: null, relatedOrders, nearbyBlocks: [] };
     }
 
     if (!j || !j.timeline) {
@@ -2302,14 +3081,43 @@ body {
     }
 
     const o = j.order;
+    const d = j.deletion;
     const summaryHtml = o ? `<div class="kpi-grid">
       <div class="kpi-card"><span class="kpi-label">Direction / Lots</span><span class="kpi-val">${esc(o.type)} ${Number(o.lots).toFixed(2)}</span><span class="kpi-sub">${esc(o.symbol)} · ${o.durationMin} min</span></div>
-      <div class="kpi-card"><span class="kpi-label">Order Net P&amp;L</span><span class="kpi-val ${usdCls(o.netProfit)}">${fmtUSD(o.netProfit)}</span><span class="kpi-sub">${esc(o.outcome)}</span></div>
-      <div class="kpi-card"><span class="kpi-label">Closed With Group</span><span class="kpi-val">${o.comboSize} orders</span><span class="kpi-sub">Combo ${fmtUSD(o.comboNet)} (${esc(o.comboOutcome)})</span></div>
+      <div class="kpi-card"><span class="kpi-label">Created By</span><span class="kpi-val" style="font-size:0.95rem;">${esc(o.createCaller || o.methodName)}</span><span class="kpi-sub">${esc(o.createReason || o.orderComment)}</span></div>
+      <div class="kpi-card"><span class="kpi-label">SL/TP Modifications</span><span class="kpi-val">${(j.modifications && j.modifications.length) || o.modCount || 0}</span><span class="kpi-sub">${esc(o.lastModifyCaller ? `${o.lastModifyCaller}: ${o.lastModifyReason}` : `InitialSL=${o.initialSL || o.sl} -> FinalSL=${o.sl}`)}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Order Net P&amp;L</span><span class="kpi-val ${usdCls(o.netProfit)}">${fmtUSD(o.netProfit)}</span><span class="kpi-sub">${esc(o.outcome)} · Combo ${o.comboSize || 1} (${fmtUSD(o.comboNet || o.netProfit)})</span></div>
       <div class="kpi-card"><span class="kpi-label">Closing Method</span><span class="kpi-val" style="font-size:0.95rem;">${esc(o.closingFunction)}</span><span class="kpi-sub">${esc(o.exitReason)}</span></div>
-    </div>` : "";
+    </div>` : (d ? `<div class="kpi-grid">
+      <div class="kpi-card"><span class="kpi-label">Status</span><span class="kpi-val" style="font-size:0.95rem;">DELETED PENDING</span><span class="kpi-sub">${esc(d.orderType)} ${Number(d.lots).toFixed(2)}L @ ${d.price}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Created By</span><span class="kpi-val" style="font-size:0.95rem;">${esc(d.createCaller)}</span><span class="kpi-sub">${esc(d.createWhy)}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Deleted By</span><span class="kpi-val" style="font-size:0.95rem;">${esc(d.caller)}</span><span class="kpi-sub">${esc(d.why)}</span></div>
+    </div>` : "");
 
-    const tlHtml = `<div><h3>Lifecycle Events</h3><ul class="timeline-list">${j.timeline.map(t => `<li><div><strong>${esc(t.stage)}</strong> · <span class="mono">${esc(t.timeGst)} GST</span> <span class="neu">(${esc(t.timeSrv)} Srv)</span></div><div>${esc(t.detail)}</div></li>`).join("")}</ul></div>`;
+    const tlHtml = `<div><h3>Complete Lifecycle Timeline (${j.timeline.length} events)</h3><ul class="timeline-list">${j.timeline.map(t => `<li><div><strong>${esc(t.stage)}</strong> · <span class="mono">${esc(t.timeGst)} GST</span> <span class="neu">(${esc(t.timeSrv)} Srv)</span></div><div>${esc(t.detail)}</div></li>`).join("")}</ul></div>`;
+
+    const modsHtml = j.modifications && j.modifications.length
+      ? buildSortableTable("tbl-dlg-mods", `SL/TP Modification History (${j.modifications.length} changes)`, [
+          { key: "step", label: "#", type: "number", cls: "num" },
+          { key: "timeGst", label: "Time (GST)" },
+          { key: "caller", label: "Caller Function" },
+          { key: "why", label: "Reason / Rules" },
+          { key: "oldSL", label: "SL Change", render: m => `<span class="mono">${Number(m.oldSL).toFixed(2)} → ${Number(m.newSL).toFixed(2)}</span>` },
+          { key: "oldTP", label: "TP Change", render: m => `<span class="mono">${Number(m.oldTP).toFixed(2)} → ${Number(m.newTP).toFixed(2)}</span>` },
+          { key: "livePx", label: "Live / FloatPL", render: m => `<span class="mono">${m.livePx}</span> <span class="kpi-sub">${esc(m.floatPL)}</span>` }
+        ], j.modifications)
+      : "";
+
+    const partialHtml = j.partialCloses && j.partialCloses.length
+      ? buildSortableTable("tbl-dlg-partial", `Partial Closes & Split Events (${j.partialCloses.length})`, [
+          { key: "timeGst", label: "Time (GST)" },
+          { key: "caller", label: "Caller" },
+          { key: "why", label: "Reason" },
+          { key: "closedLots", label: "Closed", type: "number", cls: "num" },
+          { key: "childTicket", label: "Child Ticket", type: "number", render: pc => pc.childTicket ? `#${pc.childTicket}` : "NONE" },
+          { key: "estPL", label: "Est P/L" }
+        ], j.partialCloses)
+      : "";
 
     const comboHtml = j.comboGroup && j.comboGroup.members && j.comboGroup.members.length > 1
       ? buildSortableTable("tbl-dlg-combo", `Co-Closed Basket Members (${j.comboGroup.size} orders, Net ${fmtUSD(j.comboGroup.comboNet)})`, [
@@ -2342,7 +3150,7 @@ body {
         ], j.nearbyBlocks)
       : "";
 
-    $("ticket-dialog-body").innerHTML = `${summaryHtml}${tlHtml}${comboHtml}${relHtml}${blkHtml}`;
+    $("ticket-dialog-body").innerHTML = `${summaryHtml}${tlHtml}${modsHtml}${partialHtml}${comboHtml}${relHtml}${blkHtml}`;
   }
 
   // Filter form controls
@@ -2350,9 +3158,75 @@ body {
     e.preventDefault();
     loadActiveReport();
   });
-  $("f-runId").addEventListener("change", () => {
+  document.addEventListener("change", e => {
+    if (e.target.id === "chk-include-empty-runs") {
+      state.includeEmptyRuns = e.target.checked;
+      loadTesterRunsBreakdown();
+    }
+  });
+
+  function resetTesterToLatestSession(switchToOverview = false) {
+    state.userSelectedTesterRun = false;
+    delete state.perEnvFilters.tester;
+    state.clientFileCache.clear();
+    state.canonicalFiles = [];
+    state.files = [];
+    state.meta = null;
+    state.testerRunsData = null;
+    $("f-execDate").innerHTML = "";
+    $("f-testStart").innerHTML = "";
+    $("f-runId").innerHTML = "";
     $("f-dateFrom").value = "";
     $("f-dateTo").value = "";
+    if (switchToOverview && state.route === "tester") selectSubTab("overview");
+  }
+
+  $("f-execDate").addEventListener("change", () => {
+    state.userSelectedTesterRun = true;
+    $("f-testStart").innerHTML = "";
+    $("f-runId").innerHTML = "";
+    $("f-dateFrom").value = "";
+    $("f-dateTo").value = "";
+    const curExec = $("f-execDate").value;
+    syncTesterStartAndRunOptions();
+    if ($("f-execDate").options.length && Array.from($("f-execDate").options).some(o => o.value === curExec)) {
+      $("f-execDate").value = curExec;
+    }
+    syncTesterRunOptions();
+    loadActiveReport();
+  });
+  $("f-testStart").addEventListener("change", () => {
+    state.userSelectedTesterRun = true;
+    $("f-runId").innerHTML = "";
+    $("f-dateFrom").value = "";
+    $("f-dateTo").value = "";
+    syncTesterRunOptions();
+    loadActiveReport();
+  });
+  $("f-runId").addEventListener("change", () => {
+    state.userSelectedTesterRun = true;
+    $("f-dateFrom").value = "";
+    $("f-dateTo").value = "";
+    loadActiveReport();
+  });
+  $("btn-latest-run").addEventListener("click", () => {
+    resetTesterToLatestSession(true);
+    loadActiveReport();
+  });
+  $("btn-today-runs").addEventListener("click", async () => {
+    await ensureMeta();
+    const todayIso = getGstTodayIso();
+    const execSel = $("f-execDate");
+    if (Array.from(execSel.options).some(o => o.value === todayIso)) {
+      execSel.value = todayIso;
+    } else if (state.meta?.testerExecDates?.length) {
+      execSel.value = state.meta.testerExecDates[0];
+    } else {
+      execSel.value = "ALL";
+    }
+    $("f-testStart").value = "ALL";
+    syncTesterStartAndRunOptions();
+    selectSubTab("runs", true);
     loadActiveReport();
   });
   ["f-tz", "f-dateBasis", "f-hourBasis", "f-direction", "f-comment", "f-method", "f-closingFn", "f-outcome", "f-comboSize", "f-comboWindow", "f-groupRoot"].forEach(id => {
@@ -2416,20 +3290,32 @@ body {
     box.innerHTML = `<p>Building comparison across Demo, Live, and Strategy Tester runs...</p>`;
     await ensureMeta();
     if (!state.serverHasReportApi || state.offlineFilesMap) {
-      const [demoR, testerR, liveR] = await Promise.all([
+      const [demoR, liveR, testerRuns] = await Promise.all([
         computeClientSideReport("DEMO", {}),
-        computeClientSideReport("TESTER", {}),
-        computeClientSideReport("LIVE", {})
+        computeClientSideReport("LIVE", {}),
+        buildClientTesterRunsBreakdown("ALL", "ALL", false, 12)
       ]);
-      const mkRow = (label, r) => ({
-        env: r.env, runId: r.runId, label, version: "-", dateRange: "-",
+      const mkEnvRow = (label, r) => ({
+        env: r.env, runId: r.runId, label, version: r.sourceStats?.version || "-", dateRange: "-",
         trades: r.kpis.closedTrades, winRate: r.kpis.winRate, netProfit: r.kpis.netProfit,
         profitFactor: r.kpis.profitFactor, maxDrawdown: r.kpis.maxDrawdownUSD,
         multiCombos: r.kpis.multiComboCount, multiComboNet: r.kpis.multiComboNet,
         blockedCount: r.kpis.blockedCount, errorCount: r.kpis.errorCount,
         topComment: r.commentStats[0]?.comment || "-", worstComment: "-", bestHourGst: "-"
       });
-      renderCompare([mkRow("DEMO", demoR), mkRow("LIVE", liveR), mkRow("TESTER", testerR)]);
+      const testerRows = (testerRuns.runs || []).map(tr => ({
+        env: "TESTER", runId: tr.runId,
+        label: `Ran ${tr.currentRunDate || "-"} ${tr.runTime || ""} (${tr.dateRange}, #${tr.shortId})`,
+        version: tr.version || "-", dateRange: tr.dateRange,
+        trades: tr.trades, winRate: tr.winRate, netProfit: tr.netProfit,
+        profitFactor: tr.profitFactor, maxDrawdown: tr.maxDrawdown,
+        multiCombos: tr.multiCombos, multiComboNet: tr.multiComboNet,
+        blockedCount: tr.blockedCount, errorCount: tr.errorCount,
+        topComment: tr.topComments?.[0] ? `${tr.topComments[0].comment} (${fmtUSD(tr.topComments[0].net)})` : "-",
+        worstComment: tr.worstComments?.[0] ? `${tr.worstComments[0].comment} (${fmtUSD(tr.worstComments[0].net)})` : "-",
+        bestHourGst: tr.bestHourGst
+      }));
+      renderCompare([mkEnvRow("DEMO", demoR), mkEnvRow("LIVE", liveR), ...testerRows]);
       return;
     }
     const res = await fetch("/api/compare?limit=30");
@@ -2565,13 +3451,17 @@ body {
       map.set(rel, { path: rel, name: file.name, size: file.size, lastModified: file.lastModified, fileObj: file });
     }
     state.offlineFilesMap = map;
+    state.clientFileCache.clear();
+    state.canonicalFiles = [];
+    state.files = [];
     state.meta = null;
+    state.testerRunsData = null;
     showBanner(`Loaded ${map.size} files from selected folder for offline analysis.`, "info");
     setRoute(state.route, false);
   });
 
   $("btn-refresh").addEventListener("click", () => {
-    state.meta = null;
+    resetTesterToLatestSession(false);
     setRoute(state.route, false);
   });
 
