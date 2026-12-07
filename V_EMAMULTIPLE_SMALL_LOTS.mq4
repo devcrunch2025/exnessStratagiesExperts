@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.20"
-#property description "V-SMALL-4020 | ManageProfitLadder $100 price step (5X) when EMADirection and Angle30 (>4) align"
+#property version     "40.24"
+#property description "V-SMALL-4024 | ManageProfitLadderWithRawPriceGap aligned schedule: +$50 at $200, +$100 at $400, +$150 at $600"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4014 -EMA30  OrderCloseEmaLog";
-string glbVersionShort = "V-SMALL-4020";
+string glbVersion      = "LIVE  V-SMALL -4024 -EMA30  New Stoploss ordermodify";
+string glbVersionShort = "V-SMALL-4024";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1481,7 +1481,7 @@ double GetEffectiveMinSLModifyGap()
   }
 
 bool EnableProfitLadder1 = true;
-bool EnableProfitLadder2 = true;
+bool EnableProfitLadder2 = false;
 double Ladder1ProfitUSD =1*1;// 0.50;
 double Ladder1StopMaxPriceUSD =2;//1.50;// 0.70;//2;
 double Ladder2ProfitUSD = 2;//0.50;
@@ -16969,7 +16969,8 @@ void OnTickCore()
       return;
      }
    if(EnableProfitLadder1 || EnableProfitLadder2)
-      ManageProfitLadder();
+      // ManageProfitLadder(); // Disabled: replaced by raw price gap ladder
+      ManageProfitLadderWithRawPriceGap();
 
    ManageSingleOrderReverseMomentumShield();
 
@@ -28810,6 +28811,86 @@ void ManageSingleOrderReverseMomentumShield()
 //+------------------------------------------------------------------+
 //| Manage Profit Ladder & Partial Closes                            |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| ManageProfitLadderWithRawPriceGap                                |
+//| Raw price-distance profit ladder:                                |
+//| - Default: every $200 move steps SL -$100 (+$100, +$300, +$500)  |
+//| - EMA Aligned (EMADir & Angle30>4): every $200 move steps SL    |
+//|   +$50 (+$50 at $200, +$100 at $400, +$150 at $600, etc.)        |
+//+------------------------------------------------------------------+
+void ManageProfitLadderWithRawPriceGap()
+  {
+   if(GetTotalEAOrders() <= 0)
+      return;
+
+   ManagePartialCloses();
+
+   double stepGap = 200.0;
+   double minStopDist = GetRequiredStopDistance();
+   RefreshRates();
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+         continue;
+      int orderType = OrderType();
+      if(orderType != OP_BUY && orderType != OP_SELL)
+         continue;
+      if(IsIndividualProfitLadderPausedForOrder(orderType))
+         continue;
+      if(HasRecoveryOrder(OrderTicket()))
+         continue;
+
+      double openPrice = OrderOpenPrice();
+      double livePrice = (orderType == OP_BUY) ? Bid : Ask;
+      double rawProfitGap = (orderType == OP_BUY) ? (livePrice - openPrice) : (openPrice - livePrice);
+      if(rawProfitGap < stepGap)
+         continue;
+
+      int alignedDir = (orderType == OP_BUY) ? 1 : -1;
+      double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      bool isEmaAlignedStrong = (EMADirection == alignedDir && (alignedDir * curAngle) > 4.0);
+
+      int stepLevel = (int)MathFloor(rawProfitGap / stepGap);
+      if(stepLevel < 1)
+         continue;
+
+      double desiredSLOffset = isEmaAlignedStrong
+                               ? (stepLevel * 50.0)
+                               : ((stepLevel * stepGap) - 100.0);
+      string why = isEmaAlignedStrong
+                   ? StringFormat("RawGap Aligned step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
+                                  stepLevel, stepLevel * stepGap, desiredSLOffset)
+                   : StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$100)",
+                                  stepLevel, stepLevel * stepGap, desiredSLOffset);
+
+      if(desiredSLOffset <= 0.0)
+         continue;
+
+      double newSL = (orderType == OP_BUY)
+                     ? NormalizeDouble(openPrice + desiredSLOffset, Digits)
+                     : NormalizeDouble(openPrice - desiredSLOffset, Digits);
+
+      if(orderType == OP_BUY && (Bid - newSL) < minStopDist)
+         continue;
+      if(orderType == OP_SELL && (newSL - Ask) < minStopDist)
+         continue;
+
+      double curSL = OrderStopLoss();
+      bool improvesSL = (orderType == OP_BUY)
+                        ? (curSL == 0.0 || newSL > curSL + Point)
+                        : (curSL == 0.0 || newSL < curSL - Point);
+      if(!improvesSL)
+         continue;
+
+      SafeOrderModify(OrderTicket(), openPrice, newSL, OrderTakeProfit(), 0, clrDodgerBlue, "ManageProfitLadderWithRawPriceGap", why);
+     }
+  }
+
 void ManageProfitLadder()
   {
    if(GetTotalEAOrders() <= 0)

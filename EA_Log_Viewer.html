@@ -2621,6 +2621,11 @@ body {
         const ct = r.tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
         return `<div class="mono">${esc(ot)}</div><div class="mono neu">→ ${esc(ct)} (${o.durationMin}m)</div>`;
       }},
+      { key: "comboSize", label: "Closed With (Combo)", type: "number", render: o => o.comboSize >= 2
+        ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}">${o.comboSize} orders: ${fmtUSD(o.comboNet)}</span><div class="kpi-sub" title="${esc(o.comboMembersSummary || "")}">${o.comboOutcome}</div>`
+        : `<span class="pill">1 (Solo)</span>` },
+      { key: "netProfit", label: "Order Net $", type: "number", cls: o => `num ${usdCls(o.netProfit)}`, render: o => fmtUSD(o.netProfit) },
+      { key: "filteredCumNet", label: "Cumulative $", type: "number", cls: o => `num ${usdCls(o.filteredCumNet)}`, render: o => fmtUSD(o.filteredCumNet) },
       { key: "createCaller", label: "Why Created (Caller / Signal / EMA Dist)", render: o => `<div><strong>${esc(o.createCaller || o.methodName || "(EA)")}</strong></div><div class="kpi-sub">${esc(o.createReason || o.orderComment || "(None)")} · EMA Dist ${o.openEmaDist} · InitSL ${o.initialSL ? Number(o.initialSL).toFixed(2) : (o.sl ? Number(o.sl).toFixed(2) : "0")}</div>${o.parentTicket || o.rootTicket !== o.ticket ? `<div class="kpi-sub">Root #${o.rootTicket} (${esc(o.rootComment)})</div>` : ""}` },
       { key: "modCount", label: "Modifications (SL/TP)", type: "number", render: o => {
         const cnt = Number(o.modCount) || 0;
@@ -2638,12 +2643,7 @@ body {
         if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return `<span class="pill info">DayStepLadderEquity</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
         if (/DayProfit|ManageDayProfit/i.test(txt)) return `<span class="pill good">DayProfit</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
         return `<span class="kpi-sub">${esc(o.exitReason || "-")}</span>`;
-      }},
-      { key: "comboSize", label: "Closed With (Combo)", type: "number", render: o => o.comboSize >= 2
-        ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}">${o.comboSize} orders: ${fmtUSD(o.comboNet)}</span><div class="kpi-sub" title="${esc(o.comboMembersSummary || "")}">${o.comboOutcome}</div>`
-        : `<span class="pill">1 (Solo)</span>` },
-      { key: "netProfit", label: "Order Net $", type: "number", cls: o => `num ${usdCls(o.netProfit)}`, render: o => fmtUSD(o.netProfit) },
-      { key: "filteredCumNet", label: "Cumulative $", type: "number", cls: o => `num ${usdCls(o.filteredCumNet)}`, render: o => fmtUSD(o.filteredCumNet) }
+      }}
     ], visibleOrders);
 
     const pendingHtml = (r.openOrUnclosedPlacements && r.openOrUnclosedPlacements.length)
