@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4041 -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersion      = "LIVE  V-SMALL -4042 FINAL -DailyTarget/Step CloseAll + Persistent VLines";
 string glbVersionShort = "V-SMALL-4041";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -1235,7 +1235,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 double StopLossRawPriceGap = 5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
-double SpikeFallHikeStopLossRawPriceGap =500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
+double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
