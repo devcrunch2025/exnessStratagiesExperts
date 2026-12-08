@@ -2674,6 +2674,10 @@ bool FallbackCloseOrderOnLiveSLModifyFail(int ticket, double netPL, int modErr, 
    if(fbType != OP_BUY && fbType != OP_SELL)
       return false;
 
+   // Do not close orders with Err=0 when an active StopLoss is already set (e.g. slGapMin anti-spam skip)
+   if(modErr == 0 && OrderStopLoss() > 0.0)
+      return false;
+
    double fbLots   = OrderLots();
    color  fbClr    = (fbType == OP_BUY ? clrLimeGreen : clrTomato);
    string fbReason = StringFormat("%s | LiveSL Modify Fallback Close (Err=%d)", reason, modErr);
@@ -3392,6 +3396,9 @@ void CloseAllOpenSpikeOrders(int orderType, string reason = "")
 void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string reason)
   {
    RefreshRates();
+   bool prevForceBudget = g_eqDdForceCloseBudget;
+   g_eqDdForceCloseBudget = true;
+
    for(int i = ArraySize(tickets) - 1; i >= 0; i--)
      {
       if(!OrderSelect(tickets[i], SELECT_BY_TICKET, MODE_TRADES))
@@ -3399,15 +3406,28 @@ void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string re
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != orderType)
          continue;
 
-      int ticket = OrderTicket();
-      string comment = OrderComment();
-      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
-      color closeColor = (orderType == OP_BUY) ? clrLimeGreen : clrTomato;
+      int    ticket     = OrderTicket();
+      double lots       = OrderLots();
+      string comment    = OrderComment();
+      double netPL      = OrderProfit() + OrderSwap() + OrderCommission();
+      color  closeColor = (orderType == OP_BUY) ? clrLimeGreen : clrTomato;
       RecordOrderCloseReason(ticket, reason);
-      if(SafeOrderCloseMarket(ticket, OrderLots(), Slippage, closeColor) &&
-         IsType3ManagedOrder(ticket, comment))
+
+      bool closed = SafeOrderCloseMarket(ticket, lots, Slippage, closeColor, "CloseSpikeLadderBucketOrders", reason);
+      if(!closed && SelectOpenOrderByTicket(ticket))
+        {
+         ResetLastError();
+         RefreshRates();
+         double closePx = NormalizeDouble((orderType == OP_BUY) ? MarketInfo(Symbol(), MODE_BID) : MarketInfo(Symbol(), MODE_ASK), Digits);
+         closed = OrderClose(ticket, lots, closePx, Slippage, closeColor);
+         if(closed)
+            RecordOrderCloseReasonWithCaller(ticket, "CloseSpikeLadderBucketOrders", reason);
+        }
+      if(closed && IsType3ManagedOrder(ticket, comment))
          RecordType3ClosedOrder(ticket, netPL);
      }
+
+   g_eqDdForceCloseBudget = prevForceBudget;
    InvalidateTotalEAOrdersCache();
   }
 
@@ -3576,20 +3596,21 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
    double climaxHLineMinPL = MathMax(minToProtect, InpSpikeClimaxHLineCloseMinUSD * mult);
    bool isClimaxHLineTakeProfit = (InpSpikeCloseOnOppositeHLineAt50 && hasOppositeHLine && bucketPL >= climaxHLineMinPL);
 
-   // A. REVERSAL CLOSE: Close spike bucket if profit retraced to tiered floor or climax HLine formed
+   // A. REVERSAL CLOSE: Close spike bucket on 50% profit retrace (without locking ongoing spike creation)
    if(bucketPL <= protectFloorPL || isClimaxHLineTakeProfit)
      {
       string hLineTag = isBuy ? "EQH-R" : "EQL-G";
       string closeReason = isClimaxHLineTakeProfit ?
          StringFormat("Spike %s Climax %s Hit: Peak=$%.2f, Closed=$%.2f >= Min=$%.2f! Profit Booked!", dirName, hLineTag, ioPeakPL, bucketPL, climaxHLineMinPL) :
          StringFormat("Spike %s Ladder %.0f%% Retrace Hit: Peak=$%.2f, Closed=$%.2f <= Floor=$%.2f (Min=$%.2f, Lvl %d)", dirName, usedPct, ioPeakPL, bucketPL, protectFloorPL, minToProtect, curLevel);
-      double sigPrice = isClimaxHLineTakeProfit ? oppHLinePrice : (isBuy ? Ask : Bid);
-      DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), sigPrice, closeReason);
+      if(isClimaxHLineTakeProfit)
+         DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), oppHLinePrice, closeReason);
       Print(">>> [SPIKE BUCKET CLOSE - ", dirName, "] ", closeReason);
       CloseSpikeLadderBucketOrders(dirType, tickets, closeReason);
       CleanupStaleSpikePendingOrders((isBuy ? OP_BUYSTOP : OP_SELLSTOP), 0.0);
-      ioPeakPL      = 0.0;
-      ioLadderLevel = 0;
+      ioPeakPL           = 0.0;
+      ioLadderLevel      = 0;
+      ioLastPartialLevel = 0;
       return;
      }
 
@@ -3697,10 +3718,11 @@ void ManageSpikeProfitLadder()
 
       string cmt = GetEffectiveOrderComment(OrderTicket(), OrderComment());
       bool isSpikeOrder = (StringFind(cmt, "SPIKE") >= 0);
-      bool isExtendedLadderOrder = (IsType3ManagedOrder(OrderTicket(), cmt) ||
-                                    StringFind(cmt, "HIKE") >= 0 ||
-                                    StringFind(cmt, "SSL Long") >= 0 ||
-                                    StringFind(cmt, "SSL Short") >= 0);
+      bool isExtendedLadderOrder = (!InpSpikeLadderOnlySpikeOrders &&
+                                    (IsType3ManagedOrder(OrderTicket(), cmt) ||
+                                     StringFind(cmt, "HIKE") >= 0 ||
+                                     StringFind(cmt, "SSL Long") >= 0 ||
+                                     StringFind(cmt, "SSL Short") >= 0));
       if(!isSpikeOrder && !(g_spikeLadderExtendedCoverageActive && isExtendedLadderOrder))
          continue;
 
@@ -4443,14 +4465,119 @@ bool IsOrderProtectedFromDailyRetrace(int ticket, int ordType, string comment, d
   }
 
 //+------------------------------------------------------------------+
+//| VShapeSameOrderVisitCloseAllOrders                               |
+//| Closes EA orders when a lone market order returns to entry after  |
+//| moving at least $1000 against its open direction.                 |
+//+------------------------------------------------------------------+
+bool VShapeSameOrderVisitCloseAllOrders()
+  {
+   static int    trackedTicket       = -1;
+   static int    trackedType         = -1;
+   static double trackedOpenPrice    = 0.0;
+   static bool   adverseMoveReached  = false;
+   static bool   closeRequestLogged = false;
+
+   if(!InpEnableVShapeSameOrderVisitCloseAllOrders)
+     {
+      trackedTicket      = -1;
+      trackedType        = -1;
+      trackedOpenPrice   = 0.0;
+      adverseMoveReached = false;
+      closeRequestLogged = false;
+      return false;
+     }
+
+   int    marketOrderCount = 0;
+   int    openTicket       = -1;
+   int    openType         = -1;
+   double openPrice        = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != OP_BUY && OrderType() != OP_SELL)
+         continue;
+
+      marketOrderCount++;
+      openTicket = OrderTicket();
+      openType   = OrderType();
+      openPrice  = OrderOpenPrice();
+     }
+
+   if(marketOrderCount != 1)
+     {
+      trackedTicket      = -1;
+      trackedType        = -1;
+      trackedOpenPrice   = 0.0;
+      adverseMoveReached = false;
+      closeRequestLogged = false;
+      return false;
+     }
+
+   if(openTicket != trackedTicket || openType != trackedType ||
+      MathAbs(openPrice - trackedOpenPrice) > (Point * 0.5))
+     {
+      trackedTicket      = openTicket;
+      trackedType        = openType;
+      trackedOpenPrice   = openPrice;
+      adverseMoveReached = false;
+      closeRequestLogged = false;
+     }
+
+   RefreshRates();
+   if(Bid <= 0.0 || Ask <= 0.0)
+      return false;
+
+   double adverseDistanceRaw = (trackedType == OP_BUY)
+                               ? trackedOpenPrice - Bid
+                               : Ask - trackedOpenPrice;
+   if(!adverseMoveReached && adverseDistanceRaw >= 1000.0)
+     {
+      adverseMoveReached = true;
+      PrintFormat(">>> [V-SHAPE SAME-ORDER EXIT ARMED] Ticket #%d %s moved $%.2f against entry $%.2f; waiting for return to entry.",
+                  trackedTicket, (trackedType == OP_BUY ? "BUY" : "SELL"),
+                  adverseDistanceRaw, trackedOpenPrice);
+     }
+
+   if(!adverseMoveReached)
+      return false;
+
+   bool returnedToEntry = (trackedType == OP_BUY)
+                          ? (Bid >= trackedOpenPrice)
+                          : (Ask <= trackedOpenPrice);
+   if(!returnedToEntry)
+      return false;
+
+   string closeReason = StringFormat("Ticket #%d returned to entry $%.2f after $1000 adverse move",
+                                     trackedTicket, trackedOpenPrice);
+   if(!closeRequestLogged)
+     {
+      PrintFormat(">>> [V-SHAPE SAME-ORDER EXIT] %s | Closing all EA orders and pending orders.",
+                  closeReason);
+      closeRequestLogged = true;
+     }
+
+   CloseAndDeleteAllEAOrdersOnTradingStop(true,
+                                          "VShapeSameOrderVisitCloseAllOrders",
+                                          closeReason,
+                                          "V-shape same-order visit: delete pending order");
+   return true;
+  }
+
+//+------------------------------------------------------------------+
 //| CloseAndDeleteAllEAOrdersOnTradingStop: Flatten EA orders/pending|
 //| forceFlattenAll=false keeps profitable Type 3 Spike/M7 buckets   |
 //| alive on normal Daily Equity Retrace Stop so Spike Ladder runs   |
 //+------------------------------------------------------------------+
-void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
+void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true, string callerTag = "TradingStopFlatten", string closeReason = "Trading stop flattened market order", string pendingReason = "Trading stop flattened pending order")
   {
-   PrintFormat(">>> [TRADING STOP ACTIVATED] Starting flattening of EA orders & deleting pending orders (ForceAll=%s)...",
-               (forceFlattenAll ? "YES" : "NO - Shielding Profitable Type3"));
+   string effCaller = (callerTag != "" ? callerTag : "TradingStopFlatten");
+   string effCloseReason = (closeReason != "" ? closeReason : "Trading stop flattened market order");
+   string effPendingReason = (pendingReason != "" ? pendingReason : "Trading stop flattened pending order");
+   PrintFormat(">>> [TRADING STOP ACTIVATED (%s)] Starting flattening of EA orders & deleting pending orders (ForceAll=%s | Reason=%s)...",
+               effCaller, (forceFlattenAll ? "YES" : "NO - Shielding Profitable Type3"), effCloseReason);
 
    bool prevForceBudget = g_eqDdForceCloseBudget;
    g_eqDdForceCloseBudget = true; // Bypass rate limiting and failure guards for emergency close
@@ -4478,11 +4605,11 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
             double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
             string pCmt = OrderComment();
             ResetLastError();
-            if(!SafeOrderDelete(pTicket, clrRed, "TradingStopFlatten", "Trading stop flattened pending order"))
+            if(!SafeOrderDelete(pTicket, clrRed, effCaller, effPendingReason))
               {
                ResetLastError();
                if(OrderDelete(pTicket, clrRed))
-                  LogOrderPendingDeletedEvent(pTicket, "TradingStopFlatten", "Trading stop flattened pending order", pType, pLots, pPx, pSL, pTP, pCmt);
+                  LogOrderPendingDeletedEvent(pTicket, effCaller, effPendingReason, pType, pLots, pPx, pSL, pTP, pCmt);
               }
            }
         }
@@ -4512,7 +4639,7 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
             color closeClr = (mType == OP_BUY ? clrRed : clrBlue);
 
             // True market close via SafeOrderCloseMarket
-            bool closed = SafeOrderCloseMarket(mTicket, mLots, Slippage, closeClr, "TradingStopFlatten", "Trading stop flattened market order");
+            bool closed = SafeOrderCloseMarket(mTicket, mLots, Slippage, closeClr, effCaller, effCloseReason);
             if(!closed)
               {
                // Fallback direct OrderClose if SafeOrderCloseMarket failed
@@ -4521,7 +4648,7 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true)
                double closePrice = (mType == OP_BUY) ? Bid : Ask;
                closePrice = NormalizeDouble(closePrice, Digits);
                if(OrderClose(mTicket, mLots, closePrice, Slippage, closeClr))
-                  RecordOrderCloseReasonWithCaller(mTicket, "TradingStopFlatten", "Trading stop flattened market order");
+                  RecordOrderCloseReasonWithCaller(mTicket, effCaller, effCloseReason);
               }
            }
         }

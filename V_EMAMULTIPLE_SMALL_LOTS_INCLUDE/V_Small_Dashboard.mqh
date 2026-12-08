@@ -244,14 +244,18 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-void DeleteOurObjects()
+void DeleteOurObjects(bool keepDayEqVLines = false)
   {
    int total = ObjectsTotal(0, -1, -1);
    for(int i = total - 1; i >= 0; i--)
      {
       string name = ObjectName(0, i, -1, -1);
       if(StringFind(name, PREFIX, 0) == 0)
+        {
+         if(keepDayEqVLines && StringFind(name, PREFIX + "DEQ_VLINE_", 0) == 0)
+            continue;
          ObjectDelete(0, name);
+        }
      }
   }
 
@@ -905,10 +909,10 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outRightClr  = clrTomato;
 
       double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-      double pauseTgtUSD  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? (g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult)) : deqTarget;
+      double pauseTgtUSD  = (g_dailyEquityTargetHitToday && g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
       string pauseMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
       outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                 deqStatusTxt, pauseBaseUSD, pauseTgtUSD, DailyEquityStopUSD * deqMult, pauseMultTag);
+                                 deqStatusTxt, pauseBaseUSD, pauseTgtUSD, MathMax(0.0, pauseTgtUSD - pauseBaseUSD), pauseMultTag);
      }
    else if(g_dayProfitPausedBySpike)
      {
@@ -918,7 +922,7 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       double spkDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (deqCurrent - g_dayProfitSpikePauseStartEquity) : 0.0;
       string spkSign  = (spkDelta >= 0.0) ? "+" : "";
       double spkBase  = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
-      double spkTgt   = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
+      double spkTgt   = (g_dailyEquityTargetHitToday && g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
       outLeftTxt   = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f", deqStatusTxt, spkBase, spkTgt);
       outRightTxt  = StringFormat("DayProfit PAUSED (Collecting Spike) | Spk:%s$%.2f", spkSign, spkDelta);
       outRightClr  = clrOrange;
@@ -1010,17 +1014,21 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
         }
 
       string resMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
-      double freshDayTarget = g_dailyEquityResumeEquity + (DailyEquityStopUSD * deqMult);
+      double nextStepTarget = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : (g_dailyEquityResumeEquity + resStepUSD);
       outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                 deqStatusTxt, g_dailyEquityResumeEquity, freshDayTarget, DailyEquityStopUSD * deqMult, resMultTag);
+                                 deqStatusTxt, g_dailyEquityResumeEquity, nextStepTarget, MathMax(0.0, nextStepTarget - g_dailyEquityResumeEquity), resMultTag);
      }
    else if(g_dailyEquityTargetHitToday)
      {
-      deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$5x%d", g_dailyEquityStepCount) : "TRAIL+$5";
+      double trailStepUSD = DailyEquityTrailStepUSD * deqMult;
+      deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$%.0fx%d", trailStepUSD, g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", trailStepUSD);
       outBarClr    = C'20,40,12';
       outLeftClr   = clrGold;
       outRightTxt  = StringFormat("P/L:%s$%.2f (Pk:$%.2f)  %s", deqSign, deqProfit, deqPeakProfit, flrBadge);
       outRightClr  = clrGold;
+      double nextStepTarget = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f",
+                                 deqStatusTxt, deqOpenBase, nextStepTarget);
      }
    else if(deqPct >= 90.0)
      {
@@ -1062,8 +1070,9 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
                                 deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
      }
-   if(g_dayProfitSpikeBypassedByOppLoss && !g_dailyEquityTradingBlocked && !g_dayProfitPausedBySpike)
-      outRightTxt = outRightTxt + " [OPP-LOSS]";
+   outRightTxt = StringFormat("DT-%s DTS-%d",
+                              g_dailyEquityTargetHitToday ? "Yes" : "NO",
+                              g_dailyEquityStepCount);
   }
 
 //+------------------------------------------------------------------+
