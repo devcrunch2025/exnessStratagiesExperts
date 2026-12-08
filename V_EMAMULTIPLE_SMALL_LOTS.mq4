@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4044 SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4044";
+string glbVersion      = "LIVE  V-SMALL -4045 ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4045";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -29174,7 +29174,7 @@ void ManageProfitLadderWithRawPriceGap()
 
       int alignedDir = (orderType == OP_BUY) ? 1 : -1;
       double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-      bool isEmaAlignedStrong = (EMADirection == alignedDir && (alignedDir * curAngle) > 4.0);
+      bool isEmaAlignedStrong = (EMADirection == alignedDir && (alignedDir * curAngle) > 3.0);
 
       int stepLevel = (int)MathFloor(rawProfitGap / stepGap);
       if(stepLevel < 1)
@@ -29182,11 +29182,11 @@ void ManageProfitLadderWithRawPriceGap()
 
       double desiredSLOffset = isEmaAlignedStrong
                                ? (stepLevel * 50.0)
-                               : ((stepLevel * stepGap) - 100.0);
+                               : ((stepLevel * stepGap) - 200.0);
       string why = isEmaAlignedStrong
                    ? StringFormat("RawGap Aligned step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
                                   stepLevel, stepLevel * stepGap, desiredSLOffset)
-                   : StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$100)",
+                   : StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$200)",
                                   stepLevel, stepLevel * stepGap, desiredSLOffset);
 
       if(desiredSLOffset <= 0.0)
