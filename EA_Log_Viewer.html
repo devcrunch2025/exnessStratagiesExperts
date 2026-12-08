@@ -635,6 +635,28 @@ table.data-table tbody tr:hover th {
   white-space: nowrap;
 }
 
+.cell-clamp {
+  max-inline-size: 260px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
+.cell-wrap-md {
+  min-inline-size: 210px;
+  max-inline-size: 320px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.cell-wrap-lg {
+  min-inline-size: 240px;
+  max-inline-size: 360px;
+  white-space: normal;
+}
+
 .mono {
   font-family: var(--mono);
 }
@@ -1120,6 +1142,7 @@ body {
 
     <div class="tablist" role="tablist" aria-label="Report sub-views" id="report-tablist">
       <button type="button" role="tab" id="tab-overview" aria-selected="true">Overview &amp; Equity</button>
+      <button type="button" role="tab" id="tab-equity" aria-selected="false">Equity Steps &amp; Close Reasons</button>
       <button type="button" role="tab" id="tab-runs" aria-selected="false" hidden>Individual Test Runs</button>
       <button type="button" role="tab" id="tab-comments" aria-selected="false">Order Comments P&amp;L</button>
       <button type="button" role="tab" id="tab-hourly" aria-selected="false">Hourly &amp; Date Matrix</button>
@@ -1130,6 +1153,7 @@ body {
     </div>
 
     <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"></div>
+    <div id="panel-equity" role="tabpanel" aria-labelledby="tab-equity" hidden="until-found"></div>
     <div id="panel-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
     <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden="until-found"></div>
     <div id="panel-hourly" role="tabpanel" aria-labelledby="tab-hourly" hidden="until-found"></div>
@@ -1245,6 +1269,10 @@ body {
     rawLoadedText: "",
     ordersLimit: 150,
     combosLimit: 150,
+    equityStepsLimit: 200,
+    equityCatFilter: "ALL",
+    equityMoveFilter: "ALL",
+    equitySortDir: "asc",
     perEnvFilters: {},
     clientFileCache: new Map(),
     canonicalFiles: [],
@@ -1868,12 +1896,21 @@ body {
         } else if (tag === "ORDER_CLOSED") {
           const kv = parseClientKv(body);
           const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
+          const bM = body.match(/\bBal=([+-]?\$?[+-]?[\d.,]+)/i);
+          const eM = body.match(/\bEq=([+-]?\$?[+-]?[\d.,]+)/i);
+          const toNum = s => {
+            if (!s) return null;
+            const v = Number(String(s).replace(/[$,\s]/g, ""));
+            return Number.isFinite(v) ? v : null;
+          };
           closedLogs.push({
             runId: lf.runId || "", ticket: tm ? Number(tm[1]) : 0,
             closingFunction: kv.ClosingFunction || "", caller: kv.Caller || "", reason: kv.Reason || "",
             mods: Number(kv.Mods) || 0, lastMod: kv.LastMod || "", createBy: kv.CreateBy || "",
             openEMADir: kv.OpenEMADir || "", openAngle30: kv.OpenAngle30 || "",
             closeEMADir: kv.CloseEMADir || "", closeAngle30: kv.CloseAngle30 || "",
+            balNum: bM ? toNum(bM[1]) : null,
+            eqNum: eM ? toNum(eM[1]) : null,
             timeGst, timeSrv, msGst
           });
         } else if (tag === "ORDER_BLOCKED") {
@@ -1950,6 +1987,10 @@ body {
       o.lastModifyCaller = o.lastModifyCaller || (mods.length ? mods[mods.length - 1].caller : (cl ? cl.lastMod : "")) || "";
       o.lastModifyReason = o.lastModifyReason || (mods.length ? mods[mods.length - 1].why : "") || "";
       o.closeCaller = (cl && cl.caller) || "";
+      o.logCloseReason = cl ? cl.reason : "";
+      o.closeBalUSD = (cl && Number.isFinite(cl.balNum)) ? cl.balNum : null;
+      o.closeEqUSD = (cl && Number.isFinite(cl.eqNum)) ? cl.eqNum : null;
+      o.closeCategory = classifyCloseCategoryClient(o);
     }
 
     // Group & summarize minimally via shared logic
@@ -2082,6 +2123,7 @@ body {
     let dc = 0; const dailyStats = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)).map(d => { dc += d.netProfit; return { ...d, winRate: d.trades ? Number(((d.wins / d.trades) * 100).toFixed(1)) : 0, cumNet: Number(dc.toFixed(2)), netProfit: Number(d.netProfit.toFixed(2)) }; });
 
     const detectedVer = sessions.find(s => s.version)?.version;
+    const closeEquityClient = buildClientCloseEquityAnalysis(filtered, filteredProtections, params.tz || "gst", params.comboWindowSec);
     return {
       env, runId: targetRunId || "__CLIENT__", tz: params.tz || "gst",
       runMeta: selectedRunMeta,
@@ -2109,6 +2151,9 @@ body {
       closingFunctionStats: Array.from(fnMap.values()).map(f => ({ ...f, winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0, netProfit: Number(f.netProfit.toFixed(2)) })),
       exitReasonStats: [],
       comboSizeStats: Object.values(comboBucket).map(b => ({ ...b, winRate: b.events ? Number(((b.winEvents / b.events) * 100).toFixed(1)) : 0, netProfit: Number(b.netProfit.toFixed(2)), avgEventNet: b.events ? Number((b.netProfit / b.events).toFixed(2)) : 0 })),
+      closeCategoryStats: closeEquityClient.closeCategoryStats,
+      equityStepLedger: closeEquityClient.equityStepLedger,
+      equityStepSummary: closeEquityClient.equityStepSummary,
       multiOrderBaskets: multiOrderBaskets.slice(-400).reverse(),
       blockedSummary: Array.from(blkMap.values()).sort((a, b) => b.count - a.count), blockedEvents: filteredBlocked.slice(-300).reverse(),
       errorSummary: Array.from(errMap.values()).sort((a, b) => b.count - a.count), errorEvents: filteredErrors.slice(-300).reverse(),
@@ -2308,6 +2353,7 @@ body {
     if (!["tester", "demo", "live"].includes(state.route)) return;
     state.ordersLimit = 150;
     state.combosLimit = 150;
+    state.equityStepsLimit = 200;
     const env = state.route.toUpperCase();
     $("panel-overview").innerHTML = `<div class="card">Loading ${esc(env)} report...</div>`;
     await ensureMeta();
@@ -2384,6 +2430,262 @@ body {
     return `<button type="button" class="ticket-btn" data-open-ticket="${tkt}" data-env="${esc(env)}" data-run="${esc(runId || "")}">#${tkt}</button>`;
   }
 
+  function classifyCloseCategoryClient(o) {
+    const fn = String(o.closingFunction || "");
+    const caller = String(o.closeCaller || "");
+    const reason = String(o.exitReason || o.logCloseReason || "");
+    const combined = `${fn} ${caller} ${reason}`;
+    if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder/i.test(combined)) return "Daily Step Hit";
+    if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit/i.test(combined)) return "Day Profit Target Hit";
+    if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
+    if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") return "Equity > Balance Trail SL";
+    if (fn === "CloseLosingOrdersAndLiveSLProfitOrders") return "Daily Equity / LiveSL Cut";
+    if (fn === "TradingStopFlatten" || /Trading stop flattened/i.test(reason)) return "Daily Floor / Trading Stop Flatten";
+    if (fn === "Emergency90PercentSLCut" || /90pct SL adverse partial cut/i.test(reason)) return "90% SL Partial Cut";
+    if (/Spike .* Post-End Loss Cut/i.test(reason)) return "Spike Post-End Loss Cut";
+    if (/Spike .* Post-End Timeout/i.test(reason)) return "Spike Post-End Timeout";
+    if (fn === "ManageSpikeLadderPartial" || /Spike .* (?:Retrace|Ladder)/i.test(reason)) return "Spike Ladder / Retrace";
+    if (fn === "STOP_LOSS_HIT") return "Stop Loss Hit (Full SL)";
+    if (fn === "CloseMarketOrderDirect" || /Combination profit market close/i.test(reason) || /Method\s*6/i.test(combined)) return "Combo Profit Close (Method 6)";
+    if (fn === "STEP_TRAILING_PROFIT" || /STEP_TRAILING_SL_PROFIT/i.test(reason)) return "Step Trailing SL Profit";
+    if (fn === "ManagePartialCloses" || /PartialClose/i.test(reason)) return "Partial Profit Close";
+    if (fn === "PARTIAL_CLOSE_RUNNER") return "Partial Close Runner";
+    if (fn === "RECOVERY_BASKET_CLOSE" || /RECOVERY_BASKET_/i.test(reason)) return "Recovery Basket Close";
+    if (fn === "LOSS_CLOSE_LOGIC") return "Loss Close Logic";
+    if (/PROFIT_CLOSE_LOGIC/i.test(reason)) return "Profit Close Logic";
+    if (fn === "CloseFLIPBasketSupportOrders" || /FLIP basket support/i.test(reason)) return "FLIP Support Cleanup";
+    if (fn === "TAKE_PROFIT_HIT") return "Take Profit Hit";
+    if (fn === "BREAKEVEN_TRAILING_STOP" || /STEP_TRAILING_SL_BE/i.test(reason)) return "Breakeven Trailing Stop";
+    if (fn === "Type1StallCollectClose" || /Sideways stall close/i.test(reason)) return "Sideways Stall Close";
+    if (fn === "CheckPriceGapClose" || /PriceGap/i.test(reason)) return "Price Gap Close";
+    if (fn === "MonitorOppositeEmaOrders" || /opposite EMA loss/i.test(reason)) return "Opposite EMA Small Loss";
+    return fn || "Other Logic Close";
+  }
+
+  function buildClientCloseEquityAnalysis(filteredOrders, filteredProtections, tz, comboWindowSec = 2) {
+    const sorted = [...(filteredOrders || [])].sort((a, b) => (a.closeMsSrv - b.closeMsSrv) || (a.ticket - b.ticket));
+    const windowMs = Math.max(0, Number(comboWindowSec) || 0) * 1000;
+    const groups = [];
+    let cg = null;
+    for (const o of sorted) {
+      if (!cg || o.closeMsSrv - cg.lastMs > windowMs) {
+        cg = { id: `G${groups.length + 1}`, lastMs: o.closeMsSrv, timeSrv: o.closeTimeSrv, timeGst: o.closeTimeGst, dateSrv: o.closeDateSrv, dateGst: o.closeDateGst, members: [o] };
+        groups.push(cg);
+      } else {
+        cg.lastMs = o.closeMsSrv;
+        cg.members.push(o);
+      }
+    }
+    const catMap = new Map();
+    const steps = [];
+    let cum = 0, prevBal = null, prevEq = null, upSteps = 0, downSteps = 0, flatSteps = 0, majorUpSteps = 0, majorDownSteps = 0;
+    let startBal = null, endBal = null, startEq = null, endEq = null, maxEq = -Infinity, minEq = Infinity, biggestStepUp = null, biggestStepDown = null;
+    for (const g of groups) {
+      let batchNet = 0, buyCount = 0, sellCount = 0, totalLots = 0, balAfter = null, eqAfter = null;
+      const batchCats = new Map();
+      for (const m of g.members) {
+        const cat = m.closeCategory || classifyCloseCategoryClient(m);
+        const np = Number(m.netProfit) || 0;
+        batchNet += np;
+        if (m.type === "BUY") buyCount++; else sellCount++;
+        totalLots += Number(m.lots) || 0;
+        if (Number.isFinite(m.closeBalUSD)) balAfter = m.closeBalUSD;
+        if (Number.isFinite(m.closeEqUSD)) eqAfter = m.closeEqUSD;
+        if (!batchCats.has(cat)) batchCats.set(cat, { cat, net: 0, gp: 0, gl: 0, count: 0, wins: 0, losses: 0, reasons: new Set() });
+        const bc = batchCats.get(cat);
+        bc.net += np; bc.count++;
+        if (np > 0.05 || m.rescuedInBasket) bc.wins++; else if (np < -0.05) bc.losses++;
+        if (np > 0) bc.gp += np; else bc.gl += Math.abs(np);
+        const rawR = String(m.exitReason || m.closingFunction || "").replace(/\[By:[^\]]+\]/g, "").trim();
+        if (rawR && bc.reasons.size < 3) bc.reasons.add(rawR);
+      }
+      batchNet = Number(batchNet.toFixed(2));
+      cum = Number((cum + batchNet).toFixed(2));
+      const catBreakdown = Array.from(batchCats.values()).sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+      const primaryCategory = catBreakdown[0]?.cat || "Other Logic Close";
+      const combinedCategories = catBreakdown.map(c => c.cat).join(" + ");
+      for (const bc of catBreakdown) {
+        if (!catMap.has(bc.cat)) {
+          catMap.set(bc.cat, { category: bc.cat, events: 0, winEvents: 0, lossEvents: 0, orders: 0, buyCount: 0, sellCount: 0, wins: 0, losses: 0, grossProfit: 0, grossLoss: 0, netProfit: 0, maxStepUp: 0, maxStepDown: 0, sampleReasons: new Set() });
+        }
+        const cr = catMap.get(bc.cat);
+        cr.events++;
+        if (bc.net > 0.05) cr.winEvents++; else if (bc.net < -0.05) cr.lossEvents++;
+        cr.orders += bc.count;
+        const bm = g.members.filter(x => (x.closeCategory || classifyCloseCategoryClient(x)) === bc.cat);
+        cr.buyCount += bm.filter(x => x.type === "BUY").length;
+        cr.sellCount += bm.filter(x => x.type === "SELL").length;
+        cr.wins += bc.wins; cr.losses += bc.losses; cr.grossProfit += bc.gp; cr.grossLoss += bc.gl; cr.netProfit += bc.net;
+        if (bc.net > cr.maxStepUp) cr.maxStepUp = bc.net;
+        if (bc.net < cr.maxStepDown) cr.maxStepDown = bc.net;
+        for (const sr of bc.reasons) if (cr.sampleReasons.size < 4) cr.sampleReasons.add(sr);
+      }
+      const balDelta = (balAfter != null && prevBal != null) ? Number((balAfter - prevBal).toFixed(2)) : batchNet;
+      const eqDelta = (eqAfter != null && prevEq != null) ? Number((eqAfter - prevEq).toFixed(2)) : null;
+      const floatPL = (eqAfter != null && balAfter != null) ? Number((eqAfter - balAfter).toFixed(2)) : null;
+      if (balAfter != null) { if (startBal == null) startBal = balAfter; endBal = balAfter; prevBal = balAfter; }
+      if (eqAfter != null) { if (startEq == null) startEq = eqAfter; endEq = eqAfter; if (eqAfter > maxEq) maxEq = eqAfter; if (eqAfter < minEq) minEq = eqAfter; prevEq = eqAfter; }
+      const primaryMove = eqDelta != null ? eqDelta : batchNet;
+      const eqDir = primaryMove > 0.05 ? "UP" : primaryMove < -0.05 ? "DOWN" : "FLAT";
+      const balDir = batchNet > 0.05 ? "UP" : batchNet < -0.05 ? "DOWN" : "FLAT";
+      if (eqDir === "UP") upSteps++; else if (eqDir === "DOWN") downSteps++; else flatSteps++;
+      const isMajor = Math.abs(batchNet) >= 5 || (eqDelta != null && Math.abs(eqDelta) >= 5);
+      if (isMajor && (batchNet >= 5 || (eqDelta != null && eqDelta >= 5))) majorUpSteps++;
+      if (isMajor && (batchNet <= -5 || (eqDelta != null && eqDelta <= -5))) majorDownSteps++;
+      if (!biggestStepUp || batchNet > biggestStepUp.batchNet) biggestStepUp = { step: steps.length + 1, time: tz === "server" ? g.timeSrv : g.timeGst, batchNet, primaryCategory };
+      if (!biggestStepDown || batchNet < biggestStepDown.batchNet) biggestStepDown = { step: steps.length + 1, time: tz === "server" ? g.timeSrv : g.timeGst, batchNet, primaryCategory };
+      const catDetail = catBreakdown.map(c => `${c.count} ${c.cat} (${c.net >= 0 ? "+" : ""}$${c.net.toFixed(2)})`).join(", ");
+      const moveBadge = balDir === "UP" && eqDir === "DOWN" ? "MIXED (Bal▲ / Eq▼)" : balDir === "DOWN" && eqDir === "UP" ? "MIXED (Bal▼ / Eq▲)" : (eqDir === "UP" || (eqDir === "FLAT" && balDir === "UP")) ? "STEP UP" : (eqDir === "DOWN" || (eqDir === "FLAT" && balDir === "DOWN")) ? "STEP DOWN" : "FLAT";
+      steps.push({
+        step: steps.length + 1, id: g.id, time: tz === "server" ? g.timeSrv : g.timeGst, date: tz === "server" ? g.dateSrv : g.dateGst,
+        orderCount: g.members.length, buyCount, sellCount, lots: Number(totalLots.toFixed(2)),
+        primaryCategory, combinedCategories, isMixed: catBreakdown.length > 1,
+        batchNet, cumNet: cum, balAfter, eqAfter, floatPL, balDelta, eqDelta, eqDir, balDir, moveBadge, isMajor,
+        protContext: "",
+        reasonExplanation: g.members.length > 1 ? `${g.members.length} orders closed together (${batchNet >= 0 ? "+" : ""}$${batchNet.toFixed(2)}): ${catDetail}` : `${g.members[0].exitReason || primaryCategory}`,
+        members: g.members.map(m => ({ ticket: m.ticket, type: m.type, lots: m.lots, netProfit: m.netProfit, closeCategory: m.closeCategory || classifyCloseCategoryClient(m), closingFunction: m.closingFunction, exitReason: m.exitReason, comment: m.orderComment, rootComment: m.rootComment }))
+      });
+    }
+    const closeCategoryStats = Array.from(catMap.values()).map(c => ({
+      category: c.category, sentiment: c.netProfit > 0.05 ? "UP" : c.netProfit < -0.05 ? "DOWN" : "FLAT",
+      events: c.events, winEvents: c.winEvents, lossEvents: c.lossEvents, orders: c.orders, buyCount: c.buyCount, sellCount: c.sellCount,
+      wins: c.wins, losses: c.losses, winRate: c.events ? Number(((c.winEvents / c.events) * 100).toFixed(1)) : 0,
+      grossProfit: Number(c.grossProfit.toFixed(2)), grossLoss: Number(c.grossLoss.toFixed(2)), netProfit: Number(c.netProfit.toFixed(2)), absNet: Number(Math.abs(c.netProfit).toFixed(2)),
+      avgEventNet: c.events ? Number((c.netProfit / c.events).toFixed(2)) : 0, avgOrderNet: c.orders ? Number((c.netProfit / c.orders).toFixed(2)) : 0,
+      maxStepUp: Number(c.maxStepUp.toFixed(2)), maxStepDown: Number(c.maxStepDown.toFixed(2)), topComment: "-", sampleReasons: Array.from(c.sampleReasons).join(" | ")
+    })).sort((a, b) => Math.abs(b.netProfit) - Math.abs(a.netProfit));
+    return {
+      closeCategoryStats,
+      equityStepLedger: steps.slice(-2500),
+      equityStepSummary: { totalSteps: steps.length, upSteps, downSteps, flatSteps, majorUpSteps, majorDownSteps, startBal, endBal, startEq, endEq, maxEq: Number.isFinite(maxEq) && maxEq !== -Infinity ? maxEq : null, minEq: Number.isFinite(minEq) && minEq !== Infinity ? minEq : null, biggestStepUp, biggestStepDown }
+    };
+  }
+
+  function renderCloseCategoryTable(tableId, caption, r) {
+    const rows = r.closeCategoryStats || [];
+    return buildSortableTable(tableId, caption, [
+      { key: "category", label: "Combined Close Reason", render: c => `<button type="button" class="link-btn" data-filter-eq-cat="${esc(c.category)}">${esc(c.category)}</button>` },
+      { key: "sentiment", label: "Impact", render: c => `<span class="pill ${c.sentiment === "UP" ? "good" : c.sentiment === "DOWN" ? "bad" : ""}">${c.sentiment === "UP" ? "▲ UP" : c.sentiment === "DOWN" ? "▼ DOWN" : "FLAT"}</span>` },
+      { key: "events", label: "Events / Ord", type: "number", cls: "num", render: c => `<span class="mono">${c.events}e / ${c.orders}o</span><div class="kpi-sub">${c.buyCount}B · ${c.sellCount}S</div>` },
+      { key: "winRate", label: "Event Win %", type: "number", cls: "num", render: c => `${c.winRate}% (${c.winEvents}W/${c.lossEvents}L)` },
+      { key: "grossProfit", label: "Gross + / - $", type: "number", cls: "num", render: c => `<span class="pos">${fmtUSD(c.grossProfit)}</span><div class="kpi-sub neg">-${Number(c.grossLoss || 0).toFixed(2)}</div>` },
+      { key: "netProfit", label: "Combined Net $", type: "number", cls: c => `num ${usdCls(c.netProfit)}`, render: c => fmtUSD(c.netProfit) },
+      { key: "avgEventNet", label: "Avg / Ev $", type: "number", cls: c => `num ${usdCls(c.avgEventNet)}`, render: c => fmtUSD(c.avgEventNet) },
+      { key: "maxStepRange", label: "Best / Worst", type: "number", cls: "num", sortVal: c => Math.max(Math.abs(c.maxStepUp || 0), Math.abs(c.maxStepDown || 0)), render: c => `<span class="pos">${c.maxStepUp > 0 ? fmtUSD(c.maxStepUp) : "$0"}</span><div class="kpi-sub neg">${c.maxStepDown < 0 ? fmtUSD(c.maxStepDown) : "$0"}</div>` },
+      { key: "sampleReasons", label: "Why Closed (Sample)", render: c => `<div class="cell-clamp kpi-sub" title="${esc(c.sampleReasons || "-")}">${esc(c.sampleReasons || "-")}</div>` }
+    ], rows, "No closed orders match this filter.");
+  }
+
+  function renderEquityStepsPanel(r) {
+    const panel = $("panel-equity");
+    if (!panel || !r) return;
+    const cats = r.closeCategoryStats || [];
+    const allSteps = r.equityStepLedger || [];
+    const es = r.equityStepSummary || {};
+
+    if (state.equityCatFilter !== "ALL" && !cats.some(c => c.category === state.equityCatFilter)) {
+      state.equityCatFilter = "ALL";
+    }
+
+    const eqCards = `<div class="kpi-grid">
+      <div class="kpi-card"><span class="kpi-label">Logged Equity Trajectory</span><span class="kpi-val ${es.startEq != null && es.endEq != null ? usdCls(es.endEq - es.startEq) : ""}">${es.startEq != null && es.endEq != null ? `$${es.startEq.toFixed(2)} → $${es.endEq.toFixed(2)}` : fmtUSD(r.kpis.netProfit)}</span><span class="kpi-sub">${es.maxEq != null ? `Peak $${es.maxEq.toFixed(2)} · Low $${es.minEq.toFixed(2)}` : "No logged Eq values"}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Logged Balance Trajectory</span><span class="kpi-val ${es.startBal != null && es.endBal != null ? usdCls(es.endBal - es.startBal) : usdCls(r.kpis.netProfit)}">${es.startBal != null && es.endBal != null ? `$${es.startBal.toFixed(2)} → $${es.endBal.toFixed(2)}` : fmtUSD(r.kpis.netProfit)}</span><span class="kpi-sub">Total Net Realized ${fmtUSD(r.kpis.netProfit)}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Combined Close Steps</span><span class="kpi-val">${es.totalSteps || 0}</span><span class="kpi-sub"><span class="pos">${es.upSteps || 0} ▲ Up</span> · <span class="neg">${es.downSteps || 0} ▼ Down</span> · ${es.flatSteps || 0} Flat</span></div>
+      <div class="kpi-card"><span class="kpi-label">Biggest Single Step Up</span><span class="kpi-val pos">${es.biggestStepUp ? fmtUSD(es.biggestStepUp.batchNet) : "-"}</span><span class="kpi-sub">${es.biggestStepUp ? `Step #${es.biggestStepUp.step} · ${esc(es.biggestStepUp.primaryCategory)} (${esc(es.biggestStepUp.time)})` : "-"}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Biggest Single Step Down</span><span class="kpi-val neg">${es.biggestStepDown ? fmtUSD(es.biggestStepDown.batchNet) : "-"}</span><span class="kpi-sub">${es.biggestStepDown ? `Step #${es.biggestStepDown.step} · ${esc(es.biggestStepDown.primaryCategory)} (${esc(es.biggestStepDown.time)})` : "-"}</span></div>
+    </div>`;
+
+    const catTableHtml = renderCloseCategoryTable(
+      "tbl-equity-close-cats",
+      "Combined Close Reasons Summary (Orders Grouped by Day Profit Hit / Step Hit / Loss Hit / Trailing / Cleanup — Click any Reason to Filter Steps Below)",
+      r
+    );
+
+    const catOpts = `<option value="ALL">All Close Categories (${cats.length})</option>` +
+      cats.map(c => `<option value="${esc(c.category)}"${state.equityCatFilter === c.category ? " selected" : ""}>${esc(c.category)} (${c.events} events · ${fmtUSD(c.netProfit)})</option>`).join("");
+
+    let filteredSteps = allSteps.filter(s => {
+      if (state.equityCatFilter !== "ALL") {
+        const hasCat = s.primaryCategory === state.equityCatFilter || (s.members || []).some(m => m.closeCategory === state.equityCatFilter);
+        if (!hasCat) return false;
+      }
+      if (state.equityMoveFilter === "MAJOR" && !s.isMajor) return false;
+      if (state.equityMoveFilter === "BAL_UP" && !(s.batchNet > 0.05)) return false;
+      if (state.equityMoveFilter === "BAL_DOWN" && !(s.batchNet < -0.05)) return false;
+      if (state.equityMoveFilter === "EQ_UP" && !((s.eqDelta != null ? s.eqDelta : s.batchNet) > 0.5)) return false;
+      if (state.equityMoveFilter === "EQ_DOWN" && !((s.eqDelta != null ? s.eqDelta : s.batchNet) < -0.5)) return false;
+      if (state.equityMoveFilter === "DIVERGED" && !((s.balDir === "UP" && s.eqDir === "DOWN") || (s.balDir === "DOWN" && s.eqDir === "UP"))) return false;
+      return true;
+    });
+
+    if (state.equitySortDir === "desc") {
+      filteredSteps = [...filteredSteps].reverse();
+    } else if (state.equitySortDir === "net_asc") {
+      filteredSteps = [...filteredSteps].sort((a, b) => a.batchNet - b.batchNet);
+    } else if (state.equitySortDir === "net_desc") {
+      filteredSteps = [...filteredSteps].sort((a, b) => b.batchNet - a.batchNet);
+    }
+
+    const visibleSteps = filteredSteps.slice(0, state.equityStepsLimit);
+    const controlsHtml = `<div class="filter-panel">
+      <div class="filter-grid">
+        <div class="field wide">
+          <label for="eq-cat-filter">Filter Step Ledger by Close Reason Category</label>
+          <select id="eq-cat-filter">${catOpts}</select>
+        </div>
+        <div class="field">
+          <label for="eq-move-filter">Step Movement Filter</label>
+          <select id="eq-move-filter">
+            <option value="ALL"${state.equityMoveFilter === "ALL" ? " selected" : ""}>All Combined Steps</option>
+            <option value="MAJOR"${state.equityMoveFilter === "MAJOR" ? " selected" : ""}>Major Steps (|Δ| >= $5)</option>
+            <option value="EQ_DOWN"${state.equityMoveFilter === "EQ_DOWN" ? " selected" : ""}>Equity Dropped (Eq Δ &lt; -$0.50)</option>
+            <option value="EQ_UP"${state.equityMoveFilter === "EQ_UP" ? " selected" : ""}>Equity Rose (Eq Δ &gt; +$0.50)</option>
+            <option value="BAL_DOWN"${state.equityMoveFilter === "BAL_DOWN" ? " selected" : ""}>Balance Stepped Down (-$)</option>
+            <option value="BAL_UP"${state.equityMoveFilter === "BAL_UP" ? " selected" : ""}>Balance Stepped Up (+$)</option>
+            <option value="DIVERGED"${state.equityMoveFilter === "DIVERGED" ? " selected" : ""}>Diverged (Bal ▲ vs Eq ▼)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="eq-sort-dir">Timeline Sequence / Global Sort</label>
+          <select id="eq-sort-dir">
+            <option value="asc"${state.equitySortDir === "asc" ? " selected" : ""}>Chronological (Step #1 → Latest)</option>
+            <option value="desc"${state.equitySortDir === "desc" ? " selected" : ""}>Newest First (Latest → Step #1)</option>
+            <option value="net_asc"${state.equitySortDir === "net_asc" ? " selected" : ""}>Biggest Drops First (Lowest Net $)</option>
+            <option value="net_desc"${state.equitySortDir === "net_desc" ? " selected" : ""}>Biggest Gains First (Highest Net $)</option>
+          </select>
+        </div>
+        <div class="field" style="flex-direction:row;align-items:end;gap:0.4rem;">
+          <button type="button" class="btn btn-sm" id="btn-reset-eq-filters">Show All Steps</button>
+          <span class="kpi-sub" style="padding-bottom:0.45rem;">Showing ${visibleSteps.length} of ${filteredSteps.length} steps</span>
+        </div>
+      </div>
+    </div>`;
+
+    const pagerHtml = filteredSteps.length > visibleSteps.length
+      ? `<div class="banner info"><span>Showing ${visibleSteps.length} of ${filteredSteps.length} close steps.</span><div style="display:flex;gap:0.4rem;"><button type="button" class="btn btn-sm" id="btn-more-eq-steps">Load +250 Steps</button><button type="button" class="btn btn-sm" id="btn-all-eq-steps">Show All (${filteredSteps.length})</button></div></div>`
+      : "";
+
+    const ledgerHtml = buildSortableTable("tbl-equity-steps", "Step-by-Step Balance & Equity Movement Ledger (Combined Close Events & Why Equity Moved)", [
+      { key: "step", label: "Step / Time", type: "number", render: s => `<div class="mono"><strong>#${s.step}</strong></div><div class="kpi-sub mono">${esc(s.time)}</div>` },
+      { key: "primaryCategory", label: "Move & Close Reason", render: s => {
+        const cls = s.moveBadge === "STEP UP" ? "good" : s.moveBadge === "STEP DOWN" ? "bad" : s.moveBadge.startsWith("MIXED") ? "warn" : "";
+        return `<div><span class="pill ${cls}">${esc(s.moveBadge)}</span></div><div style="margin-block-start:0.2rem;"><button type="button" class="link-btn" data-filter-eq-cat="${esc(s.primaryCategory)}"><strong>${esc(s.primaryCategory)}</strong></button></div>${s.isMixed ? `<div class="kpi-sub">+ ${esc(s.combinedCategories)}</div>` : ""}`;
+      }},
+      { key: "batchNet", label: "Batch Net $ (Bal Δ)", type: "number", cls: s => `num ${usdCls(s.batchNet)}`, render: s => fmtUSD(s.batchNet) },
+      { key: "eqAfter", label: "Balance / Equity (Δ & Float)", type: "number", sortVal: s => s.eqAfter != null ? s.eqAfter : (s.balAfter != null ? s.balAfter : s.cumNet), cls: "num", render: s => {
+        const balTxt = s.balAfter != null ? `$${s.balAfter.toFixed(2)}` : `Cum ${fmtUSD(s.cumNet)}`;
+        const eqTxt = s.eqAfter != null ? `$${s.eqAfter.toFixed(2)}` : "-";
+        const eqD = s.eqDelta != null ? `<span class="${usdCls(s.eqDelta)}">Eq Δ ${fmtUSD(s.eqDelta)}</span>` : "";
+        const flt = s.floatPL != null ? `<span class="${usdCls(s.floatPL)}">Float ${fmtUSD(s.floatPL)}</span>` : "";
+        return `<div class="mono"><strong>Eq ${eqTxt}</strong> · Bal ${balTxt}</div>${eqD || flt ? `<div class="kpi-sub">${eqD}${eqD && flt ? " · " : ""}${flt}</div>` : `<div class="kpi-sub">Cum ${fmtUSD(s.cumNet)}</div>`}`;
+      }},
+      { key: "orderCount", label: "Orders Combined", type: "number", render: s => `<div class="cell-wrap-md"><span class="pill info">${s.orderCount} (${s.buyCount}B/${s.sellCount}S · ${s.lots.toFixed(2)}L)</span>${(s.members || []).map(m => `<div style="margin-block:0.1rem;">${ticketLink(m.ticket, r.env, r.runId)} ${esc(m.type)} ${Number(m.lots).toFixed(2)}L <span class="${usdCls(m.netProfit)}">${fmtUSD(m.netProfit)}</span> <span class="neu">${esc(m.comment)}</span></div>`).join("")}</div>` },
+      { key: "reasonExplanation", label: "Why Equity & Balance Changed", render: s => `<div class="cell-wrap-lg"><div>${esc(s.reasonExplanation)}</div>${s.protContext ? `<div style="margin-block-start:0.25rem;"><span class="pill warn" style="white-space:normal;text-align:start;">${esc(s.protContext)}</span></div>` : ""}</div>` }
+    ], visibleSteps, "No close steps match the selected equity step filters.");
+
+    panel.innerHTML = `${eqCards}${catTableHtml}${controlsHtml}${pagerHtml}${ledgerHtml}`;
+  }
+
   function renderReport(r) {
     const ss = r.sourceStats || {};
     $("report-subtitle").textContent = `${r.env} | Account ${ss.account ? "#" + ss.account : "N/A"} | Files: ${ss.fileCount || 0} (${ss.csvCount || 0} CSV, ${ss.logCount || 0} LOG) | Version: ${ss.version || "N/A"}`;
@@ -2458,7 +2760,11 @@ body {
         ], r.sessions.slice(0, 120))}</details>`
       : "";
 
-    $("panel-overview").innerHTML = `${testerRunBanner}${kpiHtml}${liveEmptyNote}<div class="card"><h2>Cumulative Profit Curve</h2>${buildEquitySvg(r.equitySeries)}</div>${dailyTable}${sessionsHtml}`;
+    const overviewCloseCats = `${renderCloseCategoryTable("tbl-overview-close-cats", "Combined Close-Reason Impact Summary (Why Equity Moved Up / Down — Click a Reason to Inspect Step-by-Step)", r)}<div style="display:flex;justify-content:flex-end;margin-block:-0.35rem 0.25rem;"><button type="button" class="btn btn-sm primary" data-switch-tab="equity">Open Step-by-Step Equity &amp; Balance Ledger (${(r.equityStepLedger || []).length} steps) →</button></div>`;
+
+    $("panel-overview").innerHTML = `${testerRunBanner}${kpiHtml}${liveEmptyNote}<div class="card"><h2>Cumulative Profit Curve</h2>${buildEquitySvg(r.equitySeries)}</div>${overviewCloseCats}${dailyTable}${sessionsHtml}`;
+
+    renderEquityStepsPanel(r);
 
     // 2. Order Comments Panel
     const maxAbsC = Math.max(1, ...(r.commentStats || []).map(c => Math.abs(c.netProfit)));
@@ -3009,6 +3315,32 @@ body {
       renderReport(state.report);
       return;
     }
+    if (e.target.id === "btn-more-eq-steps" && state.report) {
+      state.equityStepsLimit += 250;
+      renderEquityStepsPanel(state.report);
+      return;
+    }
+    if (e.target.id === "btn-all-eq-steps" && state.report) {
+      state.equityStepsLimit = (state.report.equityStepLedger || []).length + 100;
+      renderEquityStepsPanel(state.report);
+      return;
+    }
+    if (e.target.id === "btn-reset-eq-filters" && state.report) {
+      state.equityCatFilter = "ALL";
+      state.equityMoveFilter = "ALL";
+      state.equitySortDir = "asc";
+      state.equityStepsLimit = 200;
+      renderEquityStepsPanel(state.report);
+      return;
+    }
+    const eqCatBtn = e.target.closest("[data-filter-eq-cat]");
+    if (eqCatBtn && state.report) {
+      state.equityCatFilter = eqCatBtn.dataset.filterEqCat || "ALL";
+      state.equityStepsLimit = 200;
+      selectSubTab("equity");
+      renderEquityStepsPanel(state.report);
+      return;
+    }
     const tktBtn = e.target.closest("[data-open-ticket]");
     if (tktBtn) {
       openTicketDialog(tktBtn.dataset.env, tktBtn.dataset.openTicket, tktBtn.dataset.run);
@@ -3226,6 +3558,17 @@ body {
     if (e.target.id === "chk-include-empty-runs") {
       state.includeEmptyRuns = e.target.checked;
       loadTesterRunsBreakdown();
+    } else if (e.target.id === "eq-cat-filter" && state.report) {
+      state.equityCatFilter = e.target.value || "ALL";
+      state.equityStepsLimit = 200;
+      renderEquityStepsPanel(state.report);
+    } else if (e.target.id === "eq-move-filter" && state.report) {
+      state.equityMoveFilter = e.target.value || "ALL";
+      state.equityStepsLimit = 200;
+      renderEquityStepsPanel(state.report);
+    } else if (e.target.id === "eq-sort-dir" && state.report) {
+      state.equitySortDir = e.target.value || "asc";
+      renderEquityStepsPanel(state.report);
     }
   });
 

@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.32"
-#property description "V-SMALL-4032 | Spike post-end protection ($1+ 50% retrace) and loss/30m cut-down to prevent 5h stale spikes"
+#property version     "40.35"
+#property description "V-SMALL-4035 | Disable 90% SL adverse partial cut & SL expansion (InpEnable90PctSLAdverseCutDoubleSL=false)"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4032 -FINAL SPIKE BUCKET and DAY LADDER FIX";
-string glbVersionShort = "V-SMALL-4032";
+string glbVersion      = "LIVE  V-SMALL -4035 -Disable 90% SL Adverse Cut";
+string glbVersionShort = "V-SMALL-4035";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -55,7 +55,7 @@ double DailyEquityStopUSD          =5;//10;//5;// 10;//20/5;//20;//20;//10;//50;
 double DailyEquityTrailStepUSD     =2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
 double DailyEquitySafetyFloor      =50;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
-double DailyEquityMaxLossUSD       = 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
+double DailyEquityMaxLossUSD       =200;// 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
@@ -316,6 +316,7 @@ bool EnableBounceBackDetection = false;
 double FLIPBasketSupportStopLossRaw =10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
 double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
+bool   InpEnableFLIPBasketSupportOrders = false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
 double FLIPBasketSupportLot = 0.06/3;//0.06;                 // FLIP Basket Support order lot size (0.06)
 double FLIPBasketSupportPendingGapRaw = 50.0;       // Raw gap (BTC price points) for FLIPBasketSupport pending stop order placement
@@ -513,6 +514,8 @@ double InpHLine1HourTPRawUSD                      = 500.0;         // TakeProfit
 bool   InpDelete1HourPendingOnLineEnded           = true;          // Delete unfilled 1-hour horizontal pending orders when the line ends
 bool   InpEnableHorizontalLineRecovery            = false;         // Disabled: Do not create RECOVERY_*_LSD order when horizontal line starts
 bool   InpOpenLineOrderIfRecoveryCreated          = false;         // If recovery order created, also open standard line order (default: false to enforce 1-order-per-line)
+bool   InpEnableEqlLossRecoveryBuy                = false;         // Disabled: Do not create EQL_LOSS_RECOVERY_BUY on green EQL line
+bool   InpEnableEqhLossRecoverySell               = true;          // Enabled: Create EQH_LOSS_RECOVERY_SELL on red EQH line
 bool   InpEnableLineEndedBreakoutSLModify         = true;          // When line ends & price moves > $100 past line: modify ALL open orders SL to LinePrice +/- $200
 double InpLineEndedBreakoutTriggerGapRaw          = 500;//100.0;         // Price breakout distance ($100 raw) past ended line to trigger SL modification
 double InpLineEndedBreakoutSLOffsetRaw            =4000;// 3000;//1000;//200.0;         // StopLoss offset in USD ($200) from ended line price (Red: Line+200, Green: Line-200)
@@ -627,7 +630,7 @@ bool   InpEnableMaxLossCap001Lots          = false;//true;   // Close 0.01 lot o
 double InpMaxLoss001LotsUSD                = 10.0;   // Maximum allowed dollar loss ($10.00 * multiplier) on 0.01 lot orders
 
 // ===== 90% STOPLOSS ADVERSE DISTANCE 50% LOT CUT & +$500 SL CUSHION =====
-bool   InpEnable90PctSLAdverseCutDoubleSL   = true;   // When adverse move reaches 90% of StopLoss (>1000 pts): close 50% LOT and widen SL by $500
+bool   InpEnable90PctSLAdverseCutDoubleSL   = false;  // Disabled: When adverse move reaches 90% of StopLoss (>1000 pts): do not close 50% LOT or widen SL
 double Inp90PctSLMinStopLossDistanceUSD     = 1000.0; // Minimum StopLoss distance in USD ($1000) to qualify for 90% partial cut
 double Inp90PctSLAdversePercent             = 0.90;   // Adverse distance percentage towards SL to trigger (90% = 0.90)
 double Inp90PctSLExpansionGapUSD            = 1000;//500.0;  // StopLoss expansion in raw USD ($500) instead of doubling (ONE TIME ONLY)
@@ -8092,6 +8095,8 @@ double GetFLIPBasketSupportStopLossDistanceRaw()
 
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
   {
+   if(!InpEnableFLIPBasketSupportOrders)
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true, pendingType))
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(pendingType), pendingType, true, comment))
@@ -8216,7 +8221,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
 //+------------------------------------------------------------------+
 int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate = false, bool ignoreAllGates = false, string commentSuffix = "")
   {
-   if(!EAStartupComplete)
+   if(!InpEnableFLIPBasketSupportOrders || !EAStartupComplete)
       return -1;
    if(GetTotalEAOrders() >= MaxOpenOrders)
      {
@@ -15598,7 +15603,7 @@ void ProcessActiveHLineLossRecoveryEntries()
    bool redCandle   = (Close[0] < Open[0]);
    double oppositeLossUSD = 0.0;
 
-   if(hasActiveGreenLine && g_lastGreenLineLossRecoveryBuyStart != g_lastEqLowLineStart &&
+   if(InpEnableEqlLossRecoveryBuy && hasActiveGreenLine && g_lastGreenLineLossRecoveryBuyStart != g_lastEqLowLineStart &&
       EMADirection == 1 && greenCandle && sslLiveUpTrending &&
       HasOppositeLosingOrderDuringSpike(1, oppositeLossUSD))
      {
@@ -15628,7 +15633,7 @@ void ProcessActiveHLineLossRecoveryEntries()
      }
 
    oppositeLossUSD = 0.0;
-   if(hasActiveRedLine && g_lastRedLineLossRecoverySellStart != g_lastEqHighLineStart &&
+   if(InpEnableEqhLossRecoverySell && hasActiveRedLine && g_lastRedLineLossRecoverySellStart != g_lastEqHighLineStart &&
       EMADirection == -1 && redCandle && sslLiveDownTrending &&
       HasOppositeLosingOrderDuringSpike(-1, oppositeLossUSD))
      {

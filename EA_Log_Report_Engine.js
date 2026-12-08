@@ -309,6 +309,381 @@ function classifyCommentFamily(comment) {
   return "OTHER";
 }
 
+function parseLogDollarValue(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const cleaned = String(raw).replace(/[$,\s]/g, "");
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parseLogBalEq(rawBody) {
+  const txt = String(rawBody || "");
+  const bM = txt.match(/\bBal=([+-]?\$?[+-]?[\d.,]+)/i);
+  const eM = txt.match(/\bEq=([+-]?\$?[+-]?[\d.,]+)/i);
+  return {
+    balNum: bM ? parseLogDollarValue(bM[1]) : null,
+    eqNum: eM ? parseLogDollarValue(eM[1]) : null
+  };
+}
+
+/**
+ * Maps an order close record into a unified equity-driver category
+ * combining Function, Caller, and ExitReason triggers.
+ */
+function classifyCloseCategory(o) {
+  const fn = String(o.closingFunction || "");
+  const caller = String(o.closeCaller || "");
+  const reason = String(o.exitReason || o.logCloseReason || "");
+  const combined = `${fn} ${caller} ${reason}`;
+  if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder/i.test(combined)) {
+    return "Daily Step Hit";
+  }
+  if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit/i.test(combined)) {
+    return "Day Profit Target Hit";
+  }
+  if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
+  if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") {
+    return "Equity > Balance Trail SL";
+  }
+  if (fn === "CloseLosingOrdersAndLiveSLProfitOrders") return "Daily Equity / LiveSL Cut";
+  if (fn === "TradingStopFlatten" || /Trading stop flattened/i.test(reason)) {
+    return "Daily Floor / Trading Stop Flatten";
+  }
+  if (fn === "Emergency90PercentSLCut" || /90pct SL adverse partial cut/i.test(reason)) {
+    return "90% SL Partial Cut";
+  }
+  if (/Spike .* Post-End Loss Cut/i.test(reason)) return "Spike Post-End Loss Cut";
+  if (/Spike .* Post-End Timeout/i.test(reason)) return "Spike Post-End Timeout";
+  if (fn === "ManageSpikeLadderPartial" || /Spike .* (?:Retrace|Ladder)/i.test(reason)) {
+    return "Spike Ladder / Retrace";
+  }
+  if (fn === "STOP_LOSS_HIT") return "Stop Loss Hit (Full SL)";
+  if (fn === "CloseMarketOrderDirect" || /Combination profit market close/i.test(reason) || /Method\s*6/i.test(combined)) {
+    return "Combo Profit Close (Method 6)";
+  }
+  if (fn === "STEP_TRAILING_PROFIT" || /STEP_TRAILING_SL_PROFIT/i.test(reason)) {
+    return "Step Trailing SL Profit";
+  }
+  if (fn === "ManagePartialCloses" || /PartialClose/i.test(reason)) return "Partial Profit Close";
+  if (fn === "PARTIAL_CLOSE_RUNNER") return "Partial Close Runner";
+  if (fn === "RECOVERY_BASKET_CLOSE" || /RECOVERY_BASKET_/i.test(reason)) return "Recovery Basket Close";
+  if (fn === "LOSS_CLOSE_LOGIC") return "Loss Close Logic";
+  if (/PROFIT_CLOSE_LOGIC/i.test(reason)) return "Profit Close Logic";
+  if (fn === "CloseFLIPBasketSupportOrders" || /FLIP basket support/i.test(reason)) return "FLIP Support Cleanup";
+  if (fn === "TAKE_PROFIT_HIT") return "Take Profit Hit";
+  if (fn === "BREAKEVEN_TRAILING_STOP" || /STEP_TRAILING_SL_BE/i.test(reason)) return "Breakeven Trailing Stop";
+  if (fn === "Type1StallCollectClose" || /Sideways stall close/i.test(reason)) return "Sideways Stall Close";
+  if (fn === "CheckPriceGapClose" || /PriceGap/i.test(reason)) return "Price Gap Close";
+  if (fn === "MonitorOppositeEmaOrders" || /opposite EMA loss/i.test(reason)) return "Opposite EMA Small Loss";
+  return fn || "Other Logic Close";
+}
+
+function summarizeProtectionEvent(p) {
+  if (!p) return "";
+  const msg = String(p.message || "");
+  if (p.tag === "TRADING_PAUSED") {
+    const rM = msg.match(/Reason=([^|]+)/i);
+    const bal = p.balanceUSD != null ? `$${p.balanceUSD.toFixed(2)}` : "";
+    const eq = p.equityUSD != null ? `$${p.equityUSD.toFixed(2)}` : "";
+    return `TRADING_PAUSED (${rM ? rM[1].trim() : "PAUSED"}${bal || eq ? ` · Bal ${bal} / Eq ${eq}` : ""})`;
+  }
+  if (p.tag === "TRADING_RESUMED") {
+    const bM = msg.match(/TrailStep Base=\$?([\d.]+)/i);
+    const fM = msg.match(/Floor=\$?([\d.]+)/i);
+    return `TRADING_RESUMED${bM ? ` (Base $${bM[1]}${fM ? `, Floor $${fM[1]}` : ""})` : ""}`;
+  }
+  if (p.tag === "EQ_SEP_PROTECT") {
+    const gM = msg.match(/Gap=\$?([\d.]+)/i);
+    return `EQ_SEP_PROTECT Lock${gM ? ` (Gap $${gM[1]})` : ""}`;
+  }
+  if (p.tag === "DAY_PROFIT_SPIKE_PAUSE" || p.tag === "DAY_PROFIT_SPIKE_RESUME") {
+    return `${p.tag}${p.equityUSD != null ? ` (Eq $${p.equityUSD.toFixed(2)})` : ""}`;
+  }
+  if (p.tag === "DEEP_DD_SHIELD") return `DEEP_DD_SHIELD (${msg.slice(0, 80)})`;
+  return `${p.tag}: ${msg.slice(0, 70)}`;
+}
+
+/**
+ * Builds combined close-reason stats and chronological step-by-step
+ * Balance/Equity movement ledger from all matching close groups.
+ */
+function buildCloseEquityAnalysis(filteredGroups, filteredOrders, filteredProtections, tz) {
+  const allowedSet = new Set(filteredOrders.map(o => `${o.runId}|${o.ticket}`));
+  const protsSorted = [...(filteredProtections || [])]
+    .filter(p => Number.isFinite(p.msSrv) || Number.isFinite(p.msGst))
+    .sort((a, b) => (Number.isFinite(a.msSrv) ? a.msSrv : a.msGst) - (Number.isFinite(b.msSrv) ? b.msSrv : b.msGst));
+
+  const catMap = new Map();
+  const steps = [];
+  let runningCum = 0;
+  let prevBal = null;
+  let prevEq = null;
+  let upSteps = 0;
+  let downSteps = 0;
+  let flatSteps = 0;
+  let majorUpSteps = 0;
+  let majorDownSteps = 0;
+  let maxEq = -Infinity;
+  let minEq = Infinity;
+  let startBal = null;
+  let endBal = null;
+  let startEq = null;
+  let endEq = null;
+  let biggestStepUp = null;
+  let biggestStepDown = null;
+
+  for (const g of filteredGroups) {
+    const members = g.members.filter(m => allowedSet.has(`${m.runId}|${m.ticket}`));
+    if (!members.length) continue;
+
+    let batchNet = 0;
+    let buyCount = 0;
+    let sellCount = 0;
+    let totalLots = 0;
+    let balAfter = null;
+    let eqAfter = null;
+    const batchCats = new Map();
+
+    for (const m of members) {
+      const cat = m.closeCategory || classifyCloseCategory(m);
+      const np = Number(m.netProfit) || 0;
+      batchNet += np;
+      if (m.type === "BUY") buyCount++;
+      else sellCount++;
+      totalLots += Number(m.lots) || 0;
+      if (Number.isFinite(m.closeBalUSD)) balAfter = m.closeBalUSD;
+      if (Number.isFinite(m.closeEqUSD)) eqAfter = m.closeEqUSD;
+
+      if (!batchCats.has(cat)) {
+        batchCats.set(cat, { cat, net: 0, gp: 0, gl: 0, count: 0, wins: 0, losses: 0, reasons: new Set(), comments: new Map() });
+      }
+      const bc = batchCats.get(cat);
+      bc.net += np;
+      bc.count++;
+      if (np > 0.05 || m.rescuedInBasket) bc.wins++;
+      else if (np < -0.05) bc.losses++;
+      if (np > 0) bc.gp += np;
+      else bc.gl += Math.abs(np);
+      const rawR = String(m.exitReason || m.closingFunction || "").replace(/\[By:[^\]]+\]/g, "").trim();
+      if (rawR && bc.reasons.size < 3) bc.reasons.add(rawR);
+      const cLbl = m.normalizedComment || m.methodName || "OTHER";
+      bc.comments.set(cLbl, (bc.comments.get(cLbl) || 0) + np);
+    }
+
+    batchNet = Number(batchNet.toFixed(2));
+    runningCum = Number((runningCum + batchNet).toFixed(2));
+
+    const catBreakdown = Array.from(batchCats.values()).sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+    const primaryCategory = catBreakdown[0]?.cat || "Other Logic Close";
+    const combinedCategories = catBreakdown.map(c => c.cat).join(" + ");
+    const isMixed = catBreakdown.length > 1;
+
+    for (const bc of catBreakdown) {
+      if (!catMap.has(bc.cat)) {
+        catMap.set(bc.cat, {
+          category: bc.cat,
+          events: 0,
+          winEvents: 0,
+          lossEvents: 0,
+          orders: 0,
+          buyCount: 0,
+          sellCount: 0,
+          wins: 0,
+          losses: 0,
+          grossProfit: 0,
+          grossLoss: 0,
+          netProfit: 0,
+          maxStepUp: 0,
+          maxStepDown: 0,
+          comments: new Map(),
+          sampleReasons: new Set()
+        });
+      }
+      const cr = catMap.get(bc.cat);
+      cr.events++;
+      if (bc.net > 0.05) cr.winEvents++;
+      else if (bc.net < -0.05) cr.lossEvents++;
+      cr.orders += bc.count;
+      const bMembers = members.filter(x => (x.closeCategory || classifyCloseCategory(x)) === bc.cat);
+      cr.buyCount += bMembers.filter(x => x.type === "BUY").length;
+      cr.sellCount += bMembers.filter(x => x.type === "SELL").length;
+      cr.wins += bc.wins;
+      cr.losses += bc.losses;
+      cr.grossProfit += bc.gp;
+      cr.grossLoss += bc.gl;
+      cr.netProfit += bc.net;
+      if (bc.net > cr.maxStepUp) cr.maxStepUp = bc.net;
+      if (bc.net < cr.maxStepDown) cr.maxStepDown = bc.net;
+      for (const [ck, cv] of bc.comments.entries()) cr.comments.set(ck, (cr.comments.get(ck) || 0) + cv);
+      for (const sr of bc.reasons) if (cr.sampleReasons.size < 4) cr.sampleReasons.add(sr);
+    }
+
+    const balDelta = (balAfter != null && prevBal != null) ? Number((balAfter - prevBal).toFixed(2)) : batchNet;
+    const eqDelta = (eqAfter != null && prevEq != null) ? Number((eqAfter - prevEq).toFixed(2)) : null;
+    const floatPL = (eqAfter != null && balAfter != null) ? Number((eqAfter - balAfter).toFixed(2)) : null;
+
+    if (balAfter != null) {
+      if (startBal == null) startBal = balAfter;
+      endBal = balAfter;
+      prevBal = balAfter;
+    }
+    if (eqAfter != null) {
+      if (startEq == null) startEq = eqAfter;
+      endEq = eqAfter;
+      if (eqAfter > maxEq) maxEq = eqAfter;
+      if (eqAfter < minEq) minEq = eqAfter;
+      prevEq = eqAfter;
+    }
+
+    // Track directional step counters using Equity delta when available, else batchNet
+    const primaryStepMove = eqDelta != null ? eqDelta : batchNet;
+    const eqDir = primaryStepMove > 0.05 ? "UP" : primaryStepMove < -0.05 ? "DOWN" : "FLAT";
+    const balDir = batchNet > 0.05 ? "UP" : batchNet < -0.05 ? "DOWN" : "FLAT";
+    if (eqDir === "UP") upSteps++;
+    else if (eqDir === "DOWN") downSteps++;
+    else flatSteps++;
+
+    const isMajor = Math.abs(batchNet) >= 5 || (eqDelta != null && Math.abs(eqDelta) >= 5);
+    if (isMajor && (batchNet >= 5 || (eqDelta != null && eqDelta >= 5))) majorUpSteps++;
+    if (isMajor && (batchNet <= -5 || (eqDelta != null && eqDelta <= -5))) majorDownSteps++;
+
+    if (!biggestStepUp || batchNet > biggestStepUp.batchNet) {
+      biggestStepUp = { step: steps.length + 1, time: tz === "server" ? g.closeTimeSrv : g.closeTimeGst, batchNet, primaryCategory };
+    }
+    if (!biggestStepDown || batchNet < biggestStepDown.batchNet) {
+      biggestStepDown = { step: steps.length + 1, time: tz === "server" ? g.closeTimeSrv : g.closeTimeGst, batchNet, primaryCategory };
+    }
+
+    // Attach nearby protection/pause context around close time
+    const refMs = g.lastCloseMsSrv;
+    const nearProtMap = new Map();
+    if (Number.isFinite(refMs) && protsSorted.length) {
+      const lookbackMs = primaryCategory === "Daily Floor / Trading Stop Flatten" ? 15 * 60 * 1000 : 90 * 1000;
+      for (const p of protsSorted) {
+        const pMs = Number.isFinite(p.msSrv) ? p.msSrv : p.msGst;
+        const diff = pMs - refMs;
+        if (diff >= -lookbackMs && diff <= 15000) {
+          nearProtMap.set(p.tag, summarizeProtectionEvent(p));
+        }
+      }
+    }
+    const protContext = Array.from(nearProtMap.values()).join(" | ");
+
+    // Human-readable reason explaining why Balance & Equity moved at this step
+    const catDetail = catBreakdown.map(c => `${c.count} ${c.cat} (${c.net >= 0 ? "+" : ""}$${c.net.toFixed(2)})`).join(", ");
+    let divergeNote = "";
+    if (balDir === "UP" && eqDelta != null && eqDelta < -0.5) {
+      divergeNote = ` · Balance rose +$${batchNet.toFixed(2)} on close, but open drawdown sank Equity by -$${Math.abs(eqDelta).toFixed(2)}`;
+    } else if (balDir === "DOWN" && eqDelta != null && eqDelta > 0.5) {
+      divergeNote = ` · Realized -$${Math.abs(batchNet).toFixed(2)} loss cut on Balance while remaining open orders lifted Equity +$${eqDelta.toFixed(2)}`;
+    }
+    const reasonText = (members.length > 1
+      ? `${members.length} orders closed together (${batchNet >= 0 ? "+" : ""}$${batchNet.toFixed(2)}): ${catDetail}`
+      : `${members[0].exitReason || primaryCategory}`) + divergeNote;
+
+    const moveBadge = balDir === "UP" && eqDir === "DOWN"
+      ? "MIXED (Bal▲ / Eq▼)"
+      : balDir === "DOWN" && eqDir === "UP"
+        ? "MIXED (Bal▼ / Eq▲)"
+        : (eqDir === "UP" || (eqDir === "FLAT" && balDir === "UP"))
+          ? "STEP UP"
+          : (eqDir === "DOWN" || (eqDir === "FLAT" && balDir === "DOWN"))
+            ? "STEP DOWN"
+            : "FLAT";
+
+    steps.push({
+      step: steps.length + 1,
+      id: g.id,
+      time: tz === "server" ? g.closeTimeSrv : g.closeTimeGst,
+      closeTimeSrv: g.closeTimeSrv,
+      closeTimeGst: g.closeTimeGst,
+      date: tz === "server" ? g.closeDateSrv : g.closeDateGst,
+      orderCount: members.length,
+      buyCount,
+      sellCount,
+      lots: Number(totalLots.toFixed(2)),
+      primaryCategory,
+      combinedCategories,
+      isMixed,
+      batchNet,
+      cumNet: runningCum,
+      balAfter,
+      eqAfter,
+      floatPL,
+      balDelta,
+      eqDelta,
+      eqDir,
+      balDir,
+      moveBadge,
+      isMajor,
+      protContext,
+      reasonExplanation: reasonText,
+      members: members.map(m => ({
+        ticket: m.ticket,
+        type: m.type,
+        lots: m.lots,
+        netProfit: m.netProfit,
+        closeCategory: m.closeCategory || classifyCloseCategory(m),
+        closingFunction: m.closingFunction,
+        exitReason: m.exitReason,
+        comment: m.orderComment,
+        rootComment: m.rootComment
+      }))
+    });
+  }
+
+  const closeCategoryStats = Array.from(catMap.values())
+    .map(c => {
+      const topCmt = Array.from(c.comments.entries()).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+      return {
+        category: c.category,
+        sentiment: c.netProfit > 0.05 ? "UP" : c.netProfit < -0.05 ? "DOWN" : "FLAT",
+        events: c.events,
+        winEvents: c.winEvents,
+        lossEvents: c.lossEvents,
+        orders: c.orders,
+        buyCount: c.buyCount,
+        sellCount: c.sellCount,
+        wins: c.wins,
+        losses: c.losses,
+        winRate: c.events ? Number(((c.winEvents / c.events) * 100).toFixed(1)) : 0,
+        grossProfit: Number(c.grossProfit.toFixed(2)),
+        grossLoss: Number(c.grossLoss.toFixed(2)),
+        netProfit: Number(c.netProfit.toFixed(2)),
+        absNet: Number(Math.abs(c.netProfit).toFixed(2)),
+        avgEventNet: c.events ? Number((c.netProfit / c.events).toFixed(2)) : 0,
+        avgOrderNet: c.orders ? Number((c.netProfit / c.orders).toFixed(2)) : 0,
+        maxStepUp: Number(c.maxStepUp.toFixed(2)),
+        maxStepDown: Number(c.maxStepDown.toFixed(2)),
+        topComment: topCmt ? `${topCmt[0]} (${topCmt[1] >= 0 ? "+" : ""}$${topCmt[1].toFixed(2)})` : "-",
+        sampleReasons: Array.from(c.sampleReasons).join(" | ")
+      };
+    })
+    .sort((a, b) => Math.abs(b.netProfit) - Math.abs(a.netProfit));
+
+  return {
+    closeCategoryStats,
+    equityStepLedger: steps.slice(-2500),
+    equityStepSummary: {
+      totalSteps: steps.length,
+      upSteps,
+      downSteps,
+      flatSteps,
+      majorUpSteps,
+      majorDownSteps,
+      startBal,
+      endBal,
+      startEq,
+      endEq,
+      maxEq: Number.isFinite(maxEq) && maxEq !== -Infinity ? maxEq : null,
+      minEq: Number.isFinite(minEq) && minEq !== Infinity ? minEq : null,
+      biggestStepUp,
+      biggestStepDown
+    }
+  };
+}
+
 function parseOrderCsvText(text, desc) {
   const lines = text.split(/\r?\n/);
   if (lines.length < 2) return [];
@@ -679,6 +1054,7 @@ function parseEaLogText(text, desc) {
 
     if (tag === "ORDER_CLOSED") {
       const kv = parseKvSegments(body);
+      const { balNum, eqNum } = parseLogBalEq(body);
       const tm = body.match(/#(\d+)\s+(BUY|SELL)\s+([\d.]+)L/i);
       const netM = (kv.Net || "").match(/([+-]?\$?[\d.]+)/);
       const outM = body.match(/\[([A-Z_]+)\]/);
@@ -700,8 +1076,10 @@ function parseEaLogText(text, desc) {
         mods: Number(kv.Mods) || 0,
         lastMod: kv.LastMod || "",
         createBy: kv.CreateBy || "",
-        bal: kv.Bal || "",
-        eq: kv.Eq || "",
+        bal: balNum != null ? `$${balNum.toFixed(2)}` : (kv.Bal || ""),
+        eq: eqNum != null ? `$${eqNum.toFixed(2)}` : (kv.Eq || ""),
+        balNum,
+        eqNum,
         timeGst: timeGstStr,
         timeSrv: timeSrvStr,
         dateGst,
@@ -1116,6 +1494,9 @@ class ReportEngine {
       o.partialCloses = pcs;
       o.closeCaller = (cl && cl.caller) || "";
       o.logCloseReason = cl ? cl.reason : "";
+      o.closeBalUSD = (cl && Number.isFinite(cl.balNum)) ? cl.balNum : null;
+      o.closeEqUSD = (cl && Number.isFinite(cl.eqNum)) ? cl.eqNum : null;
+      o.closeCategory = classifyCloseCategory(o);
       o.errorCount = tErrs.length;
       o.errors = tErrs;
     }
@@ -1856,6 +2237,13 @@ class ReportEngine {
       avgEventNet: b.events ? Number((b.netProfit / b.events).toFixed(2)) : 0
     }));
 
+    const { closeCategoryStats, equityStepLedger, equityStepSummary } = buildCloseEquityAnalysis(
+      filteredGroups,
+      filteredOrders,
+      filteredProtections,
+      tz
+    );
+
     // Blocked summary
     const blockedGateMap = new Map();
     for (const b of filteredBlocked) {
@@ -1965,6 +2353,9 @@ class ReportEngine {
       closingFunctionStats,
       exitReasonStats: exitReasonStats.slice(0, 60),
       comboSizeStats,
+      closeCategoryStats,
+      equityStepLedger,
+      equityStepSummary,
       multiOrderBaskets: [...multiOrderBaskets].reverse().slice(0, 800),
       blockedSummary,
       blockedEvents: [...filteredBlocked].reverse().slice(0, 600),
