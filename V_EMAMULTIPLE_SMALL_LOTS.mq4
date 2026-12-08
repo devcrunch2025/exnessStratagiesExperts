@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.36"
-#property description "V-SMALL-4036 | Disable EQH recovery, DailyEquityMaxLoss=$60, Same-Side & Counter-EMA Stacking Guard"
+#property version     "40.37"
+#property description "V-SMALL-4037 | LiveSL Bypass Clamp + Close Orders on Modify SL Network/Exception Errors"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4036 -Disable EQH + MaxLoss $60 + Same-Side Stack Guard";
-string glbVersionShort = "V-SMALL-4036";
+string glbVersion      = "LIVE  V-SMALL -4037 -LiveSL Fix + Modify Err Close Fallback";
+string glbVersionShort = "V-SMALL-4037";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -17871,6 +17871,29 @@ bool IsRetryableTradeError(int err)
 bool IsInvalidStopError(int err) { return (err == 130); }
 
 //+------------------------------------------------------------------+
+//| IsModifyNetworkOrExceptionError: Network/broker/exception errors |
+//+------------------------------------------------------------------+
+bool IsModifyNetworkOrExceptionError(int err)
+  {
+   if(IsRetryableTradeError(err))
+      return true;
+   switch(err)
+     {
+      case 7:   // ERR_NOT_ENOUGH_RIGHTS
+      case 8:   // ERR_TOO_FREQUENT_REQUESTS
+      case 9:   // ERR_MALFUNCTIONAL_TRADE
+      case 129: // ERR_INVALID_PRICE
+      case 130: // ERR_INVALID_STOPS
+      case 131: // ERR_INVALID_TRADE_VOLUME
+      case 139: // ERR_ORDER_LOCKED
+      case 141: // ERR_TOO_MANY_REQUESTS
+      case 145: // ERR_TRADE_MODIFY_DENIED
+         return true;
+     }
+   return false;
+  }
+
+//+------------------------------------------------------------------+
 //| GetRequiredStopDistance                                          |
 //| Combines broker StopLevel/FreezeLevel with live spread cushion   |
 //| so rapid quote ticks during transmission do not trigger Err 130. |
@@ -22279,10 +22302,11 @@ double GetTrendAwareStopLoss(int orderType, double standardGapUSD, double curSL 
 //+------------------------------------------------------------------+
 bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProfit,datetime expiration,color arrowColor,string callerName = "",string modifyReason = "")
   {
-   if(TradeOperationFailedThisTick)
+   bool isLiveSlEmergencyCaller = (StringFind(callerName, "LiveSL") >= 0 || callerName == "ModifyOpenOrdersToCurrentPriceSL");
+   if(!g_eqDdForceCloseBudget && !isLiveSlEmergencyCaller && TradeOperationFailedThisTick)
       return false;
    string key=MakeTradeErrorKey("MODIFY",ticket,"");
-   if(IsTradeErrorBlockedThisTick(key))
+   if(!g_eqDdForceCloseBudget && !isLiveSlEmergencyCaller && IsTradeErrorBlockedThisTick(key))
       return false;
    if(!SelectOpenOrderByTicket(ticket))
       return true;
@@ -22304,7 +22328,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
       double oOpen = OrderOpenPrice();
       double oLots = OrderLots();
       double curNetPL = OrderProfit() + OrderSwap() + OrderCommission();
-      bool isMethodCaller = (StringFind(callerName, "Method") >= 0 || callerName == "Emergency90PercentSLCutPlus500SL" || callerName == "Emergency90PercentSLCutDoubleSL" || callerName == "BasketDeRisk_BE_SL" || StringFind(callerName, "Spike") >= 0 || StringFind(callerName, "HLineLiveSL") >= 0);
+      bool isMethodCaller = (StringFind(callerName, "Method") >= 0 || callerName == "Emergency90PercentSLCutPlus500SL" || callerName == "Emergency90PercentSLCutDoubleSL" || callerName == "BasketDeRisk_BE_SL" || StringFind(callerName, "Spike") >= 0 || StringFind(callerName, "HLineLiveSL") >= 0 || isLiveSlEmergencyCaller);
 
       // USER RULE (VMULTI-1095 & VMULTI-1105): EMA angle calculation & Breakeven Breathing Floor
       double curEmaAng = GlobalEmaAngle30;
@@ -22367,7 +22391,7 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
         }
 
       // USER RULE (VMULTI-1096 & VMULTI-1105): Clamped to Breakeven or extra -50 raw gap breathing SL when MathAbs(EMAangle) > 4
-      if(isSteepAngle && isProfitGapReached)
+      if(isSteepAngle && isProfitGapReached && !isLiveSlEmergencyCaller)
         {
          if(orderType == OP_BUY && requestedSL < beFloor)
            {
@@ -22641,11 +22665,21 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
            {
             if(orderType == OP_BUY && ((curLiveSL > 0.0 && (Bid - curLiveSL) <= freezeDist) || (curLiveTP > 0.0 && (curLiveTP - Bid) <= freezeDist)))
               {
+               if(isLiveSlEmergencyCaller)
+                 {
+                  err = 145;
+                  break;
+                 }
                BlockTradeErrorUntilNextTick(key);
                return false;
               }
             if(orderType == OP_SELL && ((curLiveSL > 0.0 && (curLiveSL - Ask) <= freezeDist) || (curLiveTP > 0.0 && (Ask - curLiveTP) <= freezeDist)))
               {
+               if(isLiveSlEmergencyCaller)
+                 {
+                  err = 145;
+                  break;
+                 }
                BlockTradeErrorUntilNextTick(key);
                return false;
               }
@@ -22658,8 +22692,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
         {
          if(!PrepareStopLossForOrder(orderType, liveOpenPrice, attemptSL, safetyMult))
            {
-            // On retry after market moved against proposed tighter SL, keep existing SL instead of panic-closing
-            if(attempt > 0)
+            // On retry after market moved against proposed tighter SL, keep existing SL unless LiveSL fallback close needed
+            if(attempt > 0 && !isLiveSlEmergencyCaller)
                return false;
             err = 130;
             break;
@@ -22694,8 +22728,15 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
         }
 
       ResetLastError();
-      if(!CanSendTradeRequest("OrderModify", "Ticket=" + IntegerToString(ticket)))
+      if(!g_eqDdForceCloseBudget && !CanSendTradeRequest("OrderModify", "Ticket=" + IntegerToString(ticket)))
+        {
+         if(isLiveSlEmergencyCaller)
+           {
+            err = 141;
+            break;
+           }
          return false;
+        }
 
       modified = OrderModify(ticket, liveOpenPrice, requestedSL, requestedTP, expiration, arrowColor);
       if(modified)
@@ -22716,6 +22757,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
          return true;
       if(err == 145) // ERR_TRADE_MODIFY_DENIED: order in freeze level
         {
+         if(isLiveSlEmergencyCaller)
+            break;
          BlockTradeErrorUntilNextTick(key);
          return false;
         }
@@ -22755,22 +22798,28 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
             double totalEA_PL = GlobalBuyPL + GlobalSellPL;
             bool isComboReq = (StringFind(callerName, "Method") >= 0 || StringFind(callerName, "Combo") >= 0 || StringFind(callerName, "Basket") >= 0);
 
-            // USER RULE: "error while modifing order because of invalid stoploss or take profit means - just close the order"
+            // USER RULE: Close order on invalid SL/TP, LiveSL, profit, or persistent network/exception modify errors
             bool isInvalidStops = (err == 130);
-            bool isOrderInProfit = (orderNetPL > 0.0);
+            bool isOrderInProfit = (orderNetPL >= 0.0);
             bool isComboInProfit = (dirBasketPL > 0.0 || totalEA_PL > 0.0 || (isComboReq && (dirBasketPL > 0.0 || totalEA_PL > 0.0)));
-            bool shouldCloseOnModifyError = (isInvalidStops || isOrderInProfit || isComboInProfit);
+            bool isNetworkOrExceptionErr = (requestedSL > 0.0 && IsModifyNetworkOrExceptionError(err));
+            bool shouldCloseOnModifyError = (isInvalidStops || isOrderInProfit || isComboInProfit || isLiveSlEmergencyCaller || isNetworkOrExceptionErr);
 
             if(shouldCloseOnModifyError)
               {
-               string closeReason = isInvalidStops ? "INVALID STOPLOSS/TAKEPROFIT (Err=130 - JUST CLOSE ORDER)" : "PROFIT / COMBO SECURE";
+               string closeReason = isInvalidStops ? "INVALID STOPLOSS/TAKEPROFIT (Err=130 - JUST CLOSE ORDER)" :
+                                    (isNetworkOrExceptionErr ? StringFormat("NETWORK/EXCEPTION MODIFY ERROR (Err=%d - CLOSE ORDER)", err) : "PROFIT / LIVE-SL / COMBO SECURE");
                Print(">>> [MODIFY ERROR FALLBACK CLOSE: ", closeReason, "] Order #", ticket, " modify SL/TP failed (Err=", err,
                      "). Closing at market immediately (OrderPL: $", DoubleToString(orderNetPL, 2),
                      ", DirComboPL: $", DoubleToString(dirBasketPL, 2), ", TotalPL: $", DoubleToString(totalEA_PL, 2),
                      ", Caller=", callerName, ")...");
 
                int closeErr = 0;
-               if(TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (curType == OP_BUY ? clrRed : clrBlue), closeErr, "SafeOrderModify:" + effModCaller, StringFormat("Modify Err=%d fallback close (%s)", err, closeReason)))
+               bool prevForceBudgetModErr = g_eqDdForceCloseBudget;
+               g_eqDdForceCloseBudget = true;
+               bool closedOnModErr = TryCloseOpenOrderWithRetries(ticket, 0.0, Slippage, (curType == OP_BUY ? clrRed : clrBlue), closeErr, "SafeOrderModify:" + effModCaller, StringFormat("Modify Err=%d fallback close (%s)", err, closeReason));
+               g_eqDdForceCloseBudget = prevForceBudgetModErr;
+               if(closedOnModErr)
                  {
                   ServerRecoveryPending = false;
                   TradeOperationFailedThisTick = false;

@@ -2662,6 +2662,45 @@ void CloseOppositeOrdersOnEmaDistance()
 // R4: Live Price SL & Close Losing Orders
 //====================================================================
 //+------------------------------------------------------------------+
+//| FallbackCloseOrderOnLiveSLModifyFail: Closes an order at market  |
+//| when modifying SL to live price fails (network/broker/exception) |
+//+------------------------------------------------------------------+
+bool FallbackCloseOrderOnLiveSLModifyFail(int ticket, double netPL, int modErr, string callerTag, string reason)
+  {
+   if(!SelectOpenOrderByTicket(ticket))
+      return true;
+
+   int    fbType   = OrderType();
+   if(fbType != OP_BUY && fbType != OP_SELL)
+      return false;
+
+   double fbLots   = OrderLots();
+   color  fbClr    = (fbType == OP_BUY ? clrLimeGreen : clrTomato);
+   string fbReason = StringFormat("%s | LiveSL Modify Fallback Close (Err=%d)", reason, modErr);
+
+   bool prevForceBudget = g_eqDdForceCloseBudget;
+   g_eqDdForceCloseBudget = true;
+   bool fbClosed = SafeOrderCloseMarket(ticket, fbLots, Slippage, fbClr, callerTag, fbReason);
+   if(!fbClosed && SelectOpenOrderByTicket(ticket))
+     {
+      ResetLastError();
+      RefreshRates();
+      double fbPx = NormalizeDouble((fbType == OP_BUY) ? MarketInfo(Symbol(), MODE_BID) : MarketInfo(Symbol(), MODE_ASK), Digits);
+      fbClosed = OrderClose(ticket, fbLots, fbPx, Slippage, fbClr);
+      if(fbClosed)
+         RecordOrderCloseReasonWithCaller(ticket, callerTag, fbReason);
+     }
+   g_eqDdForceCloseBudget = prevForceBudget;
+
+   if(fbClosed)
+      PrintFormat("[%s - LIVE SL MODIFY FAILED CLOSE] Ticket #%d | Type=%s | Lots=%.2f | P/L=$%.2f | ModErr=%d -> Order CLOSED at market",
+                  reason, ticket, (fbType == OP_BUY ? "BUY" : "SELL"), fbLots, netPL, modErr);
+   else
+      PrintFormat("[%s - LIVE SL MODIFY FAILED CLOSE ERROR] Ticket #%d | Type=%s | ModErr=%d | CloseErr=%d",
+                  reason, ticket, (fbType == OP_BUY ? "BUY" : "SELL"), modErr, GetLastError());
+   return fbClosed;
+  }
+
 //+------------------------------------------------------------------+
 //| ModifyOpenOrdersToCurrentPriceSL                                 |
 //| Locks in profit by moving SL of all open market orders to        |
@@ -2758,9 +2797,18 @@ void ModifyOpenOrdersToCurrentPriceSL(string reason = "Daily Equity Target Hit",
          bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), (safeModifyCaller != "" ? safeModifyCaller : "ModifyOpenOrdersToCurrentPriceSL"), reason);
          if(modified)
            {
-            modifiedCount++;
-            Print(StringFormat("[DAILY EQ STEP SL - %s] Ticket #%d | Type=%s | P/L=$%.2f | Old SL=%.2f -> New SL=%.2f",
-                               reason, tkt, (oType == OP_BUY ? "BUY" : "SELL"), netPL, curSL, proposedSL));
+            if(SelectOpenOrderByTicket(tkt))
+              {
+               modifiedCount++;
+               Print(StringFormat("[DAILY EQ STEP SL - %s] Ticket #%d | Type=%s | P/L=$%.2f | Old SL=%.2f -> New SL=%.2f",
+                                  reason, tkt, (oType == OP_BUY ? "BUY" : "SELL"), netPL, curSL, proposedSL));
+              }
+            else
+               modifiedCount++;
+           }
+         else
+           {
+            FallbackCloseOrderOnLiveSLModifyFail(tkt, netPL, GetLastError(), "ModifyOpenOrdersToCurrentPriceSL_ErrClose", reason);
            }
         }
      }
@@ -2789,13 +2837,17 @@ void MonitorCirclePausedOrdersLiveSL()
 //+------------------------------------------------------------------+
 void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss Reversal Protection", bool forceAllOrders = false)
   {
+   bool prevForceBudget = g_eqDdForceCloseBudget;
+   g_eqDdForceCloseBudget = true;
+
    RefreshRates();
    double minDistance = GetRequiredStopDistance();
    if(minDistance < 20.0)
       minDistance = 20.0;
 
-   int closedLossCount   = 0;
-   int modifiedProfCount = 0;
+   int closedLossCount     = 0;
+   int modifiedProfCount   = 0;
+   int closedFallbackCount = 0;
 
 // Pass 1: Close all losing EA market orders immediately at market price
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -2877,8 +2929,12 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
             if((curBid - proposedSL) < minDistance)
                proposedSL = NormalizeDouble(curBid - minDistance, Digits);
 
-            if(proposedSL >= curBid)
+            if(proposedSL >= curBid || proposedSL <= 0.0)
+              {
+               if(FallbackCloseOrderOnLiveSLModifyFail(tkt, netPL, 130, "CloseLosingOrdersAndLiveSLProfitOrders_InvalidSLClose", reason))
+                  closedFallbackCount++;
                continue;
+              }
 
             if(curSL == 0.0 || (proposedSL > curSL && (proposedSL - curSL) >= Point))
               {
@@ -2892,8 +2948,12 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
                if((proposedSL - curAsk) < minDistance)
                   proposedSL = NormalizeDouble(curAsk + minDistance, Digits);
 
-               if(proposedSL <= curAsk)
+               if(proposedSL <= curAsk || proposedSL <= 0.0)
+                 {
+                  if(FallbackCloseOrderOnLiveSLModifyFail(tkt, netPL, 130, "CloseLosingOrdersAndLiveSLProfitOrders_InvalidSLClose", reason))
+                     closedFallbackCount++;
                   continue;
+                 }
 
                if(curSL == 0.0 || (proposedSL < curSL && (curSL - proposedSL) >= Point))
                  {
@@ -2907,16 +2967,27 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
             bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), "CloseLosingOrdersAndLiveSLProfitOrders_LiveSL", reason);
             if(modified)
               {
-               modifiedProfCount++;
-               PrintFormat("[%s - LIVE SL PROFIT ORDER] Ticket #%d | Type=%s | Profit=+$%.2f | Old SL=%.2f -> Live SL=%.2f",
-                           reason, tkt, (oType == OP_BUY ? "BUY" : "SELL"), netPL, curSL, proposedSL);
+               if(!SelectOpenOrderByTicket(tkt))
+                  closedFallbackCount++;
+               else
+                 {
+                  modifiedProfCount++;
+                  PrintFormat("[%s - LIVE SL PROFIT ORDER] Ticket #%d | Type=%s | Profit=+$%.2f | Old SL=%.2f -> Live SL=%.2f",
+                              reason, tkt, (oType == OP_BUY ? "BUY" : "SELL"), netPL, curSL, proposedSL);
+                 }
+              }
+            else
+              {
+               if(FallbackCloseOrderOnLiveSLModifyFail(tkt, netPL, GetLastError(), "CloseLosingOrdersAndLiveSLProfitOrders_ModErrClose", reason))
+                  closedFallbackCount++;
               }
            }
         }
      }
 
-   PrintFormat("[%s COMPLETE] Closed %d losing orders | Clamped %d profitable orders to Live SL",
-               reason, closedLossCount, modifiedProfCount);
+   g_eqDdForceCloseBudget = prevForceBudget;
+   PrintFormat("[%s COMPLETE] Closed %d losing orders | Clamped %d profitable orders to Live SL | Fallback-closed %d orders",
+               reason, closedLossCount, modifiedProfCount, closedFallbackCount);
   }
 
 
@@ -5658,17 +5729,22 @@ void ModifyAllOrdersWithEquityLadderSL(double slGapRaw)
          bool modified = SafeOrderModify(tkt, oOpen, proposedSL, curTP, 0, (oType == OP_BUY ? clrLimeGreen : clrTomato), "EquityLadder5_LiveSL", StringFormat("Equity ladder $5 step SL (Gap=$%.1f)", slGapRaw));
          if(modified)
            {
-            modifiedCount++;
-            Print("EQUITY LADDER $5 SL MODIFIED | Ticket #", tkt,
-                  " | Type=", (oType == OP_BUY ? "BUY" : "SELL"),
-                  " | P/L=$", DoubleToString(netPL, 2),
-                  " | Old SL=", DoubleToString(curSL, Digits),
-                  " | New SL=", DoubleToString(proposedSL, Digits),
-                  " (Gap=$", DoubleToString(slGapRaw, 1), ")");
+            if(SelectOpenOrderByTicket(tkt))
+              {
+               modifiedCount++;
+               Print("EQUITY LADDER $5 SL MODIFIED | Ticket #", tkt,
+                     " | Type=", (oType == OP_BUY ? "BUY" : "SELL"),
+                     " | P/L=$", DoubleToString(netPL, 2),
+                     " | Old SL=", DoubleToString(curSL, Digits),
+                     " | New SL=", DoubleToString(proposedSL, Digits),
+                     " (Gap=$", DoubleToString(slGapRaw, 1), ")");
+              }
+            else
+               modifiedCount++;
            }
          else
            {
-            Print("EQUITY LADDER $5 SL MODIFY FAILED | Ticket #", tkt, " | Error=", GetLastError());
+            FallbackCloseOrderOnLiveSLModifyFail(tkt, netPL, GetLastError(), "EquityLadder5_ModErrClose", StringFormat("Equity ladder $5 step SL (Gap=$%.1f)", slGapRaw));
            }
         }
      }
