@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4042 FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4041";
+string glbVersion      = "LIVE  V-SMALL -4044 SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4044";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1234,7 +1234,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+double StopLossRawPriceGap = 6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
@@ -1359,7 +1359,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  int    InpMaxSpikePendingOrders               = 1;    // Spike Orders: Max simultaneous pending stop orders (default 1)
  int    InpMaxActiveSpikeOrders                = 5;    // Spike Orders: Max simultaneous active market spike orders per direction (5 for Option B ladder)
  bool   InpEnableType3ProgressiveSpikeLots     = true; // Type 3 Lot Schedule (0.01, 0.02, 0.03, 0.04, 0.04 x mult)
- double InpType3SpikeLotOrder1                 = 0.01; // Type 3 Order #1 Lot (Scout entry)
+ double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
  double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
