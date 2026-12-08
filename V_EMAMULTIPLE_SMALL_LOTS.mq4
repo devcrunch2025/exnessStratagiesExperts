@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4040 -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4040";
+string glbVersion      = "LIVE  V-SMALL -4041 -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4041";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -128,6 +128,7 @@ bool   InpEnableBasketDeRiskOnLoss         = false;//true;  // Enable basket de-
 double InpBasketDeRiskTriggerLossUSD       = 10.0;  // Basket floating loss threshold ($10 * multiplier) to activate protection
 double InpBasketDeRiskOrderProfitDistRaw   = 50.0;  // Raw price distance ($50) in profit to move below order SL to openPrice (Option 1)
 bool   InpBasketDeRiskOlderOrderExitAtBE   = true;  // Exit oldest losing order(s) at openPrice ($0 loss) on bounce
+//venu
 bool   InpEnableVShapeSameOrderVisitCloseAllOrders = true; // Close EA orders after a lone position retraces to entry following $1000 adverse move
 
 double TargetProfitPerFlipUSD =1000;//50;//;//percentage////1000;//20;//10;//10*2;//10;//5;//20;// 10.0; close all orders at $20Xmultipler
@@ -1234,7 +1235,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 double StopLossRawPriceGap = 5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
-double SpikeFallHikeStopLossRawPriceGap = 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
+double SpikeFallHikeStopLossRawPriceGap =500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
