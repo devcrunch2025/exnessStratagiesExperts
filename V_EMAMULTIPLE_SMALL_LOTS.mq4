@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.35"
-#property description "V-SMALL-4035 | Disable 90% SL adverse partial cut & SL expansion (InpEnable90PctSLAdverseCutDoubleSL=false)"
+#property version     "40.36"
+#property description "V-SMALL-4036 | Disable EQH recovery, DailyEquityMaxLoss=$60, Same-Side & Counter-EMA Stacking Guard"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,18 +44,18 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4035 -Disable 90% SL Adverse Cut";
-string glbVersionShort = "V-SMALL-4035";
+string glbVersion      = "LIVE  V-SMALL -4036 -Disable EQH + MaxLoss $60 + Same-Side Stack Guard";
+string glbVersionShort = "V-SMALL-4036";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
 double DailyEquityStopUSD          =5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
-double DailyEquityTrailStepUSD     =2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      =50;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquityTrailStepUSD     =1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
+double DailyEquitySafetyFloor      =200;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
-double DailyEquityMaxLossUSD       =200;// 1000;//200.0; // Adverse Day Protection (): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
+double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Protection ($60 * mult): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
@@ -373,7 +373,7 @@ int EMAFlipwaitingtimeMinutes =10;// 29; // Wait time after an EMA flip before r
 // ===== INPUT SETTINGS =====
 int SSLPeriod = 10;
 bool InpUseEMA200Filter = false;
-int  InpEMA200Period = 30;//200;
+int  InpEMA200Period = 200;//30;//200;
 int  InpEMAPriceShift = 0;
 bool ShowEMALine = true;
 color EMALineColor = clrGold;
@@ -515,7 +515,7 @@ bool   InpDelete1HourPendingOnLineEnded           = true;          // Delete unf
 bool   InpEnableHorizontalLineRecovery            = false;         // Disabled: Do not create RECOVERY_*_LSD order when horizontal line starts
 bool   InpOpenLineOrderIfRecoveryCreated          = false;         // If recovery order created, also open standard line order (default: false to enforce 1-order-per-line)
 bool   InpEnableEqlLossRecoveryBuy                = false;         // Disabled: Do not create EQL_LOSS_RECOVERY_BUY on green EQL line
-bool   InpEnableEqhLossRecoverySell               = true;          // Enabled: Create EQH_LOSS_RECOVERY_SELL on red EQH line
+bool   InpEnableEqhLossRecoverySell               = false;         // Disabled: Do not create EQH_LOSS_RECOVERY_SELL on red EQH line
 bool   InpEnableLineEndedBreakoutSLModify         = true;          // When line ends & price moves > $100 past line: modify ALL open orders SL to LinePrice +/- $200
 double InpLineEndedBreakoutTriggerGapRaw          = 500;//100.0;         // Price breakout distance ($100 raw) past ended line to trigger SL modification
 double InpLineEndedBreakoutSLOffsetRaw            =4000;// 3000;//1000;//200.0;         // StopLoss offset in USD ($200) from ended line price (Red: Line+200, Green: Line-200)
@@ -598,6 +598,10 @@ bool   InpEnableSweepOppositeBlock                = true;          // Block oppo
 bool   InpEnableSweepSignalOrders                 = true;          // Trade on fresh SSLS (BUY) and BSLS (SELL) liquidity sweeps
 bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block counter-EMA BUY when Bearish & |Angle|>3, SELL when Bullish & |Angle|>3
 double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
+bool   InpEnableSameSideStackingGuard             = true;          // Block excessive same-side stacking & opposite-EMA additions
+int    InpMaxSameSideOrdersTotal                  = 3;             // Max concurrent market + pending orders on same side (BUY or SELL)
+double InpMaxSameSideOpenLotsBase                 = 0.04;          // Max total same-side open + pending lots (0.04 * mult)
+bool   InpBlockSameSideAddWhenEmaOpposite         = true;          // Block adding same-side orders when EMADirection is opposite & side already has orders
 bool   InpEnableMomOrderEntries                   = false;         // Trade every MOM arrow when enabled; recovery-strength continuation is controlled separately below
 bool   InpEnableMomOrdersAfterRecoveringStrength  = true;          // Allow later matching MOM signals after confirmed recovery strength, until EMA direction flips
 int    InpSweepOppositeBlockMinutes               = 5;             // Opposite-order block duration in minutes after SSLS/BSLS (5 min)
@@ -605,7 +609,7 @@ double InpSweepOppositeBlockMinEmaAngle           = 4.0;           // Minimum Ma
 bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathAbs(EMA Angle) >= 4.0, only block MOM orders (allow non-MOM orders)
 bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset active SSLS/BSLS opposite-order block when a new horizontal signal (EQH-R/EQH-G) is detected
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
-bool   InpDeleteOppositePendingOnEmaFlip          = false;         // Delete opposite pending orders when EMA direction flips
+bool   InpDeleteOppositePendingOnEmaFlip          = true;          // Delete opposite pending orders when EMA direction flips
 bool   InpEnableCloseOppositeOnEmaDirectionChange = false;         // Disabled: Do not close opposite orders on EMA direction change (> $100 EMA dist)
 bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
 double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders only in the 0 to -$1 loss band
@@ -1913,6 +1917,89 @@ bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1,
                                   orderType, methodName);
      }
    return blocked;
+  }
+
+//+------------------------------------------------------------------+
+//| Blocks excessive same-side order/lot stacking and blocks adding  |
+//| to an open side once EMADirection has flipped opposite.          |
+//+------------------------------------------------------------------+
+bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comment = "", bool recordBlock = true)
+  {
+   if(!InpEnableSameSideStackingGuard)
+      return false;
+
+   bool isBuySide  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSellSide = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuySide && !isSellSide)
+      return false;
+
+   int    requestedDir = isBuySide ? 1 : -1;
+   string sideStr      = isBuySide ? "BUY" : "SELL";
+
+   int    sameMarketCount  = 0;
+   int    samePendingCount = 0;
+   double sameTotalLots    = 0.0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      bool matchBuy  = (isBuySide  && (t == OP_BUY  || t == OP_BUYSTOP  || t == OP_BUYLIMIT));
+      bool matchSell = (isSellSide && (t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT));
+      if(!matchBuy && !matchSell)
+         continue;
+      if(t == OP_BUY || t == OP_SELL)
+         sameMarketCount++;
+      else
+         samePendingCount++;
+      sameTotalLots += OrderLots();
+     }
+
+   int totalSameOrders = sameMarketCount + samePendingCount;
+
+   // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
+   if(InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
+     {
+      if(recordBlock)
+         RecordLastOrderCreationBlock(sideStr + " BLOCKED | COUNTER-EMA STACKING",
+                                      StringFormat("Blocked %s (%s): EMADir=%+d opposite while %d %s order(s) (%.2fL) already open",
+                                                   sideStr, comment, EMADirection, totalSameOrders, sideStr, sameTotalLots),
+                                      orderType, comment);
+      return true;
+     }
+
+   // 2. Cap total concurrent market + pending orders on the same side.
+   if(InpMaxSameSideOrdersTotal > 0 && totalSameOrders >= InpMaxSameSideOrdersTotal)
+     {
+      if(recordBlock)
+         RecordLastOrderCreationBlock(sideStr + " BLOCKED | MAX SAME-SIDE STACK",
+                                      StringFormat("%s open+pending=%d (%d mkt + %d pend) >= Max=%d",
+                                                   sideStr, totalSameOrders, sameMarketCount, samePendingCount, InpMaxSameSideOrdersTotal),
+                                      orderType, comment);
+      return true;
+     }
+
+   // 3. Cap total same-side lot exposure scaled by balance multiplier.
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double maxSideLots = (InpMaxSameSideOpenLotsBase > 0.0) ? (InpMaxSameSideOpenLotsBase * mult) : 0.0;
+   double minLot = MarketInfo(Symbol(), MODE_MINLOT);
+   if(minLot <= 0.0)
+      minLot = 0.01;
+   double addLot = (proposedLots > 0.0) ? proposedLots : minLot;
+   if(maxSideLots > 0.0 && (sameTotalLots + addLot) > (maxSideLots + 1e-6))
+     {
+      if(recordBlock)
+         RecordLastOrderCreationBlock(sideStr + " BLOCKED | MAX SAME-SIDE LOTS",
+                                      StringFormat("%s lots %.2f + %.2f = %.2f > Max=%.2f (%dX)",
+                                                   sideStr, sameTotalLots, addLot, sameTotalLots + addLot, maxSideLots, mult),
+                                      orderType, comment);
+      return true;
+     }
+
+   return false;
   }
 
 //+------------------------------------------------------------------+
@@ -17985,6 +18072,8 @@ bool IsSafeToCreateMarketOrder(int orderType)
       RecordLastOrderCreationBlock(sideStr + " BLOCKED | DAY PROFIT LADDER STOPPED", "Daily profit ladder halted trading for today", orderType);
       return false;
      }
+   if(IsBlockedBySameSideStacking(orderType, 0.0, "", true))
+      return false;
    if(!EnableSLProtection)
       return true;
    if(!IsConnected())
@@ -20805,6 +20894,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
+      return -1;
+   if(IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
    // Directional EMA-angle vetoes for SSL orders:
