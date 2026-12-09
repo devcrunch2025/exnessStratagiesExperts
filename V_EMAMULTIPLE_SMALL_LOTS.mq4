@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4047 MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4047";
+string glbVersion      = "LIVE  V-SMALL -4048 CIRCLE CLOSE opposite orders MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4048";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -483,6 +483,8 @@ bool   InpEnableEqhEqlSslOppositeBlock            = false;//true;          // Ho
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip, matching MOM signal, or qualifying SSL signal
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
+bool   InpEnableCircleLossOppositeClose           = true;          // On a new RED circle close BUY if SELL floating loss exceeds threshold; reverse for GREEN
+double InpCircleOppositeLossCloseThresholdUSD     = 20.0;          // Base aggregate floating-loss threshold, scaled by the balance multiplier
  bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
@@ -20930,6 +20932,65 @@ bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
 //| confirmed in the EMA-aligned direction. Existing line handlers   |
 //| remain responsible for their separate close/reverse behavior.    |
 //+------------------------------------------------------------------+
+void CloseOppositeMarketOrdersForCircleLoss(bool redCircle)
+  {
+   if(!InpEnableCircleLossOppositeClose)
+      return;
+   if((redCircle && EMADirection != 1) || (!redCircle && EMADirection != -1))
+      return;
+
+   int losingType = redCircle ? OP_SELL : OP_BUY;
+   int closeType  = redCircle ? OP_BUY  : OP_SELL;
+   double losingPL = 0.0;
+   int losingCount = 0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != losingType)
+         continue;
+
+      losingPL += OrderProfit() + OrderSwap() + OrderCommission();
+      losingCount++;
+     }
+
+   double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double threshold = InpCircleOppositeLossCloseThresholdUSD * mult;
+   if(losingCount <= 0 || threshold <= 0.0 || losingPL >= -threshold)
+      return;
+
+   int closedCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != closeType)
+         continue;
+
+      int ticket = OrderTicket();
+      double lots = OrderLots();
+      if(SafeOrderCloseMarket(ticket, lots, Slippage,
+                              (closeType == OP_BUY ? clrLime : clrRed),
+                              "CIRCLE_LOSS_OPPOSITE_CLOSE",
+                              StringFormat("%s circle triggered; %s aggregate net loss $%.2f exceeded $%.2f",
+                                           (redCircle ? "RED" : "GREEN"),
+                                           (losingType == OP_SELL ? "SELL" : "BUY"),
+                                           losingPL,
+                                           threshold)))
+         closedCount++;
+     }
+
+   if(closedCount > 0)
+      PrintFormat(">>> [CIRCLE LOSS OPPOSITE CLOSE] %s circle started | %s aggregate net loss=$%.2f >= $%.2f | Closed %d %s orders",
+                  (redCircle ? "RED" : "GREEN"), (losingType == OP_SELL ? "SELL" : "BUY"),
+                  losingPL, threshold, closedCount, (closeType == OP_BUY ? "BUY" : "SELL"));
+  }
+
 void ProcessEmaAlignedEqhEqlSslEntries()
   {
    if(!EAStartupComplete)
@@ -20955,6 +21016,11 @@ void ProcessEmaAlignedEqhEqlSslEntries()
    bool newGreenCircle = (hasActiveGreenCircle && g_lastEqLowLineStart != g_sslEntryLastObservedGreenStart);
    g_sslEntryLastObservedRedStart   = hasActiveRedCircle ? g_lastEqHighLineStart : 0;
    g_sslEntryLastObservedGreenStart = hasActiveGreenCircle ? g_lastEqLowLineStart : 0;
+
+   if(newRedCircle)
+      CloseOppositeMarketOrdersForCircleLoss(true);
+   if(newGreenCircle)
+      CloseOppositeMarketOrdersForCircleLoss(false);
 
    // Independent individual profit ladder circle latch (runs even if SSL entry gate is disabled)
    if(newRedCircle && EMADirection == 1 && !g_profitLadderRedCircleSeenInBullish)
