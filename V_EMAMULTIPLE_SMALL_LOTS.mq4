@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4045 ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4045";
+string glbVersion      = "LIVE  V-SMALL -4046 MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4046";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -481,7 +481,7 @@ double InpDirectHLineStopLossRaw                  = 10000.0; // Direct H-Line or
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = false;//true;          // Horizontal gate: active opposing line blocks aligned SSL near that level
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
-bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip or qualifying opposite-line-ended SSL signal
+bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip, matching MOM signal, or qualifying SSL signal
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
  bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
@@ -29760,6 +29760,14 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
            }
 
+         if(i == 1 && !forceVisualRedraw && EMADirection == 1 && g_sslBuyBlockedUntilEmaFlip)
+           {
+            g_sslBuyBlockedUntilEmaFlip = false;
+            g_sslBuyCircleGateRedLineStart = 0;
+            g_sslBuyCircleGateRedPrice = 0.0;
+            Print(">>> [SSL BUY RESUMED] Matching MOM BUY signal cleared the RED EQH circle pause.");
+           }
+
           bool recoveryStrengthMomBuyEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
                                                 g_recoveringStrengthMomDirection == 1 && EMADirection == 1 &&
                                                 g_recoveringStrengthMomConfirmTime > 0 &&
@@ -29795,6 +29803,14 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 234); // Wingdings Down Arrow
                ObjectSetInteger(0, objName, OBJPROP_COLOR, clrRed);
                ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
+              }
+
+            if(i == 1 && !forceVisualRedraw && EMADirection == -1 && g_sslSellBlockedUntilEmaFlip)
+              {
+               g_sslSellBlockedUntilEmaFlip = false;
+               g_sslSellCircleGateGreenLineStart = 0;
+               g_sslSellCircleGateGreenPrice = 0.0;
+               Print(">>> [SSL SELL RESUMED] Matching MOM SELL signal cleared the GREEN EQL circle pause.");
               }
 
             bool recoveryStrengthMomSellEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
