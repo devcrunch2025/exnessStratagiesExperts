@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4048 CIRCLE CLOSE opposite orders MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4048";
+string glbVersion      = "LIVE  V-SMALL -4049 CIRCLE CLOSE opposite orders MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4049";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier

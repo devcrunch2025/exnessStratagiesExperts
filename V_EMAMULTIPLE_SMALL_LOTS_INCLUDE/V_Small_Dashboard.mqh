@@ -871,12 +871,15 @@ string FormatDayEquityRetraceFloorBadge(double openBase, double peakProfit, doub
 void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
                                  string &outLeftTxt, color &outLeftClr,
                                  string &outRightTxt, color &outRightClr,
+                                 string &outCloseInfoTxt, string &outFloorInfoTxt,
                                  color &outBarClr)
   {
    outLeftTxt   = "";
    outLeftClr   = clrSilver;
    outRightTxt  = "";
    outRightClr  = clrSilver;
+   outCloseInfoTxt = "";
+   outFloorInfoTxt = "";
    outBarClr    = C'18,22,34';
 
    double deqOpenBase   = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
@@ -1070,6 +1073,21 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
                                 deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
      }
+   double safetyBufferBaseUSD = (DailyEquitySafetyFloor > 0.0) ? DailyEquitySafetyFloor : DailyEquityTrailStepUSD;
+   double safetyBufferUSD = safetyBufferBaseUSD * deqMult;
+   outCloseInfoTxt = "DAILY EQUITY CLOSE: DISABLED";
+   if(DailyEquityMaxLossUSD > 0.0)
+      {
+       double maxLossUSD = DailyEquityMaxLossUSD * deqMult;
+       if(g_dayOpeningBalance > 0.0)
+          outCloseInfoTxt = StringFormat("DAILY EQUITY CLOSE: MaxLoss $%.0f x %.0f = $%.0f; close when equity <= $%.2f",
+                                         DailyEquityMaxLossUSD, deqMult, maxLossUSD, g_dayOpeningBalance - maxLossUSD);
+       else
+          outCloseInfoTxt = StringFormat("DAILY EQUITY CLOSE: MaxLoss $%.0f x %.0f = $%.0f; close level waiting for baseline",
+                                         DailyEquityMaxLossUSD, deqMult, maxLossUSD);
+      }
+   outFloorInfoTxt = StringFormat("ACTIVE FLOOR: Safety buffer $%.0f x %.0f = $%.0f | Current floor: %s",
+                                  safetyBufferBaseUSD, deqMult, safetyBufferUSD, flrBadge);
    outRightTxt = StringFormat("DT-%s DTS-%d",
                               g_dailyEquityTargetHitToday ? "Yes" : "NO",
                               g_dailyEquityStepCount);
@@ -1097,9 +1115,26 @@ void RenderDayEquityTargetBar(int x, int curY, int width, int deqFontSize, int d
   }
 
 //+------------------------------------------------------------------+
+//| RenderDayEquityProtectionInfo                                    |
+//+------------------------------------------------------------------+
+void RenderDayEquityProtectionInfo(int x, int curY, int width, int fontSize,
+                                   string closeInfoTxt, string floorInfoTxt)
+  {
+   int infoFontSize = (fontSize >= 14) ? 10 : fontSize;
+   int charPx = (infoFontSize >= 10) ? 7 : 6;
+   int closeWidth = MathMax(width, (StringLen(closeInfoTxt) * charPx) + 24);
+   int floorWidth = MathMax(width, (StringLen(floorInfoTxt) * charPx) + 24);
+
+   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_BAR", x, curY, closeWidth, 22, C'34,22,18');
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_TXT", closeInfoTxt, x+12, curY+5, infoFontSize, clrWhite);
+   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_BAR", x, curY+22, floorWidth, 22, C'18,28,38');
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_TXT", floorInfoTxt, x+12, curY+27, infoFontSize, clrGold);
+  }
+
+//+------------------------------------------------------------------+
 //| UpdateDayEquityTargetBarStandalone                               |
 //| USER RULE: Exclude Day Equity target base info from Hide Dash    |
-//| Draws / refreshes DEQTGT_BAR, DEQTGT_L, DEQTGT_R when hidden     |
+//| Draws / refreshes day target and protection rows when hidden     |
 //+------------------------------------------------------------------+
 void UpdateDayEquityTargetBarStandalone()
   {
@@ -1108,12 +1143,17 @@ void UpdateDayEquityTargetBarStandalone()
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_BAR");
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_L");
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_R");
+      ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_BAR");
+      ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_TXT");
+      ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_BAR");
+      ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_TXT");
       return;
      }
 
-   string deqLeftTxt = "", deqRightTxt = "";
+   string deqLeftTxt = "", deqRightTxt = "", deqCloseInfoTxt = "", deqFloorInfoTxt = "";
    color  deqTxtClr = clrSilver, deqRightClr = clrSilver, deqBarClr = C'18,22,34';
-   BuildDayEquityTargetBarData(false, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
+   BuildDayEquityTargetBarData(false, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr,
+                               deqCloseInfoTxt, deqFloorInfoTxt, deqBarClr);
 
    int deqFontSize  = (InpLeftDashDayEqTargetFontSize > 0) ? InpLeftDashDayEqTargetFontSize : 16;
    int deqBarHeight = (InpShowLeftDashDayEqTargetRow && deqFontSize >= 14) ? 36 : 22;
@@ -1124,6 +1164,8 @@ void UpdateDayEquityTargetBarStandalone()
 
    RenderDayEquityTargetBar(x, curY, width, deqFontSize, deqBarHeight,
                             deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
+   RenderDayEquityProtectionInfo(x, curY + deqBarHeight, width, deqFontSize,
+                                 deqCloseInfoTxt, deqFloorInfoTxt);
   }
 
 //+------------------------------------------------------------------+
@@ -1229,7 +1271,7 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    if(InpShowLeftDashHourlyEngineRows)
       intermediateBarsCount += 3;
    if(InpShowLeftDashDayEqTargetRow)
-      intermediateBarsCount += 1;
+      intermediateBarsCount += 3;
    if(InpShowLeftDashNightCloseRow)
       intermediateBarsCount += 1;
    if(InpShowLeftDashPriceGapRow)
@@ -2081,9 +2123,12 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    string deqLeftTxt  = "";
    color  deqTxtClr   = clrSilver;
    string deqRightTxt = "";
+   string deqCloseInfoTxt = "";
+   string deqFloorInfoTxt = "";
    color  deqRightClr = clrSilver;
    color  deqBarClr   = C'18,22,34';
-   BuildDayEquityTargetBarData(true, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
+   BuildDayEquityTargetBarData(true, deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr,
+                               deqCloseInfoTxt, deqFloorInfoTxt, deqBarClr);
 
    double pGapLeftMid    = (Bid > 0.0 && Ask > 0.0) ? ((Bid + Ask) * 0.5)
                            : ((Bars > 0 && Close[0] > 0.0) ? Close[0] : Bid);
@@ -2238,12 +2283,19 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
       RenderDayEquityTargetBar(x, curY, width, deqFontSize, deqBarHeight,
                                deqLeftTxt, deqTxtClr, deqRightTxt, deqRightClr, deqBarClr);
       curY += deqBarHeight;
+      RenderDayEquityProtectionInfo(x, curY, width, deqFontSize,
+                                    deqCloseInfoTxt, deqFloorInfoTxt);
+      curY += 44;
      }
    else
      {
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_BAR");
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_L");
       ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQTGT_R");
+     ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_BAR");
+     ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_TXT");
+     ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_BAR");
+     ObjectDelete(0, LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_TXT");
      }
 
    if(InpShowLeftDashNightCloseRow)
