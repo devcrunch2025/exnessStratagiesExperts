@@ -1771,6 +1771,26 @@ class ReportEngine {
     const dateHourMap = new Map();
     const slHits = [];
 
+    const chronologicalOrders = [...filteredOrders].sort((a, b) =>
+      (a.runId || "").localeCompare(b.runId || "") ||
+      (Number.isFinite(a.openMsSrv) ? a.openMsSrv : Number.MAX_SAFE_INTEGER) -
+      (Number.isFinite(b.openMsSrv) ? b.openMsSrv : Number.MAX_SAFE_INTEGER) ||
+      a.ticket - b.ticket
+    );
+    const previousByRunAndType = new Map();
+    for (const o of chronologicalOrders) {
+      const previousKey = `${o.runId}|${o.type}`;
+      const previous = previousByRunAndType.get(previousKey);
+      o.previousOrderTicket = previous ? previous.ticket : 0;
+      o.previousOpenTimeGapMin = previous && Number.isFinite(previous.openMsSrv) && Number.isFinite(o.openMsSrv)
+        ? Number(((o.openMsSrv - previous.openMsSrv) / 60000).toFixed(1))
+        : null;
+      o.previousOpenPriceGap = previous && previous.openPrice > 0 && o.openPrice > 0
+        ? Number(Math.abs(o.openPrice - previous.openPrice).toFixed(2))
+        : null;
+      previousByRunAndType.set(previousKey, o);
+    }
+
     for (let i = 0; i < filteredOrders.length; i++) {
       const o = filteredOrders[i];
       const np = o.netProfit;
