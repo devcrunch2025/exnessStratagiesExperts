@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4047 BEFORE REVERSE GAP MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4047";
+string glbVersion      = "LIVE  V-SMALL -4048 AFTER  REVERSE GAP MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersionShort = "V-SMALL-4048";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -24382,15 +24382,22 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
          else if(isConflicted)
             multiplier = MathMax(multiplier, 2);
 
-         // 2. Floating loss scaling: progressively widen gap on drawdown (Angle >= 4.0)
+         // 2. Floating loss scaling: reduce same-type grid multiplier as basket loss grows.
          double pl = GetOpenPL(orderType);
-         if(pl < 0.0)
-           {
-            double lossStep = 3.0 * (balancelomultipler > 0 ? balancelomultipler : 1);
-            int lossMultiplier = 1 + (int)MathFloor(MathAbs(pl) / lossStep);
-            lossMultiplier = MathMin(lossMultiplier, 4); // Cap to safe maximum 4X
-            multiplier = MathMax(multiplier, lossMultiplier);
-           }
+         double lossUsd = (pl < 0.0) ? MathAbs(pl) : 0.0;
+         double lossScale = (balancelomultipler > 0 ? balancelomultipler : 1);
+         int lossMultiplier = 1;
+         if(lossUsd <= 0.0)
+           lossMultiplier = 5;
+         else if(lossUsd <= (5.0 * lossScale))
+           lossMultiplier = 4;
+         else if(lossUsd <= (10.0 * lossScale))
+           lossMultiplier = 3;
+         else if(lossUsd <= (30.0 * lossScale))
+           lossMultiplier = 2;
+         else
+           lossMultiplier = 1;
+         multiplier = lossMultiplier;
 
          // 2B. Aging Reversal Gap Reduction: Stagnant basket (>=30 min) turning with momentum
          if(InpEnableAgingGapReduction && pl < 0.0)
