@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4047 BEFORE REVERSE GAP MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
+string glbVersion      = "LIVE  V-SMALL -4047 MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
 string glbVersionShort = "V-SMALL-4047";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -1454,8 +1454,10 @@ bool     g_blockRiseOrdersAfterSpikeEnd        = false; // Blocks M7_RISE orders
 datetime g_riseOrdersBlockedSinceEndTime       = 0;
 bool     g_blockFallOrdersAfterSpikeEnd        = false; // Blocks M7_FALL orders after a bearish SPIKE END
 datetime g_fallOrdersBlockedSinceEndTime       = 0;
-double MinimumSameOrderGapRawMatched =100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
-double MinimumSameOrderGapRawUnmatched =100;//50;//10;//10;//20;// 100;
+
+//venu
+double MinimumSameOrderGapRawMatched =200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawUnmatched =0;//100;//50;//10;//10;//20;// 100;
 bool   InpIgnorePendingInDynamicOrderGap = false;//true; // Ignore pending orders when checking dynamic order gap between orders
 
 bool EnableReEntryNOnMatchingSignal=true;
