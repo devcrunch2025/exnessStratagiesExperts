@@ -20551,16 +20551,36 @@ void UpdateEmaAlignedSslGateDisplay()
         }
       // Priority 2D: Spike End Lock
       else if(g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike ||
-              g_blockRiseOrdersAfterSpikeEnd || g_blockFallOrdersAfterSpikeEnd)
+              (InpEnableTwoWayEngine &&
+               (InpTwoWayEnableRisingOrders ||
+                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
+               g_blockRiseOrdersAfterSpikeEnd) ||
+              (InpEnableTwoWayEngine &&
+               (InpTwoWayEnableFallingOrders ||
+                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
+               g_blockFallOrdersAfterSpikeEnd))
         {
-         bool buySpikeEndLocked = (g_blockBuySpikeUntilNewSpike || g_blockRiseOrdersAfterSpikeEnd);
-         bool sellSpikeEndLocked = (g_blockSellSpikeUntilNewSpike || g_blockFallOrdersAfterSpikeEnd);
-         if(buySpikeEndLocked && sellSpikeEndLocked)
+        bool m7RiseEndLocked = (InpEnableTwoWayEngine &&
+                               (InpTwoWayEnableRisingOrders ||
+                                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
+                               g_blockRiseOrdersAfterSpikeEnd);
+        bool m7FallEndLocked = (InpEnableTwoWayEngine &&
+                               (InpTwoWayEnableFallingOrders ||
+                                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
+                               g_blockFallOrdersAfterSpikeEnd);
+        bool buySpikeEndLocked = (g_blockBuySpikeUntilNewSpike || m7RiseEndLocked);
+        bool sellSpikeEndLocked = (g_blockSellSpikeUntilNewSpike || m7FallEndLocked);
+        if(buySpikeEndLocked && sellSpikeEndLocked && (m7RiseEndLocked || m7FallEndLocked))
            {
             message       = "SPIKE/M7 ORDERS PAUSED | WAITING FOR NEW SPIKE";
             detailMessage = "SPIKE END -> BUY/RISE and SELL/FALL entries wait for a fresh SPIKE_START";
            }
-         else if(g_blockRiseOrdersAfterSpikeEnd)
+        else if(buySpikeEndLocked && sellSpikeEndLocked)
+          {
+           message       = "SPIKE ORDERS PAUSED | WAITING FOR NEW SPIKE";
+           detailMessage = "SPIKE END -> BUY and SELL entries wait for a fresh SPIKE_START";
+          }
+        else if(m7RiseEndLocked)
            {
             message       = "M7 RISE PAUSED | SPIKE END LOCK ACTIVE";
             detailMessage = "Bullish SPIKE ended -> M7 RISE entries wait for a fresh SPIKE_START";
@@ -20570,11 +20590,11 @@ void UpdateEmaAlignedSslGateDisplay()
          else if(g_blockBuySpikeUntilNewSpike)
            {
             message       = "BUY SPIKE PAUSED | SPIKE END LOCK ACTIVE";
-            detailMessage = "Waiting for fresh Bullish Spike expansion to unlock BUY SPIKE / M7_RISE";
+           detailMessage = "Waiting for fresh Bullish Spike expansion to unlock BUY SPIKE";
             accent        = clrTomato;
             panelBg       = C'76,18,18';
            }
-         else if(g_blockFallOrdersAfterSpikeEnd)
+        else if(m7FallEndLocked)
            {
             message       = "M7 FALL PAUSED | SPIKE END LOCK ACTIVE";
             detailMessage = "Bearish SPIKE ended -> M7 FALL entries wait for a fresh SPIKE_START";
@@ -20584,7 +20604,7 @@ void UpdateEmaAlignedSslGateDisplay()
          else
            {
             message       = "SELL SPIKE PAUSED | SPIKE END LOCK ACTIVE";
-            detailMessage = "Waiting for fresh Bearish Spike expansion to unlock SELL SPIKE / M7_FALL";
+           detailMessage = "Waiting for fresh Bearish Spike expansion to unlock SELL SPIKE";
             accent        = clrLime;
             panelBg       = C'12,62,28';
            }
@@ -21125,7 +21145,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
-   if(g_blockRiseOrdersAfterSpikeEnd && isBuyOrder &&
+   if(InpEnableTwoWayEngine &&
+      (InpTwoWayEnableRisingOrders ||
+       (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
+      g_blockRiseOrdersAfterSpikeEnd && isBuyOrder &&
       StringFind(comment, "M7_RISE", 0) == 0)
      {
       RecordLastOrderCreationBlock("BUY RISE BLOCKED | SPIKE ENDED",
@@ -21135,7 +21158,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-   if(g_blockFallOrdersAfterSpikeEnd && isSellOrder &&
+   if(InpEnableTwoWayEngine &&
+      (InpTwoWayEnableFallingOrders ||
+       (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
+      g_blockFallOrdersAfterSpikeEnd && isSellOrder &&
       StringFind(comment, "M7_FALL", 0) == 0)
      {
       RecordLastOrderCreationBlock("SELL FALL BLOCKED | SPIKE ENDED",
@@ -27645,7 +27671,8 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
    double takeProfit = (pendingType == OP_BUYSTOP) ? (entryPrice + tpDistance) : (entryPrice - tpDistance);
    takeProfit = NormalizeDouble(takeProfit, Digits);
    int ticket = SafeOrderSend(Symbol(), pendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor,
-                              "CreateReEntryPending", StringFormat("Profit ReEntry #%d after closed #%d", requestedReEntryNumber, closedOrderType));
+                              "CreateReEntryPending", StringFormat("Profit ReEntry #%d after closed %s", requestedReEntryNumber,
+                                                                   (closedOrderType == OP_BUY ? "BUY" : "SELL")));
    if(ticket < 0)
      {
       if(ServerRecoveryPending)
