@@ -21058,6 +21058,27 @@ void ProcessEmaAlignedEqhEqlSslEntries()
       CloseOppositeMarketOrdersForCircleLoss(true);
    if(newGreenCircle)
       CloseOppositeMarketOrdersForCircleLoss(false);
+      
+      
+      if(newRedCircle && EMADirection==1)
+      ModifyOpenOrdersToCurrentPriceSL(
+   "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
+   true,
+   OP_BUY,
+   "HLineLiveSL_CirclePauseBuy",
+   0.50
+);
+
+
+ if(newGreenCircle && EMADirection==-1)
+      ModifyOpenOrdersToCurrentPriceSL(
+   "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
+   true,
+   OP_SELL,
+   "HLineLiveSL_CirclePauseBuy",
+   0.50
+);
+
 
    // Independent individual profit ladder circle latch (runs even if SSL entry gate is disabled)
    if(newRedCircle && EMADirection == 1 && !g_profitLadderRedCircleSeenInBullish)
