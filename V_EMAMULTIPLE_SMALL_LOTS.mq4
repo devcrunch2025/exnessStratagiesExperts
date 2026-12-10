@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4052 STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4052";
+string glbVersion      = "LIVE  FINAL V-SMALL -4053 500/1000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4053";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -58,7 +58,7 @@ double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic 
 double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Protection ($60 * mult): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
-bool   ResumeDayTradingOnStrongAngleSSL     = false; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
+bool   ResumeDayTradingOnStrongAngleSSL     = true; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
 double ResumeDayTradingHighEmaAngle         = 4.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
 double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA Angle) < 2.0 with Horizontal Lines Started (Default: <= 2.0 deg)
 bool   ResumeDayTradingOnSpikeMismatch      = true;  // Auto-resume ONLY when TYPE 3 Spike is detected (IsType3SpikeActive)
@@ -158,7 +158,7 @@ int partialLossMultipler=5;//5; //10 values 0.05 means $50 close 0.01 partial lo
 // 45/3=15
  
 // ===== PARTIAL CLOSE & RUNNER PROTECTION SETTINGS =====
-bool   InpEnablePartialProfitClose        = true;  // Bank a small portion of profitable individual orders
+bool   InpEnablePartialProfitClose        =false;// true;  // Bank a small portion of profitable individual orders
 bool   InpEnableRunnerBreakevenProtection = true;  // Immediately lock remaining runner SL to Breakeven (+20 pts) on partial close
 double InpRunnerBreakevenBufferPoints     = 20.0;  // Breakeven profit buffer in points ($20 raw price gap)
 
@@ -9020,7 +9020,7 @@ bool   InpEnableEmaTrendAwareSL            = false;//true;  // Trend-Aware SL: S
 double InpEmaTrendAwareLivePriceGapUSD     = 0.0;   // Live Price SL Buffer USD (0 = closest broker minStopDist, or custom buffer)
 
 // USER RULE (VMULTI-1096): Double StopLoss gap (e.g. $150 -> $300) when MathAbs(EMAangle) > 3.0 and raw profit gap > $500.0 in profitable direction
-bool   InpEnableDoubleSlGapOnSteepAngle    = true;  // Double SL gap (e.g. $150 -> $300) when MathAbs(EMAangle) > 3.0 & raw profit gap > $500
+bool   InpEnableDoubleSlGapOnSteepAngle    = false;//true;  // Double SL gap (e.g. $150 -> $300) when MathAbs(EMAangle) > 3.0 & raw profit gap > $500
 double InpDoubleSlGapAngle                 = 3.0;   // Minimum EMA angle (degrees) to double the SL gap (MathAbs(EMAangle) > 3.0)
 double InpDoubleSlMinProfitGapRaw          = 350;//500.0; // Minimum raw price gap ($500.0) in profit direction (openprice - liveprice)
 double InpDoubleSlGapMultiplier            = 2.0;   // Gap multiplier (default 2.0 = double gap $150 to $300)
@@ -15437,15 +15437,15 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
    // BUY requested + existing BUY basket in floating loss
    if(EMADirection==1 && GetOpenPL(OP_BUY) < 0.0)
-      return 600;
+      return 500;
 
    // SELL requested + existing SELL basket in floating loss
    if(EMADirection==-1 && GetOpenPL(OP_SELL) < 0.0)
-      return 700;
+      return 500;
 
    // Normal EMA angle conditions
    if(MathAbs(GlobalEmaAngle30) < 3)
-      return 3000;
+      return 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
 
  
 if(MathAbs(GlobalEmaAngle30)>=3)
@@ -15961,11 +15961,11 @@ void OnTick()
    if(InpEnableCloseOppositeOnEmaDirectionChange)
       CloseOppositeOrdersOnEmaDirectionChange();
 
-   double eqSurplusTrigger = 10.0 * ((balancelomultipler > 0) ? balancelomultipler : 1);
+   double eqSurplusTrigger = 20.0 * ((balancelomultipler > 0) ? balancelomultipler : 1);
    if((AccountEquity() - AccountBalance()) > eqSurplusTrigger)
      {
       ModifyOpenOrdersToCurrentPriceSL(StringFormat("Equity is more than Balance [$%.2f > $%.2f]: ", AccountEquity() - AccountBalance(), eqSurplusTrigger), true);
-      //ModifyOpenOrdersToSecureProfit();
+      ModifyOpenOrdersToSecureProfit();
      }
 
 
