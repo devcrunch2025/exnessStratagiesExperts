@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4051 Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersion      = "LIVE  FINAL V-SMALL -4051 Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
 string glbVersionShort = "V-SMALL-4051";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -15422,12 +15422,14 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
 if(MathAbs(GlobalEmaAngle30)<3)
 {
-   return 500;//2000;
+   return 3000;
 }
-if(MathAbs(GlobalEmaAngle30)>6)
+if(MathAbs(GlobalEmaAngle30)>=3)
 {
    return 500;
 }
+
+return 500;
 
    return regularStopLossRawPriceGap;
   }
