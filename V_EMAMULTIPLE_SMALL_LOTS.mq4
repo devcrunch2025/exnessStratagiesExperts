@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4054 500/2000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersion      = "LIVE  FINAL V-SMALL -4054 500/1000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
 string glbVersionShort = "V-SMALL-4054";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -15445,7 +15445,7 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
    // Normal EMA angle conditions
    if(MathAbs(GlobalEmaAngle30) < 3)
-      return 2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
+      return 1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
 
  
 if(MathAbs(GlobalEmaAngle30)>=3)
@@ -29344,7 +29344,7 @@ void ManageProfitLadderWithRawPriceGap()
                                : ((stepLevel * stepGap) - 200.0);
 
 
-                               desiredSLOffset=((stepLevel * 100));
+                               desiredSLOffset=((stepLevel * 50));
 
 if(curAngle<-3 ||  curAngle>3)  desiredSLOffset=((stepLevel * stepGap) - 200.0);
 
