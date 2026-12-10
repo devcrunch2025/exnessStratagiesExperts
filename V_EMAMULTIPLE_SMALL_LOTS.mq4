@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  V-SMALL -4049 CIRCLE CLOSE opposite orders MinimumSameOrderGapRawMatched 200 BEFORE REVERSE GAP - RESTOED  MOM allowed everywhere ManageProfitLadderWithRawPriceGap SPIKE 0.02 EMA300   FINAL -DailyTarget/Step CloseAll + Persistent VLines";
-string glbVersionShort = "V-SMALL-4049";
+string glbVersion      = "LIVE  V-SMALL -4050 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4050";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -53,7 +53,7 @@ double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum req
 
 double DailyEquityStopUSD          =2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
-double DailyEquitySafetyFloor      =200;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
+double DailyEquitySafetyFloor      =100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
 double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Protection ($60 * mult): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
@@ -167,7 +167,7 @@ bool   InpEnableSingleOrderReverseShield  = false;//true;  // Protect one normal
 double InpSingleOrderReverseMaxLossUSD    = 5.0;   // Maximum net loss before the single-order shield exits
 double InpSingleOrderReverseMaxAdverseATR = 1.0;   // Require adverse move >= this M1 ATR multiple
 double InpSingleOrderReverseMinEmaAngle   = 2.0;   // Require confirmed opposite EMA angle
-bool   InpEnablePartialLossCut            =false;// true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
+bool   InpEnablePartialLossCut            =false;//true;//false;// true;  // Enable Partial Loss Cut (Triggers if Side Loss <= -$40*mult OR Adverse EMA Angle > 4 deg)
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
@@ -484,7 +484,8 @@ double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regu
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip, matching MOM signal, or qualifying SSL signal
 bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
 bool   InpEnableCircleLossOppositeClose           = true;          // On a new RED circle close BUY if SELL floating loss exceeds threshold; reverse for GREEN
-double InpCircleOppositeLossCloseThresholdUSD     = 20.0;          // Base aggregate floating-loss threshold, scaled by the balance multiplier
+//venu
+double InpCircleOppositeLossCloseThresholdUSD     =100;// 50;//20.0;          // Base aggregate floating-loss threshold, scaled by the balance multiplier
  bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
  bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
  bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
@@ -1236,7 +1237,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+double StopLossRawPriceGap = 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
@@ -1248,7 +1249,7 @@ double StopLossUSD =101;//30;//20;//10;//6;//10;//6;//5;//10;//2;// 10; // Legac
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
 bool     isMOMOrder              = false; // Set to true only during MOM order placement
 bool     g_isSweepSignalOrder    = false; // Set to true only during SSLS/BSLS sweep order placement
-double   InpMomOrderMinGapRaw    = 50.0;  // Minimum price gap in USD for MOM breakout orders (bypasses large drawdown gap)
+double   InpMomOrderMinGapRaw    = 500;//50.0;  // Minimum price gap in USD for MOM breakout orders (bypasses large drawdown gap)
 int      g_momOverrideDirection  = 0;     // Direction set by MOM marker (+1 Buy, -1 Sell)
 datetime g_momOverrideBarTime    = 0;     // Bar time when MOM marker was created
 
@@ -15404,7 +15405,7 @@ bool IsSpikeFallOrHikeOrderComment(string comment)
            StringFind(upper, "HIKE", 0)  >= 0 ||
            StringFind(upper, "RISE", 0)  >= 0);
   }
-
+//venu
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
 //| Centralized raw stop-loss gap for all order types:               |
@@ -15418,6 +15419,16 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
    double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000.0;
    InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
+
+if(MathAbs(GlobalEmaAngle30)<3)
+{
+   return 2000;
+}
+if(MathAbs(GlobalEmaAngle30)>6)
+{
+   return 500;
+}
+
    return regularStopLossRawPriceGap;
   }
 
@@ -25238,6 +25249,12 @@ Lots = 0.02;
      } 
 
 
+if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<0) //moving opposite
+Lots = 0.01;
+
+if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>0)//moving opposite
+Lots = 0.01;
+
 
 //----------------------------------------------------------------------------------------
 // Safety catch
@@ -29278,6 +29295,16 @@ void ManageProfitLadderWithRawPriceGap()
       double desiredSLOffset = isEmaAlignedStrong
                                ? (stepLevel * 50.0)
                                : ((stepLevel * stepGap) - 200.0);
+
+
+                               desiredSLOffset=((stepLevel * 100));
+
+if(curAngle<-3 ||  curAngle>3)  desiredSLOffset=((stepLevel * stepGap) - 200.0);
+
+if(curAngle<-6 ||  curAngle>6)  desiredSLOffset=((stepLevel * stepGap) - 500.0);
+
+
+
       string why = isEmaAlignedStrong
                    ? StringFormat("RawGap Aligned step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
                                   stepLevel, stepLevel * stepGap, desiredSLOffset)
