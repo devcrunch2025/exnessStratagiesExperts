@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4051 Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4051";
+string glbVersion      = "LIVE  FINAL V-SMALL -4052 STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4052";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -15419,11 +15419,35 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
    double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000.0;
    InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
+   
+   
+   
+   
+   // Identify requested direction from comment
+   string upperComment = orderComment;
+   StringToUpper(upperComment);
 
-if(MathAbs(GlobalEmaAngle30)<3)
-{
-   return 3000;
-}
+   bool isBuyOrder =
+      (StringFind(upperComment, "BUY") >= 0 ||
+       StringFind(upperComment, "LONG") >= 0);
+
+   bool isSellOrder =
+      (StringFind(upperComment, "SELL") >= 0 ||
+       StringFind(upperComment, "SHORT") >= 0);
+
+   // BUY requested + existing BUY basket in floating loss
+   if(EMADirection==1 && GetOpenPL(OP_BUY) < 0.0)
+      return 600;
+
+   // SELL requested + existing SELL basket in floating loss
+   if(EMADirection==-1 && GetOpenPL(OP_SELL) < 0.0)
+      return 700;
+
+   // Normal EMA angle conditions
+   if(MathAbs(GlobalEmaAngle30) < 3)
+      return 3000;
+
+ 
 if(MathAbs(GlobalEmaAngle30)>=3)
 {
    return 500;
