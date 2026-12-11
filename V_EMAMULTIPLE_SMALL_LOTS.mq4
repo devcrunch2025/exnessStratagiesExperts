@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4057 MomentumBreakout/ 500/3000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4057";
+string glbVersion      = "LIVE  FINAL V-SMALL -4059 MomentumBreakout/ 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4059";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -1237,7 +1237,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap = 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+double StopLossRawPriceGap =6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
@@ -2121,155 +2121,147 @@ int GetM1MomentumBreakoutSignal(
    consolidationCount = 0;
    patternName = "";
 
-   int direction = 0;
+   if(iBars(Symbol(), PERIOD_M1) < 50)
+      return 0;
 
-   double breakoutOpen  = iOpen(Symbol(), PERIOD_M1, 1);
    double breakoutClose = iClose(Symbol(), PERIOD_M1, 1);
 
-   if(breakoutOpen <= 0 || breakoutClose <= 0)
+   if(breakoutClose <= 0)
       return 0;
 
-   if(breakoutClose > breakoutOpen)
-      direction = 1;
-   else if(breakoutClose < breakoutOpen)
-      direction = -1;
-   else
+   double atr = iATR(Symbol(), PERIOD_M1, 14, 2);
+
+   if(atr <= 0)
       return 0;
 
-   // Test 2 to 6 consolidation candles
-   for(int cons = 2; cons <= 6; cons++)
+   // Check both momentum directions independently
+   for(int dir = 1; dir >= -1; dir -= 2)
    {
-      double high = -1.0e10;
-      double low  =  1.0e10;
-
-      bool valid = true;
-      bool alternating = true;
-      bool pullback = true;
-
-      int previousDirection = 0;
-
-      // Collect consolidation range
-      for(int j = 0; j < cons; j++)
+      for(int cons = 2; cons <= 6; cons++)
       {
-         int shift = 2 + j;
+         double high = -1.0e10;
+         double low  =  1.0e10;
 
-         double o = iOpen(Symbol(), PERIOD_M1, shift);
-         double c = iClose(Symbol(), PERIOD_M1, shift);
-         double h = iHigh(Symbol(), PERIOD_M1, shift);
-         double l = iLow(Symbol(), PERIOD_M1, shift);
+         bool valid = true;
+         bool alternating = true;
+         bool pullback = true;
 
-         if(o <= 0 || c <= 0 || h <= 0 || l <= 0)
+         int previousDirection = 0;
+
+         // Consolidation candles: shifts 2 onwards
+         for(int j = 0; j < cons; j++)
          {
-            valid = false;
-            break;
+            int shift = 2 + j;
+
+            double o = iOpen(Symbol(), PERIOD_M1, shift);
+            double c = iClose(Symbol(), PERIOD_M1, shift);
+            double h = iHigh(Symbol(), PERIOD_M1, shift);
+            double l = iLow(Symbol(), PERIOD_M1, shift);
+
+            if(o <= 0 || c <= 0 || h <= 0 || l <= 0)
+            {
+               valid = false;
+               break;
+            }
+
+            int candleDir = 0;
+
+            if(c > o) candleDir = 1;
+            if(c < o) candleDir = -1;
+
+            if(candleDir == 0)
+            {
+               valid = false;
+               break;
+            }
+
+            if(previousDirection == candleDir)
+               alternating = false;
+
+            previousDirection = candleDir;
+
+            if(candleDir == dir)
+               pullback = false;
+
+            high = MathMax(high, h);
+            low  = MathMin(low, l);
          }
 
-         int candleDirection = 0;
+         if(!valid)
+            continue;
 
-         if(c > o) candleDirection = 1;
-         if(c < o) candleDirection = -1;
+         // Tight sideways price range
+         if((high - low) > atr * 0.60)
+            continue;
 
-         if(candleDirection == 0)
+         bool validAlternate = alternating;
+         bool validPullback = (cons <= 3 && pullback);
+
+         if(!validAlternate && !validPullback)
+            continue;
+
+         // Check preceding consecutive momentum candles
+         int momentum = 0;
+         int firstShift = 2 + cons;
+
+         for(int k = 0; k < 30; k++)
          {
-            valid = false;
-            break;
+            int shift = firstShift + k;
+
+            double o = iOpen(Symbol(), PERIOD_M1, shift);
+            double c = iClose(Symbol(), PERIOD_M1, shift);
+
+            if(o <= 0 || c <= 0)
+               break;
+
+            int candleDir = 0;
+
+            if(c > o) candleDir = 1;
+            if(c < o) candleDir = -1;
+
+            if(candleDir != dir)
+               break;
+
+            momentum++;
          }
 
-         if(previousDirection == candleDirection)
-            alternating = false;
+         if(momentum < 5)
+            continue;
 
-         previousDirection = candleDirection;
+         // Determine breakout from PRICE RANGE, not candle colour
+         bool breakout = false;
 
-         // Pullback candles must oppose momentum
-         if(candleDirection == direction)
-            pullback = false;
+         if(dir == 1 && breakoutClose > high)
+            breakout = true;
 
-         if(h > high) high = h;
-         if(l < low) low = l;
+         if(dir == -1 && breakoutClose < low)
+            breakout = true;
+
+         if(!breakout)
+            continue;
+
+         rangeHigh = high;
+         rangeLow = low;
+
+         momentumCount = momentum;
+         consolidationCount = cons;
+
+         patternName = validAlternate ?
+                       "TIGHT_ALTERNATE" :
+                       "TIGHT_PULLBACK";
+
+         PrintFormat(
+            "[M1 BREAKOUT CONFIRMED] %s | Pattern=%s | Momentum=%d | Consolidation=%d | High=%.5f | Low=%.5f",
+            dir == 1 ? "BUY" : "SELL",
+            patternName,
+            momentum,
+            cons,
+            high,
+            low
+         );
+
+         return dir;
       }
-
-      if(!valid)
-         continue;
-
-      // Consolidation must stay within a narrow price range
-      double atr = iATR(Symbol(), PERIOD_M1, 14, 2);
-
-      if(atr <= 0)
-         continue;
-
-      double consolidationRange = high - low;
-
-      // Maximum consolidation width: 60% of M1 ATR
-      if(consolidationRange > atr * 0.60)
-         continue;
-
-      // Both consolidation patterns accepted
-      bool validAlternate = alternating;
-      bool validPullback = (cons <= 3 && pullback);
-
-      if(!validAlternate && !validPullback)
-         continue;
-
-      // Find preceding consecutive momentum candles
-      int momentum = 0;
-      int firstShift = 2 + cons;
-
-      for(int k = 0; k < 30; k++)
-      {
-         int shift = firstShift + k;
-
-         double o = iOpen(Symbol(), PERIOD_M1, shift);
-         double c = iClose(Symbol(), PERIOD_M1, shift);
-
-         if(o <= 0 || c <= 0)
-            break;
-
-         int candleDirection = 0;
-
-         if(c > o) candleDirection = 1;
-         if(c < o) candleDirection = -1;
-
-         if(candleDirection != direction)
-            break;
-
-         momentum++;
-      }
-
-      if(momentum < 5)
-         continue;
-
-      // Completed candle must break the consolidation range
-      bool breakout = false;
-
-      if(direction == 1 && breakoutClose > high)
-         breakout = true;
-
-      if(direction == -1 && breakoutClose < low)
-         breakout = true;
-
-      if(!breakout)
-         continue;
-
-      rangeHigh = high;
-      rangeLow = low;
-
-      momentumCount = momentum;
-      consolidationCount = cons;
-
-      patternName = validAlternate ?
-                    "TIGHT_ALTERNATE" :
-                    "TIGHT_PULLBACK";
-
-      PrintFormat(
-         "[M1 BREAKOUT] %s | Momentum: %d | Consolidation: %d | Range: %.5f - %.5f",
-         direction == 1 ? "BUY" : "SELL",
-         momentum,
-         cons,
-         low,
-         high
-      );
-
-      return direction;
    }
 
    return 0;
@@ -2294,8 +2286,25 @@ void DrawM1MomentumBreakoutIcon(
    if(ObjectFind(0, name) >= 0)
       return;
 
+   double candleHigh = iHigh(Symbol(), PERIOD_M1, 1);
+   double candleLow  = iLow(Symbol(), PERIOD_M1, 1);
+
+   double atr = iATR(Symbol(), PERIOD_M1, 14, 1);
+
+   double offset = atr > 0 ?
+                   MathMax(atr * 0.15, Point * 10) :
+                   Point * 20;
+
+   // Arrow position on breakout candle
+   double arrowPrice;
+
+   if(direction == 1)
+      arrowPrice = candleLow - offset;
+   else
+      arrowPrice = candleHigh + offset;
+
    if(!ObjectCreate(0, name, OBJ_ARROW, 0,
-                    signalTime, signalPrice))
+                    signalTime, arrowPrice))
       return;
 
    ObjectSetInteger(0, name, OBJPROP_ARROWCODE,
@@ -2306,34 +2315,44 @@ void DrawM1MomentumBreakoutIcon(
 
    ObjectSetInteger(0, name, OBJPROP_WIDTH, 3);
 
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+
+   // BREAKOUT TEXT
    string labelName = name + "_LABEL";
 
-   double labelPrice = signalPrice +
-                       (direction == 1 ? -30 : 30) * Point;
+   double labelPrice = direction == 1 ?
+                       arrowPrice - offset :
+                       arrowPrice + offset;
 
    if(ObjectCreate(0, labelName, OBJ_TEXT, 0,
                    signalTime, labelPrice))
    {
-      string label = direction == 1 ? "M1 BUY" : "M1 SELL";
-
-      label += "\n" + patternName;
-      label += "\nMomentum: " + IntegerToString(momentumCount);
-      label += "\nConsolidation: " +
-               IntegerToString(consolidationCount);
+      string label = direction == 1 ?
+                     "BREAKOUT UP" :
+                     "BREAKOUT DOWN";
 
       ObjectSetString(0, labelName, OBJPROP_TEXT, label);
 
-      ObjectSetInteger(0, labelName, OBJPROP_COLOR,
-                       direction == 1 ? clrLime : clrRed);
+      // Both labels GREEN
+      ObjectSetInteger(0, labelName, OBJPROP_COLOR, clrLime);
 
-      ObjectSetInteger(0, labelName, OBJPROP_FONTSIZE, 8);
+      ObjectSetInteger(0, labelName, OBJPROP_FONTSIZE, 10);
+
+      ObjectSetString(0, labelName, OBJPROP_FONT, "Arial Bold");
+
+      ObjectSetInteger(0, labelName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, labelName, OBJPROP_BACK, false);
    }
 
-   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
-   ObjectSetInteger(0, labelName, OBJPROP_SELECTABLE, false);
-
    ChartRedraw(0);
+
+   Print("[M1 BREAKOUT ICON] ",
+         direction == 1 ? "BREAKOUT UP" : "BREAKOUT DOWN",
+         " | ", patternName,
+         " | Momentum: ", momentumCount,
+         " | Consolidation: ", consolidationCount);
 }
+
 //+------------------------------------------------------------------+
 //| Chart-only diagnostic: 50% pullback from the prior peak/trough,  |
 //| followed by a close back through the midpoint in trend direction.|
@@ -2488,6 +2507,9 @@ void UpdateRecoveringStrengthChartLabel()
             recoveryPeakPrice = peakPrice;
             recoveryHalfLevel = halfLevel;
             recoveryPullbackExtreme = pullbackExtreme;
+            
+            
+            
            }
         }
      }
@@ -15658,7 +15680,7 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
    InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
    
    
-   
+   /*
    
    // Identify requested direction from comment
    string upperComment = orderComment;
@@ -15693,7 +15715,7 @@ if(MathAbs(GlobalEmaAngle30)>=3)
 }
 
 return 500;
-
+*/
    return regularStopLossRawPriceGap;
   }
 
@@ -16192,6 +16214,56 @@ void OnTick()
    RefreshRates();
    if(VShapeSameOrderVisitCloseAllOrders())
       return;
+      
+      
+      
+      
+      
+      
+      
+         static datetime lastM1Processed = 0;
+
+datetime currentM1 = iTime(Symbol(), PERIOD_M1, 0);
+
+if(currentM1 > 0 && currentM1 != lastM1Processed)
+{
+   lastM1Processed = currentM1;
+
+   double rangeHigh, rangeLow;
+   int momentumCount, consolidationCount;
+   string patternName;
+
+   int signal = GetM1MomentumBreakoutSignal(
+      rangeHigh,
+      rangeLow,
+      momentumCount,
+      consolidationCount,
+      patternName
+   );
+   
+   
+   Print("signal"+signal);
+
+   if(signal != 0)
+   {
+      double breakoutPrice = iClose(Symbol(), PERIOD_M1, 1);
+      datetime breakoutTime = iTime(Symbol(), PERIOD_M1, 1);
+
+      // Display chart icon
+      DrawM1MomentumBreakoutIcon(
+         signal,
+         breakoutTime,
+         breakoutPrice,
+         patternName,
+         momentumCount,
+         consolidationCount
+      );
+
+      // Use your existing order methods when ready
+      // if(signal == 1) OpenBuy("MOM_BUY");
+      // if(signal == -1) OpenSell("MOM_SELL");
+   }
+}
    
    ManageType2OneOrder();
     UpdateRangeBlockPreviewOnly();
@@ -16388,46 +16460,7 @@ void OnTick()
      }
      
      
-     static datetime lastM1Processed = 0;
-
-datetime currentM1 = iTime(Symbol(), PERIOD_M1, 0);
-
-if(currentM1 > 0 && currentM1 != lastM1Processed)
-{
-   lastM1Processed = currentM1;
-
-   double rangeHigh, rangeLow;
-   int momentumCount, consolidationCount;
-   string patternName;
-
-   int signal = GetM1MomentumBreakoutSignal(
-      rangeHigh,
-      rangeLow,
-      momentumCount,
-      consolidationCount,
-      patternName
-   );
-
-   if(signal != 0)
-   {
-      double breakoutPrice = iClose(Symbol(), PERIOD_M1, 1);
-      datetime breakoutTime = iTime(Symbol(), PERIOD_M1, 1);
-
-      // Display chart icon
-      DrawM1MomentumBreakoutIcon(
-         signal,
-         breakoutTime,
-         breakoutPrice,
-         patternName,
-         momentumCount,
-         consolidationCount
-      );
-
-      // Use your existing order methods when ready
-      // if(signal == 1) OpenBuy("MOM_BUY");
-      // if(signal == -1) OpenSell("MOM_SELL");
-   }
-}
+  
 
    // USER RULE (V-SMALL-1150): After a Type 3 Spike auto-resume ends (live spike ended OR SPIKE_END fired),
    // block new entries during wind-down and re-pause trading once open Type 3 orders (excl. EMA rebound) close.
