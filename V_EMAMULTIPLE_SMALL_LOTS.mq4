@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4054 500/1000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4054";
+string glbVersion      = "LIVE  FINAL V-SMALL -4057 MomentumBreakout/ 500/3000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4057";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
@@ -2105,7 +2105,235 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
    PrintFormat("[REVERSE TRADE LABEL] Displayed once for EMA direction %s: SSL %s setup qualified.",
                emaText, sideText);
   }
+// Returns: 1 = BUY, -1 = SELL, 0 = NO SIGNAL
+// 1 = BUY, -1 = SELL, 0 = NO SIGNAL
+int GetM1MomentumBreakoutSignal(
+   double &rangeHigh,
+   double &rangeLow,
+   int &momentumCount,
+   int &consolidationCount,
+   string &patternName
+)
+{
+   rangeHigh = 0;
+   rangeLow = 0;
+   momentumCount = 0;
+   consolidationCount = 0;
+   patternName = "";
 
+   int direction = 0;
+
+   double breakoutOpen  = iOpen(Symbol(), PERIOD_M1, 1);
+   double breakoutClose = iClose(Symbol(), PERIOD_M1, 1);
+
+   if(breakoutOpen <= 0 || breakoutClose <= 0)
+      return 0;
+
+   if(breakoutClose > breakoutOpen)
+      direction = 1;
+   else if(breakoutClose < breakoutOpen)
+      direction = -1;
+   else
+      return 0;
+
+   // Test 2 to 6 consolidation candles
+   for(int cons = 2; cons <= 6; cons++)
+   {
+      double high = -1.0e10;
+      double low  =  1.0e10;
+
+      bool valid = true;
+      bool alternating = true;
+      bool pullback = true;
+
+      int previousDirection = 0;
+
+      // Collect consolidation range
+      for(int j = 0; j < cons; j++)
+      {
+         int shift = 2 + j;
+
+         double o = iOpen(Symbol(), PERIOD_M1, shift);
+         double c = iClose(Symbol(), PERIOD_M1, shift);
+         double h = iHigh(Symbol(), PERIOD_M1, shift);
+         double l = iLow(Symbol(), PERIOD_M1, shift);
+
+         if(o <= 0 || c <= 0 || h <= 0 || l <= 0)
+         {
+            valid = false;
+            break;
+         }
+
+         int candleDirection = 0;
+
+         if(c > o) candleDirection = 1;
+         if(c < o) candleDirection = -1;
+
+         if(candleDirection == 0)
+         {
+            valid = false;
+            break;
+         }
+
+         if(previousDirection == candleDirection)
+            alternating = false;
+
+         previousDirection = candleDirection;
+
+         // Pullback candles must oppose momentum
+         if(candleDirection == direction)
+            pullback = false;
+
+         if(h > high) high = h;
+         if(l < low) low = l;
+      }
+
+      if(!valid)
+         continue;
+
+      // Consolidation must stay within a narrow price range
+      double atr = iATR(Symbol(), PERIOD_M1, 14, 2);
+
+      if(atr <= 0)
+         continue;
+
+      double consolidationRange = high - low;
+
+      // Maximum consolidation width: 60% of M1 ATR
+      if(consolidationRange > atr * 0.60)
+         continue;
+
+      // Both consolidation patterns accepted
+      bool validAlternate = alternating;
+      bool validPullback = (cons <= 3 && pullback);
+
+      if(!validAlternate && !validPullback)
+         continue;
+
+      // Find preceding consecutive momentum candles
+      int momentum = 0;
+      int firstShift = 2 + cons;
+
+      for(int k = 0; k < 30; k++)
+      {
+         int shift = firstShift + k;
+
+         double o = iOpen(Symbol(), PERIOD_M1, shift);
+         double c = iClose(Symbol(), PERIOD_M1, shift);
+
+         if(o <= 0 || c <= 0)
+            break;
+
+         int candleDirection = 0;
+
+         if(c > o) candleDirection = 1;
+         if(c < o) candleDirection = -1;
+
+         if(candleDirection != direction)
+            break;
+
+         momentum++;
+      }
+
+      if(momentum < 5)
+         continue;
+
+      // Completed candle must break the consolidation range
+      bool breakout = false;
+
+      if(direction == 1 && breakoutClose > high)
+         breakout = true;
+
+      if(direction == -1 && breakoutClose < low)
+         breakout = true;
+
+      if(!breakout)
+         continue;
+
+      rangeHigh = high;
+      rangeLow = low;
+
+      momentumCount = momentum;
+      consolidationCount = cons;
+
+      patternName = validAlternate ?
+                    "TIGHT_ALTERNATE" :
+                    "TIGHT_PULLBACK";
+
+      PrintFormat(
+         "[M1 BREAKOUT] %s | Momentum: %d | Consolidation: %d | Range: %.5f - %.5f",
+         direction == 1 ? "BUY" : "SELL",
+         momentum,
+         cons,
+         low,
+         high
+      );
+
+      return direction;
+   }
+
+   return 0;
+}
+
+void DrawM1MomentumBreakoutIcon(
+   int direction,
+   datetime signalTime,
+   double signalPrice,
+   string patternName,
+   int momentumCount,
+   int consolidationCount
+)
+{
+   if(direction == 0)
+      return;
+
+   string name = "M1_BREAKOUT_" +
+                 Symbol() + "_" +
+                 IntegerToString((int)signalTime);
+
+   if(ObjectFind(0, name) >= 0)
+      return;
+
+   if(!ObjectCreate(0, name, OBJ_ARROW, 0,
+                    signalTime, signalPrice))
+      return;
+
+   ObjectSetInteger(0, name, OBJPROP_ARROWCODE,
+                    direction == 1 ? 233 : 234);
+
+   ObjectSetInteger(0, name, OBJPROP_COLOR,
+                    direction == 1 ? clrLime : clrRed);
+
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, 3);
+
+   string labelName = name + "_LABEL";
+
+   double labelPrice = signalPrice +
+                       (direction == 1 ? -30 : 30) * Point;
+
+   if(ObjectCreate(0, labelName, OBJ_TEXT, 0,
+                   signalTime, labelPrice))
+   {
+      string label = direction == 1 ? "M1 BUY" : "M1 SELL";
+
+      label += "\n" + patternName;
+      label += "\nMomentum: " + IntegerToString(momentumCount);
+      label += "\nConsolidation: " +
+               IntegerToString(consolidationCount);
+
+      ObjectSetString(0, labelName, OBJPROP_TEXT, label);
+
+      ObjectSetInteger(0, labelName, OBJPROP_COLOR,
+                       direction == 1 ? clrLime : clrRed);
+
+      ObjectSetInteger(0, labelName, OBJPROP_FONTSIZE, 8);
+   }
+
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, labelName, OBJPROP_SELECTABLE, false);
+
+   ChartRedraw(0);
+}
 //+------------------------------------------------------------------+
 //| Chart-only diagnostic: 50% pullback from the prior peak/trough,  |
 //| followed by a close back through the midpoint in trend direction.|
@@ -2153,6 +2381,10 @@ void UpdateRecoveringStrengthChartLabel()
                       : ((EMADirection == -1)
                          ? "RECOVERING STRENGTH | BEARISH WATCH | WAITING FOR TROUGH/BOUNCE"
                          : "RECOVERING STRENGTH | WAITING FOR EMA DIRECTION");
+                         
+                         
+                        
+                         
    color labelColor = clrSilver;
    bool recoveryConfirmed = false;
    bool recoveryBullish = false;
@@ -2291,6 +2523,11 @@ void UpdateRecoveringStrengthChartLabel()
       return;
      }
     string markerText = "RSB";
+    
+     if(EMADirection==1) OpenBuy();
+                         
+                         if(EMADirection==-1) OpenSell();
+    
    string markerTooltip = StringFormat("RECOVERING STRENGTH %s | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
                                        sideText,
                                        TimeToString(signalTime, TIME_DATE|TIME_MINUTES),
@@ -15442,10 +15679,12 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
    // SELL requested + existing SELL basket in floating loss
    if(EMADirection==-1 && GetOpenPL(OP_SELL) < 0.0)
       return 500;
+      
+       //GetH1Direction
 
    // Normal EMA angle conditions
    if(MathAbs(GlobalEmaAngle30) < 3)
-      return 1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
+      return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
 
  
 if(MathAbs(GlobalEmaAngle30)>=3)
@@ -16147,6 +16386,48 @@ void OnTick()
          isTradingPausedOrBlocked          = false;
         }
      }
+     
+     
+     static datetime lastM1Processed = 0;
+
+datetime currentM1 = iTime(Symbol(), PERIOD_M1, 0);
+
+if(currentM1 > 0 && currentM1 != lastM1Processed)
+{
+   lastM1Processed = currentM1;
+
+   double rangeHigh, rangeLow;
+   int momentumCount, consolidationCount;
+   string patternName;
+
+   int signal = GetM1MomentumBreakoutSignal(
+      rangeHigh,
+      rangeLow,
+      momentumCount,
+      consolidationCount,
+      patternName
+   );
+
+   if(signal != 0)
+   {
+      double breakoutPrice = iClose(Symbol(), PERIOD_M1, 1);
+      datetime breakoutTime = iTime(Symbol(), PERIOD_M1, 1);
+
+      // Display chart icon
+      DrawM1MomentumBreakoutIcon(
+         signal,
+         breakoutTime,
+         breakoutPrice,
+         patternName,
+         momentumCount,
+         consolidationCount
+      );
+
+      // Use your existing order methods when ready
+      // if(signal == 1) OpenBuy("MOM_BUY");
+      // if(signal == -1) OpenSell("MOM_SELL");
+   }
+}
 
    // USER RULE (V-SMALL-1150): After a Type 3 Spike auto-resume ends (live spike ended OR SPIKE_END fired),
    // block new entries during wind-down and re-pause trading once open Type 3 orders (excl. EMA rebound) close.
@@ -25301,6 +25582,20 @@ Lots = 0.01;
 
 if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>0)//moving opposite
 Lots = 0.01;
+
+
+
+if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<3) // NO MOMENT 
+Lots = 0.01;
+
+if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>-3)// NO MOMENT 
+Lots = 0.01;
+
+if(MathAbs( GlobalEmaAngle30)<3)
+{
+Lots = 0.01;
+
+}
 
 
 //----------------------------------------------------------------------------------------
