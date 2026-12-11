@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4059 MomentumBreakout/ 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersion      = "LIVE  FINAL V-SMALL -4059 MomentumBreakout/ 500 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
 string glbVersionShort = "V-SMALL-4059";
 
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -1459,7 +1459,7 @@ bool     g_blockFallOrdersAfterSpikeEnd        = false; // Blocks M7_FALL orders
 datetime g_fallOrdersBlockedSinceEndTime       = 0;
 
 //venu
-double MinimumSameOrderGapRawMatched =200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawMatched =500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double MinimumSameOrderGapRawUnmatched =0;//100;//50;//10;//10;//20;// 100;
 bool   InpIgnorePendingInDynamicOrderGap = false;//true; // Ignore pending orders when checking dynamic order gap between orders
 
