@@ -44,9 +44,12 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4059 MomentumBreakout/ $1 500 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersion      = "LIVE  FINAL V-SMALL -4059 MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
 string glbVersionShort = "V-SMALL-4059";
 
+
+double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double StopLossRawPriceGap =10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
@@ -59,7 +62,7 @@ double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Pr
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = true; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
-double ResumeDayTradingHighEmaAngle         = 4.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
+double ResumeDayTradingHighEmaAngle         = 2.0;   // Condition 1: MathAbs(EMA Angle) > 4.0 for Strong Trend Resume (Default: >= 4.0 deg)
 double ResumeDayTradingLowEmaAngle          = 2.0;   // Condition 2: MathAbs(EMA Angle) < 2.0 with Horizontal Lines Started (Default: <= 2.0 deg)
 bool   ResumeDayTradingOnSpikeMismatch      = true;  // Auto-resume ONLY when TYPE 3 Spike is detected (IsType3SpikeActive)
 bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingMinCooldownMin immediately on fresh TYPE 3 Spike detection
@@ -320,9 +323,9 @@ bool EnableBounceBackDetection = false;
 double FLIPBasketSupportStopLossRaw =10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
 double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
-bool   InpEnableFLIPBasketSupportOrders = false; // Disabled: Do not create FLIPBasketSupport orders
+bool   InpEnableFLIPBasketSupportOrders = true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
-double FLIPBasketSupportLot = 0.06/3;//0.06;                 // FLIP Basket Support order lot size (0.06)
+double FLIPBasketSupportLot = 0.02;//0.06/3;//0.06;                 // FLIP Basket Support order lot size (0.06)
 double FLIPBasketSupportPendingGapRaw = 50.0;       // Raw gap (BTC price points) for FLIPBasketSupport pending stop order placement
 double FLIPBasketSupportTakeProfitDistanceRaw = 2000;// Take profit distance (raw BTC price distance) for FLIPBasketSupport orders
 double FLIPBasketSupportTakeProfitDistanceStopLossStep = 100.0; // Positive profit move step size (raw BTC price) to ratchet FLIPBasketSupport StopLoss
@@ -334,7 +337,7 @@ int    FLIPBasketSupportMinCloseGapSeconds = 300;   // Minimum 5-minute gap (300
 double FLIPBasketSupportRecreateMinAngle = 5.0;     // Minimum MathAbs(GlobalEmaAngle30) (> 5.0) required for recreated support order
 double FLIPBasketSupportRecreateOppositeMinLossUSD = 5.0; // Minimum loss (>$5.00) on opposite order type required for recreated support order
 bool   FLIPBasketSupportBlockOnWeakEma = true;     // Block FLIPBasketSupport order creation when IsEmaWEAKDistanceReduced50PercentFromPeak is weak
-bool   FLIPBasketSupportCloseOnEmaFlip = false;    // Disabled: Do not auto-close FLIPBasketSupport orders solely on EMA flip
+bool   FLIPBasketSupportCloseOnEmaFlip = true;//false;    // Disabled: Do not auto-close FLIPBasketSupport orders solely on EMA flip
 int    FLIPBasketSupportMinFlipElapsedSeconds =60*1;// 900; // Minimum 15 minutes (60*15 = 900s) elapsed after EMA flip time
 int    g_flipBasketSupportCreatedInCycle = 0;      // Number of FLIPBasketSupport orders created in current flip cycle
 datetime LastClosedFLIPBasketSupportTime = 0;       // Timestamp of most recently closed FLIPBasketSupport order
@@ -1237,7 +1240,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
  bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
-double StopLossRawPriceGap =6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+
 double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
@@ -1459,7 +1462,7 @@ bool     g_blockFallOrdersAfterSpikeEnd        = false; // Blocks M7_FALL orders
 datetime g_fallOrdersBlockedSinceEndTime       = 0;
 
 //venu
-double MinimumSameOrderGapRawMatched =500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+
 double MinimumSameOrderGapRawUnmatched =0;//100;//50;//10;//10;//20;// 100;
 bool   InpIgnorePendingInDynamicOrderGap = false;//true; // Ignore pending orders when checking dynamic order gap between orders
 
@@ -15716,6 +15719,10 @@ if(MathAbs(GlobalEmaAngle30)>=3)
 
 return 500;
 */
+
+//if(MathAbs(GlobalEmaAngle30) > 6)
+  //    return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
+
    return regularStopLossRawPriceGap;
   }
 
@@ -25629,7 +25636,11 @@ if(MathAbs( GlobalEmaAngle30)<3)
 Lots = 0.01;
 
 }
+if(EMADirection==requestedDirection && requestedDirection==1  && buyOpenPL==0) // NO MOMENT 
+Lots = 0.01;
 
+if(EMADirection==requestedDirection && requestedDirection==-1  && sellOpenPL==0)// NO MOMENT 
+Lots = 0.01;
 
 //----------------------------------------------------------------------------------------
 // Safety catch
