@@ -1972,6 +1972,31 @@ bool IsSameSideLotCapSslOrder(int orderType, string comment)
            StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
   }
 
+double GetSameSideSslOpenLots(int orderType)
+  {
+   bool isBuySide  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSide = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuySide && !isSellSide)
+      return 0.0;
+
+   double sameSslTotalLots = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int t = OrderType();
+      bool matchBuy  = (isBuySide  && (t == OP_BUY || t == OP_BUYSTOP || t == OP_BUYLIMIT));
+      bool matchSell = (isSellSide && (t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT));
+      if((matchBuy || matchSell) && IsSameSideLotCapSslOrder(t, OrderComment()))
+         sameSslTotalLots += OrderLots();
+     }
+
+   return sameSslTotalLots;
+  }
+
 //+------------------------------------------------------------------+
 //| Blocks excessive same-side order/lot stacking and blocks adding  |
 //| to an open side once EMADirection has flipped opposite.          |
@@ -1992,7 +2017,6 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    int    sameMarketCount  = 0;
    int    samePendingCount = 0;
    double sameTotalLots    = 0.0;
-   double sameSslTotalLots = 0.0;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -2010,11 +2034,10 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
       else
          samePendingCount++;
       sameTotalLots += OrderLots();
-      if(IsSameSideLotCapSslOrder(t, OrderComment()))
-         sameSslTotalLots += OrderLots();
      }
 
    int totalSameOrders = sameMarketCount + samePendingCount;
+   double sameSslTotalLots = GetSameSideSslOpenLots(orderType);
 
    // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
    if(InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
@@ -20878,6 +20901,21 @@ void UpdateEmaAlignedSslGateDisplay()
       bool maxBuyBlocked  = (MaxSameDirectionOrders > 0 && CountDirectionOrders(OP_BUY) >= MaxSameDirectionOrders);
       bool maxSellBlocked = (MaxSameDirectionOrders > 0 && CountDirectionOrders(OP_SELL) >= MaxSameDirectionOrders);
 
+      // Show the SSL lot cap as an active chart block once even the broker's
+      // minimum SSL lot would exceed the remaining same-side SSL allowance.
+      int sslLotCapMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      double maxSameSideSslLots = (InpMaxSameSideOpenLotsBase > 0.0)
+                                  ? InpMaxSameSideOpenLotsBase * sslLotCapMult : 0.0;
+      double sslMinLot = MarketInfo(Symbol(), MODE_MINLOT);
+      if(sslMinLot <= 0.0)
+         sslMinLot = 0.01;
+      double buySameSideSslLots  = GetSameSideSslOpenLots(OP_BUY);
+      double sellSameSideSslLots = GetSameSideSslOpenLots(OP_SELL);
+      bool maxBuySslLotsBlocked = (InpEnableSameSideStackingGuard && maxSameSideSslLots > 0.0 &&
+                                   buySameSideSslLots + sslMinLot > maxSameSideSslLots + 1e-6);
+      bool maxSellSslLotsBlocked = (InpEnableSameSideStackingGuard && maxSameSideSslLots > 0.0 &&
+                                    sellSameSideSslLots + sslMinLot > maxSameSideSslLots + 1e-6);
+
       // Active Type 1 / 2 / 3 switch check
       int disabledActiveType = 0;
       if(!InpEnableType3Orders && IsType3SpikeActive(false))
@@ -20912,6 +20950,32 @@ void UpdateEmaAlignedSslGateDisplay()
 
          if(eqhEqlActive)
             detailMessage += " | ALSO: " + (buySslPaused && sellSslPaused ? "SSL BUY+SELL Paused (EQH/EQL)" : (buySslPaused ? "SSL BUY Paused (RED EQH)" : "SSL SELL Paused (GREEN EQL)"));
+        }
+      else if(maxBuySslLotsBlocked || maxSellSslLotsBlocked)
+        {
+         if(maxBuySslLotsBlocked && maxSellSslLotsBlocked)
+           {
+            message = "NEW ORDERS BLOCKED | MAX SAME-SIDE SSL LOTS";
+            detailMessage = StringFormat("BUY SSL %.2fL + %.2f min lot > %.2fL | SELL SSL %.2fL + %.2f min lot > %.2fL",
+                                         buySameSideSslLots, sslMinLot, maxSameSideSslLots,
+                                         sellSameSideSslLots, sslMinLot, maxSameSideSslLots);
+           }
+         else if(maxBuySslLotsBlocked)
+           {
+            message = "BUY BLOCKED | MAX SAME-SIDE LOTS";
+            detailMessage = StringFormat("BUY SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
+                                         buySameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
+            accent  = clrTomato;
+            panelBg = C'76,18,18';
+           }
+         else
+           {
+            message = "SELL BLOCKED | MAX SAME-SIDE LOTS";
+            detailMessage = StringFormat("SELL SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
+                                         sellSameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
+            accent  = clrLime;
+            panelBg = C'12,62,28';
+           }
         }
       // Priority 2B: EQH/EQL Circle + Line Gate Banner (preserves exact screenshot style)
       else if(eqhEqlActive)
