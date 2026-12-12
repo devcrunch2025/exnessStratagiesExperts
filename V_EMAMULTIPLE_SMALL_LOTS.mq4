@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4062 0.01 $500 to $700  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4062";
+string glbVersion      = "LIVE  FINAL V-SMALL -4063 Testing  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4063";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -320,10 +320,7 @@ bool   EnableBounceBackDetection = false; // Keep the legacy bounceback trading 
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
 double TrendExhaustionMinRunAgreementPct = 80.0; // Allow one outlier in six; at least five must agree
 int    TrendExhaustionConsolidationCandles = 4; // Closed candles used to confirm post-run consolidation
-double TrendExhaustionOrderLots = 0.01; // Fixed lot size for confirmed trend exhaustion entries
-datetime g_lastTrendExhaustionCheckedBarTime = 0;
 bool   g_trendExhaustionPatternWasActive = false; // One entry attempt per continuous exhaustion pattern
-bool   g_trendExhaustionOrderCreatedForPattern = false; // Avoid duplicate entries after a successful send
 
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
@@ -4002,9 +3999,7 @@ void DrawHistoricalSignals();
 void DrawLiveSignal(int shift, bool isBuy);
 void DrawMomentumMarkers(bool forceVisualRedraw = false);
 void ClearLegacyTrendExhaustionPause();
-bool HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches);
-bool SendTrendExhaustionMarketOrder(int orderType);
-bool ProcessTrendExhaustionOnNewBar();
+void HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches);
 void ModifyProfitableOrdersToTrendLiveSL();
 void DeleteTopCenterGapObjects();
 void DeleteDashboardObjects();
@@ -12235,9 +12230,7 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
 int OnInit()
   {
    ClearLegacyTrendExhaustionPause();
-   g_lastTrendExhaustionCheckedBarTime = 0;
    g_trendExhaustionPatternWasActive = false;
-   g_trendExhaustionOrderCreatedForPattern = false;
   
    InpProfitReEntryStopLossRaw = GetDynamicStopLossRawPriceGap("SSL Profit ReEntry");
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
@@ -16241,15 +16234,7 @@ void OnTick()
    DrawHistoricalBouncebacks();
    DrawHistoricalTrendExhaustionMarkers();
    RefreshRates();
-   ResetTradeErrorRetryGuards();
-   TradeOperationFailedThisTick = false;
-   ResetTradeRequestBudget();
-   CurrentTickSequence++;
-   g_onTickSequence++;
-   InvalidateOrderCache();
-   g_eqDdForceCloseBudget = false;
-   bool exhaustionPatternFoundThisTick = ProcessTrendExhaustionOnNewBar();
-   if(!exhaustionPatternFoundThisTick && VShapeSameOrderVisitCloseAllOrders())
+   if(VShapeSameOrderVisitCloseAllOrders())
       return;
       
       
@@ -16330,6 +16315,9 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
    // Enforce live EMA direction before any new-order processing on this tick.
    MonitorOppositeEmaOrders();
 
+   ResetTradeErrorRetryGuards();
+   TradeOperationFailedThisTick = false;
+   ResetTradeRequestBudget();
     CancelPendingProfitReEntryOnEmaMismatch();
    CheckAndDeleteRemainingSamePendingOnOpen();
 
@@ -16636,6 +16624,14 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
       return ;
      }
 
+   CurrentTickSequence++;
+   g_onTickSequence++;
+   InvalidateOrderCache();
+   ResetTradeErrorRetryGuards();
+   TradeOperationFailedThisTick = false;
+   ResetTradeRequestBudget();
+   g_eqDdForceCloseBudget = false;
+
    if(InpEnableTwoRegimeSystem)
       UpdateTwoRegimeStateMachine();
 
@@ -16815,6 +16811,18 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
 
       // Bounceback markers are visual-only by default. The legacy V-shape trading
       // trigger remains separately gated by EnableBounceBackDetection.
+      int exhaustionDirection = 0;
+      int exhaustionRunMatches = 0;
+      if(DetectTrendExhaustionConsolidation(1, exhaustionDirection, exhaustionRunMatches))
+        {
+         DrawTrendExhaustionIcon(1, exhaustionDirection, exhaustionRunMatches);
+         if(!g_trendExhaustionPatternWasActive)
+            HandleTrendExhaustionSignal(exhaustionDirection, exhaustionRunMatches);
+         g_trendExhaustionPatternWasActive = true;
+        }
+      else
+         g_trendExhaustionPatternWasActive = false;
+
       if(DetectBounceback(1, 1))
         {
          if(InpShowBouncebackIcons)
@@ -21521,14 +21529,12 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
-   bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
-   // Trend exhaustion already passed its one explicit strategy filter (same-side minimum gap).
-   // Keep broker-side validation, capacity, and request-throttle handling below.
-   if(!isTrendExhaustionOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   if(!IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
+   bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
    if(!isTrendExhaustionOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
-   if(!isTrendExhaustionOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
+   if(IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
    // Directional EMA-angle vetoes for SSL orders:
@@ -21623,7 +21629,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(!isTrendExhaustionOrder && !isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -21671,7 +21677,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    bool allowCounterEmaExhaustion = IsCounterEmaExhaustionSetup(orderType);
-   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart)
      {
       if(OnlyAllowFLIPBasketSupportOrders && !isFlipBasketSupport)
         {
@@ -21780,7 +21786,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isTrendExhaustionOrder)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -21795,7 +21801,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isTrendExhaustionOrder)
+   if(InpEnableTwoRegimeSystem && !isDirectHLineStart)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -22076,16 +22082,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
    else
      {
-      if(isTrendExhaustionOrder)
-         Print("TREND EXHAUSTION OVERRIDE: Same-side minimum gap passed; bypassing EA strategy filters.");
-      else
-         Print("V-SHAPE OVERRIDE: Bypassing SafeOrderSend strategy filters for bounce trade.");
+      Print("V-SHAPE OVERRIDE: Bypassing SafeOrderSend strategy filters for bounce trade.");
      }
 
 // --- PHYSICAL SAFETY BLOCKS (APPLIES TO ALL ORDERS) ---
    RefreshRates();
    double currentSpreadUSD = Ask - Bid;
-   if(InpEnableSpreadFilter && !isDirectHLineStart && !isTrendExhaustionOrder && currentSpreadUSD > MaxAllowedSpreadUSD)
+   if(InpEnableSpreadFilter && !isDirectHLineStart && currentSpreadUSD > MaxAllowedSpreadUSD)
      {
       RecordLastOrderCreationBlock("ORDER BLOCKED | SPREAD TOO HIGH", StringFormat("Live Spread=$%.2f > Max=$%.2f ('%s')", currentSpreadUSD, MaxAllowedSpreadUSD, comment), orderType, comment);
       Print("TRADE BLOCKED | Spread too high: $", DoubleToString(currentSpreadUSD, 2), " | Max allowed: $", DoubleToString(MaxAllowedSpreadUSD, 2));
@@ -22193,14 +22196,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(brokerLimit > 0 && brokerLimit < effectiveLimit)
       effectiveLimit = brokerLimit;
 
-   if(isTrendExhaustionOrder && brokerLimit > 0 && accountOrders >= brokerLimit)
-     {
-      RecordLastOrderCreationBlock("ORDER BLOCKED | BROKER CAPACITY REACHED",
-                                   StringFormat("Broker limit=%d; account orders=%d", brokerLimit, accountOrders), orderType, comment);
-      return -1;
-     }
-
-   if(!isTrendExhaustionOrder && (accountOrders >= effectiveLimit || (brokerLimit > 0 && accountOrders >= brokerLimit)))
+   if(accountOrders >= effectiveLimit || (brokerLimit > 0 && accountOrders >= brokerLimit))
      {
       Print(">>> [ORDER CAPACITY LIMIT REACHED] OrdersTotal (", accountOrders,
             ") reached limit (BrokerLimit=", brokerLimit, ", MaxOpenOrders=", MaxOpenOrders, "). Attempting to free slot by deleting oldest pending order...");
@@ -24264,89 +24260,18 @@ void ModifyProfitableOrdersToTrendLiveSL()
    PrintFormat("[TREND EXHAUSTION] Tightened %d profitable market order(s); nonprofitable orders were left unchanged.", modifiedCount);
   }
 
-bool ProcessTrendExhaustionOnNewBar()
-  {
-   if(Bars < 2 || Time[0] <= 0 || Time[0] == g_lastTrendExhaustionCheckedBarTime)
-      return false;
-
-   g_lastTrendExhaustionCheckedBarTime = Time[0];
-   int trendDirection = 0;
-   int trendRunMatches = 0;
-   if(!DetectTrendExhaustionConsolidation(1, trendDirection, trendRunMatches))
-     {
-      g_trendExhaustionPatternWasActive = false;
-      g_trendExhaustionOrderCreatedForPattern = false;
-      return false;
-     }
-
-   DrawTrendExhaustionIcon(1, trendDirection, trendRunMatches);
-   if(!g_trendExhaustionPatternWasActive)
-     {
-      g_trendExhaustionPatternWasActive = true;
-      g_trendExhaustionOrderCreatedForPattern = HandleTrendExhaustionSignal(trendDirection, trendRunMatches);
-     }
-   else if(!g_trendExhaustionOrderCreatedForPattern)
-      g_trendExhaustionOrderCreatedForPattern = SendTrendExhaustionMarketOrder(trendDirection > 0 ? OP_BUY : OP_SELL);
-
-   return true;
-  }
-
-bool HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches)
+void HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches)
   {
    PrintFormat("[TREND EXHAUSTION] %s run detected (%d of %d candles) followed by %d consolidation candles. Trading continues; requesting a %s market entry.",
                (trendDirection > 0 ? "Bullish" : "Bearish"), trendRunMatches,
                TrendExhaustionRunWindowCandles, TrendExhaustionConsolidationCandles,
                (trendDirection > 0 ? "BUY" : "SELL"));
 
-   bool orderCreated = false;
    if(trendDirection > 0)
-      orderCreated = SendTrendExhaustionMarketOrder(OP_BUY);
+      OpenBuy("T3_TREND_EXHAUSTION_BUY");
    else if(trendDirection < 0)
-      orderCreated = SendTrendExhaustionMarketOrder(OP_SELL);
+      OpenSell("T3_TREND_EXHAUSTION_SELL");
    ModifyProfitableOrdersToTrendLiveSL();
-   return orderCreated;
-  }
-
-bool SendTrendExhaustionMarketOrder(int orderType)
-  {
-   if(orderType != OP_BUY && orderType != OP_SELL)
-      return false;
-
-   RefreshRates();
-   double entryPrice = (orderType == OP_BUY) ? Ask : Bid;
-   double requiredGap = GetDynamicOrderGap(orderType);
-   if(!HasMinimumSameOrderGap(orderType, requiredGap, entryPrice))
-     {
-      PrintFormat("[TREND EXHAUSTION] %s skipped: same-side minimum gap is not met (required $%.2f).",
-                  (orderType == OP_BUY ? "BUY" : "SELL"), requiredGap);
-      return false;
-     }
-
-   string orderComment = (orderType == OP_BUY) ? "T3_TREND_EXHAUSTION_BUY" : "T3_TREND_EXHAUSTION_SELL";
-   double lots = NormalizeLots(TrendExhaustionOrderLots);
-   double stopDistance = GetDynamicStopLossRawPriceGap(orderComment);
-   double targetDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
-   double stopLoss = (stopDistance > 0.0)
-                     ? NormalizeDouble(entryPrice + (orderType == OP_BUY ? -stopDistance : stopDistance), Digits)
-                     : 0.0;
-   double takeProfit = (targetDistance > 0.0)
-                       ? NormalizeDouble(entryPrice + (orderType == OP_BUY ? targetDistance : -targetDistance), Digits)
-                       : 0.0;
-
-   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                              orderComment, MagicNumber,
-                              (orderType == OP_BUY ? BuyColor : SellColor),
-                              "TrendExhaustion", StringFormat("Trend exhaustion market entry; fixed %.2f lots", TrendExhaustionOrderLots));
-   if(ticket > 0)
-     {
-      OrderCreatedThisCandle = true;
-      LastOrderCandleTime = Time[0];
-      PrintFormat("[TREND EXHAUSTION] %s market order #%d opened at %s with %.2f lots.",
-                  (orderType == OP_BUY ? "BUY" : "SELL"), ticket,
-                  DoubleToString(entryPrice, Digits), lots);
-      return true;
-     }
-   return false;
   }
 
 void DrawHistoricalTrendExhaustionMarkers()
@@ -28701,6 +28626,7 @@ void OpenBuy(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_BUY");
    bool isReversalOrder = (MOMorder == "T3_REVERSAL_BUY");
+   bool isTrendExhaustionOrder = (MOMorder == "T3_TREND_EXHAUSTION_BUY");
    bool isSweepSignal = (MOMorder == "SWEEP_BUY" || g_isSweepSignalOrder);
    bool isMomBuy = (!isReversalOrder && (MOMorder == "MOM_BUY" || isMOMOrder));
    if(isMomBuy && EMADirection != 1)
@@ -28711,7 +28637,7 @@ void OpenBuy(string MOMorder="")
       return;
      }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
-   string buyComment = isReversalOrder ? "T3_REVERSAL_BUY" : (isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long"))));
+   string buyComment = isTrendExhaustionOrder ? "T3_TREND_EXHAUSTION_BUY" : (isReversalOrder ? "T3_REVERSAL_BUY" : (isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_BUY))
       return;
    if(isSpikeOrder && g_blockBuySpikeUntilNewSpike)
@@ -28721,7 +28647,7 @@ void OpenBuy(string MOMorder="")
       return;
      }
 
-   bool isMarketOrder = (isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
+   bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_BUY : OP_BUYSTOP) : OP_BUY), buyComment, 1))
@@ -28734,18 +28660,18 @@ void OpenBuy(string MOMorder="")
          Print("Order Blocked InpEnableCustomRules");
          return;
         }
-      if(!IsSafeToCreateMarketOrder(OP_BUY) || !PassesEMAFilter(OP_BUY))
+      if(!IsSafeToCreateMarketOrder(OP_BUY) || (!isTrendExhaustionOrder && !PassesEMAFilter(OP_BUY)))
         {
          Print("Order Blocked IsSafeToCreateMarketOrder/PassesEMAFilter");
          return;
         }
-      if(!IsOneCandleOrderAllowed())
+      if(!isTrendExhaustionOrder && !IsOneCandleOrderAllowed())
         {
          RecordLastOrderCreationBlock("BUY BLOCKED | 1 ORDER PER CANDLE", "Already created an order on current M1 candle", OP_BUY);
          Print("Order Blocked IsOneCandleOrderAllowed");
          return;
         }
-      if(!isReversalOrder && !IsSslPendingOrderCreationAllowed(OP_BUY, MOMorder))
+      if(!isReversalOrder && !isTrendExhaustionOrder && !IsSslPendingOrderCreationAllowed(OP_BUY, MOMorder))
          return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
@@ -28789,7 +28715,7 @@ void OpenBuy(string MOMorder="")
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice - slDistance, Digits) : 0.0;
    double takeProfit = (tpDistance > 0.0) ? NormalizeDouble(entryPrice + tpDistance, Digits) : 0.0;
 
-   if(DeleteOppositePendingOnSignal)
+   if(DeleteOppositePendingOnSignal && !isTrendExhaustionOrder)
       DeleteOppositePendingOrders(OP_BUY);
 
    int ticket = 0;
@@ -28858,6 +28784,7 @@ void OpenSell(string MOMorder="")
   {
    bool isSpikeOrder = (MOMorder == "SPIKE_SELL");
    bool isReversalOrder = (MOMorder == "T3_REVERSAL_SELL");
+   bool isTrendExhaustionOrder = (MOMorder == "T3_TREND_EXHAUSTION_SELL");
    bool isSweepSignal = (MOMorder == "SWEEP_SELL" || g_isSweepSignalOrder);
    bool isMomSell = (!isReversalOrder && (MOMorder == "MOM_SELL" || isMOMOrder));
    if(isMomSell && EMADirection != -1)
@@ -28868,7 +28795,7 @@ void OpenSell(string MOMorder="")
       return;
      }
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
-   string sellComment = isReversalOrder ? "T3_REVERSAL_SELL" : (isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short"))));
+   string sellComment = isTrendExhaustionOrder ? "T3_TREND_EXHAUSTION_SELL" : (isReversalOrder ? "T3_REVERSAL_SELL" : (isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short")))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_SELL))
       return;
    if(isSpikeOrder && g_blockSellSpikeUntilNewSpike)
@@ -28878,7 +28805,7 @@ void OpenSell(string MOMorder="")
       return;
      }
 
-   bool isMarketOrder = (isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
+   bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_SELL : OP_SELLSTOP) : OP_SELL), sellComment, -1))
@@ -28891,18 +28818,18 @@ void OpenSell(string MOMorder="")
          Print("InpEnableCustomRules ");
          return;
         }
-      if(!IsSafeToCreateMarketOrder(OP_SELL) || !PassesEMAFilter(OP_SELL))
+      if(!IsSafeToCreateMarketOrder(OP_SELL) || (!isTrendExhaustionOrder && !PassesEMAFilter(OP_SELL)))
         {
          Print("IsSafeToCreateMarketOrder/PassesEMAFilter ");
          return;
         }
-      if(!IsOneCandleOrderAllowed())
+      if(!isTrendExhaustionOrder && !IsOneCandleOrderAllowed())
         {
          RecordLastOrderCreationBlock("SELL BLOCKED | 1 ORDER PER CANDLE", "Already created an order on current M1 candle", OP_SELL);
          Print("IsOneCandleOrderAllowed ");
          return;
         }
-      if(!isReversalOrder && !IsSslPendingOrderCreationAllowed(OP_SELL, MOMorder))
+      if(!isReversalOrder && !isTrendExhaustionOrder && !IsSslPendingOrderCreationAllowed(OP_SELL, MOMorder))
          return;
       if(GetTotalEAOrders() >= MaxOpenOrders)
         {
@@ -28946,7 +28873,7 @@ void OpenSell(string MOMorder="")
    double stopLoss = (slDistance > 0.0) ? NormalizeDouble(entryPrice + slDistance, Digits) : 0.0;
    double takeProfit = (tpDistance > 0.0) ? NormalizeDouble(entryPrice - tpDistance, Digits) : 0.0;
 
-   if(DeleteOppositePendingOnSignal)
+   if(DeleteOppositePendingOnSignal && !isTrendExhaustionOrder)
       DeleteOppositePendingOrders(OP_SELL);
 
    int ticket = 0;
