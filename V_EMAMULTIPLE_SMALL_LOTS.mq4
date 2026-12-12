@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4065 Testing InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4065";
+string glbVersion      = "LIVE  FINAL V-SMALL -4066 MAX LOT only FOR SSL  InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4066";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -615,7 +615,7 @@ bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block coun
 double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
 bool   InpEnableSameSideStackingGuard             = true;          // Block excessive same-side stacking & opposite-EMA additions
 int    InpMaxSameSideOrdersTotal                  = 10;//3;             // Max concurrent market + pending orders on same side (BUY or SELL)
-double InpMaxSameSideOpenLotsBase                 = 0.10;          // Max total same-side open + pending lots (0.04 * mult)
+double InpMaxSameSideOpenLotsBase                 = 0.10;          // Max same-side SSL open + pending lots (scaled by balance multiplier)
 bool   InpBlockSameSideAddWhenEmaOpposite         = true;          // Block adding same-side orders when EMADirection is opposite & side already has orders
 bool   InpEnableMomOrderEntries                   = false;         // Trade every MOM arrow when enabled; recovery-strength continuation is controlled separately below
 bool   InpEnableMomOrdersAfterRecoveringStrength  = true;          // Allow later matching MOM signals after confirmed recovery strength, until EMA direction flips
@@ -1939,6 +1939,40 @@ bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1,
   }
 
 //+------------------------------------------------------------------+
+//| Returns true only for regular SSL orders covered by the lot cap. |
+//| SPIKE and non-SSL order types are excluded.                      |
+//+------------------------------------------------------------------+
+bool IsSameSideLotCapSslOrder(int orderType, string comment)
+  {
+   bool isBuySide  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   bool isSellSide = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuySide && !isSellSide)
+      return false;
+
+   string normalizedComment = comment;
+   StringToUpper(normalizedComment);
+
+   bool isSslLongShort = (isBuySide  && StringFind(normalizedComment, "SSL LONG", 0) == 0) ||
+                         (isSellSide && StringFind(normalizedComment, "SSL SHORT", 0) == 0);
+   bool isSslProfitReEntry = (StringFind(normalizedComment, "SSL PROFIT REENTRY", 0) == 0 &&
+                              ((isBuySide && StringFind(normalizedComment, "BUY", 0) >= 0) ||
+                               (isSellSide && StringFind(normalizedComment, "SELL", 0) >= 0)));
+   if(!isSslLongShort && !isSslProfitReEntry)
+      return false;
+
+   return (StringFind(normalizedComment, "SPIKE", 0) < 0 &&
+           StringFind(normalizedComment, "SLIP", 0) < 0 &&
+           StringFind(normalizedComment, "HIKE", 0) < 0 &&
+           StringFind(normalizedComment, "FALL", 0) < 0 &&
+           StringFind(normalizedComment, "RISE", 0) < 0 &&
+           StringFind(normalizedComment, "M7", 0) < 0 &&
+           StringFind(normalizedComment, "EQH", 0) < 0 &&
+           StringFind(normalizedComment, "EQL", 0) < 0 &&
+           StringFind(normalizedComment, "HLINE", 0) < 0 &&
+           StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
+  }
+
+//+------------------------------------------------------------------+
 //| Blocks excessive same-side order/lot stacking and blocks adding  |
 //| to an open side once EMADirection has flipped opposite.          |
 //+------------------------------------------------------------------+
@@ -1958,6 +1992,7 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    int    sameMarketCount  = 0;
    int    samePendingCount = 0;
    double sameTotalLots    = 0.0;
+   double sameSslTotalLots = 0.0;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -1975,6 +2010,8 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
       else
          samePendingCount++;
       sameTotalLots += OrderLots();
+      if(IsSameSideLotCapSslOrder(t, OrderComment()))
+         sameSslTotalLots += OrderLots();
      }
 
    int totalSameOrders = sameMarketCount + samePendingCount;
@@ -2008,12 +2045,13 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    if(minLot <= 0.0)
       minLot = 0.01;
    double addLot = (proposedLots > 0.0) ? proposedLots : minLot;
-   if(maxSideLots > 0.0 && (sameTotalLots + addLot) > (maxSideLots + 1e-6))
+   if(IsSameSideLotCapSslOrder(orderType, comment) &&
+      maxSideLots > 0.0 && (sameSslTotalLots + addLot) > (maxSideLots + 1e-6))
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | MAX SAME-SIDE LOTS",
-                                      StringFormat("%s lots %.2f + %.2f = %.2f > Max=%.2f (%dX)",
-                                                   sideStr, sameTotalLots, addLot, sameTotalLots + addLot, maxSideLots, mult),
+                                      StringFormat("%s SSL lots %.2f + %.2f = %.2f > Max=%.2f (%dX)",
+                                                   sideStr, sameSslTotalLots, addLot, sameSslTotalLots + addLot, maxSideLots, mult),
                                       orderType, comment);
       return true;
      }
