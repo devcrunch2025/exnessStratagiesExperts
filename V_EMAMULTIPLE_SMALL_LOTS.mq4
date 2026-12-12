@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4061 MAR1st to 10th $500 to $700  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4061";
+string glbVersion      = "LIVE  FINAL V-SMALL -4062 0.01 $500 to $700  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4062";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -320,7 +320,7 @@ bool   EnableBounceBackDetection = false; // Keep the legacy bounceback trading 
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
 double TrendExhaustionMinRunAgreementPct = 80.0; // Allow one outlier in six; at least five must agree
 int    TrendExhaustionConsolidationCandles = 4; // Closed candles used to confirm post-run consolidation
-double TrendExhaustionOrderLots = 0.02; // Fixed lot size for confirmed trend exhaustion entries
+double TrendExhaustionOrderLots = 0.01; // Fixed lot size for confirmed trend exhaustion entries
 datetime g_lastTrendExhaustionCheckedBarTime = 0;
 bool   g_trendExhaustionPatternWasActive = false; // One entry attempt per continuous exhaustion pattern
 bool   g_trendExhaustionOrderCreatedForPattern = false; // Avoid duplicate entries after a successful send
