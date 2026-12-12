@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4064 Testing New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4064";
+string glbVersion      = "LIVE  FINAL V-SMALL -4065 Testing InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4065";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -614,7 +614,7 @@ bool   InpEnableSweepSignalOrders                 = true;          // Trade on f
 bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block counter-EMA BUY when Bearish & |Angle|>3, SELL when Bullish & |Angle|>3
 double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
 bool   InpEnableSameSideStackingGuard             = true;          // Block excessive same-side stacking & opposite-EMA additions
-int    InpMaxSameSideOrdersTotal                  = 3;             // Max concurrent market + pending orders on same side (BUY or SELL)
+int    InpMaxSameSideOrdersTotal                  = 10;//3;             // Max concurrent market + pending orders on same side (BUY or SELL)
 double InpMaxSameSideOpenLotsBase                 = 0.10;          // Max total same-side open + pending lots (0.04 * mult)
 bool   InpBlockSameSideAddWhenEmaOpposite         = true;          // Block adding same-side orders when EMADirection is opposite & side already has orders
 bool   InpEnableMomOrderEntries                   = false;         // Trade every MOM arrow when enabled; recovery-strength continuation is controlled separately below
