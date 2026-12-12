@@ -191,9 +191,10 @@ bool IsOrderAllowedUnderCurrentRegime(int orderType, string comment, int request
       return true;
 
    // REGIME 2: CRISIS / CLIMAX CAPITAL PRESERVATION
-   // 1. Dedicated Rebound (M7_ / T3_REVERSAL_), Recovery (RECOVERY_), and FLIP orders are ALWAYS ALLOWED
+   // 1. Dedicated Rebound (M7_ / T3_REVERSAL_), Trend Exhaustion, Recovery, and FLIP orders are ALWAYS ALLOWED
    //    (trend-chasing SPIKE entries remain gated at >=$1000 climax extension below)
-   if(StringFind(comment, "M7_") == 0 || StringFind(comment, "T3_REVERSAL_") == 0)
+   if(StringFind(comment, "M7_") == 0 || StringFind(comment, "T3_REVERSAL_") == 0 ||
+      StringFind(comment, "T3_TREND_EXHAUSTION_") == 0)
       return true;
    if(StringFind(comment, "RECOVERY_") == 0)
       return true;

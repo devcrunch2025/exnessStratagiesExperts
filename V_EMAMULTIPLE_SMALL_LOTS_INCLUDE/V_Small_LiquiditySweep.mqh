@@ -3208,7 +3208,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingRedPending &&
+             if(!hasExistingRedPending &&
                IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
               {
@@ -3316,7 +3316,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-            if(!hasExistingGreenPending &&
+             if(!hasExistingGreenPending &&
                IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
               {

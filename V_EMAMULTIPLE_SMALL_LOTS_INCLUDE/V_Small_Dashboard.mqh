@@ -23,7 +23,7 @@ void CreateDashboardPanel(string name, int x, int y, int width, int height, colo
       ObjectSetInteger(0, name, OBJPROP_BGCOLOR, background);
       ObjectSetInteger(0, name, OBJPROP_BORDER_TYPE, BORDER_FLAT);
       ObjectSetInteger(0, name, OBJPROP_COLOR, clrDimGray);
-      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, name, OBJPROP_BACK, false);
       ObjectSetInteger(0, name, OBJPROP_ZORDER, 100);
@@ -86,7 +86,7 @@ void CreateDashboardButton(string name, string text, int x, int y, int width, in
       ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bgColor);
       ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, borderColor);
       ObjectSetInteger(0, name, OBJPROP_STATE, false);
-      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, name, OBJPROP_ZORDER, 100);
       return;
@@ -200,7 +200,8 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
       ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bgColor);
       ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, borderColor);
       ObjectSetInteger(0, name, OBJPROP_STATE, false);
-      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+       // Top-center OBJ_BUTTONs must remain selectable to receive chart clicks.
+       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, true);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, name, OBJPROP_BACK, false);
       ObjectSetInteger(0, name, OBJPROP_ZORDER, 5002);
@@ -212,6 +213,8 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
 // Always guarantee top priority display on visible layers
    ObjectSetInteger(0, name, OBJPROP_ZORDER, 5002);
    ObjectSetInteger(0, name, OBJPROP_BACK, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, true);
+   ObjectSetInteger(0, name, OBJPROP_SELECTED, false);
 
    int targetFontSize = (width < 115) ? 8 : 9;
    if((int)ObjectGetInteger(0, name, OBJPROP_FONTSIZE) != targetFontSize)
