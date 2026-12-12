@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4063 Testing Mar $500 to $700 in 10 days   GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4063";
+string glbVersion      = "LIVE  FINAL V-SMALL -4064 Testing New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4064";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -1427,27 +1427,27 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
- // ===== SPIKE $2 MINIMUM PROFIT LADDER & 50% RETRACE CLOSE =====
+ // ===== SPIKE PROFIT LADDER & TIERED RETRACE CLOSE =====
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Collect from $2+ during live spike (no wait for spike end)
  bool   InpSpikeLadderOnlySpikeOrders          = true;  // True = track & close ONLY SPIKE orders in Spike Ladder bucket
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier -> 50%)
+ double InpSpikeMinProfitToProtectUSD          = 2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
  double InpSpikeLadderStepUSD                  = 10.0;  // Spike Ladder: Step size ($10.00 * multiplier)
- double InpSpikeLadderProtectPct               = 50.0;  // Spike Ladder: Close all spike orders on 50% profit reduction (e.g. $5->$2.5, $10->$5)
- bool   InpEnableSpikeTieredProtectPct         = false; // False = uniform 50% profit retrace close across all profit levels
- double InpSpikeTier2ProfitUSD                 = 20.0;  // Spike Ladder Tier 2 profit threshold ($20 * mult -> lock 65%)
- double InpSpikeTier2ProtectPct                = 65.0;  // Spike Ladder Tier 2 protected profit % (65%)
- double InpSpikeTier3ProfitUSD                 = 40.0;  // Spike Ladder Tier 3 profit threshold ($40 * mult -> lock 80%)
- double InpSpikeTier3ProtectPct                = 80.0;  // Spike Ladder Tier 3 protected profit % (80%)
- double InpSpikeTier4ProfitUSD                 = 75.0;  // Spike Ladder Tier 4 profit threshold ($75 * mult -> lock 90%)
- double InpSpikeTier4ProtectPct                = 90.0;  // Spike Ladder Tier 4 protected profit % (90%)
+ double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak; post-end small peaks retain their separate 50% floor
+ bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
+ double InpSpikeTier2ProfitUSD                 = 20.0;  // At $20 * multiplier peak, use 70% protection until the $40 tier
+ double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
+ double InpSpikeTier3ProfitUSD                 = 40.0;  // At $40 * multiplier peak and above, use 90% protection
+ double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 protected profit % (90%)
+ double InpSpikeTier4ProfitUSD                 = 0.0;   // Disabled; Tier 3 covers $40 * multiplier and above
+ double InpSpikeTier4ProtectPct                = 90.0;  // Unused while Tier 4 threshold is 0
  int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
  bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
  double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
  double InpSpikePostEndMaxLossUSD             = 5.0;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$5 * mult
  bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
- bool   InpEnableSpikePartialProfitBooking      = false; // False = keep full spike bucket running & close all spike orders on 50% reduction
+ bool   InpEnableSpikePartialProfitBooking      = false; // False = keep full spike bucket running until its configured protection floor is reached
  double InpSpikePartialClosePct                = 25.0;   // Percentage of the largest profitable spike order to close per level
  int    InpSpikePartialCloseStartLevel         = 1;
 

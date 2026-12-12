@@ -3432,7 +3432,7 @@ void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string re
   }
 
 //+------------------------------------------------------------------+
-//| GetSpikeBucketProtectFloorPL: Tiered 50% -> 65% -> 75% Floor     |
+//| GetSpikeBucketProtectFloorPL: Configured spike protection tiers  |
 //+------------------------------------------------------------------+
 double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double mult, double &outUsedPct)
   {
@@ -3442,12 +3442,15 @@ double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double m
    if(InpEnableSpikeTieredProtectPct)
      {
       if(InpSpikeTier4ProfitUSD > 0.0 && peakPL >= (InpSpikeTier4ProfitUSD * mult))
-         outUsedPct = MathMax(outUsedPct, InpSpikeTier4ProtectPct);
+         outUsedPct = InpSpikeTier4ProtectPct;
       else if(InpSpikeTier3ProfitUSD > 0.0 && peakPL >= (InpSpikeTier3ProfitUSD * mult))
-         outUsedPct = MathMax(outUsedPct, InpSpikeTier3ProtectPct);
+         outUsedPct = InpSpikeTier3ProtectPct;
       else if(InpSpikeTier2ProfitUSD > 0.0 && peakPL >= (InpSpikeTier2ProfitUSD * mult))
-         outUsedPct = MathMax(outUsedPct, InpSpikeTier2ProtectPct);
+         outUsedPct = InpSpikeTier2ProtectPct;
      }
+
+   // Preserve the requested minimum 50% protection floor for all configured tiers.
+   outUsedPct = MathMax(50.0, MathMin(100.0, outUsedPct));
 
    double floorPL   = peakPL * (outUsedPct / 100.0);
    double minFloor  = minToProtect * (basePct / 100.0);
