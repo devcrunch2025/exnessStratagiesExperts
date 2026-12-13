@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4068 V orders   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4068";
+string glbVersion      = "LIVE  FINAL V-SMALL -4069 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4069";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -319,10 +319,12 @@ double   g_deepDrawdownArmedTarget           = 0.0;   // Target equity amount ca
 bool   InpShowBouncebackIcons = false; // Hide bullish/bearish bounceback arrows; trend exhaustion diamonds remain enabled
 bool   EnableBounceBackDetection = false; // Keep the legacy bounceback trading trigger disabled unless explicitly enabled in code
 bool   InpShowVShapeReverseIcons = true; // Show confirmed V reversal markers; qualified signals also open V orders
-double VShapeReverseMinGapRaw = 500.0; // Minimum $500 raw price gap from EMA for an RSB marker
+double PatternMinObservationRangeRaw = 500.0; // Minimum raw-price pattern height/impulse; not distance from EMA
 int    VShapeReverseSwingLookbackBars = 6; // Bars used to confirm the incoming swing into a V pivot
 int    VShapeReverseConfirmBars = 2; // Closed bars required after the pivot before drawing its marker
 int    VShapeReverseApproachBars = 4; // Bars used to confirm the move into the pivot
+int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
+int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
 double TrendExhaustionMinRunAgreementPct = 80.0; // Allow one outlier in six; at least five must agree
 int    TrendExhaustionConsolidationCandles = 4; // Closed candles used to confirm post-run consolidation
@@ -879,6 +881,21 @@ int      CountActiveVShapeOrders(int direction);
 bool     HasVShapeSignalOrder(int direction, datetime signalTime);
 int      CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw);
 void     ResumeDayTradingOnSignal(string reason);
+bool     IsPatternSwingHigh(int shift, int strength = 2);
+bool     IsPatternSwingLow(int shift, int strength = 2);
+bool     DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw);
+bool     DetectHeadAndShoulders(int direction, int signalShift, double &outRangeRaw);
+bool     DetectTriangleBreakout(int direction, int signalShift, double &outRangeRaw);
+bool     DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw);
+bool     DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw);
+void     DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw);
+void     ProcessChartPatternSignals(int signalShift, bool allowTrading);
+void     DrawHistoricalChartPatterns();
+double   GetTrendExhaustionRunRangeRaw(int signalShift);
+int      CountActiveNamedPatternOrders(string pattern, int direction);
+bool     HasNamedPatternSignalOrder(string pattern, int direction, datetime signalTime);
+int      CreateNamedPatternOrder(string pattern, int direction, int signalShift, double rangeRaw);
+string   GetPatternOrderKey(string pattern);
 
 // Function Prototypes for Liquidity Sweep Detector
 void     ResumeDailyEquityTradingManual();
@@ -9779,6 +9796,12 @@ void   GenerateTesterSummaryReport();
 int    RecordMethodActionCluster(int pMethodId, int &pTickets[], double &pPLs[], int pCount, double pExpectedProfit, string pActionDetails);
 void   ProcessMethodAnalyticsTracker();
 void   PrintMethodAnalyticsSummaryReport();
+void   GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate);
+void   WriteOrderCommentPerformanceTable(int fileHandle, int direction);
+void   AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool isClosed);
+int    FindOrderCommentPerformanceGroup(string commentGroup);
+string NormalizeOrderCommentPerformanceGroup(string orderComment);
+string EscapeOrderCommentHtml(string value);
 string CategorizeOrderStrategy(int ticket, string comment);
 string DetermineOrderCloseReason(int ticket, string comment, double openPrice, double closePrice, double sl, double tp, double netProfit, string strategy);
 void   WriteReportLineToFile(string fileName, string lineText, bool appendMode);
@@ -9804,6 +9827,18 @@ string GetDeinitReasonText(int reason);
 void   EnsureDailyLogFilesReady(bool isInitCall = false);
 void   LogLoggerDeinit(int reason);
 string ExplainLossReasonWithinTick(int ticket, double netProfit, string exitReason, double openPrice, double closePrice, double sl, double tp, string strategy, string comment);
+
+#define MAX_ORDER_COMMENT_REPORT_GROUPS 1000
+struct SOrderCommentPerformanceGroup
+  {
+   string groupName;
+   int    closedOrders;
+   int    openOrders;
+   double closedNetPL;
+   double openNetPL;
+  };
+SOrderCommentPerformanceGroup g_orderCommentPerformanceGroups[MAX_ORDER_COMMENT_REPORT_GROUPS];
+int g_orderCommentPerformanceGroupCount = 0;
 
 //+------------------------------------------------------------------+
 //| Preserved Comment Mapping Registry for Partial Closes            |
@@ -10797,6 +10832,211 @@ void PrintMethodAnalyticsSummaryReport()
 
    EnsureDailyLogFilesReady(false);
    WriteReportLineToFile(GetActiveMethodAnalyticsFileName(), fileReport, false);
+  }
+
+//+------------------------------------------------------------------+
+//| Order Comment Performance HTML                                  |
+//| Closed trades are grouped by their comment family (timestamp     |
+//| suffixes are removed); open market P/L is shown separately.      |
+//+------------------------------------------------------------------+
+int FindOrderCommentPerformanceGroup(string commentGroup)
+  {
+   for(int i = 0; i < g_orderCommentPerformanceGroupCount; i++)
+      if(g_orderCommentPerformanceGroups[i].groupName == commentGroup)
+         return i;
+   return -1;
+  }
+
+void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool isClosed)
+  {
+   if(commentGroup == "")
+      commentGroup = "(empty comment)";
+
+   int groupIndex = FindOrderCommentPerformanceGroup(commentGroup);
+   if(groupIndex < 0)
+     {
+      if(g_orderCommentPerformanceGroupCount >= MAX_ORDER_COMMENT_REPORT_GROUPS)
+         return;
+      groupIndex = g_orderCommentPerformanceGroupCount++;
+      g_orderCommentPerformanceGroups[groupIndex].groupName   = commentGroup;
+      g_orderCommentPerformanceGroups[groupIndex].closedOrders = 0;
+      g_orderCommentPerformanceGroups[groupIndex].openOrders   = 0;
+      g_orderCommentPerformanceGroups[groupIndex].closedNetPL  = 0.0;
+      g_orderCommentPerformanceGroups[groupIndex].openNetPL    = 0.0;
+     }
+
+   if(isClosed)
+     {
+      g_orderCommentPerformanceGroups[groupIndex].closedOrders++;
+      g_orderCommentPerformanceGroups[groupIndex].closedNetPL += netProfit;
+     }
+   else
+     {
+      g_orderCommentPerformanceGroups[groupIndex].openOrders++;
+      g_orderCommentPerformanceGroups[groupIndex].openNetPL += netProfit;
+     }
+  }
+
+string NormalizeOrderCommentPerformanceGroup(string orderComment)
+  {
+   string groupName = orderComment;
+   StringTrimLeft(groupName);
+   StringTrimRight(groupName);
+   int nameLength = StringLen(groupName);
+   int lastUnderscore = -1;
+   for(int i = nameLength - 1; i >= 0; i--)
+     {
+      if(StringGetCharacter(groupName, i) == '_')
+        {
+         lastUnderscore = i;
+         break;
+        }
+     }
+
+// V_BUY_<time>, V_SELL_<time>, and PAT_<shape>_<side>_<time> are
+// accumulated under their shared comment family.
+   if(lastUnderscore > 0 && lastUnderscore < nameLength - 1)
+     {
+      bool numericSuffix = true;
+      for(int j = lastUnderscore + 1; j < nameLength; j++)
+        {
+         int ch = StringGetCharacter(groupName, j);
+         if(ch < '0' || ch > '9')
+           {
+            numericSuffix = false;
+            break;
+           }
+        }
+      if(numericSuffix)
+         groupName = StringSubstr(groupName, 0, lastUnderscore);
+     }
+
+   if(groupName == "")
+      groupName = "(empty comment)";
+   return groupName;
+  }
+
+string EscapeOrderCommentHtml(string value)
+  {
+   StringReplace(value, "&", "&amp;");
+   StringReplace(value, "<", "&lt;");
+   StringReplace(value, ">", "&gt;");
+   return value;
+  }
+
+void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
+  {
+   bool alreadyWritten[MAX_ORDER_COMMENT_REPORT_GROUPS];
+   for(int i = 0; i < g_orderCommentPerformanceGroupCount; i++)
+      alreadyWritten[i] = false;
+
+   int written = 0;
+   for(int rank = 1; rank <= 20; rank++)
+     {
+      int bestIndex = -1;
+      for(int i = 0; i < g_orderCommentPerformanceGroupCount; i++)
+        {
+         if(alreadyWritten[i])
+            continue;
+         double value = g_orderCommentPerformanceGroups[i].closedNetPL;
+         if((direction > 0 && value <= 0.005) || (direction < 0 && value >= -0.005))
+            continue;
+         if(bestIndex < 0 ||
+            (direction > 0 && value > g_orderCommentPerformanceGroups[bestIndex].closedNetPL) ||
+            (direction < 0 && value < g_orderCommentPerformanceGroups[bestIndex].closedNetPL))
+            bestIndex = i;
+        }
+
+      if(bestIndex < 0)
+         break;
+
+      alreadyWritten[bestIndex] = true;
+      written++;
+      string rowClass = (g_orderCommentPerformanceGroups[bestIndex].closedNetPL >= 0.0) ? "profit" : "loss";
+      FileWriteString(fileHandle,
+                      StringFormat("<tr class=\"%s\"><td>%d</td><td>%s</td><td>%d</td><td>%s%.2f</td><td>%d</td><td>%s%.2f</td></tr>\r\n",
+                                   rowClass, written, EscapeOrderCommentHtml(g_orderCommentPerformanceGroups[bestIndex].groupName),
+                                   g_orderCommentPerformanceGroups[bestIndex].closedOrders,
+                                   (g_orderCommentPerformanceGroups[bestIndex].closedNetPL >= 0.0 ? "+$" : "-$"),
+                                   MathAbs(g_orderCommentPerformanceGroups[bestIndex].closedNetPL),
+                                   g_orderCommentPerformanceGroups[bestIndex].openOrders,
+                                   (g_orderCommentPerformanceGroups[bestIndex].openNetPL >= 0.0 ? "+$" : "-$"),
+                                   MathAbs(g_orderCommentPerformanceGroups[bestIndex].openNetPL)));
+     }
+
+   if(written == 0)
+      FileWriteString(fileHandle, "<tr><td colspan=\"6\" class=\"empty\">No matching closed order results in the loaded MT4 history.</td></tr>\r\n");
+  }
+
+void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
+  {
+   static int lastHistoryCount = -1;
+   static int lastOpenCount = -1;
+   static datetime lastReportTime = 0;
+   int historyCount = OrdersHistoryTotal();
+   int openCount    = OrdersTotal();
+   datetime nowServer = TimeCurrent();
+   if(!forceUpdate && historyCount == lastHistoryCount && openCount == lastOpenCount &&
+      lastReportTime > 0 && nowServer - lastReportTime < 60)
+      return;
+
+   g_orderCommentPerformanceGroupCount = 0;
+   for(int h = historyCount - 1; h >= 0; h--)
+     {
+      if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      int orderType = OrderType();
+      if((orderType != OP_BUY && orderType != OP_SELL) || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int ticket = OrderTicket();
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      string comment = GetEffectiveOrderComment(ticket, OrderComment());
+      AddOrderCommentPerformanceValue(NormalizeOrderCommentPerformanceGroup(comment), netPL, true);
+     }
+
+   for(int o = openCount - 1; o >= 0; o--)
+     {
+      if(!OrderSelect(o, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      int orderType = OrderType();
+      if((orderType != OP_BUY && orderType != OP_SELL) || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int ticket = OrderTicket();
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      string comment = GetEffectiveOrderComment(ticket, OrderComment());
+      AddOrderCommentPerformanceValue(NormalizeOrderCommentPerformanceGroup(comment), netPL, false);
+     }
+
+   string reportName = StringFormat("V_OrderCommentPerformance_%d_%d.html", AccountNumber(), MagicNumber);
+   ResetLastError();
+   int fileHandle = FileOpen(reportName, FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(fileHandle == INVALID_HANDLE)
+     {
+      PrintFormat(">>> [ORDER COMMENT HTML] Could not write %s (error %d).", reportName, GetLastError());
+      return;
+     }
+
+   FileWriteString(fileHandle, "<!doctype html>\r\n<html><head><meta charset=\"utf-8\"><title>EA Order Comment Performance</title>\r\n");
+   FileWriteString(fileHandle, "<style>body{font:14px Arial,sans-serif;background:#101820;color:#e8edf2;margin:28px}h1{color:#73d0a5}h2{margin-top:30px;color:#8bc7ff}p{color:#b8c4ce}.meta{background:#1b2833;padding:12px;border-radius:6px}table{border-collapse:collapse;width:100%;margin-top:10px;background:#17232d}th,td{border:1px solid #344451;padding:9px;text-align:left}th{background:#243746}.profit td:nth-child(4){color:#72e39a}.loss td:nth-child(4){color:#ff8080}.empty{text-align:center;color:#b8c4ce}</style></head><body>\r\n");
+   FileWriteString(fileHandle, "<h1>EA Order Comment Performance</h1>\r\n");
+   FileWriteString(fileHandle,
+                   StringFormat("<div class=\"meta\"><b>Account:</b> %d &nbsp; <b>Magic:</b> %d &nbsp; <b>Report time (server):</b> %s<br><b>Scope:</b> closed market trades in MT4's currently loaded account history; all symbols for this EA magic. Net P/L includes profit, swap, and commission. Timestamp suffixes are grouped, so V_BUY_ and V_SELL_ totals accumulate by family. Open market P/L is shown separately.</div>\r\n",
+                                AccountNumber(), MagicNumber, TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)));
+   FileWriteString(fileHandle, "<h2>Top Profitable Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Closed trades</th><th>Realized net P/L</th><th>Open trades</th><th>Open net P/L</th></tr></thead><tbody>\r\n");
+   WriteOrderCommentPerformanceTable(fileHandle, 1);
+   FileWriteString(fileHandle, "</tbody></table>\r\n");
+   FileWriteString(fileHandle, "<h2>Largest Losing Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Closed trades</th><th>Realized net P/L</th><th>Open trades</th><th>Open net P/L</th></tr></thead><tbody>\r\n");
+   WriteOrderCommentPerformanceTable(fileHandle, -1);
+   FileWriteString(fileHandle, "</tbody></table></body></html>\r\n");
+   FileClose(fileHandle);
+
+   lastHistoryCount = historyCount;
+   lastOpenCount    = openCount;
+   lastReportTime   = nowServer;
+   PrintFormat(">>> [ORDER COMMENT HTML] Updated %s | Groups=%d | Closed history=%d | Open orders=%d",
+               reportName, g_orderCommentPerformanceGroupCount, historyCount, openCount);
   }
 
 
@@ -11901,8 +12141,35 @@ bool LoadDailyEquityTargetState()
 
    string baseKey   = DailyEquityTargetStateKey("BASE");
    string targetKey = DailyEquityTargetStateKey("TARGET");
+   string dayKeyState = DailyEquityTargetStateKey("DAYKEY");
    if(!GlobalVariableCheck(baseKey) || !GlobalVariableCheck(targetKey))
       return false;
+
+   // A saved target from an earlier Dubai session must never carry its old
+   // opening balance into a new session after an EA/terminal restart.
+   if(!GlobalVariableCheck(dayKeyState))
+     {
+      Print(">>> [DAILY TARGET STATE] Saved state has no session key; starting a fresh session base.");
+      ClearDailyEquityTargetState();
+      return false;
+     }
+
+   datetime nowServer = TimeCurrent();
+   datetime gmt       = TimeGMT();
+   datetime dubaiNow  = (gmt > 0 && !IsTesting() && !IsOptimization())
+                        ? gmt + (4 * 3600)
+                        : nowServer + (ServerToDubaiOffsetHours * 3600);
+   int currentDayKey  = GetDubai16TradingDayKey(dubaiNow);
+   if(currentDayKey <= 0)
+      return false;
+   int savedDayKey    = (int)GlobalVariableGet(dayKeyState);
+   if(savedDayKey != currentDayKey)
+     {
+      PrintFormat(">>> [DAILY TARGET STATE] Saved session key=%d differs from current key=%d; starting a fresh session base.",
+                  savedDayKey, currentDayKey);
+      ClearDailyEquityTargetState();
+      return false;
+     }
 
    double savedBase   = GlobalVariableGet(baseKey);
    double savedTarget = GlobalVariableGet(targetKey);
@@ -11929,10 +12196,21 @@ void SaveDailyEquityTargetState()
 
    string baseKey   = DailyEquityTargetStateKey("BASE");
    string targetKey = DailyEquityTargetStateKey("TARGET");
-   bool changed = (!GlobalVariableCheck(baseKey) || !GlobalVariableCheck(targetKey));
+   string dayKeyState = DailyEquityTargetStateKey("DAYKEY");
+   datetime nowServer = TimeCurrent();
+   datetime gmt       = TimeGMT();
+   datetime dubaiNow  = (gmt > 0 && !IsTesting() && !IsOptimization())
+                        ? gmt + (4 * 3600)
+                        : nowServer + (ServerToDubaiOffsetHours * 3600);
+   int currentDayKey  = GetDubai16TradingDayKey(dubaiNow);
+   if(currentDayKey <= 0)
+      return;
+   bool changed = (!GlobalVariableCheck(baseKey) || !GlobalVariableCheck(targetKey) ||
+                   !GlobalVariableCheck(dayKeyState));
    if(!changed)
       changed = (MathAbs(GlobalVariableGet(baseKey) - g_dayOpeningBalance) > 0.0001 ||
-                 MathAbs(GlobalVariableGet(targetKey) - g_dailyEquityFixedTargetEquity) > 0.0001);
+                 MathAbs(GlobalVariableGet(targetKey) - g_dailyEquityFixedTargetEquity) > 0.0001 ||
+                 (int)GlobalVariableGet(dayKeyState) != currentDayKey);
    if(changed)
      {
       ResetLastError();
@@ -11950,6 +12228,14 @@ void SaveDailyEquityTargetState()
          ClearDailyEquityTargetState();
          return;
         }
+      ResetLastError();
+      if(GlobalVariableSet(dayKeyState, currentDayKey) == 0)
+        {
+         PrintFormat(">>> [DAILY TARGET STATE ERROR] Could not persist session key=%d (error %d).",
+                     currentDayKey, GetLastError());
+         ClearDailyEquityTargetState();
+         return;
+        }
       GlobalVariablesFlush();
      }
   }
@@ -11961,6 +12247,7 @@ void ClearDailyEquityTargetState()
 
    GlobalVariableDel(DailyEquityTargetStateKey("BASE"));
    GlobalVariableDel(DailyEquityTargetStateKey("TARGET"));
+   GlobalVariableDel(DailyEquityTargetStateKey("DAYKEY"));
    GlobalVariablesFlush();
   }
 
@@ -12458,6 +12745,7 @@ int OnInit()
 
    DeleteOurObjects();
    DrawHistoricalVShapeReversePoints();
+   DrawHistoricalChartPatterns();
    g_eqDdLastIconTier          = 0;
    g_eqDdCycleHighestTier      = 0;
    g_eqDdLastLoggedTier        = 0;
@@ -12716,6 +13004,7 @@ int OnInit()
    InitParentRecoveryAttemptRegistry();
    InitReverse100TriggeredRegistry();
    CheckAndDrawMultiOrderClosedIcons(); // Scan history on load and display past multi-order closed icons (+2, +3...)
+   GenerateOrderCommentPerformanceHtmlReport(true);
    RefreshTrackedPendingOrdersSnapshot();
     UpdateRangeBlockPreviewOnly();
 
@@ -12760,6 +13049,7 @@ void OnDeinit(const int reason)
       ObjectDelete(0, g_recoveringStrengthLabelObjectName);
    LogLoggerDeinit(reason);
    SaveDailyEquityTargetState();
+   GenerateOrderCommentPerformanceHtmlReport(true);
    ResetAllRuntimeVariablesOnFreshStart(false);
    ClearSweepGlobalVariables();
    GenerateTesterSummaryReport();
@@ -14147,7 +14437,8 @@ void CheckForNewDay()
 
    if(today != g_dayNumber)
      {
-      // Start a new target cycle only after the previous target was reached.
+      // Refresh the opening base after a target or adverse-loss stop so the
+      // previous session's equity drawdown cannot immediately re-block today.
       bool isFirstStart               = (g_dayNumber == -1);
       bool wasTargetHitYesterday      = g_dailyEquityTargetHitToday;
       bool wasAdverseLossHitYesterday = g_dailyEquityAdverseLossHitToday;
@@ -14156,7 +14447,7 @@ void CheckForNewDay()
 
       double prevBase                 = g_dayOpeningBalance;
       bool startNewTargetCycle        = ((isFirstStart && !g_dailyEquityTargetStateLoaded) ||
-                                         (!isFirstStart && (wasTargetHitYesterday || g_dailyEquityStepCount > 0)) ||
+                                         (!isFirstStart && (wasTargetHitYesterday || wasAdverseLossHitYesterday || g_dailyEquityStepCount > 0)) ||
                                          prevBase <= 0.0);
       g_dailyEquityTargetStateLoaded = false;
       double freshBase = startNewTargetCycle
@@ -16366,6 +16657,7 @@ void OnTick()
    // Retry the historical scan after startup if the chart history was still loading.
    DrawHistoricalBouncebacks();
    DrawHistoricalVShapeReversePoints();
+   DrawHistoricalChartPatterns();
    DrawHistoricalTrendExhaustionMarkers();
    RefreshRates();
    if(VShapeSameOrderVisitCloseAllOrders())
@@ -16456,6 +16748,7 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
    CheckAndDeleteRemainingSamePendingOnOpen();
 
    CheckForNewDay();
+   GenerateOrderCommentPerformanceHtmlReport(false);
    CheckAndResumeDayTradingOnEmaFlipSslAngle2();
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
@@ -16972,13 +17265,17 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
            }
         }
 
+      ProcessChartPatternSignals(1, true);
+
       // Bounceback markers are visual-only by default. The legacy V-shape trading
       // trigger remains separately gated by EnableBounceBackDetection.
       int exhaustionDirection = 0;
       int exhaustionRunMatches = 0;
-      if(DetectTrendExhaustionConsolidation(1, exhaustionDirection, exhaustionRunMatches))
+      bool exhaustionDetected = DetectTrendExhaustionConsolidation(1, exhaustionDirection, exhaustionRunMatches);
+      double exhaustionRangeRaw = exhaustionDetected ? GetTrendExhaustionRunRangeRaw(1) : 0.0;
+      if(exhaustionDetected && exhaustionRangeRaw >= PatternMinObservationRangeRaw)
         {
-         DrawTrendExhaustionIcon(1, exhaustionDirection, exhaustionRunMatches);
+         DrawTrendExhaustionIcon(1, exhaustionDirection, exhaustionRunMatches, exhaustionRangeRaw);
          if(!g_trendExhaustionPatternWasActive)
            {
             string exhaustionSymbolUpper = Symbol();
@@ -24171,18 +24468,17 @@ void DrawHistoricalBouncebacks()
 bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
   {
    outGapRaw = 0.0;
-   if((direction != 1 && direction != -1) || InpEMA200Period <= 0 ||
+   if((direction != 1 && direction != -1) ||
       VShapeReverseSwingLookbackBars < 2 || VShapeReverseConfirmBars < 1 ||
       VShapeReverseApproachBars < 2 || shift < VShapeReverseConfirmBars + 1 ||
-      shift + VShapeReverseSwingLookbackBars + InpEMA200Period >= Bars || shift + 14 >= Bars)
+      shift + VShapeReverseSwingLookbackBars >= Bars || shift + 14 >= Bars)
       return false;
 
-   double ema = iMA(Symbol(), Period(), InpEMA200Period, 0, MODE_EMA, PRICE_CLOSE, shift);
    double atr = iATR(Symbol(), Period(), 14, shift);
-   if(ema <= 0.0 || atr <= 0.0)
+   if(atr <= 0.0)
       return false;
 
-   double minimumGapRaw = MathMax(VShapeReverseMinGapRaw, atr * 1.5);
+   double minimumGapRaw = PatternMinObservationRangeRaw;
    int approachMatches = 0;
    for(int approachIndex = 1; approachIndex <= VShapeReverseApproachBars; approachIndex++)
      {
@@ -24211,6 +24507,9 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
    if(direction == 1)
      {
       double pivotLow = Low[shift];
+      double incomingHigh = High[shift + 1];
+      for(int incomingHighIndex = 2; incomingHighIndex <= VShapeReverseSwingLookbackBars; incomingHighIndex++)
+         incomingHigh = MathMax(incomingHigh, High[shift + incomingHighIndex]);
       for(int priorLowIndex = 1; priorLowIndex <= VShapeReverseSwingLookbackBars; priorLowIndex++)
          if(Low[shift + priorLowIndex] <= pivotLow)
             return false;
@@ -24219,12 +24518,15 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
             return false;
 
       confirmationMove = Close[latestConfirmShift] - pivotLow;
-      outGapRaw = ema - pivotLow;
+      outGapRaw = incomingHigh - pivotLow;
       return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] > Open[latestConfirmShift] &&
               confirmationMove >= atr * 0.25);
      }
 
    double pivotHigh = High[shift];
+   double incomingLow = Low[shift + 1];
+   for(int incomingLowIndex = 2; incomingLowIndex <= VShapeReverseSwingLookbackBars; incomingLowIndex++)
+      incomingLow = MathMin(incomingLow, Low[shift + incomingLowIndex]);
    for(int priorHighIndex = 1; priorHighIndex <= VShapeReverseSwingLookbackBars; priorHighIndex++)
       if(High[shift + priorHighIndex] >= pivotHigh)
          return false;
@@ -24233,7 +24535,7 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
          return false;
 
    confirmationMove = pivotHigh - Close[latestConfirmShift];
-   outGapRaw = pivotHigh - ema;
+   outGapRaw = pivotHigh - incomingLow;
    return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] < Open[latestConfirmShift] &&
            confirmationMove >= atr * 0.25);
   }
@@ -24263,20 +24565,20 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
    ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
    ObjectSetString(0, objName, OBJPROP_TOOLTIP,
-                   StringFormat("%s reversal %s | EMA gap %.2f raw (minimum %.2f)",
+                   StringFormat("%s reversal %s | swing range %.2f raw (minimum %.2f)",
                                 (direction == 1 ? "Bullish BUY" : "Bearish SELL"),
                                 iconText,
-                                gapRaw, VShapeReverseMinGapRaw));
+                                gapRaw, PatternMinObservationRangeRaw));
   }
 
 void DrawHistoricalVShapeReversePoints()
   {
    static bool historyScanned = false;
-   if(historyScanned || !InpShowVShapeReverseIcons || InpEMA200Period <= 0 ||
-      Bars <= MathMax(InpEMA200Period, 14) + 1)
+   if(historyScanned || !InpShowVShapeReverseIcons ||
+      Bars <= MathMax(VShapeReverseSwingLookbackBars, 14) + 1)
       return;
 
-   int lookback = MathMin(1000, Bars - MathMax(InpEMA200Period, 14) - VShapeReverseSwingLookbackBars - 1);
+   int lookback = MathMin(1000, Bars - MathMax(VShapeReverseSwingLookbackBars, 14) - VShapeReverseSwingLookbackBars - 1);
    if(lookback < 1)
       return;
 
@@ -24404,7 +24706,7 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
       InvalidateTotalEAOrdersCache();
       RegisterPostOrderSLTPVerification(ticket, stopLoss, takeProfit);
       RegisterCreatedOrderLifecycle(ticket, "CreateVShapeReverseOrder",
-                                     StringFormat("Confirmed %s reversal; pivot=%s EMA gap=%.2f raw",
+                                     StringFormat("Confirmed %s reversal; pivot=%s swing range=%.2f raw",
                                                   side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw),
                                      (stopLoss > 0.0 ? "" : "NoSLRequested"));
       PrintFormat(">>> [V-SHAPE %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s pivot=%s gap=%.2f raw active=%d/2",
@@ -24437,6 +24739,527 @@ void ResumeDayTradingOnSignal(string reason)
       return;
 
    PerformDayTradingResume(reason);
+  }
+
+bool IsPatternSwingHigh(int shift, int strength)
+  {
+   if(strength < 1 || shift <= strength || shift + strength >= Bars)
+      return false;
+   double pivot = High[shift];
+   for(int i = 1; i <= strength; i++)
+      if(High[shift - i] >= pivot || High[shift + i] > pivot)
+         return false;
+   return true;
+  }
+
+bool IsPatternSwingLow(int shift, int strength)
+  {
+   if(strength < 1 || shift <= strength || shift + strength >= Bars)
+      return false;
+   double pivot = Low[shift];
+   for(int i = 1; i <= strength; i++)
+      if(Low[shift - i] <= pivot || Low[shift + i] < pivot)
+         return false;
+   return true;
+  }
+
+bool DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw)
+  {
+   outRangeRaw = 0.0;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 35 >= Bars)
+      return false;
+
+   for(int secondPivot = signalShift + 3; secondPivot <= signalShift + 9; secondPivot++)
+     {
+      if(direction == 1 && !IsPatternSwingLow(secondPivot, PatternSwingPivotStrengthBars))
+         continue;
+      if(direction == -1 && !IsPatternSwingHigh(secondPivot, PatternSwingPivotStrengthBars))
+         continue;
+
+      for(int firstPivot = secondPivot + 4; firstPivot <= MathMin(signalShift + 30, secondPivot + 16); firstPivot++)
+        {
+         if(direction == 1 && !IsPatternSwingLow(firstPivot, PatternSwingPivotStrengthBars))
+            continue;
+         if(direction == -1 && !IsPatternSwingHigh(firstPivot, PatternSwingPivotStrengthBars))
+            continue;
+
+         double neckline = (direction == 1) ? High[secondPivot + 1] : Low[secondPivot + 1];
+         for(int between = secondPivot + 1; between < firstPivot; between++)
+            neckline = (direction == 1) ? MathMax(neckline, High[between]) : MathMin(neckline, Low[between]);
+
+         double firstEdge = (direction == 1) ? Low[firstPivot] : High[firstPivot];
+         double secondEdge = (direction == 1) ? Low[secondPivot] : High[secondPivot];
+         outRangeRaw = (direction == 1)
+                       ? neckline - MathMin(firstEdge, secondEdge)
+                       : MathMax(firstEdge, secondEdge) - neckline;
+         if(outRangeRaw < PatternMinObservationRangeRaw)
+            continue;
+
+         double tolerance = MathMax(50.0, outRangeRaw * 0.15);
+         if(MathAbs(firstEdge - secondEdge) > tolerance)
+            continue;
+
+         bool necklineBreak = (direction == 1)
+                              ? (Close[signalShift] > neckline && Close[signalShift + 1] <= neckline)
+                              : (Close[signalShift] < neckline && Close[signalShift + 1] >= neckline);
+         if(necklineBreak)
+            return true;
+        }
+     }
+   return false;
+  }
+
+bool DetectHeadAndShoulders(int direction, int signalShift, double &outRangeRaw)
+  {
+   outRangeRaw = 0.0;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 40 >= Bars)
+      return false;
+
+   for(int head = signalShift + 10; head <= signalShift + 24; head++)
+     {
+      if(direction == -1 && !IsPatternSwingHigh(head, PatternSwingPivotStrengthBars))
+         continue;
+      if(direction == 1 && !IsPatternSwingLow(head, PatternSwingPivotStrengthBars))
+         continue;
+
+      int firstRightShoulder = signalShift + PatternSwingPivotStrengthBars + 1;
+      for(int rightShoulder = firstRightShoulder; rightShoulder <= head - 4; rightShoulder++)
+        {
+         if(direction == -1 && !IsPatternSwingHigh(rightShoulder, PatternSwingPivotStrengthBars))
+            continue;
+         if(direction == 1 && !IsPatternSwingLow(rightShoulder, PatternSwingPivotStrengthBars))
+            continue;
+
+         for(int leftShoulder = head + 4; leftShoulder <= head + 12; leftShoulder++)
+           {
+            if(direction == -1 && !IsPatternSwingHigh(leftShoulder, PatternSwingPivotStrengthBars))
+               continue;
+            if(direction == 1 && !IsPatternSwingLow(leftShoulder, PatternSwingPivotStrengthBars))
+               continue;
+
+            double leftPrice = (direction == -1) ? High[leftShoulder] : Low[leftShoulder];
+            double headPrice = (direction == -1) ? High[head] : Low[head];
+            double rightPrice = (direction == -1) ? High[rightShoulder] : Low[rightShoulder];
+            double firstNeck = (direction == -1) ? Low[head + 1] : High[head + 1];
+            double secondNeck = (direction == -1) ? Low[rightShoulder + 1] : High[rightShoulder + 1];
+
+            for(int firstNeckShift = head + 1; firstNeckShift < leftShoulder; firstNeckShift++)
+               firstNeck = (direction == -1)
+                           ? MathMin(firstNeck, Low[firstNeckShift])
+                           : MathMax(firstNeck, High[firstNeckShift]);
+            for(int secondNeckShift = rightShoulder + 1; secondNeckShift < head; secondNeckShift++)
+               secondNeck = (direction == -1)
+                            ? MathMin(secondNeck, Low[secondNeckShift])
+                            : MathMax(secondNeck, High[secondNeckShift]);
+
+            double neckline = (firstNeck + secondNeck) * 0.5;
+            outRangeRaw = (direction == -1) ? headPrice - neckline : neckline - headPrice;
+            if(outRangeRaw < PatternMinObservationRangeRaw)
+               continue;
+
+            double shoulderTolerance = MathMax(75.0, outRangeRaw * 0.25);
+            bool shouldersMatch = (MathAbs(leftPrice - rightPrice) <= shoulderTolerance);
+            bool headStandsOut = (direction == -1)
+                                 ? (headPrice > MathMax(leftPrice, rightPrice) + outRangeRaw * 0.10)
+                                 : (headPrice < MathMin(leftPrice, rightPrice) - outRangeRaw * 0.10);
+            if(!shouldersMatch || !headStandsOut)
+               continue;
+
+            bool necklineBreak = (direction == -1)
+                                 ? (Close[signalShift] < neckline && Close[signalShift + 1] >= neckline)
+                                 : (Close[signalShift] > neckline && Close[signalShift + 1] <= neckline);
+            if(necklineBreak)
+               return true;
+           }
+        }
+     }
+   return false;
+  }
+
+bool DetectTriangleBreakout(int direction, int signalShift, double &outRangeRaw)
+  {
+   outRangeRaw = 0.0;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 14 >= Bars)
+      return false;
+
+   double olderHigh = High[signalShift + 8], olderLow = Low[signalShift + 8];
+   double recentHigh = High[signalShift + 2], recentLow = Low[signalShift + 2];
+   for(int i = signalShift + 2; i <= signalShift + 6; i++)
+     {
+      recentHigh = MathMax(recentHigh, High[i]);
+      recentLow = MathMin(recentLow, Low[i]);
+     }
+   for(int j = signalShift + 8; j <= signalShift + 13; j++)
+     {
+      olderHigh = MathMax(olderHigh, High[j]);
+      olderLow = MathMin(olderLow, Low[j]);
+     }
+
+   outRangeRaw = MathMax(olderHigh, recentHigh) - MathMin(olderLow, recentLow);
+   if(outRangeRaw < PatternMinObservationRangeRaw)
+      return false;
+
+   double tolerance = outRangeRaw * 0.25;
+   bool convergingHighs = recentHigh < olderHigh - outRangeRaw * 0.08;
+   bool convergingLows = recentLow > olderLow + outRangeRaw * 0.08;
+   bool ascendingTriangle = (MathAbs(olderHigh - recentHigh) <= tolerance &&
+                             recentLow > olderLow + outRangeRaw * 0.08);
+   bool descendingTriangle = (MathAbs(olderLow - recentLow) <= tolerance &&
+                              recentHigh < olderHigh - outRangeRaw * 0.08);
+   bool symmetricTriangle = (convergingHighs && convergingLows);
+
+   if(direction == 1)
+      return ((ascendingTriangle || symmetricTriangle) &&
+              Close[signalShift] > recentHigh && Close[signalShift + 1] <= recentHigh);
+   return ((descendingTriangle || symmetricTriangle) &&
+           Close[signalShift] < recentLow && Close[signalShift + 1] >= recentLow);
+  }
+
+bool DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw)
+  {
+   outRangeRaw = 0.0;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 23 >= Bars)
+      return false;
+
+   double earlyHigh = High[signalShift + 16], earlyLow = Low[signalShift + 16];
+   double middleHigh = High[signalShift + 9], middleLow = Low[signalShift + 9];
+   double recentHigh = High[signalShift + 2], recentLow = Low[signalShift + 2];
+   for(int i = signalShift + 15; i <= signalShift + 20; i++)
+     {
+      earlyHigh = MathMax(earlyHigh, High[i]);
+      earlyLow = MathMin(earlyLow, Low[i]);
+     }
+   for(int j = signalShift + 8; j <= signalShift + 14; j++)
+     {
+      middleHigh = MathMax(middleHigh, High[j]);
+      middleLow = MathMin(middleLow, Low[j]);
+     }
+   for(int k = signalShift + 2; k <= signalShift + 7; k++)
+     {
+      recentHigh = MathMax(recentHigh, High[k]);
+      recentLow = MathMin(recentLow, Low[k]);
+     }
+
+   outRangeRaw = middleHigh - middleLow;
+   if(outRangeRaw < PatternMinObservationRangeRaw)
+      return false;
+
+   double expansion = outRangeRaw * 0.05;
+   bool broadened = (middleHigh > earlyHigh + expansion && middleLow < earlyLow - expansion);
+   bool contracted = (recentHigh < middleHigh - expansion && recentLow > middleLow + expansion);
+   if(!broadened || !contracted)
+      return false;
+
+   if(direction == 1)
+      return (Close[signalShift] > recentHigh && Close[signalShift + 1] <= recentHigh);
+   return (Close[signalShift] < recentLow && Close[signalShift + 1] >= recentLow);
+  }
+
+bool DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw)
+  {
+   outRangeRaw = 0.0;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 16 >= Bars)
+      return false;
+
+   double poleHigh = High[signalShift + 8], poleLow = Low[signalShift + 8];
+   for(int i = signalShift + 8; i <= signalShift + 15; i++)
+     {
+      poleHigh = MathMax(poleHigh, High[i]);
+      poleLow = MathMin(poleLow, Low[i]);
+     }
+   outRangeRaw = poleHigh - poleLow;
+   if(outRangeRaw < PatternMinObservationRangeRaw)
+      return false;
+
+   double poleMove = Close[signalShift + 8] - Close[signalShift + 15];
+   if((direction == 1 && poleMove < outRangeRaw * 0.50) ||
+      (direction == -1 && poleMove > -outRangeRaw * 0.50))
+      return false;
+
+   double consolidationHigh = High[signalShift + 2], consolidationLow = Low[signalShift + 2];
+   double oldHigh = High[signalShift + 5], oldLow = Low[signalShift + 5];
+   double recentHigh = High[signalShift + 2], recentLow = Low[signalShift + 2];
+   for(int j = signalShift + 2; j <= signalShift + 7; j++)
+     {
+      consolidationHigh = MathMax(consolidationHigh, High[j]);
+      consolidationLow = MathMin(consolidationLow, Low[j]);
+     }
+   for(int k = signalShift + 5; k <= signalShift + 7; k++)
+     {
+      oldHigh = MathMax(oldHigh, High[k]);
+      oldLow = MathMin(oldLow, Low[k]);
+     }
+   for(int m = signalShift + 2; m <= signalShift + 4; m++)
+     {
+      recentHigh = MathMax(recentHigh, High[m]);
+      recentLow = MathMin(recentLow, Low[m]);
+     }
+
+   double consolidationRange = consolidationHigh - consolidationLow;
+   if(consolidationRange <= 0.0 || consolidationRange > outRangeRaw * 0.50)
+      return false;
+
+   bool flagShape = (direction == 1)
+                    ? (Close[signalShift + 2] < Close[signalShift + 7] &&
+                       recentHigh < oldHigh && recentLow < oldLow)
+                    : (Close[signalShift + 2] > Close[signalShift + 7] &&
+                       recentHigh > oldHigh && recentLow > oldLow);
+   bool pennantShape = (recentHigh < oldHigh && recentLow > oldLow);
+   if((pennant && !pennantShape) || (!pennant && (!flagShape || pennantShape)))
+      return false;
+
+   if(direction == 1)
+      return (Close[signalShift] > consolidationHigh && Close[signalShift + 1] <= consolidationHigh);
+   return (Close[signalShift] < consolidationLow && Close[signalShift + 1] >= consolidationLow);
+  }
+
+void DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw)
+  {
+   if(shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
+      return;
+
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string objName = "OBS_PATTERN_" + pattern + "_" + side + "_" + IntegerToString((int)Time[shift]);
+   if(ObjectFind(0, objName) >= 0)
+      return;
+
+   double atr = iATR(Symbol(), Period(), 14, shift);
+   double offset = MathMax(50.0 * Point, (atr > 0.0 ? atr * 0.20 : 0.0));
+   double markerPrice = (direction == 1) ? Low[shift] - offset : High[shift] + offset;
+   color markerColor = (direction == 1) ? clrLimeGreen : clrTomato;
+   string markerText = pattern + " " + side;
+   if(!ObjectCreate(0, objName, OBJ_TEXT, 0, Time[shift], markerPrice))
+      return;
+
+   ObjectSetText(objName, markerText, 12, "Arial", markerColor);
+   ObjectSetInteger(0, objName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
+   ObjectSetString(0, objName, OBJPROP_TOOLTIP,
+                   StringFormat("%s %s | pattern/impulse range %.2f raw (minimum %.2f)",
+                                pattern, side, rangeRaw, PatternMinObservationRangeRaw));
+  }
+
+void ProcessChartPatternSignals(int signalShift, bool allowTrading)
+  {
+   if(signalShift < 1 || signalShift + 40 >= Bars)
+      return;
+
+   double rangeRaw = 0.0;
+   if(DetectDoubleTopBottom(1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("W", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("W", 1, signalShift, rangeRaw);
+     }
+   rangeRaw = 0.0;
+   if(DetectDoubleTopBottom(-1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("M", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("M", -1, signalShift, rangeRaw);
+     }
+
+   rangeRaw = 0.0;
+   if(DetectHeadAndShoulders(-1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("HEAD_SHOULDERS", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("HEAD_SHOULDERS", -1, signalShift, rangeRaw);
+     }
+   rangeRaw = 0.0;
+   if(DetectHeadAndShoulders(1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("INVERSE_HS", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("INVERSE_HS", 1, signalShift, rangeRaw);
+     }
+
+   rangeRaw = 0.0;
+   if(DetectDiamondBreakout(1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("DIAMOND", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("DIAMOND", 1, signalShift, rangeRaw);
+     }
+   rangeRaw = 0.0;
+   if(DetectDiamondBreakout(-1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("DIAMOND", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("DIAMOND", -1, signalShift, rangeRaw);
+     }
+
+   rangeRaw = 0.0;
+   if(DetectTriangleBreakout(1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("TRIANGLE", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("TRIANGLE", 1, signalShift, rangeRaw);
+     }
+   rangeRaw = 0.0;
+   if(DetectTriangleBreakout(-1, signalShift, rangeRaw))
+     {
+      DrawObservedPatternMarker("TRIANGLE", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("TRIANGLE", -1, signalShift, rangeRaw);
+     }
+
+   rangeRaw = 0.0;
+   if(DetectFlagPennantBreakout(1, signalShift, true, rangeRaw))
+     {
+      DrawObservedPatternMarker("PENNANT", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("PENNANT", 1, signalShift, rangeRaw);
+     }
+   else if(DetectFlagPennantBreakout(1, signalShift, false, rangeRaw))
+     {
+      DrawObservedPatternMarker("FLAG", 1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("FLAG", 1, signalShift, rangeRaw);
+     }
+   rangeRaw = 0.0;
+   if(DetectFlagPennantBreakout(-1, signalShift, true, rangeRaw))
+     {
+      DrawObservedPatternMarker("PENNANT", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("PENNANT", -1, signalShift, rangeRaw);
+     }
+   else if(DetectFlagPennantBreakout(-1, signalShift, false, rangeRaw))
+     {
+      DrawObservedPatternMarker("FLAG", -1, signalShift, rangeRaw);
+      if(allowTrading) CreateNamedPatternOrder("FLAG", -1, signalShift, rangeRaw);
+     }
+  }
+
+void DrawHistoricalChartPatterns()
+  {
+   static bool historyScanned = false;
+   if(historyScanned || Bars <= 40)
+      return;
+
+   int lookback = MathMin(1000, Bars - 41);
+   for(int shift = lookback; shift >= 1; shift--)
+      ProcessChartPatternSignals(shift, false);
+
+   historyScanned = true;
+   ChartRedraw(0);
+  }
+
+int CountActiveNamedPatternOrders(string pattern, int direction)
+  {
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string commentPrefix = "PAT_" + GetPatternOrderKey(pattern) + "_" + side + "_";
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   int count = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), commentPrefix, 0) == 0)
+         count++;
+     }
+   return count;
+  }
+
+bool HasNamedPatternSignalOrder(string pattern, int direction, datetime signalTime)
+  {
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string signalComment = "PAT_" + GetPatternOrderKey(pattern) + "_" + side + "_" + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+   for(int historyIndex = OrdersHistoryTotal() - 1; historyIndex >= 0; historyIndex--)
+     {
+      if(!OrderSelect(historyIndex, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+   return false;
+  }
+
+string GetPatternOrderKey(string pattern)
+  {
+   if(pattern == "HEAD_SHOULDERS") return "HS";
+   if(pattern == "INVERSE_HS") return "IHS";
+   if(pattern == "TRIANGLE") return "TRI";
+   if(pattern == "PENNANT") return "PEN";
+   if(pattern == "DIAMOND") return "DIA";
+   return pattern;
+  }
+
+int CreateNamedPatternOrder(string pattern, int direction, int signalShift, double rangeRaw)
+  {
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift >= Bars)
+      return -1;
+
+   datetime signalTime = Time[signalShift];
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string orderComment = "PAT_" + GetPatternOrderKey(pattern) + "_" + side + "_" + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   int activeCount = CountActiveNamedPatternOrders(pattern, direction);
+   if(activeCount >= PatternMaximumActiveOrdersPerSide)
+     {
+      PrintFormat(">>> [PATTERN ORDER LIMIT] %s %s skipped; %d active %s orders already open (maximum %d).",
+                  pattern, side, activeCount, pattern, PatternMaximumActiveOrdersPerSide);
+      return -1;
+     }
+   if(HasNamedPatternSignalOrder(pattern, direction, signalTime))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed() || Lots <= 0.0)
+     {
+      PrintFormat(">>> [PATTERN ORDER NOT SENT] %s %s; terminal/account trading unavailable or lot size invalid.", pattern, side);
+      return -1;
+     }
+
+   double lots = NormalizeLots(Lots);
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
+   double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
+   double stopLoss = (stopLossDistance > 0.0)
+                     ? NormalizeDouble(entryPrice + (direction == 1 ? -stopLossDistance : stopLossDistance), Digits)
+                     : 0.0;
+   double takeProfit = (takeProfitDistance > 0.0)
+                       ? NormalizeDouble(entryPrice + (direction == 1 ? takeProfitDistance : -takeProfitDistance), Digits)
+                       : 0.0;
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
+   if(takeProfit > 0.0)
+     {
+      double minimumStopDistance = GetRequiredStopDistance();
+      if(direction == 1 && takeProfit < entryPrice + minimumStopDistance)
+         takeProfit = NormalizeDouble(entryPrice + minimumStopDistance, Digits);
+      else if(direction == -1 && takeProfit > entryPrice - minimumStopDistance)
+         takeProfit = NormalizeDouble(entryPrice - minimumStopDistance, Digits);
+     }
+
+   color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
+   ResetLastError();
+   int ticket = OrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                          orderComment, MagicNumber, 0, orderColor);
+   if(ticket > 0)
+     {
+      InvalidateTotalEAOrdersCache();
+      RegisterPostOrderSLTPVerification(ticket, stopLoss, takeProfit);
+      RegisterCreatedOrderLifecycle(ticket, "CreateNamedPatternOrder",
+                                     StringFormat("Confirmed %s %s; raw pattern/impulse range=%.2f",
+                                                  pattern, side, rangeRaw),
+                                     (stopLoss > 0.0 ? "" : "NoSLRequested"));
+      PrintFormat(">>> [PATTERN %s %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s range=%.2f raw active=%d/%d",
+                  pattern, side, ticket, lots, DoubleToString(entryPrice, Digits),
+                  DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
+                  rangeRaw, activeCount + 1, PatternMaximumActiveOrdersPerSide);
+      return ticket;
+     }
+
+   int errorCode = GetLastError();
+   LogEAError(errorCode, "CreateNamedPatternOrder", -1,
+              StringFormat("Pattern=%s side=%s lots=%.2f entry=%s range=%.2f raw",
+                           pattern, side, lots, DoubleToString(entryPrice, Digits), rangeRaw));
+   PrintFormat(">>> [PATTERN %s %s SEND FAILED] Error=%d entry=%s range=%.2f raw",
+               pattern, side, errorCode, DoubleToString(entryPrice, Digits), rangeRaw);
+   return -1;
   }
 
 // Candle direction helper used by the run-then-oscillation detector.
@@ -24566,7 +25389,26 @@ bool DetectTrendExhaustionConsolidation(int signalShift, int &trendDirection, in
    return (consolidationMid <= runLow + runRange * 0.45);
   }
 
-void DrawTrendExhaustionIcon(int shift, int trendDirection, int trendRunMatches)
+double GetTrendExhaustionRunRangeRaw(int signalShift)
+  {
+   if(signalShift < 1 || TrendExhaustionConsolidationCandles < 1 ||
+      TrendExhaustionRunWindowCandles < 1 ||
+      signalShift + TrendExhaustionConsolidationCandles + TrendExhaustionRunWindowCandles >= Bars)
+      return 0.0;
+
+   int runStartShift = signalShift + TrendExhaustionConsolidationCandles;
+   int runEndShift = runStartShift + TrendExhaustionRunWindowCandles;
+   double runHigh = High[runStartShift];
+   double runLow = Low[runStartShift];
+   for(int i = runStartShift + 1; i < runEndShift; i++)
+     {
+      runHigh = MathMax(runHigh, High[i]);
+      runLow = MathMin(runLow, Low[i]);
+     }
+   return runHigh - runLow;
+  }
+
+void DrawTrendExhaustionIcon(int shift, int trendDirection, int trendRunMatches, double runRangeRaw)
   {
    if(shift < 1 || shift >= Bars)
       return;
@@ -24587,11 +25429,12 @@ void DrawTrendExhaustionIcon(int shift, int trendDirection, int trendRunMatches)
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
    ObjectSetString(0, objName, OBJPROP_TOOLTIP,
-                    StringFormat("Trend exhaustion / consolidation: %d of %d pre-run candles were %s, followed by %d mixed or alternating consolidation candles",
+                    StringFormat("Gold diamond trend exhaustion: %d of %d pre-run candles were %s; consolidation=%d candles; raw run range=%.2f (minimum %.2f)",
                                  trendRunMatches,
                                  TrendExhaustionRunWindowCandles,
                                 (trendDirection > 0 ? "bullish" : "bearish"),
-                                TrendExhaustionConsolidationCandles));
+                                TrendExhaustionConsolidationCandles,
+                                runRangeRaw, PatternMinObservationRangeRaw));
   }
 
 void ClearLegacyTrendExhaustionPause()
@@ -24796,7 +25639,11 @@ void DrawHistoricalTrendExhaustionMarkers()
       int trendDirection = 0;
       int trendRunMatches = 0;
       if(DetectTrendExhaustionConsolidation(shift, trendDirection, trendRunMatches))
-         DrawTrendExhaustionIcon(shift, trendDirection, trendRunMatches);
+        {
+         double runRangeRaw = GetTrendExhaustionRunRangeRaw(shift);
+         if(runRangeRaw >= PatternMinObservationRangeRaw)
+            DrawTrendExhaustionIcon(shift, trendDirection, trendRunMatches, runRangeRaw);
+        }
      }
 
    historyScanned = true;
