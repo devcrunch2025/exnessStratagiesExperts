@@ -887,6 +887,8 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
 
    double deqOpenBase   = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
    double deqMult       = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double deqBasketMult = GetDailyEquityBasketTypeMultiplier();
+   double deqAmountMult = deqMult * deqBasketMult;
    int    deqHoursDecay = 0;
    double deqDecayUSD   = 0.0;
    double deqTarget     = GetEffectiveDailyTargetEquity(deqHoursDecay, deqDecayUSD);
@@ -916,7 +918,7 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
 
       double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
       double pauseTgtUSD  = (g_dailyEquityTargetHitToday && g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
-      string pauseMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      string pauseMultTag = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
       outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
                                  deqStatusTxt, pauseBaseUSD, pauseTgtUSD, MathMax(0.0, pauseTgtUSD - pauseBaseUSD), pauseMultTag);
      }
@@ -985,7 +987,7 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
      }
    else if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
-      double resStepUSD = DailyEquityTrailStepUSD * deqMult;
+      double resStepUSD = DailyEquityTrailStepUSD * deqAmountMult;
       double resProfit  = deqCurrent - g_dailyEquityResumeEquity;
       string resSign    = (resProfit >= 0.0) ? "+" : "";
       deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+Step#%d", g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", resStepUSD);
@@ -1019,14 +1021,14 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
          outRightClr = clrWhite;
         }
 
-      string resMultTag = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      string resMultTag = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
       double nextStepTarget = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : (g_dailyEquityResumeEquity + resStepUSD);
       outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
                                  deqStatusTxt, g_dailyEquityResumeEquity, nextStepTarget, MathMax(0.0, nextStepTarget - g_dailyEquityResumeEquity), resMultTag);
      }
    else if(g_dailyEquityTargetHitToday)
      {
-      double trailStepUSD = DailyEquityTrailStepUSD * deqMult;
+      double trailStepUSD = DailyEquityTrailStepUSD * deqAmountMult;
       deqStatusTxt = (g_dailyEquityStepCount > 0) ? StringFormat("+$%.0fx%d", trailStepUSD, g_dailyEquityStepCount) : StringFormat("TRAIL+$%.0f", trailStepUSD);
       outBarClr    = C'20,40,12';
       outLeftClr   = clrGold;
@@ -1071,13 +1073,14 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
 
    if(outLeftTxt == "")
      {
-      string multTag  = (deqMult > 1) ? StringFormat(" [%dX]", (int)deqMult) : "";
+      string multTag  = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
       string decayTag = (deqHoursDecay > 0) ? StringFormat(" (%dH-Decay)", deqHoursDecay) : "";
       outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
                                 deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
      }
    double safetyBufferBaseUSD = (DailyEquitySafetyFloor > 0.0) ? DailyEquitySafetyFloor : DailyEquityTrailStepUSD;
-   double safetyBufferUSD = safetyBufferBaseUSD * deqMult;
+   double safetyBufferMult = (DailyEquitySafetyFloor > 0.0) ? deqMult : deqAmountMult;
+   double safetyBufferUSD = safetyBufferBaseUSD * safetyBufferMult;
    outCloseInfoTxt = "DAILY EQUITY CLOSE: DISABLED";
    if(DailyEquityMaxLossUSD > 0.0)
       {
@@ -1090,7 +1093,7 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
                                          DailyEquityMaxLossUSD, deqMult, maxLossUSD);
       }
    outFloorInfoTxt = StringFormat("ACTIVE FLOOR: Safety buffer $%.0f x %.0f = $%.0f | Current floor: %s",
-                                  safetyBufferBaseUSD, deqMult, safetyBufferUSD, flrBadge);
+                                  safetyBufferBaseUSD, safetyBufferMult, safetyBufferUSD, flrBadge);
    outRightTxt = StringFormat("DT-%s DTS-%d",
                               g_dailyEquityTargetHitToday ? "Yes" : "NO",
                               g_dailyEquityStepCount);
@@ -2770,7 +2773,7 @@ void UpdateDashboard(DailyProtectionState &state)
    else
       strong= " STRONG";
 
-   string txLock="FLIP Step "+DoubleToString(FlipLadderStepUSD*balancelomultipler, 0)+"% Day Stop $"+DoubleToString(DailyEquityStopUSD*balancelomultipler, 0)+""+" Flip Stop $"+DoubleToString(TargetProfitPerFlipUSD*balancelomultipler, 0)+"";
+   string txLock="FLIP Step "+DoubleToString(FlipLadderStepUSD*balancelomultipler, 0)+"% Day Stop $"+DoubleToString(DailyEquityStopUSD*GetDailyEquityAmountMultiplier(), 0)+""+" Flip Stop $"+DoubleToString(TargetProfitPerFlipUSD*balancelomultipler, 0)+"";
 
    if(!g_dashRedesignV5Reset)
      {
@@ -3153,7 +3156,7 @@ void UpdateDashboard(DailyProtectionState &state)
    string dayRiskStatus = g_dailyEquityTradingBlocked ? "PAUSED" : (g_dayProfitPausedBySpike ? "SPIKE PAUSE" : (g_dayProfitSpikeBypassedByOppLoss ? "OPP-LOSS FOCUS" : "OK"));
    color  dayRiskClr    = (g_dayProfitPausedBySpike || g_dayProfitSpikeBypassedByOppLoss) ? clrGold : (HasBasketNewOrderLossLimit() ? clrTomato : clrLime);
    string dayRiskStr    = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",
-                                       DailyEquityStopUSD * balancelomultipler, drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,
+                                       DailyEquityStopUSD * GetDailyEquityAmountMultiplier(), drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,
                                        riskRemaining, dayRiskStatus);
    CreateDashboardLabel(DASH_PREFIX+"DAY_RISK", dayRiskStr, tx, y+326, 8, dayRiskClr);
 

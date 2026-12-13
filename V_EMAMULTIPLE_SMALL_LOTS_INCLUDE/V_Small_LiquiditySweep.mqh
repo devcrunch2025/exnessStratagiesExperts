@@ -3102,10 +3102,33 @@ void ManageHorizontalOrderEndedStopLoss()
 //+------------------------------------------------------------------+
 void Check1HourHorizontalLinePendingOrders()
   {
-   if(!InpEnable1HourHLinePendingOrder)
-      return;
    if(!EAStartupComplete)
       return;
+
+   if(!InpEnable1HourHLinePendingOrder)
+     {
+      // Remove any EQH 1-hour pending orders left open when this feature is disabled.
+      for(int i = OrdersTotal() - 1; i >= 0; i--)
+        {
+         if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+
+         int orderType = OrderType();
+         bool isPending = (orderType == OP_BUYLIMIT || orderType == OP_BUYSTOP ||
+                           orderType == OP_SELLLIMIT || orderType == OP_SELLSTOP);
+         if(!isPending)
+            continue;
+
+         string orderComment = OrderComment();
+         bool isEqh1HourPending = (StringFind(orderComment, "EQH-R 1h Pending") == 0 ||
+                                  StringFind(orderComment, "EQH-G 1h Pending") == 0);
+         if(isEqh1HourPending)
+            SafeOrderDelete(OrderTicket(), clrYellow, "Check1HourHLinePending", "EQH 1-hour pending feature disabled");
+        }
+      return;
+     }
 
    // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);

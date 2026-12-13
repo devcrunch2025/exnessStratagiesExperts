@@ -190,6 +190,7 @@ bool     g_dailyEquityTargetHitToday         = false; // Target equity reached t
 bool     g_dailyEquityAdverseLossHitToday    = false; // Adverse Day Protection hit today ($200 loss); trading paused till Dubai reset (20:00)
 double   g_dailyEquityPeakEquity             = 0.0;   // Peak equity reached after target hit
 double   g_dailyEquityNextStepTarget    = 0.0;   // Next $5 step profit equity milestone
+double   g_dailyEquityNextStepBaseEquity = 0.0; // Base equity for dynamically resizing the next trail step
 int      g_dailyEquityStepCount         = 0;     // Number of $5 steps hit today
 datetime g_lastTradingResumeTime             = 0;     // Timestamp of last trading resume
 string   g_lastTradingResumeReason           = "";    // Reason of last trading resume
@@ -365,7 +366,7 @@ double InpHLineEndedProfitThresholdUSD            = 0.50;          // Minimum in
 bool   InpHLineEndedModifyUsesMultiplier          = true;          // USER RULE: Multiply profit threshold by balancelomultipler ($0.50 * balancelomultipler)
 int    InpHLineEndedActiveWindowSeconds           = 300;           // Window in seconds (default: 300s = 5min) after line ends to keep protecting orders with live price SL
 // ===== 1-HOUR HORIZONTAL LINE PENDING ORDER SETTINGS =====
-bool   InpEnable1HourHLinePendingOrder            = true;          // USER RULE: If horizontal line is live > 1 hour & live price near $50: create pending order
+bool   InpEnable1HourHLinePendingOrder            = false;         // EQH 1-hour horizontal-line pending orders disabled
 bool   InpHLine1HourIgnoreEmaAngle                = true;          // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
 int    InpHLine1HourMinDurationSeconds            = 3600;          // Minimum line active duration in seconds (3600s = 1 hour)
 double InpHLine1HourNearPriceUSD                  = 50.0;          // Price proximity threshold ($50 raw gap) between live price and horizontal line
@@ -1674,6 +1675,45 @@ int CountOrdersByType(int orderType)
    if(orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
       return g_orderCache.sellPending;
    return 0;
+  }
+
+// Daily equity target/step multiplier: 2X for a single-side market basket,
+// 1X for a mixed basket or when no EA market positions are open.
+double GetDailyEquityBasketTypeMultiplier()
+  {
+   bool hasBuy = false;
+   bool hasSell = false;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      if(OrderType() == OP_BUY)
+         hasBuy = true;
+      else if(OrderType() == OP_SELL)
+         hasSell = true;
+     }
+
+   double basketMultiplier = ((hasBuy && hasSell) || (!hasBuy && !hasSell)) ? 1.0 : 2.0;
+   static double lastReportedMultiplier = 0.0;
+   if(basketMultiplier != lastReportedMultiplier)
+     {
+      string basketType = (hasBuy && hasSell) ? "MIXED BUY+SELL" :
+                          (hasBuy ? "BUY-ONLY" : (hasSell ? "SELL-ONLY" : "EMPTY"));
+      PrintFormat(">>> [DAILY EQUITY BASKET MULTIPLIER] %s basket -> %.0fX target/trail scaling.",
+                  basketType, basketMultiplier);
+      lastReportedMultiplier = basketMultiplier;
+     }
+   return basketMultiplier;
+  }
+
+double GetDailyEquityAmountMultiplier()
+  {
+   double lotMultiplier = (balancelomultipler > 0) ? balancelomultipler : 1.0;
+   return lotMultiplier * GetDailyEquityBasketTypeMultiplier();
   }
 
 
@@ -4728,7 +4768,7 @@ double GetHourlyPlanRequiredEquity(double planPct, double &outDayOpenBase, doubl
   {
    outDayOpenBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance :
                     ((g_dubaiDayOpeningEquity > 0.0) ? g_dubaiDayOpeningEquity : AccountBalance());
-   double mult = (balancelomultipler > 0) ? balancelomultipler : 1.0;
+   double mult = GetDailyEquityAmountMultiplier();
    outDayTargetUSD = DailyEquityStopUSD * mult;
    outPlanValUSD   = (outDayOpenBase > 0.0) ? (outDayOpenBase * (planPct / 100.0)) : 0.0;
    return (outDayOpenBase + outDayTargetUSD + outPlanValUSD);
@@ -10258,6 +10298,7 @@ void ResetAllRuntimeVariablesOnFreshStart()
    g_dailyEquityAdverseLossHitToday = false;
    g_dailyEquityPeakEquity          = 0.0;
    g_dailyEquityNextStepTarget = 0.0;
+   g_dailyEquityNextStepBaseEquity = 0.0;
    g_dailyEquityStepCount      = 0;
    g_dailyEquityIsResumedLeg        = false;
    g_dailyEquityResumedStepHit      = false;
@@ -11483,8 +11524,13 @@ void PerformDayTradingResume(string reason)
    g_deepDrawdownCycleArmed         = false;
    g_deepDrawdownArmedTarget        = 0.0;
 
-   double stepUSD        = DailyEquityTrailStepUSD * balancelomultipler;
-   double safetyFloorUSD = (DailyEquitySafetyFloor > 0.0 ? DailyEquitySafetyFloor : DailyEquityTrailStepUSD) * balancelomultipler;
+   double balanceMultiplier = (balancelomultipler > 0) ? balancelomultipler : 1.0;
+   double basketMultiplier = GetDailyEquityBasketTypeMultiplier();
+   double dailyAmountMultiplier = balanceMultiplier * basketMultiplier;
+   double stepUSD = DailyEquityTrailStepUSD * dailyAmountMultiplier;
+   double safetyFloorUSD = (DailyEquitySafetyFloor > 0.0)
+                           ? DailyEquitySafetyFloor * balanceMultiplier
+                           : DailyEquityTrailStepUSD * dailyAmountMultiplier;
 
    if(InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
@@ -11497,6 +11543,7 @@ void PerformDayTradingResume(string reason)
       g_dailyEquityResumeSafetyFloor   = curEq - safetyFloorUSD; // Dedicated Safety Floor buffer (curEq - DailyEquitySafetyFloor * multiplier)
       g_dailyEquityPeakEquity          = curEq;
       g_dailyEquityNextStepTarget      = curEq + stepUSD; // Only 1 step away!
+      g_dailyEquityNextStepBaseEquity  = curEq;
       g_dailyEquityStepCount           = 0;
       g_dayTargetStartTime             = TimeCurrent();
       g_floatingLossLiveSlTriggered    = false;
@@ -11505,14 +11552,14 @@ void PerformDayTradingResume(string reason)
       g_dayOpeningBalance              = curEq;
       g_dubaiDayOpeningEquity          = curEq;
 
-      double freshDayTarget = curEq + (DailyEquityStopUSD * balancelomultipler);
+      double freshDayTarget = curEq + (DailyEquityStopUSD * dailyAmountMultiplier);
 
-      PrintFormat(">>> [RESUME DAY TRADING (TRAIL STEP): %s] Trading unpaused! Base Equity=$%.2f | Fresh Day Target=$%.2f (+$%.2f) | Next Step Target=$%.2f (+$%.2f) | Safety Floor=$%.2f (-$%.2f) | Multiplier=%d",
-                  reason, curEq, freshDayTarget, DailyEquityStopUSD * balancelomultipler, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler);
+      PrintFormat(">>> [RESUME DAY TRADING (TRAIL STEP): %s] Trading unpaused! Base Equity=$%.2f | Fresh Day Target=$%.2f (+$%.2f) | Next Step Target=$%.2f (+$%.2f) | Safety Floor=$%.2f (-$%.2f) | Lot Multiplier=%d | Basket Multiplier=%.0fX",
+                  reason, curEq, freshDayTarget, DailyEquityStopUSD * dailyAmountMultiplier, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler, basketMultiplier);
 
       LogEAEvent("INFO", "RESUME_DAY_TRADING",
-                 StringFormat("[%s] Resume Trail Step! Base=$%.2f FreshTarget=$%.2f NextStep=$%.2f (+Step=$%.2f) Floor=$%.2f (-$%.2f) Mult=%d",
-                              reason, curEq, freshDayTarget, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler));
+                 StringFormat("[%s] Resume Trail Step! Base=$%.2f FreshTarget=$%.2f NextStep=$%.2f (+Step=$%.2f) Floor=$%.2f (-$%.2f) LotMult=%d BasketMult=%.0fX",
+                              reason, curEq, freshDayTarget, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler, basketMultiplier));
      }
    else
      {
@@ -11529,18 +11576,19 @@ void PerformDayTradingResume(string reason)
       g_dubaiDayOpeningEquity          = curEq;
       g_dailyEquityPeakEquity          = curEq;
       g_dailyEquityNextStepTarget      = 0.0;
+      g_dailyEquityNextStepBaseEquity  = 0.0;
       g_dailyEquityStepCount           = 0;
       g_dayTargetStartTime             = TimeCurrent();
       g_floatingLossLiveSlTriggered    = false;
 
-      double newTarget = curEq + (DailyEquityStopUSD * balancelomultipler);
+      double newTarget = curEq + (DailyEquityStopUSD * dailyAmountMultiplier);
 
-      PrintFormat(">>> [RESUME DAY TRADING (FULL TARGET): %s] Trading unpaused! New Base Equity=$%.2f | New Target=$%.2f (+$%.2f) | Multiplier=%d",
-                  reason, curEq, newTarget, DailyEquityStopUSD * balancelomultipler, balancelomultipler);
+      PrintFormat(">>> [RESUME DAY TRADING (FULL TARGET): %s] Trading unpaused! New Base Equity=$%.2f | New Target=$%.2f (+$%.2f) | Lot Multiplier=%d | Basket Multiplier=%.0fX",
+                  reason, curEq, newTarget, DailyEquityStopUSD * dailyAmountMultiplier, balancelomultipler, basketMultiplier);
 
       LogEAEvent("INFO", "RESUME_DAY_TRADING",
-                 StringFormat("[%s] Resume Full Target! Base=$%.2f NewTarget=$%.2f Mult=%d",
-                              reason, curEq, newTarget, balancelomultipler));
+                 StringFormat("[%s] Resume Full Target! Base=$%.2f NewTarget=$%.2f LotMult=%d BasketMult=%.0fX",
+                              reason, curEq, newTarget, balancelomultipler, basketMultiplier));
      }
 
    g_lastTradingResumeTime   = TimeCurrent();
@@ -11966,6 +12014,7 @@ void CheckForNewDay()
       EnableTrading                    = true;
       g_dailyEquityPeakEquity          = g_dayOpeningBalance;
       g_dailyEquityNextStepTarget      = 0.0;
+      g_dailyEquityNextStepBaseEquity  = 0.0;
       g_dailyEquityStepCount           = 0;
       g_dayTargetStartTime             = TimeCurrent();
       g_floatingLossLiveSlTriggered    = false;
@@ -11989,11 +12038,11 @@ void CheckForNewDay()
       SyncDubaiDayOpeningState(serverTime);
       CheckEqDdDailyReset();
 
-      PrintFormat(">>> [NEW TRADING SESSION (%s - FRESH START)] DayKey=%d | DubaiTime=%s | Fresh Base=$%.2f (Prev=$%.2f) | Target=$%.2f (+Target=$%.2f) | Mult=%d [AvailEq=$%.2f] | Stale Pending Deleted=%d | Status: ACTIVE",
+      PrintFormat(">>> [NEW TRADING SESSION (%s - FRESH START)] DayKey=%d | DubaiTime=%s | Fresh Base=$%.2f (Prev=$%.2f) | Target=$%.2f (+Target=$%.2f) | LotMult=%d BasketMult=%.0fX [AvailEq=$%.2f] | Stale Pending Deleted=%d | Status: ACTIVE",
                   GetDayStartSessionModeName(),
                   today, TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS), g_dayOpeningBalance, prevBase,
-                  g_dayOpeningBalance + (DailyEquityStopUSD * balancelomultipler), DailyEquityStopUSD * balancelomultipler,
-                  balancelomultipler, eqAvailable, deletedPending);
+                  g_dayOpeningBalance + (DailyEquityStopUSD * GetDailyEquityAmountMultiplier()), DailyEquityStopUSD * GetDailyEquityAmountMultiplier(),
+                  balancelomultipler, GetDailyEquityBasketTypeMultiplier(), eqAvailable, deletedPending);
      }
   }
 //+------------------------------------------------------------------+
@@ -12016,6 +12065,7 @@ void CheckForNewDayOld()
       g_dailyEquityTargetHitToday    = false;
       g_dailyEquityPeakEquity        = 0.0;
       g_dailyEquityNextStepTarget    = 0.0;
+      g_dailyEquityNextStepBaseEquity = 0.0;
       g_dailyEquityStepCount         = 0;
       g_dailyEquityIsResumedLeg      = false;
       g_dailyEquityResumedStepHit    = false;
@@ -12040,7 +12090,7 @@ bool IsDailyEquityStopReacheddmanual()
                        (DailyEquityStopUSD / 100.0);
 
 
-   stopEquity=g_dayOpeningBalance+(DailyEquityStopUSD* balancelomultipler);
+   stopEquity=g_dayOpeningBalance+(DailyEquityStopUSD* GetDailyEquityAmountMultiplier());
 
    Print("stopEquity ", DoubleToString(stopEquity, 2), " AccountEquity() ", DoubleToString(AccountEquity(), 2));
 
@@ -12107,8 +12157,9 @@ double GetEffectiveDailyTargetEquity(int &outHoursDecay, double &outDecayUSD)
       dailyTarget = DailyEquityStopUSD / 2.0;
 
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double dailyAmountMultiplier = mult * GetDailyEquityBasketTypeMultiplier();
    double openBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
-   double baseTargetEquity = openBase + (dailyTarget * mult);
+   double baseTargetEquity = openBase + (dailyTarget * dailyAmountMultiplier);
 
    if(!InpEnableHourlyTargetDecay || g_dailyEquityTargetHitToday || openBase <= 0.0)
       return baseTargetEquity;
@@ -12187,6 +12238,7 @@ bool IsDailyEquityStopReached()
      }
 
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double dailyAmountMultiplier = mult * GetDailyEquityBasketTypeMultiplier();
    double curEquity    = AccountEquity();
 
 // ==============================================================
@@ -12220,16 +12272,18 @@ bool IsDailyEquityStopReached()
    int hoursDecay = 0;
    double decayUSD = 0.0;
    double targetEquity = GetEffectiveDailyTargetEquity(hoursDecay, decayUSD);
-   double stepUSD      = DailyEquityTrailStepUSD * mult;
+   double stepUSD      = DailyEquityTrailStepUSD * dailyAmountMultiplier;
+   if(g_dailyEquityNextStepBaseEquity > 0.0)
+      g_dailyEquityNextStepTarget = g_dailyEquityNextStepBaseEquity + stepUSD;
 
 // Track peak equity once target is hit today
    if(g_dailyEquityTargetHitToday && curEquity > g_dailyEquityPeakEquity)
       g_dailyEquityPeakEquity = curEquity;
 
 // Dynamic Tiered Retrace Floor of Maximum Collected Profit (DailyEquityStopUSD + all $5 steps)
-   double totalPeakProfit = (g_dailyEquityPeakEquity > g_dayOpeningBalance) ? (g_dailyEquityPeakEquity - g_dayOpeningBalance) : (dailyTarget * mult);
-   if(totalPeakProfit < dailyTarget * mult)
-      totalPeakProfit = dailyTarget * mult;
+   double totalPeakProfit = (g_dailyEquityPeakEquity > g_dayOpeningBalance) ? (g_dailyEquityPeakEquity - g_dayOpeningBalance) : (dailyTarget * dailyAmountMultiplier);
+   if(totalPeakProfit < dailyTarget * dailyAmountMultiplier)
+      totalPeakProfit = dailyTarget * dailyAmountMultiplier;
 
    double currentFloorPct = GetDailyEquityRetraceFloorPct(totalPeakProfit);
    double floorProfit = totalPeakProfit * (currentFloorPct / 100.0);
@@ -12270,6 +12324,7 @@ bool IsDailyEquityStopReached()
                             g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, profitInResumedLeg, resumedFloorEquity, (curEquity + stepUSD)));
 
          g_dailyEquityNextStepTarget = curEquity + stepUSD;
+         g_dailyEquityNextStepBaseEquity = curEquity;
 
          ModifyOpenOrdersToCurrentPriceSL(StringFormat("Resumed Step #%d", g_dailyEquityStepCount));
         }
@@ -12302,6 +12357,7 @@ bool IsDailyEquityStopReached()
             g_dailyEquityPeakEquity     = curEquity;
             g_dailyEquityStepCount      = 0;
             g_dailyEquityNextStepTarget = curEquity + stepUSD; // Next $5 milestone
+            g_dailyEquityNextStepBaseEquity = curEquity;
 
             totalPeakProfit = g_dailyEquityPeakEquity - g_dayOpeningBalance;
             currentFloorPct = GetDailyEquityRetraceFloorPct(totalPeakProfit);
@@ -12344,6 +12400,7 @@ bool IsDailyEquityStopReached()
                                g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, totalPeakProfit, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit, (curEquity + stepUSD)));
 
             g_dailyEquityNextStepTarget = curEquity + stepUSD;
+            g_dailyEquityNextStepBaseEquity = curEquity;
 
             ModifyOpenOrdersToCurrentPriceSL(StringFormat("+$5 Step #%d", g_dailyEquityStepCount));
            }
@@ -12375,7 +12432,7 @@ bool IsDailyEquityStopReachedAlldays()
 // Calculates the ceiling equity (e.g., 100 * (1.0 + 0.05) = 105)
    double targetEquity = g_dayOpeningBalance * (1.0 + (DailyEquityStopUSD / 100.0));
 
-   targetEquity=g_dayOpeningBalance+(DailyEquityStopUSD* balancelomultipler);
+   targetEquity=g_dayOpeningBalance+(DailyEquityStopUSD* GetDailyEquityAmountMultiplier());
 
 // Print("targetEquity: ", DoubleToString(targetEquity, 2), " AccountEquity(): ", DoubleToString(AccountEquity(), 2));
 
