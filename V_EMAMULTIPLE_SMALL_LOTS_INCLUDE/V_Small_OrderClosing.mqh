@@ -268,11 +268,25 @@ void ModifyPairProfitWithStopLoss()
 //+------------------------------------------------------------------+
 //| METHOD 6: Multi-Order Combination (> 2 Orders) Execution         |
 //| Checks combinations of >= 2 orders (pairs, triplets, quartets,   |
-//| basket) where combined profit >= $20 * multiplier.               |
+//| basket) when the configured M6 threshold table is reached.        |
 //| USER ACTION:                                                     |
 //| 1) FIRST: Close losing orders in the combination at market       |
 //| 2) THEN:  Modify winning orders with StopLoss at Current Price   |
 //+------------------------------------------------------------------+
+double GetMethod6CombinationThresholdUSD(bool isSameType, bool isEmaAligned, bool highAngle)
+  {
+   double thresholdUSD = 0.0;
+   if(!isSameType)
+      thresholdUSD = highAngle ? InpMethod6MixedSteepAngleProfitUSD : InpMethod6MixedLowAngleProfitUSD;
+   else if(isEmaAligned)
+      thresholdUSD = highAngle ? InpMethod6AlignedSteepAngleProfitUSD : InpMethod6AlignedLowAngleProfitUSD;
+   else
+      thresholdUSD = highAngle ? InpMethod6SameSteepAngleProfitUSD : InpMethod6SameLowAngleProfitUSD;
+
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   return thresholdUSD * mult;
+  }
+
 void ExecuteMethod6CombinationAction(int &comboIndices[], int comboCount, double comboSum,
                                      int &candTickets[], int &candTypes[], double &candLots[],
                                      double &candOpenPrices[], double &candTakeProfits[],
@@ -289,9 +303,7 @@ void ExecuteMethod6CombinationAction(int &comboIndices[], int comboCount, double
 
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
-   double baseThreshold = InpMethod6ProfitThresholdUSD;
-   if(baseThreshold <= 0.0)
-      baseThreshold = 2.0;
+   bool isEmaWeak = IsEmaWEAKDistanceReduced50PercentFromPeak();
    // Check if all orders in combo are same type (all BUY or all SELL)
    bool isAllSameType = true;
    int firstComboType = candTypes[comboIndices[0]];
@@ -304,20 +316,18 @@ void ExecuteMethod6CombinationAction(int &comboIndices[], int comboCount, double
         }
      }
 
-   double angleMult    = (absEmaAng > InpMethod6SteepAngleDegrees) ? InpMethod6SteepAngleMultiplier : 1.0;
-   double sameTypeMult = isAllSameType ? ((InpMethod6SameTypeMultiplier > 0.0) ? InpMethod6SameTypeMultiplier : 3.0) : 1.0;
-   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   bool highAngleThreshold = (!isEmaWeak && absEmaAng > InpMethod6SteepAngleDegrees);
    bool isEmaAligned   = isAllSameType && ((firstComboType == OP_BUY && EMADirection == 1) || (firstComboType == OP_SELL && EMADirection == -1));
-   double emaAlignMult = isEmaAligned ? ((InpMethod6EmaAlignedMultiplier > 0.0) ? InpMethod6EmaAlignedMultiplier : 2.0) : 1.0;
-   double activeThresholdUSD = baseThreshold * sameTypeMult * angleMult * emaAlignMult * mult;
-   string emaAlignStr = isEmaAligned ? " [EMA ALIGNED 2X]" : "";
+   double activeThresholdUSD = GetMethod6CombinationThresholdUSD(isAllSameType, isEmaAligned, highAngleThreshold);
+   string emaAlignStr = isEmaAligned ? " [EMA ALIGNED]" : "";
 
-   string sameTypeStr = isAllSameType ? (firstComboType == OP_BUY ? " [SAME TYPE ALL-BUY 3X]" : " [SAME TYPE ALL-SELL 3X]") : " [OPPOSITE]";
-   string angleStr    = (absEmaAng > InpMethod6SteepAngleDegrees) ? (isAllSameType ? " [DOUBLED >4 deg -> 6X TOTAL]" : " [DOUBLED >4 deg -> 2X]") : "";
+   string sameTypeStr = isAllSameType ? (firstComboType == OP_BUY ? " [SAME TYPE ALL-BUY]" : " [SAME TYPE ALL-SELL]") : " [MIXED BUY/SELL]";
+   string angleStr    = highAngleThreshold ? " [STRONG EMA ANGLE >4: HIGH THRESHOLD]" : "";
+   string weakEmaStr  = isEmaWeak ? " [EMA WEAK: LOW-ANGLE THRESHOLD]" : "";
 
    Print(">>> [METHOD 6 TRIGGERED] Combination of ", comboCount, " orders hit Profit = $", DoubleToString(comboSum, 2),
          " >= Threshold $", DoubleToString(activeThresholdUSD, 2),
-         sameTypeStr, angleStr, emaAlignStr,
+         sameTypeStr, angleStr, emaAlignStr, weakEmaStr,
          " (EMA Angle=", DoubleToString(curEmaAng, 1), " deg)",
          ". Executing Action: 1) Close losing orders at market, 2) Modify profit orders with SL at current price.");
 
@@ -482,7 +492,7 @@ void ExecuteMethod6CombinationAction(int &comboIndices[], int comboCount, double
 
 // Draw chart icon
    double iconPrice = (candTypes[comboIndices[0]] == OP_BUY ? MarketInfo(Symbol(), MODE_BID) : MarketInfo(Symbol(), MODE_ASK));
-   DrawMethod6HitIcon(comboCount, comboSum, TimeCurrent(), iconPrice);
+   DrawMethod6HitIcon(comboCount, comboSum, TimeCurrent(), iconPrice, activeThresholdUSD);
    g_lastMethod6ActionTick = CurrentTickSequence;
    InvalidateTotalEAOrdersCache();
   }
@@ -684,20 +694,16 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
 
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
-   double baseThreshold = InpMethod6ProfitThresholdUSD;
-   if(baseThreshold <= 0.0)
-      baseThreshold = 2.0;
+   bool isEmaWeak = IsEmaWEAKDistanceReduced50PercentFromPeak();
    bool isSameTypePartial = (winType == lossType);
-   double angleMult    = (absEmaAng > InpMethod6SteepAngleDegrees) ? InpMethod6SteepAngleMultiplier : 1.0;
-   double sameTypeMult = isSameTypePartial ? ((InpMethod6SameTypeMultiplier > 0.0) ? InpMethod6SameTypeMultiplier : 3.0) : 1.0;
-   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   bool highAngleThreshold = (!isEmaWeak && absEmaAng > InpMethod6SteepAngleDegrees);
    bool isEmaAligned   = isSameTypePartial && ((winType == OP_BUY && EMADirection == 1) || (winType == OP_SELL && EMADirection == -1));
-   double emaAlignMult = isEmaAligned ? ((InpMethod6EmaAlignedMultiplier > 0.0) ? InpMethod6EmaAlignedMultiplier : 2.0) : 1.0;
-   double activeThresholdUSD = baseThreshold * sameTypeMult * angleMult * emaAlignMult * mult;
-   string emaAlignStr = isEmaAligned ? " [EMA ALIGNED 2X]" : "";
+   double activeThresholdUSD = GetMethod6CombinationThresholdUSD(isSameTypePartial, isEmaAligned, highAngleThreshold);
+   string emaAlignStr = isEmaAligned ? " [EMA ALIGNED]" : "";
 
-   string sameTypeStr = isSameTypePartial ? (winType == OP_BUY ? " [SAME TYPE BUY 3X]" : " [SAME TYPE SELL 3X]") : " [OPPOSITE]";
-   string angleStr    = (absEmaAng > InpMethod6SteepAngleDegrees) ? (isSameTypePartial ? " [DOUBLED >4 deg -> 6X TOTAL]" : " [DOUBLED >4 deg -> 2X]") : "";
+   string sameTypeStr = isSameTypePartial ? (winType == OP_BUY ? " [SAME TYPE BUY]" : " [SAME TYPE SELL]") : " [MIXED BUY/SELL]";
+   string angleStr    = highAngleThreshold ? " [STRONG EMA ANGLE >4: HIGH THRESHOLD]" : "";
+   string weakEmaStr  = isEmaWeak ? " [EMA WEAK: LOW-ANGLE THRESHOLD]" : "";
 
    Print(">>> [METHOD 6 PARTIAL LOT TRIGGERED] Winner Ticket #", winTkt,
          " (", (winType == OP_BUY ? "BUY " : "SELL "), DoubleToString(winLots, 2), "L, Total P/L=+$", DoubleToString(winPL, 2),
@@ -707,7 +713,7 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
          " | Partial Cut = ", DoubleToString(partialLots, 2), "L (Loss=-$", DoubleToString(MathAbs(partialLossUSD), 2), ")",
          " | Net Combo Profit = +$", DoubleToString(netProfitUSD, 2),
          " >= Threshold $", DoubleToString(activeThresholdUSD, 2),
-         sameTypeStr, angleStr, emaAlignStr,
+         sameTypeStr, angleStr, emaAlignStr, weakEmaStr,
          " (EMA Angle=", DoubleToString(curEmaAng, 1), " deg)");
 
 // 1. FIRST: Close partial lot of losing order at market
@@ -842,7 +848,7 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
    isProcessed[lossIdx] = true;
 
    double iconPrice = (winType == OP_BUY ? MarketInfo(Symbol(), MODE_BID) : MarketInfo(Symbol(), MODE_ASK));
-   DrawMethod6HitIcon(2, netProfitUSD, TimeCurrent(), iconPrice);
+   DrawMethod6HitIcon(2, netProfitUSD, TimeCurrent(), iconPrice, activeThresholdUSD);
    g_lastMethod6ActionTick = CurrentTickSequence;
    InvalidateTotalEAOrdersCache();
   }
@@ -852,7 +858,7 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
 //| targetOpposite = true  -> search strictly for OPPOSITE losers    |
 //| targetOpposite = false -> search strictly for SAME-TYPE losers   |
 //+------------------------------------------------------------------+
-void ExecuteMethod6PartialLotSearch(bool targetOpposite, double threshold, int candCount,
+void ExecuteMethod6PartialLotSearch(bool targetOpposite, double threshold, double alignedThreshold, int candCount,
                                     int &candTickets[], int &candTypes[], double &candLots[],
                                     double &candOpenPrices[], double &candTakeProfits[],
                                     double &candProfits[], bool &isProcessed[])
@@ -875,9 +881,8 @@ void ExecuteMethod6PartialLotSearch(bool targetOpposite, double threshold, int c
       if(!targetOpposite)
         {
          bool isAligned = ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
-         double emaAlignMult = (InpMethod6EmaAlignedMultiplier > 0.0) ? InpMethod6EmaAlignedMultiplier : 2.0;
          if(isAligned)
-            effThreshold = threshold * emaAlignMult;
+            effThreshold = (alignedThreshold > 0.0) ? alignedThreshold : threshold;
         }
 
       if(winPL < effThreshold)
@@ -986,21 +991,14 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
    ArrayInitialize(isProcessed, false);
    int candCount = 0;
 
-   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    double absEmaAng = MathAbs(curEmaAng);
-   double baseThreshold = InpMethod6ProfitThresholdUSD;
-   if(baseThreshold <= 0.0)
-      baseThreshold = 2.0;
-   // USER RULE: If MathAbs(EMA Angle) > 4 -> angle multiplier is 2.0x (InpMethod6SteepAngleMultiplier)
-   double angleMult = (absEmaAng > InpMethod6SteepAngleDegrees) ? InpMethod6SteepAngleMultiplier : 1.0;
-   double thresholdOpposite = baseThreshold * angleMult * mult;
-
-   // USER RULE (VMULTI-1295): If all orders in combo are same type (2+ BUY or 2+ SELL) -> 3X (or 6X if angle > 4: 3X * 2X = 6X)
-   double sameTypeMult = (InpMethod6SameTypeMultiplier > 0.0) ? InpMethod6SameTypeMultiplier : 3.0;
-   double thresholdSameType = baseThreshold * sameTypeMult * angleMult * mult;
-   double emaAlignMult = (InpMethod6EmaAlignedMultiplier > 0.0) ? InpMethod6EmaAlignedMultiplier : 2.0;
-   double thresholdSameTypeEmaAligned = thresholdSameType * emaAlignMult;
+   bool isEmaWeak = IsEmaWEAKDistanceReduced50PercentFromPeak();
+   // Weak EMA always uses the low-angle column, even when abs(angle) > 4 degrees.
+   bool highAngleThreshold = (!isEmaWeak && absEmaAng > InpMethod6SteepAngleDegrees);
+   double thresholdOpposite = GetMethod6CombinationThresholdUSD(false, false, highAngleThreshold);
+   double thresholdSameType = GetMethod6CombinationThresholdUSD(true, false, highAngleThreshold);
+   double thresholdSameTypeEmaAligned = GetMethod6CombinationThresholdUSD(true, true, highAngleThreshold);
 
    double threshold     = thresholdOpposite;
    double fullThreshold = thresholdSameType;
@@ -1168,7 +1166,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
      }
 
 // --- PLAN B: PARTIAL ORDER LOT (Opposite Losers) ---
-   ExecuteMethod6PartialLotSearch(true, threshold, candCount, candTickets, candTypes, candLots,
+   ExecuteMethod6PartialLotSearch(true, threshold, threshold, candCount, candTickets, candTypes, candLots,
                                   candOpenPrices, candTakeProfits, candProfits, isProcessed);
 
 
@@ -1303,7 +1301,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
      }
 
 // --- PLAN B: PARTIAL ORDER LOT (Same-Type Losers) ---
-   ExecuteMethod6PartialLotSearch(false, thresholdSameType, candCount, candTickets, candTypes, candLots,
+   ExecuteMethod6PartialLotSearch(false, thresholdSameType, thresholdSameTypeEmaAligned, candCount, candTickets, candTypes, candLots,
                                   candOpenPrices, candTakeProfits, candProfits, isProcessed);
 
 
@@ -1324,7 +1322,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
             if(isProcessed[j])
                continue;
 
-            // USER RULE: Same Type (Both Profit) -> use full InpMethod6ProfitThresholdUSD ($5 * mult), not $2
+            // Same-direction winners use the configured same-type threshold tier.
             bool isSameTypeBothProfit = (candTypes[i] == candTypes[j] && candProfits[i] >= 0.0 && candProfits[j] >= 0.0);
             bool isAligned = isSameTypeBothProfit && ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
             double reqThreshold = isSameTypeBothProfit ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
@@ -1357,7 +1355,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
             if(isProcessed[k])
                continue;
 
-            // USER RULE: Same Type (All Profit) -> use full InpMethod6ProfitThresholdUSD ($5 * mult), not $2
+            // Same-direction winners use the configured same-type threshold tier.
             bool isSameTypeAllProfit = (candTypes[i] == candTypes[j] && candTypes[j] == candTypes[k] &&
                                         candProfits[i] >= 0.0 && candProfits[j] >= 0.0 && candProfits[k] >= 0.0);
             bool isAligned = isSameTypeAllProfit && ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
@@ -1403,7 +1401,7 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
         }
      }
 
-// USER RULE: Same Type (All Profit) -> use full InpMethod6ProfitThresholdUSD ($5 * mult), not $2
+// Same-direction remaining baskets use the configured same-type threshold tier.
    bool isAlignedBasket = basketAllSameTypeProfit && ((firstType == OP_BUY && EMADirection == 1) || (firstType == OP_SELL && EMADirection == -1));
    double reqBasketThreshold = (remainingCount >= 2 && basketAllSameTypeProfit) ? (isAlignedBasket ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
    if(remainingCount >= minOrders && totalBasketPL >= reqBasketThreshold)

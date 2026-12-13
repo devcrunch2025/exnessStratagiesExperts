@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL V-SMALL -4069 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4069";
+string glbVersion      = "LIVE  TESTING V-SMALL -4070 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4070";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -320,9 +320,11 @@ bool   InpShowBouncebackIcons = false; // Hide bullish/bearish bounceback arrows
 bool   EnableBounceBackDetection = false; // Keep the legacy bounceback trading trigger disabled unless explicitly enabled in code
 bool   InpShowVShapeReverseIcons = true; // Show confirmed V reversal markers; qualified signals also open V orders
 double PatternMinObservationRangeRaw = 500.0; // Minimum raw-price pattern height/impulse; not distance from EMA
+double M1BreakoutMinGapRaw = 500.0; // Require M1 breakout close to clear consolidation boundary by this raw price distance
 int    VShapeReverseSwingLookbackBars = 6; // Bars used to confirm the incoming swing into a V pivot
 int    VShapeReverseConfirmBars = 2; // Closed bars required after the pivot before drawing its marker
 int    VShapeReverseApproachBars = 4; // Bars used to confirm the move into the pivot
+double VShapeReverseBaseToleranceRaw = 50.0; // Allow a rounded/flat V base to retest within this raw-price distance
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
@@ -2325,17 +2327,17 @@ int GetM1MomentumBreakoutSignal(
          if(momentum < 5)
             continue;
 
-         // Determine breakout from PRICE RANGE, not candle colour
-         bool breakout = false;
+          // Require a decisive close beyond the consolidation boundary.
+          // Measure the gap from the range edge, not from the EMA or candle open.
+          double minBreakGap = (M1BreakoutMinGapRaw > 0.0) ? M1BreakoutMinGapRaw : 500.0;
+          double breakoutGap = 0.0;
+          if(dir == 1 && breakoutClose > high)
+             breakoutGap = breakoutClose - high;
+          else if(dir == -1 && breakoutClose < low)
+             breakoutGap = low - breakoutClose;
 
-         if(dir == 1 && breakoutClose > high)
-            breakout = true;
-
-         if(dir == -1 && breakoutClose < low)
-            breakout = true;
-
-         if(!breakout)
-            continue;
+          if(breakoutGap < minBreakGap)
+             continue;
 
          rangeHigh = high;
          rangeLow = low;
@@ -2348,13 +2350,15 @@ int GetM1MomentumBreakoutSignal(
                        "TIGHT_PULLBACK";
 
          PrintFormat(
-            "[M1 BREAKOUT CONFIRMED] %s | Pattern=%s | Momentum=%d | Consolidation=%d | High=%.5f | Low=%.5f",
+             "[M1 BREAKOUT CONFIRMED] %s | Pattern=%s | Momentum=%d | Consolidation=%d | High=%.5f | Low=%.5f | Gap=%.2f (Min=%.2f)",
             dir == 1 ? "BUY" : "SELL",
             patternName,
             momentum,
             cons,
             high,
-            low
+             low,
+             breakoutGap,
+             minBreakGap
          );
 
          return dir;
@@ -8752,6 +8756,33 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
 
       int targetOrderType = (flipDirection == 1) ? OP_BUY : OP_SELL;
 
+      // EMA-trend FLIP support requires a confirmed MOM signal in the same
+      // direction and a strong EMA trend. IsStrongMomentum evaluates the last
+      // closed candle, so the condition does not depend on an intrabar signal.
+      if(commentSuffix == "_EMA")
+        {
+         static datetime lastEmaSupportMomGateLogTime = 0;
+         if(!IsStrongMomentum(targetOrderType, 1))
+           {
+            if(TimeCurrent() - lastEmaSupportMomGateLogTime >= 30)
+              {
+               lastEmaSupportMomGateLogTime = TimeCurrent();
+               Print("FLIPBasketSupport_EMA blocked: no same-direction MOM signal on the last closed candle (requires ADX/DI alignment and a solid candle).");
+              }
+            return -1;
+           }
+
+         if(EMADirection != flipDirection || !emaflipstrongorweak())
+           {
+            if(TimeCurrent() - lastEmaSupportMomGateLogTime >= 30)
+              {
+               lastEmaSupportMomGateLogTime = TimeCurrent();
+               Print("FLIPBasketSupport_EMA blocked: EMA direction does not match the order or EMA trend is weak.");
+              }
+            return -1;
+           }
+        }
+
       if(GetOpenPL(targetOrderType)>=0)
         {
          //      return -1;
@@ -9384,16 +9415,22 @@ bool   InpEnableOverallBasketProfitModify   =false;// true;   // Method 5: Enabl
 double InpOverallBasketProfitTargetUSD      = 5;//1.0;    // Method 5: Overall hedged basket profit target in USD ($1.00 * multiplier)
 double InpOverallBasketSLGapUSD             = 100.0;  // Method 5: Overall hedged basket StopLoss gap in USD points ($150)
 
-// Method 6: Multi-Order Combinations (> 2 orders, Profit or Loss mix) > $20 Profit SL Modifier
-bool   InpEnableMethod6CombinationSLModify  = true;   // Method 6: Check combinations of >2 orders (profit/loss mix) > $20 profit
-double InpMethod6ProfitThresholdUSD         = 5;//2.0;//10/5;//5;//10;//20.0;   // Method 6: Base profit threshold in USD ($2.00 * multiplier)
+// Method 6: Multi-Order Combinations (thresholds below scale by balance multiplier)
+bool   InpEnableMethod6CombinationSLModify  = true;   // Method 6: Enable multi-order combination handling
+double InpMethod6MixedLowAngleProfitUSD     = 1.0;    // Mixed BUY/SELL: angle <=4 or weak EMA
+double InpMethod6MixedSteepAngleProfitUSD   = 2.0;    // Mixed BUY/SELL: strong EMA angle >4
+double InpMethod6SameLowAngleProfitUSD      = 5.0;    // Same side, not EMA aligned: angle <=4 or weak EMA
+double InpMethod6SameSteepAngleProfitUSD    = 10.0;   // Same side, not EMA aligned: strong EMA angle >4
+double InpMethod6AlignedLowAngleProfitUSD   = 10.0;   // Same side, EMA aligned: angle <=4 or weak EMA
+double InpMethod6AlignedSteepAngleProfitUSD = 20.0;   // Same side, EMA aligned: strong EMA angle >4
 double InpMethod6SLDistanceUSD              = 20.0;  // Method 6: StopLoss gap in USD points ($150)
 int    InpMethod6MinOrderCount              = 2;      // Method 6: Minimum number of orders in combination (default 2 or 3)
 bool   InpDrawMethod6HitIcon                = true;   // Method 6: Draw chart icon when combination profit threshold is hit
 color  InpMethod6HitIconColor               = clrGold;// Method 6: Chart icon & text color
 int    InpMethod6HitFontSize                = 10;     // Method 6: Chart icon text font size
 int    InpMethod6HitIconCode                = 159;    // Method 6: Chart icon Wingdings code (159=circle dot, 171=star, 251=check)
-void   DrawMethod6HitIcon(int orderCount, double comboProfit, datetime hitTime = 0, double hitPrice = 0.0);
+void   DrawMethod6HitIcon(int orderCount, double comboProfit, datetime hitTime = 0, double hitPrice = 0.0, double thresholdUSD = 0.0);
+double GetMethod6CombinationThresholdUSD(bool isSameType, bool isEmaAligned, bool highAngle);
 bool   InpMethod6EnablePartialLotCombination= true;   // Method 6: Allow partial LOT combination close when full combo cannot reach threshold
 bool   InpMethod6PartialCloseWinnerAtMarket = true;   // Method 6: Close winning order at market (true) or tighten SL to live price (false)
 bool   InpMethod6PartialHalfCloseWinner     = true;   // Method 6 partial combo: if winner > 0.01L close half lot; if 0.01L full close
@@ -9401,12 +9438,9 @@ bool   InpMethod6CreatePendingOnWinnerClose = true;   // Method 6: Create new pe
 bool   InpMethod6CloseWinnerAtMarket        = true;   // Method 6 full combo: true = close winner at market and create pending with regular SSL gap; false = modify SL to live price
 bool   InpMethod6PrioritizeOppositeLosers   = true;   // Method 6: 1st Priority = Close opposite-type losers, 2nd Priority = Close same-type losers
 double InpMethod6PartialMaxCutLots          = 0.0;    // Method 6: Max partial lots to cut from loser per trigger (0.0 = auto max safe)
-double InpMethod6SteepAngleDegrees          = 4.0;    // Method 6: EMA angle threshold in degrees (if MathAbs > 4: threshold is doubled)
-double InpMethod6SteepAngleMultiplier       = 2.0;    // Method 6: Threshold multiplier when MathAbs(EMA Angle) > 4 (default 2.0 = double)
-double InpMethod6LowAngleThresholdUSD       = 1.0;//5/5;//5;//10;//2.0;    // Method 6: Profit threshold when MathAbs(EMA Angle) < 4 deg ($2.00 * multiplier)
+double InpMethod6SteepAngleDegrees          = 4.0;    // M6 uses high-angle thresholds only if abs(angle) >4 and EMA is not weak
+double InpMethod6LowAngleThresholdUSD       = 1.0;    // Legacy setting; active thresholds are the M6 matrix above
 double InpMethod6LowAngleEmaDegrees         = 0;//4.0;    // Method 6: Dynamic EMA angle boundary in degrees (default 4.0)
-double InpMethod6SameTypeMultiplier         = 3.0;    // Method 6: Threshold multiplier when all orders are same type (2+ BUY or 2+ SELL = 3.0x; if angle > 4 then 3.0 * 2.0 = 6.0x)
-double InpMethod6EmaAlignedMultiplier       = 2.0;    // Method 6: Additional threshold multiplier when all combo orders match EMADirection (default 2.0x -> 3X * 2X = 6X; if angle > 4 then 3X * 2X * 2X = 12X)
 
 // Universal Trend-Aware StopLoss Modifier (Applies across all order modify methods)
 // User Rule:
@@ -9517,7 +9551,7 @@ void   MonitorLowestEquityRecovery();
 void   CheckBasketProfitClose();
 void   ModifyMethod6MultiOrderCombinationsOver5USD();
 void   CreateMethod6PendingOrderAfterClose(int winType);
-void   ExecuteMethod6PartialLotSearch(bool targetOpposite, double threshold, int candCount,
+void   ExecuteMethod6PartialLotSearch(bool targetOpposite, double threshold, double alignedThreshold, int candCount,
                                       int &candTickets[], int &candTypes[], double &candLots[],
                                       double &candOpenPrices[], double &candTakeProfits[],
                                       double &candProfits[], bool &isProcessed[]);
@@ -10227,7 +10261,7 @@ string GetMethodDescription(int methodId, int orderCount, double netProfit = 0.0
       case 5:
          return "Method 5: Basket Profit SL";
       case 6:
-         return "Method 6: Multi-Order >$20 SL";
+         return "Method 6: Multi-Order Combination";
       default:
          if(netProfit < 0.0)
             return StringFormat("Multi-Order Loss / Risk Cut (+%d)", orderCount);
@@ -10329,9 +10363,9 @@ void DrawMultiOrderClosedIcon(int orderCount, datetime closeTime, double closePr
 //+------------------------------------------------------------------+
 //| DrawMethod6HitIcon                                               |
 //| Draws chart icon and text label when Method 6 combination hits:  |
-//| InpEnableMethod6CombinationSLModify + InpMethod6ProfitThresholdUSD|
+//| the active type/EMA-angle threshold.                              |
 //+------------------------------------------------------------------+
-void DrawMethod6HitIcon(int orderCount, double comboProfit, datetime hitTime = 0, double hitPrice = 0.0)
+void DrawMethod6HitIcon(int orderCount, double comboProfit, datetime hitTime = 0, double hitPrice = 0.0, double thresholdUSD = 0.0)
   {
    if(!InpDrawMethod6HitIcon)
       return;
@@ -10358,11 +10392,16 @@ void DrawMethod6HitIcon(int orderCount, double comboProfit, datetime hitTime = 0
    color iconColor = InpMethod6HitIconColor;
    int   iconCode  = (InpMethod6HitIconCode > 0 ? InpMethod6HitIconCode : 159);
    int   fontSize  = (InpMethod6HitFontSize > 0 ? InpMethod6HitFontSize : 10);
+   if(thresholdUSD <= 0.0)
+     {
+      int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      thresholdUSD = InpMethod6MixedLowAngleProfitUSD * mult;
+     }
 
    string txtName = baseName + "_TXT";
    string labelText = StringFormat("M6 +%d ($%.2f)", orderCount, comboProfit);
-   string tooltip   = StringFormat("Method 6 Combination Hit (>2 Orders >$5) | Orders: +%d | Profit: +$%.2f (Threshold: $%.2f) | SL Gap: $%.1f | Time: %s",
-                                   orderCount, comboProfit, InpMethod6ProfitThresholdUSD, InpMethod6SLDistanceUSD,
+   string tooltip   = StringFormat("Method 6 Combination Hit | Orders: +%d | Profit: +$%.2f (Threshold: $%.2f) | SL Gap: $%.1f | Time: %s",
+                                   orderCount, comboProfit, thresholdUSD, InpMethod6SLDistanceUSD,
                                    TimeToString(hitTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS));
 
 // 1. Solid Marker Icon
@@ -24479,6 +24518,7 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
       return false;
 
    double minimumGapRaw = PatternMinObservationRangeRaw;
+   double baseToleranceRaw = MathMax(VShapeReverseBaseToleranceRaw, atr * 0.20);
    int approachMatches = 0;
    for(int approachIndex = 1; approachIndex <= VShapeReverseApproachBars; approachIndex++)
      {
@@ -24511,10 +24551,10 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
       for(int incomingHighIndex = 2; incomingHighIndex <= VShapeReverseSwingLookbackBars; incomingHighIndex++)
          incomingHigh = MathMax(incomingHigh, High[shift + incomingHighIndex]);
       for(int priorLowIndex = 1; priorLowIndex <= VShapeReverseSwingLookbackBars; priorLowIndex++)
-         if(Low[shift + priorLowIndex] <= pivotLow)
+         if(Low[shift + priorLowIndex] < pivotLow - baseToleranceRaw)
             return false;
       for(int laterLowIndex = 1; laterLowIndex <= VShapeReverseConfirmBars; laterLowIndex++)
-         if(Low[shift - laterLowIndex] <= pivotLow)
+         if(Low[shift - laterLowIndex] < pivotLow - baseToleranceRaw)
             return false;
 
       confirmationMove = Close[latestConfirmShift] - pivotLow;
@@ -24528,10 +24568,10 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
    for(int incomingLowIndex = 2; incomingLowIndex <= VShapeReverseSwingLookbackBars; incomingLowIndex++)
       incomingLow = MathMin(incomingLow, Low[shift + incomingLowIndex]);
    for(int priorHighIndex = 1; priorHighIndex <= VShapeReverseSwingLookbackBars; priorHighIndex++)
-      if(High[shift + priorHighIndex] >= pivotHigh)
+      if(High[shift + priorHighIndex] > pivotHigh + baseToleranceRaw)
          return false;
    for(int laterHighIndex = 1; laterHighIndex <= VShapeReverseConfirmBars; laterHighIndex++)
-      if(High[shift - laterHighIndex] >= pivotHigh)
+      if(High[shift - laterHighIndex] > pivotHigh + baseToleranceRaw)
          return false;
 
    confirmationMove = pivotHigh - Close[latestConfirmShift];
