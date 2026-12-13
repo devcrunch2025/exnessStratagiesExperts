@@ -2433,18 +2433,24 @@ body {
   function classifyCloseCategoryClient(o) {
     const fn = String(o.closingFunction || "");
     const caller = String(o.closeCaller || "");
+    const modCaller = String(o.lastModifyCaller || "");
     const reason = String(o.exitReason || o.logCloseReason || "");
-    const combined = `${fn} ${caller} ${reason}`;
-    if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder/i.test(combined)) return "Daily Step Hit";
-    if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit/i.test(combined)) return "Day Profit Target Hit";
+    const combined = `${fn} ${caller} ${modCaller} ${reason}`;
+    if (fn === "DailyEquityMaxLossStop" || caller === "DailyEquityMaxLossStop" || /Daily Equity MaxLoss/i.test(reason)) return "Daily Equity Max Loss Stop";
+    if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder|DailyEquityStepHit/i.test(combined)) return "Daily Step Hit";
+    if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit|DailyEquityTargetHit/i.test(combined)) return "Day Profit Target Hit";
+    if (fn === "VShapeSameOrderVisitCloseAllOrders" || caller === "VShapeSameOrderVisitCloseAllOrders" || /returned to entry after \$1000 adverse move/i.test(reason)) return "V-Shape $1000 Revisit Close";
     if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
     if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") return "Equity > Balance Trail SL";
     if (fn === "CloseLosingOrdersAndLiveSLProfitOrders") return "Daily Equity / LiveSL Cut";
     if (fn === "TradingStopFlatten" || /Trading stop flattened/i.test(reason)) return "Daily Floor / Trading Stop Flatten";
     if (fn === "Emergency90PercentSLCut" || /90pct SL adverse partial cut/i.test(reason)) return "90% SL Partial Cut";
+    if (fn === "ManagePartialClosesLoss" || fn === "ManageAdversePriceStepLossCut" || fn === "ManageHourlySideLoss20PctCut" || fn === "ManageEquityDrawdownTieredLotReduction") return "Partial Loss Reduction";
     if (/Spike .* Post-End Loss Cut/i.test(reason)) return "Spike Post-End Loss Cut";
     if (/Spike .* Post-End Timeout/i.test(reason)) return "Spike Post-End Timeout";
     if (fn === "ManageSpikeLadderPartial" || /Spike .* (?:Retrace|Ladder)/i.test(reason)) return "Spike Ladder / Retrace";
+    if (fn === "ManageProfitLadderWithRawPriceGap" || modCaller === "ManageProfitLadderWithRawPriceGap" || /RawGap/i.test(combined)) return "Raw Price Gap Profit Ladder";
+    if (fn === "CloseOppositeOrdersOnEmaDirectionChange" || caller === "CloseOppositeOrdersOnEmaDirectionChange") return "EMA Direction Change Close";
     if (fn === "STOP_LOSS_HIT") return "Stop Loss Hit (Full SL)";
     if (fn === "CloseMarketOrderDirect" || /Combination profit market close/i.test(reason) || /Method\s*6/i.test(combined)) return "Combo Profit Close (Method 6)";
     if (fn === "STEP_TRAILING_PROFIT" || /STEP_TRAILING_SL_PROFIT/i.test(reason)) return "Step Trailing SL Profit";
@@ -2790,7 +2796,41 @@ body {
       { key: "topClosingFn", label: "Top Closing Fn" }
     ], r.commentStats);
 
-    $("panel-comments").innerHTML = `<div class="two-col">
+    const familyRows = r.commentFamilyStats || (() => {
+      const m = new Map();
+      for (const c of (r.commentStats || [])) {
+        if (!m.has(c.family)) m.set(c.family, { family: c.family, groups: 0, trades: 0, wins: 0, losses: 0, buyCount: 0, buyNet: 0, sellCount: 0, sellNet: 0, lots: 0, grossProfit: 0, grossLoss: 0, netProfit: 0 });
+        const fm = m.get(c.family);
+        fm.groups++; fm.trades += c.trades; fm.wins += c.wins; fm.losses += c.losses;
+        fm.buyCount += c.buyCount; fm.buyNet += c.buyNet; fm.sellCount += c.sellCount; fm.sellNet += c.sellNet;
+        fm.lots += c.lots; fm.grossProfit += c.grossProfit; fm.grossLoss += c.grossLoss; fm.netProfit += c.netProfit;
+      }
+      return Array.from(m.values()).map(f => ({
+        ...f,
+        winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0,
+        lots: Number(f.lots.toFixed(2)),
+        netProfit: Number(f.netProfit.toFixed(2)),
+        avgProfit: f.trades ? Number((f.netProfit / f.trades).toFixed(2)) : 0,
+        profitFactor: f.grossLoss > 0 ? Number((f.grossProfit / f.grossLoss).toFixed(2)) : f.grossProfit > 0 ? 99.99 : 0
+      })).sort((a, b) => b.netProfit - a.netProfit);
+    })();
+
+    const familyTable = buildSortableTable("tbl-comment-families", "Strategy Family Summary (V-Reverse, Patterns, Spike, SSL, H-Line, M7, Recovery)", [
+      { key: "family", label: "Strategy Family", render: f => `<span class="pill info">${esc(f.family)}</span>` },
+      { key: "groups", label: "Groups", type: "number", cls: "num" },
+      { key: "trades", label: "Trades", type: "number", cls: "num" },
+      { key: "wins", label: "Wins", type: "number", cls: "num" },
+      { key: "losses", label: "Losses", type: "number", cls: "num" },
+      { key: "winRate", label: "Win %", type: "number", cls: "num", render: f => `${f.winRate}%` },
+      { key: "buyNet", label: "BUY (N / $)", type: "number", cls: f => `num ${usdCls(f.buyNet)}`, render: f => `${f.buyCount} / ${fmtUSD(f.buyNet)}` },
+      { key: "sellNet", label: "SELL (N / $)", type: "number", cls: f => `num ${usdCls(f.sellNet)}`, render: f => `${f.sellCount} / ${fmtUSD(f.sellNet)}` },
+      { key: "lots", label: "Lots", type: "number", cls: "num" },
+      { key: "netProfit", label: "Net P&L $", type: "number", defaultSort: "descending", cls: f => `num ${usdCls(f.netProfit)}`, render: f => fmtUSD(f.netProfit) },
+      { key: "avgProfit", label: "Avg $", type: "number", cls: f => `num ${usdCls(f.avgProfit)}`, render: f => fmtUSD(f.avgProfit) },
+      { key: "profitFactor", label: "PF", type: "number", cls: "num" }
+    ], familyRows);
+
+    $("panel-comments").innerHTML = `${familyTable}<div class="two-col">
       <div class="card"><h2>Top Profitable Order Comments</h2>${renderBars(topWinners, true)}</div>
       <div class="card"><h2>Largest Losing Order Comments</h2>${renderBars(topLosers, false)}</div>
     </div>${commentTable}`;

@@ -4477,6 +4477,9 @@ bool VShapeSameOrderVisitCloseAllOrders()
    static double trackedOpenPrice    = 0.0;
    static bool   adverseMoveReached  = false;
    static bool   closeRequestLogged = false;
+   string gvPrefix      = StringFormat("VSOV_%d_%d_%s_", AccountNumber(), MagicNumber, Symbol());
+   string gvTicketKey   = gvPrefix + "TKT";
+   string gvArmedKey    = gvPrefix + "ARMED";
 
    if(!InpEnableVShapeSameOrderVisitCloseAllOrders)
      {
@@ -4485,6 +4488,8 @@ bool VShapeSameOrderVisitCloseAllOrders()
       trackedOpenPrice   = 0.0;
       adverseMoveReached = false;
       closeRequestLogged = false;
+      if(GlobalVariableCheck(gvTicketKey)) GlobalVariableDel(gvTicketKey);
+      if(GlobalVariableCheck(gvArmedKey))  GlobalVariableDel(gvArmedKey);
       return false;
      }
 
@@ -4514,6 +4519,8 @@ bool VShapeSameOrderVisitCloseAllOrders()
       trackedOpenPrice   = 0.0;
       adverseMoveReached = false;
       closeRequestLogged = false;
+      if(GlobalVariableCheck(gvTicketKey)) GlobalVariableDel(gvTicketKey);
+      if(GlobalVariableCheck(gvArmedKey))  GlobalVariableDel(gvArmedKey);
       return false;
      }
 
@@ -4523,7 +4530,10 @@ bool VShapeSameOrderVisitCloseAllOrders()
       trackedTicket      = openTicket;
       trackedType        = openType;
       trackedOpenPrice   = openPrice;
-      adverseMoveReached = false;
+      adverseMoveReached = (GlobalVariableCheck(gvTicketKey) &&
+                            (int)GlobalVariableGet(gvTicketKey) == openTicket &&
+                            GlobalVariableCheck(gvArmedKey) &&
+                            GlobalVariableGet(gvArmedKey) > 0.5);
       closeRequestLogged = false;
      }
 
@@ -4537,6 +4547,8 @@ bool VShapeSameOrderVisitCloseAllOrders()
    if(!adverseMoveReached && adverseDistanceRaw >= 1000.0)
      {
       adverseMoveReached = true;
+      GlobalVariableSet(gvTicketKey, (double)trackedTicket);
+      GlobalVariableSet(gvArmedKey, 1.0);
       PrintFormat(">>> [V-SHAPE SAME-ORDER EXIT ARMED] Ticket #%d %s moved $%.2f against entry $%.2f; waiting for return to entry.",
                   trackedTicket, (trackedType == OP_BUY ? "BUY" : "SELL"),
                   adverseDistanceRaw, trackedOpenPrice);
@@ -4564,6 +4576,8 @@ bool VShapeSameOrderVisitCloseAllOrders()
                                           "VShapeSameOrderVisitCloseAllOrders",
                                           closeReason,
                                           "V-shape same-order visit: delete pending order");
+   if(GlobalVariableCheck(gvTicketKey)) GlobalVariableDel(gvTicketKey);
+   if(GlobalVariableCheck(gvArmedKey))  GlobalVariableDel(gvArmedKey);
    return true;
   }
 

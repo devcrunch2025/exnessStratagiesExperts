@@ -3,8 +3,8 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.39"
-#property description "V-SMALL-4039 | DailyEquity Target & Step Close-All + Always Keep Chart VLines"
+#property version     "40.70"
+#property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
 //https://github.com/devcrunch2025/exnessStratagiesExperts/commit/32fb1ba20d474fc8d4adb38d2558999b2ac82c56
@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  TESTING V-SMALL -4070 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4070 V orders+All Patterns ";
+string glbVersion      = "LIVE  TESTING V-SMALL -4071 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4071 V orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -321,10 +321,14 @@ bool   EnableBounceBackDetection = false; // Keep the legacy bounceback trading 
 bool   InpShowVShapeReverseIcons = true; // Show confirmed V reversal markers; qualified signals also open V orders
 double PatternMinObservationRangeRaw = 500.0; // Minimum raw-price pattern height/impulse; not distance from EMA
 double M1BreakoutMinGapRaw = 500.0; // Require M1 breakout close to clear consolidation boundary by this raw price distance
-int    VShapeReverseSwingLookbackBars = 6; // Bars used to confirm the incoming swing into a V pivot
-int    VShapeReverseConfirmBars = 2; // Closed bars required after the pivot before drawing its marker
-int    VShapeReverseApproachBars = 4; // Bars used to confirm the move into the pivot
-double VShapeReverseBaseToleranceRaw = 50.0; // Allow a rounded/flat V base to retest within this raw-price distance
+int    VShapeReverseSwingLookbackBars = 90; // Bars searched back for incoming $500+ swing into a V pivot (~90m on M1)
+int    VShapeReverseConfirmBars = 2; // Minimum closed bars required after the pivot before confirming
+int    VShapeReverseConfirmWindowBars = 8; // Closed bars after pivot checked to confirm V recovery rebound
+int    VShapeReverseApproachBars = 6; // Recent bars before pivot checked for directional push into extreme
+double VShapeReverseBaseToleranceRaw = 50.0; // Base tolerance for rounded/flat V pivots
+double VShapeReverseMinReboundRaw = 150.0; // Minimum raw-price rebound from V pivot to confirm reversal
+double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the incoming swing range
+int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
@@ -403,11 +407,15 @@ color EMALineColor = clrGold;
 int EMALineWidth = 2;
 int EMALineBars = 500;
 string EMA_PREFIX = "SSL_EMA_LINE_";
-bool   InpShowRecoveringStrengthLabel       = true; // Draw confirmed recovery events at their candle time/price; keep prior markers
-int    InpRecoveringStrengthPeakLookbackBars = 200;  // Bars searched for the prior EMA-distance peak/trough
-int    InpRecoveringStrengthMaxPullbackAgeBars = 100; // Ignore a pullback older than this many bars
-double InpRecoveringStrengthMinPeakExtensionATR = 1.0; // Ignore peaks/troughs less than this many ATR from EMA200
-double InpRecoveringStrengthBufferATR       = 0.10; // Noise buffer as a fraction of ATR(14)
+bool   InpShowRecoveringStrengthLabel          = true;  // Draw confirmed recovery events at their candle time/price; keep prior markers
+bool   InpEnableRecoveringStrengthEntries        = true;  // Open BUY/SELL market orders in profit direction on confirmed RSB signals
+double InpRecoveringStrengthMinPeakExtensionRaw  = 500.0; // Minimum raw price extension ($500) beyond EMA200 to prevent noisy RSB signals
+int    InpRecoveringStrengthMaxActivePerSide     = 2;     // Maximum concurrent active RSB_BUY / RSB_SELL orders per direction
+double InpRecoveringStrengthMinGapRaw            = 100.0; // Minimum raw price gap between consecutive same-side RSB entries
+int    InpRecoveringStrengthPeakLookbackBars     = 200;   // Bars searched for the prior EMA-distance peak/trough
+int    InpRecoveringStrengthMaxPullbackAgeBars   = 100;   // Ignore a pullback older than this many bars
+double InpRecoveringStrengthMinPeakExtensionATR  = 1.0;   // Minimum ATR multiple fallback when combined with raw $500 threshold
+double InpRecoveringStrengthBufferATR            = 0.10;  // Noise buffer as a fraction of ATR(14)
 bool EnableTrading = true;
 
 // ===== VISUAL-ONLY RANGE BLOCK PREVIEW (DOES NOT CONTROL TRADING) =====
@@ -879,6 +887,10 @@ void     RegisterCreatedOrderLifecycle(int ticket, string createCaller = "", str
 void     LogOrderModifiedEvent(int ticket, string callerName, string modReason, double oldOpen, double newOpen, double oldSL, double newSL, double oldTP, double newTP);
 void     LogOrderPartialCloseEvent(int origTicket, double closedLots, double remLotsBeforeSplit, double closePrice, double estRealizedPL, string callerName, string closeReason);
 void     LogOrderPendingDeletedEvent(int ticket, string deleteCaller, string deleteReason, int snapType = -1, double snapLots = 0.0, double snapPrice = 0.0, double snapSL = 0.0, double snapTP = 0.0, string snapComment = "");
+double   CalculateEntryLotsWithMultiplier(int orderType, string reason);
+int      CountActiveRecoveringStrengthOrders(int direction);
+bool     HasRecoveringStrengthSignalOrder(int direction, datetime signalTime);
+int      CreateRecoveringStrengthOrder(int direction, datetime signalTime, double peakExt, double halfLevel);
 int      CountActiveVShapeOrders(int direction);
 bool     HasVShapeSignalOrder(int direction, datetime signalTime);
 int      CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw);
@@ -1921,10 +1933,21 @@ int    GlobalBUYSELLdashboardScore = 0;
 int    g_reverseTradeAllowedLastEmaDirection = 0;
 int    g_reverseTradeAllowedObservedEmaDirection = 0;
 string g_reverseTradeAllowedLabelObjectName = "V_REVERSE_TRADE_ALLOWED_LABEL";
-string g_recoveringStrengthLabelObjectName  = "V_EMA_RECOVERING_STRENGTH_LABEL";
-int      g_recoveringStrengthMomDirection   = 0;  // Confirmed recovery side that unlocks later same-direction MOM orders
-datetime g_recoveringStrengthMomConfirmTime = 0;  // MOM orders require a signal on a later closed candle
-string   g_recoveringStrengthMomEventKey    = ""; // Prevent repeated confirmation-time refreshes for the same marker
+string   g_recoveringStrengthLabelObjectName    = "V_EMA_RECOVERING_STRENGTH_LABEL";
+int      g_recoveringStrengthMomDirection     = 0;  // Confirmed recovery side that unlocks later same-direction MOM orders
+datetime g_recoveringStrengthMomConfirmTime   = 0;  // MOM orders require a signal on a later closed candle
+string   g_recoveringStrengthMomEventKey      = ""; // Prevent repeated confirmation-time refreshes for the same marker
+string   g_lastRsbPeakKey                     = ""; // Deduplicate RSB signals per $500+ swing peak/trough
+bool     g_pendingRecoveringStrengthEntry     = false;
+int      g_pendingRecoveringStrengthDir       = 0;
+datetime g_pendingRecoveringStrengthSignalTime = 0;
+double   g_pendingRecoveringStrengthPeakExt   = 0.0;
+double   g_pendingRecoveringStrengthHalfLevel = 0.0;
+string   g_lastTradedRecoveringStrengthKey    = "";
+datetime g_lastVShapeBuyIconTime              = 0;
+datetime g_lastVShapeSellIconTime             = 0;
+datetime g_lastVShapeBuySignalTime            = 0;
+datetime g_lastVShapeSellSignalTime           = 0;
 
 // Global cache variable for patterns
 int CachedPatternDirection = 0;
@@ -2468,6 +2491,12 @@ void UpdateRecoveringStrengthChartLabel()
       g_recoveringStrengthMomDirection = 0;
       g_recoveringStrengthMomConfirmTime = 0;
       g_recoveringStrengthMomEventKey = "";
+      g_lastRsbPeakKey = "";
+      g_pendingRecoveringStrengthEntry = false;
+      g_pendingRecoveringStrengthDir = 0;
+      g_pendingRecoveringStrengthSignalTime = 0;
+      g_pendingRecoveringStrengthPeakExt = 0.0;
+      g_pendingRecoveringStrengthHalfLevel = 0.0;
      }
 
    if(!InpShowRecoveringStrengthLabel)
@@ -2513,10 +2542,13 @@ void UpdateRecoveringStrengthChartLabel()
    double recoveryPeakPrice = 0.0;
    double recoveryHalfLevel = 0.0;
    double recoveryPullbackExtreme = 0.0;
+   double recoveryPeakExtension = 0.0;
    double ema1 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
    double atr = iATR(Symbol(), Period(), 14, 1);
    double buffer = MathMax(5.0 * Point, MathMax(0.0, atr) * MathMax(0.0, InpRecoveringStrengthBufferATR));
    double minPeakExtension = MathMax(buffer, MathMax(0.0, atr) * MathMax(0.0, InpRecoveringStrengthMinPeakExtensionATR));
+   if(InpRecoveringStrengthMinPeakExtensionRaw > 0.0)
+      minPeakExtension = MathMax(minPeakExtension, InpRecoveringStrengthMinPeakExtensionRaw);
    int lookbackBars = (int)MathMax(10, InpRecoveringStrengthPeakLookbackBars);
    int maxShift = (int)MathMin(lookbackBars, Bars - 2);
 
@@ -2608,6 +2640,7 @@ void UpdateRecoveringStrengthChartLabel()
             recoveryPeakPrice = peakPrice;
             recoveryHalfLevel = halfLevel;
             recoveryPullbackExtreme = pullbackExtreme;
+            recoveryPeakExtension = peakExtension;
             
             
             
@@ -2620,6 +2653,11 @@ void UpdateRecoveringStrengthChartLabel()
 
    string sideText = recoveryBullish ? "BULLISH" : "BEARISH";
    string sideCode = recoveryBullish ? "BULL" : "BEAR";
+   string rsbWaveKey = StringFormat("%s_%d_%d", sideCode, Period(), (int)recoveryPeakTime);
+   if(g_lastRsbPeakKey == rsbWaveKey)
+      return; // Suppress repeated RSB signals from the same $500+ swing peak/trough
+   g_lastRsbPeakKey = rsbWaveKey;
+
    string markerName = StringFormat("V_EMA_RECOVERING_STRENGTH_%s_%d_%d_%d",
                                     sideCode, Period(), (int)recoveryPeakTime, (int)recoveryPullbackTime);
    if(g_recoveringStrengthMomEventKey != markerName)
@@ -2627,8 +2665,18 @@ void UpdateRecoveringStrengthChartLabel()
       g_recoveringStrengthMomDirection = recoveryBullish ? 1 : -1;
       g_recoveringStrengthMomConfirmTime = Time[1];
       g_recoveringStrengthMomEventKey = markerName;
-      PrintFormat(">>> [RECOVERING STRENGTH MOM UNLOCK] %s confirmed at %s; later matching MOM signals may create orders until EMA direction flips.",
-                  sideText, TimeToString(g_recoveringStrengthMomConfirmTime, TIME_DATE|TIME_MINUTES));
+      if(InpEnableRecoveringStrengthEntries && g_lastTradedRecoveringStrengthKey != markerName)
+        {
+         g_pendingRecoveringStrengthEntry      = true;
+         g_pendingRecoveringStrengthDir        = recoveryBullish ? 1 : -1;
+         g_pendingRecoveringStrengthSignalTime = Time[1];
+         g_pendingRecoveringStrengthPeakExt    = recoveryPeakExtension;
+         g_pendingRecoveringStrengthHalfLevel  = recoveryHalfLevel;
+        }
+      PrintFormat(">>> [RECOVERING STRENGTH CONFIRMED] %s (Ext=$%.1f >= $%.0f) at %s -> Queued %s entry to capture profit direction.",
+                  sideText, recoveryPeakExtension, minPeakExtension,
+                  TimeToString(g_recoveringStrengthMomConfirmTime, TIME_DATE|TIME_MINUTES),
+                  (recoveryBullish ? "BUY" : "SELL"));
      }
 
    if(!InpShowRecoveringStrengthLabel)
@@ -2647,12 +2695,10 @@ void UpdateRecoveringStrengthChartLabel()
      }
     string markerText = "RSB";
     
-     if(EMADirection==1) OpenBuy();
-                         
-                         if(EMADirection==-1) OpenSell();
-    
-   string markerTooltip = StringFormat("RECOVERING STRENGTH %s | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
+   string markerTooltip = StringFormat("RECOVERING STRENGTH %s (Ext=$%.1f, Min=$%.0f) | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
                                        sideText,
+                                       recoveryPeakExtension,
+                                       minPeakExtension,
                                        TimeToString(signalTime, TIME_DATE|TIME_MINUTES),
                                        DoubleToString(recoveryPeakPrice, Digits),
                                        DoubleToString(recoveryHalfLevel, Digits),
@@ -2669,6 +2715,145 @@ void UpdateRecoveringStrengthChartLabel()
    ObjectSetString(0, markerName, OBJPROP_TEXT, markerText);
    ObjectSetString(0, markerName, OBJPROP_TOOLTIP, markerTooltip + " | " + labelText);
    ChartRedraw(0);
+  }
+
+int CountActiveRecoveringStrengthOrders(int direction)
+  {
+   string prefix = (direction == 1) ? "RSB_BUY_" : "RSB_SELL_";
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   int count = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), prefix, 0) == 0)
+         count++;
+     }
+   return count;
+  }
+
+bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
+  {
+   string signalComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+   for(int h = OrdersHistoryTotal() - 1; h >= 0; h--)
+     {
+      if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == orderType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+   return false;
+  }
+
+int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double peakExt, double halfLevel)
+  {
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
+   if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string orderComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   int maxOrders = (InpRecoveringStrengthMaxActivePerSide > 0) ? InpRecoveringStrengthMaxActivePerSide : 2;
+   int activeCount = CountActiveRecoveringStrengthOrders(direction);
+   if(activeCount >= maxOrders)
+     {
+      PrintFormat(">>> [RSB ORDER LIMIT] %s signal skipped; %d/%d active RSB orders open.", side, activeCount, maxOrders);
+      return -1;
+     }
+   if(HasRecoveringStrengthSignalOrder(direction, signalTime))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed())
+      return -1;
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   double minGap = MathMax(GetDynamicOrderGap(orderType), InpRecoveringStrengthMinGapRaw);
+   if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
+     {
+      PrintFormat(">>> [RSB GAP BLOCKED] %s @ %s within $%.0f of existing same-side order.",
+                  side, DoubleToString(entryPrice, Digits), minGap);
+      return -1;
+     }
+
+   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   if(lots <= 0.0)
+      return -1;
+
+   double stopLossDistance   = GetDynamicStopLossRawPriceGap(orderComment);
+   double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
+   double stopLoss   = (stopLossDistance > 0.0)   ? NormalizeDouble(entryPrice + (direction == 1 ? -stopLossDistance   : stopLossDistance),   Digits) : 0.0;
+   double takeProfit = (takeProfitDistance > 0.0) ? NormalizeDouble(entryPrice + (direction == 1 ? takeProfitDistance : -takeProfitDistance), Digits) : 0.0;
+
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
+   if(takeProfit > 0.0)
+     {
+      double minDist = GetRequiredStopDistance();
+      if(direction == 1 && takeProfit < entryPrice + minDist)
+         takeProfit = NormalizeDouble(entryPrice + minDist, Digits);
+      else if(direction == -1 && takeProfit > entryPrice - minDist)
+         takeProfit = NormalizeDouble(entryPrice - minDist, Digits);
+     }
+
+   color orderColor = (direction == 1) ? clrLimeGreen : clrRed;
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, orderColor,
+                              "CreateRecoveringStrengthOrder",
+                              StringFormat("Confirmed %s RSB (PeakExt=$%.1f >= $%.0f, Half=%s)",
+                                           side, peakExt, InpRecoveringStrengthMinPeakExtensionRaw,
+                                           DoubleToString(halfLevel, Digits)));
+   if(ticket > 0)
+     {
+      PrintFormat(">>> [RSB %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s PeakExt=$%.1f active=%d/%d",
+                  side, ticket, lots, DoubleToString(entryPrice, Digits),
+                  DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
+                  peakExt, activeCount + 1, maxOrders);
+      return ticket;
+     }
+   return -1;
+  }
+
+void ProcessRecoveringStrengthEntry()
+  {
+   if(!g_pendingRecoveringStrengthEntry || !InpEnableRecoveringStrengthEntries || !EnableTrading || !EAStartupComplete)
+      return;
+
+   if(g_recoveringStrengthMomEventKey == "" || g_lastTradedRecoveringStrengthKey == g_recoveringStrengthMomEventKey)
+     {
+      g_pendingRecoveringStrengthEntry = false;
+      return;
+     }
+
+   int dir = g_pendingRecoveringStrengthDir;
+   if(dir != 1 && dir != -1)
+      dir = EMADirection;
+   datetime sigTime  = (g_pendingRecoveringStrengthSignalTime > 0) ? g_pendingRecoveringStrengthSignalTime : Time[1];
+   double   peakExt  = g_pendingRecoveringStrengthPeakExt;
+   double   halfLvl  = g_pendingRecoveringStrengthHalfLevel;
+
+   g_pendingRecoveringStrengthEntry      = false;
+   g_pendingRecoveringStrengthDir        = 0;
+   g_pendingRecoveringStrengthSignalTime = 0;
+   g_pendingRecoveringStrengthPeakExt    = 0.0;
+   g_pendingRecoveringStrengthHalfLevel  = 0.0;
+   g_lastTradedRecoveringStrengthKey     = g_recoveringStrengthMomEventKey;
+
+   if(dir == 1 || dir == -1)
+      CreateRecoveringStrengthOrder(dir, sigTime, peakExt, halfLvl);
   }
 
 //+------------------------------------------------------------------+
@@ -9721,6 +9906,8 @@ bool     IsOrderCreationAllowedByTypeSwitches(string comment = "", bool logBlock
 double   GetType3DirectionNetPL(int baseOrdType);
 void     ProcessType3SpikeExecution();
 void     CheckEmaMismatchReversalOrders();
+void     ProcessRecoveringStrengthEntry();
+void     ManageType2OneOrder();
 void     ManageType3ProfitBooking();
 void     RecordType3ClosedOrder(int ticket, double netPL);
 void     PrintThreeTypeTelemetrySummary();
@@ -9866,7 +10053,10 @@ string ExplainLossReasonWithinTick(int ticket, double netProfit, string exitReas
 struct SOrderCommentPerformanceGroup
   {
    string groupName;
+   string familyName;
    int    closedOrders;
+   int    closedWins;
+   int    closedLosses;
    int    openOrders;
    double closedNetPL;
    double openNetPL;
@@ -10886,6 +11076,45 @@ int FindOrderCommentPerformanceGroup(string commentGroup)
    return -1;
   }
 
+string ClassifyOrderCommentFamily(string groupName)
+  {
+   string u = groupName;
+   StringToUpper(u);
+   if(u == "" || u == "(EMPTY COMMENT)")
+      return "UNSPECIFIED";
+   if(StringFind(u, "V_BUY") == 0 || StringFind(u, "V_SELL") == 0)
+      return "V_REVERSE";
+   if(StringFind(u, "RSB_") == 0)
+      return "RECOVERING_STRENGTH";
+   if(StringFind(u, "PAT_") == 0)
+      return "CHART_PATTERN";
+   if(StringFind(u, "SPIKE") >= 0)
+      return "SSL_SPIKE";
+   if(StringFind(u, "T3_TREND_EXHAUSTION") >= 0 || StringFind(u, "T3_REVERSAL") >= 0)
+      return "T3_REVERSAL_EXHAUSTION";
+   if(StringFind(u, "M7_") == 0)
+      return "M7_TWO_WAY";
+   if(StringFind(u, "REENTRY") >= 0)
+      return "PROFIT_REENTRY";
+   if(StringFind(u, "FLIPBASKETSUPPORT") >= 0)
+      return "FLIP_SUPPORT";
+   if(StringFind(u, "LOSS_RECOVERY") >= 0 || StringFind(u, "RECOVERY_") >= 0 || StringFind(u, "HORIZREC") >= 0)
+      return "RECOVERY_BASKET";
+   if(StringFind(u, "EQH") >= 0 || StringFind(u, "EQL") >= 0 || StringFind(u, "HLINE") >= 0)
+      return "HLINE_SWEEP";
+   if(StringFind(u, "T1_STALL") == 0)
+      return "T1_STALL";
+   if(StringFind(u, "SWEEP") >= 0)
+      return "SSL_SWEEP";
+   if(StringFind(u, "CEMA") >= 0)
+      return "SSL_CEMA";
+   if(StringFind(u, "MOM") >= 0)
+      return "SSL_MOM";
+   if(StringFind(u, "SSL LONG") >= 0 || StringFind(u, "SSL SHORT") >= 0)
+      return "SSL_REGULAR";
+   return "OTHER";
+  }
+
 void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool isClosed)
   {
    if(commentGroup == "")
@@ -10897,8 +11126,11 @@ void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool
       if(g_orderCommentPerformanceGroupCount >= MAX_ORDER_COMMENT_REPORT_GROUPS)
          return;
       groupIndex = g_orderCommentPerformanceGroupCount++;
-      g_orderCommentPerformanceGroups[groupIndex].groupName   = commentGroup;
+      g_orderCommentPerformanceGroups[groupIndex].groupName    = commentGroup;
+      g_orderCommentPerformanceGroups[groupIndex].familyName   = ClassifyOrderCommentFamily(commentGroup);
       g_orderCommentPerformanceGroups[groupIndex].closedOrders = 0;
+      g_orderCommentPerformanceGroups[groupIndex].closedWins   = 0;
+      g_orderCommentPerformanceGroups[groupIndex].closedLosses = 0;
       g_orderCommentPerformanceGroups[groupIndex].openOrders   = 0;
       g_orderCommentPerformanceGroups[groupIndex].closedNetPL  = 0.0;
       g_orderCommentPerformanceGroups[groupIndex].openNetPL    = 0.0;
@@ -10908,6 +11140,10 @@ void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool
      {
       g_orderCommentPerformanceGroups[groupIndex].closedOrders++;
       g_orderCommentPerformanceGroups[groupIndex].closedNetPL += netProfit;
+      if(netProfit > 0.005)
+         g_orderCommentPerformanceGroups[groupIndex].closedWins++;
+      else if(netProfit < -0.005)
+         g_orderCommentPerformanceGroups[groupIndex].closedLosses++;
      }
    else
      {
@@ -10916,11 +11152,29 @@ void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool
      }
   }
 
+string StripOrderCommentExecutionSuffix(string comment)
+  {
+   string s = comment;
+   StringTrimLeft(s);
+   StringTrimRight(s);
+   int bracketPos = StringFind(s, "[sl");
+   if(bracketPos < 0)
+      bracketPos = StringFind(s, "[tp");
+   if(bracketPos < 0)
+      bracketPos = StringFind(s, "[SL");
+   if(bracketPos < 0)
+      bracketPos = StringFind(s, "[TP");
+   if(bracketPos >= 0)
+     {
+      s = StringSubstr(s, 0, bracketPos);
+      StringTrimRight(s);
+     }
+   return s;
+  }
+
 string NormalizeOrderCommentPerformanceGroup(string orderComment)
   {
-   string groupName = orderComment;
-   StringTrimLeft(groupName);
-   StringTrimRight(groupName);
+   string groupName = StripOrderCommentExecutionSuffix(orderComment);
    int nameLength = StringLen(groupName);
    int lastUnderscore = -1;
    for(int i = nameLength - 1; i >= 0; i--)
@@ -10933,7 +11187,7 @@ string NormalizeOrderCommentPerformanceGroup(string orderComment)
      }
 
 // V_BUY_<time>, V_SELL_<time>, and PAT_<shape>_<side>_<time> are
-// accumulated under their shared comment family.
+// accumulated under their shared comment family after stripping [sl]/[tp].
    if(lastUnderscore > 0 && lastUnderscore < nameLength - 1)
      {
       bool numericSuffix = true;
@@ -10963,6 +11217,88 @@ string EscapeOrderCommentHtml(string value)
    return value;
   }
 
+void WriteOrderCommentFamilySummaryTable(int fileHandle)
+  {
+   string famNames[32];
+   int    famClosed[32];
+   int    famWins[32];
+   int    famLosses[32];
+   int    famOpen[32];
+   double famClosedPL[32];
+   double famOpenPL[32];
+   ArrayInitialize(famClosed, 0);
+   ArrayInitialize(famWins, 0);
+   ArrayInitialize(famLosses, 0);
+   ArrayInitialize(famOpen, 0);
+   ArrayInitialize(famClosedPL, 0.0);
+   ArrayInitialize(famOpenPL, 0.0);
+   int    famCount = 0;
+
+   for(int i = 0; i < g_orderCommentPerformanceGroupCount; i++)
+     {
+      string fName = g_orderCommentPerformanceGroups[i].familyName;
+      int idx = -1;
+      for(int k = 0; k < famCount; k++)
+        {
+         if(famNames[k] == fName) { idx = k; break; }
+        }
+      if(idx < 0 && famCount < 32)
+        {
+         idx = famCount++;
+         famNames[idx]     = fName;
+         famClosed[idx]    = 0;
+         famWins[idx]      = 0;
+         famLosses[idx]    = 0;
+         famOpen[idx]      = 0;
+         famClosedPL[idx]  = 0.0;
+         famOpenPL[idx]    = 0.0;
+        }
+      if(idx >= 0)
+        {
+         famClosed[idx]   += g_orderCommentPerformanceGroups[i].closedOrders;
+         famWins[idx]     += g_orderCommentPerformanceGroups[i].closedWins;
+         famLosses[idx]   += g_orderCommentPerformanceGroups[i].closedLosses;
+         famOpen[idx]     += g_orderCommentPerformanceGroups[i].openOrders;
+         famClosedPL[idx] += g_orderCommentPerformanceGroups[i].closedNetPL;
+         famOpenPL[idx]   += g_orderCommentPerformanceGroups[i].openNetPL;
+        }
+     }
+
+   if(famCount == 0)
+     {
+      FileWriteString(fileHandle, "<tr><td colspan=\"7\" class=\"empty\">No EA market orders recorded yet.</td></tr>\r\n");
+      return;
+     }
+
+   bool used[32];
+   ArrayInitialize(used, false);
+   for(int r = 0; r < famCount; r++)
+     {
+      int bestIdx = -1;
+      for(int c = 0; c < famCount; c++)
+        {
+         if(used[c]) continue;
+         if(bestIdx < 0 || famClosedPL[c] > famClosedPL[bestIdx])
+            bestIdx = c;
+        }
+      if(bestIdx < 0) break;
+      used[bestIdx] = true;
+      int cl = famClosed[bestIdx];
+      double wr = (cl > 0) ? (100.0 * famWins[bestIdx] / (double)cl) : 0.0;
+      string rowClass = (famClosedPL[bestIdx] > 0.005) ? "profit" : ((famClosedPL[bestIdx] < -0.005) ? "loss" : "");
+      FileWriteString(fileHandle,
+                      StringFormat("<tr class=\"%s\"><td>%s</td><td>%d</td><td>%dW / %dL (%.1f%%)</td><td>%s%.2f</td><td>%d</td><td>%s%.2f</td><td>%s%.2f</td></tr>\r\n",
+                                   rowClass,
+                                   EscapeOrderCommentHtml(famNames[bestIdx]),
+                                   cl, famWins[bestIdx], famLosses[bestIdx], wr,
+                                   (famClosedPL[bestIdx] >= 0.0 ? "+$" : "-$"), MathAbs(famClosedPL[bestIdx]),
+                                   famOpen[bestIdx],
+                                   (famOpenPL[bestIdx] >= 0.0 ? "+$" : "-$"), MathAbs(famOpenPL[bestIdx]),
+                                   ((famClosedPL[bestIdx] + famOpenPL[bestIdx]) >= 0.0 ? "+$" : "-$"),
+                                   MathAbs(famClosedPL[bestIdx] + famOpenPL[bestIdx])));
+     }
+  }
+
 void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
   {
    bool alreadyWritten[MAX_ORDER_COMMENT_REPORT_GROUPS];
@@ -10970,7 +11306,7 @@ void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
       alreadyWritten[i] = false;
 
    int written = 0;
-   for(int rank = 1; rank <= 20; rank++)
+   for(int rank = 1; rank <= 50; rank++)
      {
       int bestIndex = -1;
       for(int i = 0; i < g_orderCommentPerformanceGroupCount; i++)
@@ -10991,11 +11327,15 @@ void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
 
       alreadyWritten[bestIndex] = true;
       written++;
+      int cl = g_orderCommentPerformanceGroups[bestIndex].closedOrders;
+      double wr = (cl > 0) ? (100.0 * g_orderCommentPerformanceGroups[bestIndex].closedWins / (double)cl) : 0.0;
       string rowClass = (g_orderCommentPerformanceGroups[bestIndex].closedNetPL >= 0.0) ? "profit" : "loss";
       FileWriteString(fileHandle,
-                      StringFormat("<tr class=\"%s\"><td>%d</td><td>%s</td><td>%d</td><td>%s%.2f</td><td>%d</td><td>%s%.2f</td></tr>\r\n",
-                                   rowClass, written, EscapeOrderCommentHtml(g_orderCommentPerformanceGroups[bestIndex].groupName),
-                                   g_orderCommentPerformanceGroups[bestIndex].closedOrders,
+                      StringFormat("<tr class=\"%s\"><td>%d</td><td>%s</td><td>%s</td><td>%d (%dW/%dL · %.1f%%)</td><td>%s%.2f</td><td>%d</td><td>%s%.2f</td></tr>\r\n",
+                                   rowClass, written,
+                                   EscapeOrderCommentHtml(g_orderCommentPerformanceGroups[bestIndex].groupName),
+                                   EscapeOrderCommentHtml(g_orderCommentPerformanceGroups[bestIndex].familyName),
+                                   cl, g_orderCommentPerformanceGroups[bestIndex].closedWins, g_orderCommentPerformanceGroups[bestIndex].closedLosses, wr,
                                    (g_orderCommentPerformanceGroups[bestIndex].closedNetPL >= 0.0 ? "+$" : "-$"),
                                    MathAbs(g_orderCommentPerformanceGroups[bestIndex].closedNetPL),
                                    g_orderCommentPerformanceGroups[bestIndex].openOrders,
@@ -11004,7 +11344,7 @@ void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
      }
 
    if(written == 0)
-      FileWriteString(fileHandle, "<tr><td colspan=\"6\" class=\"empty\">No matching closed order results in the loaded MT4 history.</td></tr>\r\n");
+      FileWriteString(fileHandle, "<tr><td colspan=\"7\" class=\"empty\">No matching closed order results in the loaded MT4 history.</td></tr>\r\n");
   }
 
 void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
@@ -11020,6 +11360,12 @@ void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
       return;
 
    g_orderCommentPerformanceGroupCount = 0;
+   int    totalClosedTrades = 0;
+   int    totalClosedWins   = 0;
+   double totalClosedNet    = 0.0;
+   int    totalOpenTrades   = 0;
+   double totalOpenNet      = 0.0;
+
    for(int h = historyCount - 1; h >= 0; h--)
      {
       if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
@@ -11032,6 +11378,9 @@ void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       string comment = GetEffectiveOrderComment(ticket, OrderComment());
       AddOrderCommentPerformanceValue(NormalizeOrderCommentPerformanceGroup(comment), netPL, true);
+      totalClosedTrades++;
+      if(netPL > 0.005) totalClosedWins++;
+      totalClosedNet += netPL;
      }
 
    for(int o = openCount - 1; o >= 0; o--)
@@ -11046,6 +11395,8 @@ void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       string comment = GetEffectiveOrderComment(ticket, OrderComment());
       AddOrderCommentPerformanceValue(NormalizeOrderCommentPerformanceGroup(comment), netPL, false);
+      totalOpenTrades++;
+      totalOpenNet += netPL;
      }
 
    string reportName = StringFormat("V_OrderCommentPerformance_%d_%d.html", AccountNumber(), MagicNumber);
@@ -11057,16 +11408,29 @@ void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
       return;
      }
 
-   FileWriteString(fileHandle, "<!doctype html>\r\n<html><head><meta charset=\"utf-8\"><title>EA Order Comment Performance</title>\r\n");
-   FileWriteString(fileHandle, "<style>body{font:14px Arial,sans-serif;background:#101820;color:#e8edf2;margin:28px}h1{color:#73d0a5}h2{margin-top:30px;color:#8bc7ff}p{color:#b8c4ce}.meta{background:#1b2833;padding:12px;border-radius:6px}table{border-collapse:collapse;width:100%;margin-top:10px;background:#17232d}th,td{border:1px solid #344451;padding:9px;text-align:left}th{background:#243746}.profit td:nth-child(4){color:#72e39a}.loss td:nth-child(4){color:#ff8080}.empty{text-align:center;color:#b8c4ce}</style></head><body>\r\n");
-   FileWriteString(fileHandle, "<h1>EA Order Comment Performance</h1>\r\n");
+   int effMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double totalWinRate = (totalClosedTrades > 0) ? (100.0 * totalClosedWins / (double)totalClosedTrades) : 0.0;
+
+   FileWriteString(fileHandle, "<!doctype html>\r\n<html><head><meta charset=\"utf-8\"><title>EA Order Comment & Strategy Family Performance</title>\r\n");
+   FileWriteString(fileHandle, "<style>body{font:14px Arial,sans-serif;background:#101820;color:#e8edf2;margin:28px}h1{color:#73d0a5}h2{margin-top:28px;color:#8bc7ff}.meta{background:#1b2833;padding:12px 14px;border-radius:6px;line-height:1.5}.kpis{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.kpi{background:#17232d;border:1px solid #344451;border-radius:6px;padding:10px 14px;min-width:160px}.kpi b{display:block;font-size:12px;color:#9fb2c3}.kpi span{font-size:18px;font-weight:bold}table{border-collapse:collapse;width:100%;margin-top:10px;background:#17232d}th,td{border:1px solid #344451;padding:9px;text-align:left}th{background:#243746}.profit td:nth-last-child(3),.profit td:nth-child(4){color:#72e39a}.loss td:nth-last-child(3),.loss td:nth-child(4){color:#ff8080}.pos{color:#72e39a}.neg{color:#ff8080}.empty{text-align:center;color:#b8c4ce}</style></head><body>\r\n");
+   FileWriteString(fileHandle, "<h1>EA Order Comment &amp; Strategy Family Performance</h1>\r\n");
    FileWriteString(fileHandle,
-                   StringFormat("<div class=\"meta\"><b>Account:</b> %d &nbsp; <b>Magic:</b> %d &nbsp; <b>Report time (server):</b> %s<br><b>Scope:</b> closed market trades in MT4's currently loaded account history; all symbols for this EA magic. Net P/L includes profit, swap, and commission. Timestamp suffixes are grouped, so V_BUY_ and V_SELL_ totals accumulate by family. Open market P/L is shown separately.</div>\r\n",
-                                AccountNumber(), MagicNumber, TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)));
-   FileWriteString(fileHandle, "<h2>Top Profitable Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Closed trades</th><th>Realized net P/L</th><th>Open trades</th><th>Open net P/L</th></tr></thead><tbody>\r\n");
+                   StringFormat("<div class=\"meta\"><b>Account:</b> %d &nbsp; <b>Magic:</b> %d &nbsp; <b>Balance Mult:</b> %dX (Base $%d) &nbsp; <b>Report time (server):</b> %s<br><b>Scope:</b> Closed &amp; open market trades for this EA magic across all symbols. Strips MT4 <code>[sl]</code>/<code>[tp]</code> and timestamp suffixes (<code>V_BUY_</code>, <code>V_SELL_</code>, <code>PAT_*</code>) so each family &amp; comment rolls up accurately.</div>\r\n",
+                                AccountNumber(), MagicNumber, effMult, AccountMultiplierLOT, TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES)));
+   FileWriteString(fileHandle,
+                   StringFormat("<div class=\"kpis\"><div class=\"kpi\"><b>Balance / Equity</b><span>$%.2f / $%.2f</span></div><div class=\"kpi\"><b>Active Multiplier</b><span>%dX (Basket %.0fX)</span></div><div class=\"kpi\"><b>Closed Trades</b><span>%d (%.1f%% Win)</span></div><div class=\"kpi\"><b>Realized Net P/L</b><span class=\"%s\">%s$%.2f</span></div><div class=\"kpi\"><b>Open Floating (%d)</b><span class=\"%s\">%s$%.2f</span></div></div>\r\n",
+                                AccountBalance(), AccountEquity(), effMult, GetDailyEquityBasketTypeMultiplier(),
+                                totalClosedTrades, totalWinRate,
+                                (totalClosedNet >= 0.0 ? "pos" : "neg"), (totalClosedNet >= 0.0 ? "+" : "-"), MathAbs(totalClosedNet),
+                                totalOpenTrades,
+                                (totalOpenNet >= 0.0 ? "pos" : "neg"), (totalOpenNet >= 0.0 ? "+" : "-"), MathAbs(totalOpenNet)));
+   FileWriteString(fileHandle, "<h2>Strategy Family Summary (V-Reverse, Patterns, Spike, SSL, H-Line, M7, FLIP, Recovery)</h2>\r\n<table><thead><tr><th>Strategy Family</th><th>Closed trades</th><th>Wins / Losses</th><th>Realized Net P/L</th><th>Open trades</th><th>Open Net P/L</th><th>Total Net P/L</th></tr></thead><tbody>\r\n");
+   WriteOrderCommentFamilySummaryTable(fileHandle);
+   FileWriteString(fileHandle, "</tbody></table>\r\n");
+   FileWriteString(fileHandle, "<h2>Top Profitable Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Family</th><th>Closed (W/L)</th><th>Realized Net P/L</th><th>Open trades</th><th>Open Net P/L</th></tr></thead><tbody>\r\n");
    WriteOrderCommentPerformanceTable(fileHandle, 1);
    FileWriteString(fileHandle, "</tbody></table>\r\n");
-   FileWriteString(fileHandle, "<h2>Largest Losing Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Closed trades</th><th>Realized net P/L</th><th>Open trades</th><th>Open net P/L</th></tr></thead><tbody>\r\n");
+   FileWriteString(fileHandle, "<h2>Largest Losing Order Comments</h2>\r\n<table><thead><tr><th>Rank</th><th>Comment group</th><th>Family</th><th>Closed (W/L)</th><th>Realized Net P/L</th><th>Open trades</th><th>Open Net P/L</th></tr></thead><tbody>\r\n");
    WriteOrderCommentPerformanceTable(fileHandle, -1);
    FileWriteString(fileHandle, "</tbody></table></body></html>\r\n");
    FileClose(fileHandle);
@@ -11278,11 +11642,14 @@ int GetSSLSignal()
 //+------------------------------------------------------------------+
 double CalculateLotSize()
   {
-   double calculatedLots = (AccountEquity() / 100000.0) * Lots * AccountMultiplierLOT;
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double calculatedLots = Lots * (double)mult;
    double maxLots = MarketInfo(Symbol(), MODE_MAXLOT);
    double minLots = MarketInfo(Symbol(), MODE_MINLOT);
-   calculatedLots = MathMin(calculatedLots, maxLots);
-   calculatedLots = MathMax(calculatedLots, minLots);
+   if(maxLots > 0.0)
+      calculatedLots = MathMin(calculatedLots, maxLots);
+   if(minLots > 0.0)
+      calculatedLots = MathMax(calculatedLots, minLots);
    return NormalizeDouble(calculatedLots, 2);
   }
 
@@ -12610,6 +12977,20 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_lastSslDirectionFlipCandleTime  = 0;
    LastTrackedSSLDirection           = 0;
    LiveSSLInitialized                = false;
+   g_recoveringStrengthMomDirection      = 0;
+   g_recoveringStrengthMomConfirmTime    = 0;
+   g_recoveringStrengthMomEventKey       = "";
+   g_lastRsbPeakKey                      = "";
+   g_pendingRecoveringStrengthEntry      = false;
+   g_pendingRecoveringStrengthDir        = 0;
+   g_pendingRecoveringStrengthSignalTime = 0;
+   g_pendingRecoveringStrengthPeakExt    = 0.0;
+   g_pendingRecoveringStrengthHalfLevel  = 0.0;
+   g_lastTradedRecoveringStrengthKey     = "";
+   g_lastVShapeBuyIconTime               = 0;
+   g_lastVShapeSellIconTime              = 0;
+   g_lastVShapeBuySignalTime             = 0;
+   g_lastVShapeSellSignalTime            = 0;
 
 // 9. Order Cache & Execution Sequences
    InvalidateOrderCache();
@@ -13889,10 +14270,16 @@ void PerformDayTradingResume(string reason)
    double balanceMultiplier = (balancelomultipler > 0) ? balancelomultipler : 1.0;
    double basketMultiplier = GetDailyEquityBasketTypeMultiplier();
    double dailyAmountMultiplier = balanceMultiplier * basketMultiplier;
-   double stepUSD = DailyEquityTrailStepUSD * dailyAmountMultiplier;
+   datetime resumeDubaiTime = (TimeGMT() > 0 && !IsTesting() && !IsOptimization())
+                              ? (TimeGMT() + 4 * 3600)
+                              : (TimeCurrent() + ServerToDubaiOffsetHours * 3600);
+   bool isWeekendResume = (TimeDayOfWeek(resumeDubaiTime) == 6 || TimeDayOfWeek(resumeDubaiTime) == 0);
+   double effDailyStopUSD = isWeekendResume ? (DailyEquityStopUSD / 2.0) : DailyEquityStopUSD;
+   double effDailyStepUSD = isWeekendResume ? (DailyEquityTrailStepUSD / 2.0) : DailyEquityTrailStepUSD;
+   double stepUSD = effDailyStepUSD * dailyAmountMultiplier;
    double safetyFloorUSD = (DailyEquitySafetyFloor > 0.0)
                            ? DailyEquitySafetyFloor * balanceMultiplier
-                           : DailyEquityTrailStepUSD * dailyAmountMultiplier;
+                           : effDailyStepUSD * dailyAmountMultiplier;
 
    if(InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
@@ -13919,13 +14306,13 @@ void PerformDayTradingResume(string reason)
       g_dayTargetStartTime             = TimeCurrent();
 
       double freshDayTarget = targetWasHitBeforeResume
-                              ? curEq + (DailyEquityStopUSD * dailyAmountMultiplier)
+                              ? curEq + (effDailyStopUSD * dailyAmountMultiplier)
                               : g_dailyEquityFixedTargetEquity;
       if(freshDayTarget <= 0.0)
-         freshDayTarget = retainedDayBase + (DailyEquityStopUSD * dailyAmountMultiplier);
+         freshDayTarget = retainedDayBase + (effDailyStopUSD * dailyAmountMultiplier);
 
       PrintFormat(">>> [RESUME DAY TRADING (TRAIL STEP): %s] Trading unpaused! Base Equity=$%.2f | Fresh Day Target=$%.2f (+$%.2f) | Next Step Target=$%.2f (+$%.2f) | Safety Floor=$%.2f (-$%.2f) | Lot Multiplier=%d | Basket Multiplier=%.0fX",
-                  reason, curEq, freshDayTarget, DailyEquityStopUSD * dailyAmountMultiplier, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler, basketMultiplier);
+                  reason, curEq, freshDayTarget, effDailyStopUSD * dailyAmountMultiplier, g_dailyEquityNextStepTarget, stepUSD, g_dailyEquityResumeSafetyFloor, safetyFloorUSD, balancelomultipler, basketMultiplier);
 
       LogEAEvent("INFO", "TRADING_RESUMED",
                  StringFormat("TRADING RESUMED | Reason=%s | TrailStep Base=$%.2f FreshTarget=$%.2f NextStep=$%.2f (+Step=$%.2f) Floor=$%.2f (-$%.2f) LotMult=%d BasketMult=%.0fX",
@@ -13959,10 +14346,10 @@ void PerformDayTradingResume(string reason)
 
       double newTarget = (g_dailyEquityFixedTargetEquity > 0.0)
                          ? g_dailyEquityFixedTargetEquity
-                         : (g_dayOpeningBalance + (DailyEquityStopUSD * dailyAmountMultiplier));
+                         : (g_dayOpeningBalance + (effDailyStopUSD * dailyAmountMultiplier));
 
       PrintFormat(">>> [RESUME DAY TRADING (FULL TARGET): %s] Trading unpaused! New Base Equity=$%.2f | New Target=$%.2f (+$%.2f) | Lot Multiplier=%d | Basket Multiplier=%.0fX",
-                  reason, curEq, newTarget, DailyEquityStopUSD * dailyAmountMultiplier, balancelomultipler, basketMultiplier);
+                  reason, curEq, newTarget, effDailyStopUSD * dailyAmountMultiplier, balancelomultipler, basketMultiplier);
 
       LogEAEvent("INFO", "TRADING_RESUMED",
                  StringFormat("TRADING RESUMED | Reason=%s | FullTarget Base=$%.2f NewTarget=$%.2f LotMult=%d BasketMult=%.0fX",
@@ -14496,13 +14883,13 @@ void CheckForNewDay()
       g_dubaiDayOpeningEquity = freshBase;
 
       double eqAvailable = (AccountEquity() > 0.0) ? AccountEquity() : freshBase;
+      int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
+      balancelomultipler = (int)MathRound(eqAvailable / (double)lotMultiplierDivDay);
+      if(balancelomultipler <= 0)
+         balancelomultipler = 1;
       if(startNewTargetCycle)
         {
          ClearDailyEquityTargetState();
-         int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
-         balancelomultipler = (int)MathRound(eqAvailable / (double)lotMultiplierDivDay);
-         if(balancelomultipler <= 0)
-            balancelomultipler = 1;
          g_dailyEquityFixedTargetEquity = 0.0;
         }
 
@@ -14959,6 +15346,7 @@ bool IsDailyEquityStopReached()
       return true;
 
    double dailyTarget = DailyEquityStopUSD;
+   double dailyStep   = DailyEquityTrailStepUSD;
 
 // Get Dubai time (UTC+4) - robust in tester & live
    datetime dubaiTime = 0;
@@ -14974,6 +15362,7 @@ bool IsDailyEquityStopReached()
    if(dayOfWeek == 6 || dayOfWeek == 0)
      {
       dailyTarget = DailyEquityStopUSD / 2.0;
+      dailyStep   = DailyEquityTrailStepUSD / 2.0;
      }
 
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
@@ -15019,7 +15408,7 @@ bool IsDailyEquityStopReached()
    int hoursDecay = 0;
    double decayUSD = 0.0;
    double targetEquity = GetEffectiveDailyTargetEquity(hoursDecay, decayUSD);
-   double stepUSD      = DailyEquityTrailStepUSD * dailyAmountMultiplier;
+   double stepUSD      = dailyStep * dailyAmountMultiplier;
    if(g_dailyEquityNextStepBaseEquity > 0.0)
       g_dailyEquityNextStepTarget = g_dailyEquityNextStepBaseEquity + stepUSD;
 
@@ -16638,38 +17027,37 @@ void ProcessActiveHLineLossRecoveryEntries()
      }
   }
   
-  void ManageType2OneOrder()
+   void ManageType2OneOrder()
 {
-  
-  
-  
+   if(!EnableTrading || !EAStartupComplete)
+      return;
 
    int emaOrderType = -1;
 
    // Determine EMA direction
-   if(EMADirection  == 1)
+   if(EMADirection == 1)
       emaOrderType = OP_BUY;
-   else if(EMADirection  == -1)
+   else if(EMADirection == -1)
       emaOrderType = OP_SELL;
 
    if(emaOrderType == -1)
       return;
 
+   int pendingSameType = (emaOrderType == OP_BUY) ? OP_BUYSTOP : OP_SELLSTOP;
    int openOrderCount = 0;
 
-   // Count TYPE 2 orders in EMA direction
+   // Count TYPE 2 market or pending orders in EMA direction
    for(int i = OrdersTotal() - 1; i >= 0; i--)
    {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
 
-      if(OrderSymbol() != Symbol())
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
 
-       
-
-      //if(OrderType() == emaOrderType)
-        // openOrderCount++;
+      int ordType = OrderType();
+      if(ordType == emaOrderType || ordType == pendingSameType)
+         openOrderCount++;
    }
 
    // Maintain only one order in EMA direction
@@ -16700,59 +17088,57 @@ void OnTick()
    DrawHistoricalTrendExhaustionMarkers();
    RefreshRates();
    if(VShapeSameOrderVisitCloseAllOrders())
+     {
+      ProcessOrderLoggerTick();
+      RefreshTrackedPendingOrdersSnapshot();
       return;
-      
-      
-      
-      
-      
-      
-      
-         static datetime lastM1Processed = 0;
+     }
 
-datetime currentM1 = iTime(Symbol(), PERIOD_M1, 0);
+   static datetime lastM1Processed = 0;
 
-if(currentM1 > 0 && currentM1 != lastM1Processed)
-{
-   lastM1Processed = currentM1;
+   datetime currentM1 = iTime(Symbol(), PERIOD_M1, 0);
 
-   double rangeHigh, rangeLow;
-   int momentumCount, consolidationCount;
-   string patternName;
+   if(currentM1 > 0 && currentM1 != lastM1Processed)
+     {
+      lastM1Processed = currentM1;
 
-   int signal = GetM1MomentumBreakoutSignal(
-      rangeHigh,
-      rangeLow,
-      momentumCount,
-      consolidationCount,
-      patternName
-   );
-   
-   
-   Print("signal"+signal);
+      double rangeHigh, rangeLow;
+      int momentumCount, consolidationCount;
+      string patternName;
 
-   if(signal != 0)
-   {
-      double breakoutPrice = iClose(Symbol(), PERIOD_M1, 1);
-      datetime breakoutTime = iTime(Symbol(), PERIOD_M1, 1);
-
-      // Display chart icon
-      DrawM1MomentumBreakoutIcon(
-         signal,
-         breakoutTime,
-         breakoutPrice,
-         patternName,
+      int signal = GetM1MomentumBreakoutSignal(
+         rangeHigh,
+         rangeLow,
          momentumCount,
-         consolidationCount
+         consolidationCount,
+         patternName
       );
 
-      // Use your existing order methods when ready
-      // if(signal == 1) OpenBuy("MOM_BUY");
-      // if(signal == -1) OpenSell("MOM_SELL");
-   }
-}
-   
-   ManageType2OneOrder();
+      if(signal != 0)
+        {
+         PrintFormat(">>> [M1 BREAKOUT] Signal=%+d | Pattern=%s | Mom=%d | Consol=%d | Close=%s",
+                     signal, patternName, momentumCount, consolidationCount,
+                     DoubleToString(iClose(Symbol(), PERIOD_M1, 1), Digits));
+
+         double breakoutPrice = iClose(Symbol(), PERIOD_M1, 1);
+         datetime breakoutTime = iTime(Symbol(), PERIOD_M1, 1);
+
+         // Display chart icon
+         DrawM1MomentumBreakoutIcon(
+            signal,
+            breakoutTime,
+            breakoutPrice,
+            patternName,
+            momentumCount,
+            consolidationCount
+         );
+
+         // Use your existing order methods when ready
+         // if(signal == 1) OpenBuy("MOM_BUY");
+         // if(signal == -1) OpenSell("MOM_SELL");
+        }
+     }
+
     UpdateRangeBlockPreviewOnly();
    PollTesterChartButtonClicks();
    
@@ -17212,6 +17598,8 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
    CleanupType1StallPendingAndArmedOrders();
 
    CheckEmaMismatchReversalOrders();
+   ProcessRecoveringStrengthEntry();
+   ManageType2OneOrder();
 
    // ===== 3-TYPE MODULAR SYSTEM DISPATCHER =====
    if(IsType3SpikeActive())
@@ -17275,17 +17663,34 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
       GlobalVShapeSell = false;
       LastVShapeCheckedTime = Time[0];
 
-      int firstConfirmedPivotShift = VShapeReverseConfirmBars + 1;
-      int lastRecentPivotShift = firstConfirmedPivotShift + VShapeReverseConfirmBars + 2;
+      int minConfirmBars = MathMax(1, VShapeReverseConfirmBars);
+      int confirmWindow = MathMax(minConfirmBars, VShapeReverseConfirmWindowBars);
+      int firstConfirmedPivotShift = minConfirmBars + 1;
+      int lastRecentPivotShift = firstConfirmedPivotShift + confirmWindow;
+      int cooldownSec = MathMax(0, VShapeReverseMinSignalCooldownBars) * Period() * 60;
       for(int pivotShift = firstConfirmedPivotShift; pivotShift <= lastRecentPivotShift; pivotShift++)
         {
+         if(pivotShift + 14 >= Bars)
+            break;
+         datetime pivotTime = Time[pivotShift];
+
          double bullishVGapRaw = 0.0;
          if(DetectVShapeReversePoint(1, pivotShift, bullishVGapRaw))
            {
-            if(InpShowVShapeReverseIcons)
-               DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
-            if(pivotShift == firstConfirmedPivotShift)
+            bool bullIconOk = (cooldownSec <= 0 || g_lastVShapeBuyIconTime == 0 ||
+                               (pivotTime - g_lastVShapeBuyIconTime) >= cooldownSec ||
+                               ObjectFind(0, "VSHAPE_REVERSE_BUY_" + IntegerToString((int)pivotTime)) >= 0);
+            if(InpShowVShapeReverseIcons && bullIconOk)
               {
+               DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
+               if(pivotTime > g_lastVShapeBuyIconTime)
+                  g_lastVShapeBuyIconTime = pivotTime;
+              }
+            bool bullOrderOk = (cooldownSec <= 0 || g_lastVShapeBuySignalTime == 0 ||
+                                (pivotTime - g_lastVShapeBuySignalTime) >= cooldownSec);
+            if(bullOrderOk && !HasVShapeSignalOrder(1, pivotTime))
+              {
+               g_lastVShapeBuySignalTime = pivotTime;
                ResumeDayTradingOnSignal("BULLISH V SIGNAL");
                CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
               }
@@ -17294,10 +17699,20 @@ if(currentM1 > 0 && currentM1 != lastM1Processed)
          double bearishVGapRaw = 0.0;
          if(DetectVShapeReversePoint(-1, pivotShift, bearishVGapRaw))
            {
-            if(InpShowVShapeReverseIcons)
-               DrawVShapeReverseIcon(pivotShift, -1, bearishVGapRaw);
-            if(pivotShift == firstConfirmedPivotShift)
+            bool bearIconOk = (cooldownSec <= 0 || g_lastVShapeSellIconTime == 0 ||
+                               (pivotTime - g_lastVShapeSellIconTime) >= cooldownSec ||
+                               ObjectFind(0, "VSHAPE_REVERSE_SELL_" + IntegerToString((int)pivotTime)) >= 0);
+            if(InpShowVShapeReverseIcons && bearIconOk)
               {
+               DrawVShapeReverseIcon(pivotShift, -1, bearishVGapRaw);
+               if(pivotTime > g_lastVShapeSellIconTime)
+                  g_lastVShapeSellIconTime = pivotTime;
+              }
+            bool bearOrderOk = (cooldownSec <= 0 || g_lastVShapeSellSignalTime == 0 ||
+                                (pivotTime - g_lastVShapeSellSignalTime) >= cooldownSec);
+            if(bearOrderOk && !HasVShapeSignalOrder(-1, pivotTime))
+              {
+               g_lastVShapeSellSignalTime = pivotTime;
                ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
                CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
               }
@@ -22079,7 +22494,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
-   if(!isTrendExhaustionOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
+   bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
+   if(!isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
    if(IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
@@ -22356,7 +22772,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder)
      {
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction.
       // This SSL-specific gate intentionally does not require an EMA angle threshold.
@@ -22557,7 +22973,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    bool isVShapeOverride = ((orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) && GlobalVShapeBuy) ||
                            ((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) && GlobalVShapeSell) ||
-                           StoredSignalOverride || isTrendExhaustionOrder; // Signal overrides directional strategy filters.
+                           StoredSignalOverride || isTrendExhaustionOrder || isVShapeReverseOrder; // Signal overrides directional strategy filters.
 
 // --- STRATEGY FILTERS (IGNORED FOR BOUNCE ORDERS) ---
    if(!isVShapeOverride)
@@ -24507,10 +24923,18 @@ void DrawHistoricalBouncebacks()
 bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
   {
    outGapRaw = 0.0;
+   int minConfirmBars = MathMax(1, VShapeReverseConfirmBars);
+   int confirmWindowBars = MathMax(minConfirmBars, VShapeReverseConfirmWindowBars);
+   int swingLookback = MathMax(6, VShapeReverseSwingLookbackBars);
+   int approachBars = MathMax(2, VShapeReverseApproachBars);
    if((direction != 1 && direction != -1) ||
-      VShapeReverseSwingLookbackBars < 2 || VShapeReverseConfirmBars < 1 ||
-      VShapeReverseApproachBars < 2 || shift < VShapeReverseConfirmBars + 1 ||
-      shift + VShapeReverseSwingLookbackBars >= Bars || shift + 14 >= Bars)
+      shift < minConfirmBars + 1 ||
+      shift + 14 >= Bars)
+      return false;
+
+   int availablePriorBars = Bars - 1 - shift;
+   int effectiveLookback = MathMin(swingLookback, availablePriorBars);
+   if(effectiveLookback < 6)
       return false;
 
    double atr = iATR(Symbol(), Period(), 14, shift);
@@ -24518,66 +24942,119 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
       return false;
 
    double minimumGapRaw = PatternMinObservationRangeRaw;
-   double baseToleranceRaw = MathMax(VShapeReverseBaseToleranceRaw, atr * 0.20);
-   int approachMatches = 0;
-   for(int approachIndex = 1; approachIndex <= VShapeReverseApproachBars; approachIndex++)
-     {
-      int approachShift = shift + approachIndex;
-      if((direction == 1 && Close[approachShift] < Open[approachShift]) ||
-         (direction == -1 && Close[approachShift] > Open[approachShift]))
-         approachMatches++;
-     }
-   if(approachMatches < VShapeReverseApproachBars - 1)
-      return false;
-
-   int latestConfirmShift = shift - 1;
-   double confirmationMove = 0.0;
-   int confirmMatches = 0;
-   for(int confirmIndex = 1; confirmIndex <= VShapeReverseConfirmBars; confirmIndex++)
-     {
-      int confirmShift = shift - confirmIndex;
-      if((direction == 1 && Close[confirmShift] > Open[confirmShift]) ||
-         (direction == -1 && Close[confirmShift] < Open[confirmShift]))
-         confirmMatches++;
-     }
-
-   if(confirmMatches < 1)
+   int effectiveApproach = MathMin(approachBars, effectiveLookback);
+   int confirmEndShift = MathMax(1, shift - confirmWindowBars);
+   if(shift - confirmEndShift < minConfirmBars)
       return false;
 
    if(direction == 1)
      {
       double pivotLow = Low[shift];
-      double incomingHigh = High[shift + 1];
-      for(int incomingHighIndex = 2; incomingHighIndex <= VShapeReverseSwingLookbackBars; incomingHighIndex++)
-         incomingHigh = MathMax(incomingHigh, High[shift + incomingHighIndex]);
-      for(int priorLowIndex = 1; priorLowIndex <= VShapeReverseSwingLookbackBars; priorLowIndex++)
-         if(Low[shift + priorLowIndex] < pivotLow - baseToleranceRaw)
+      for(int priorLowIndex = 1; priorLowIndex <= effectiveLookback; priorLowIndex++)
+        {
+         if(Low[shift + priorLowIndex] < pivotLow)
             return false;
-      for(int laterLowIndex = 1; laterLowIndex <= VShapeReverseConfirmBars; laterLowIndex++)
-         if(Low[shift - laterLowIndex] < pivotLow - baseToleranceRaw)
+        }
+      for(int laterLowIndex = shift - 1; laterLowIndex >= confirmEndShift; laterLowIndex--)
+        {
+         if(Low[laterLowIndex] <= pivotLow)
             return false;
+        }
 
-      confirmationMove = Close[latestConfirmShift] - pivotLow;
+      double incomingHigh = High[shift + 1];
+      for(int incomingHighIndex = 2; incomingHighIndex <= effectiveLookback; incomingHighIndex++)
+         incomingHigh = MathMax(incomingHigh, High[shift + incomingHighIndex]);
+
       outGapRaw = incomingHigh - pivotLow;
-      return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] > Open[latestConfirmShift] &&
-              confirmationMove >= atr * 0.25);
+      if(outGapRaw < minimumGapRaw)
+         return false;
+
+      double approachHigh = High[shift + 1];
+      int bearishApproachCount = 0;
+      for(int a = 1; a <= effectiveApproach; a++)
+        {
+         int aShift = shift + a;
+         approachHigh = MathMax(approachHigh, High[aShift]);
+         if(Close[aShift] < Open[aShift])
+            bearishApproachCount++;
+        }
+      if(approachHigh - pivotLow < MathMax(atr * 0.75, 60.0))
+         return false;
+      if(bearishApproachCount < 2 && Close[shift] >= Close[shift + effectiveApproach])
+         return false;
+
+      double minReboundRaw = MathMax(VShapeReverseMinReboundRaw,
+                                     outGapRaw * (MathMax(0.0, VShapeReverseMinReboundPct) / 100.0));
+      int bullishConfirmCount = 0;
+      double peakConfirmClose = Close[shift - 1];
+      double peakConfirmHigh = High[shift - 1];
+      for(int cShift = shift - 1; cShift >= confirmEndShift; cShift--)
+        {
+         if(Close[cShift] > Open[cShift])
+            bullishConfirmCount++;
+         peakConfirmClose = MathMax(peakConfirmClose, Close[cShift]);
+         peakConfirmHigh = MathMax(peakConfirmHigh, High[cShift]);
+        }
+      double reboundFromClose = peakConfirmClose - pivotLow;
+      double latestRecovery = Close[confirmEndShift] - pivotLow;
+      return (bullishConfirmCount >= 1 &&
+              reboundFromClose >= minReboundRaw &&
+              peakConfirmHigh - pivotLow >= minReboundRaw &&
+              latestRecovery >= MathMax(atr * 0.50, minReboundRaw * 0.55));
      }
 
    double pivotHigh = High[shift];
-   double incomingLow = Low[shift + 1];
-   for(int incomingLowIndex = 2; incomingLowIndex <= VShapeReverseSwingLookbackBars; incomingLowIndex++)
-      incomingLow = MathMin(incomingLow, Low[shift + incomingLowIndex]);
-   for(int priorHighIndex = 1; priorHighIndex <= VShapeReverseSwingLookbackBars; priorHighIndex++)
-      if(High[shift + priorHighIndex] > pivotHigh + baseToleranceRaw)
+   for(int priorHighIndex = 1; priorHighIndex <= effectiveLookback; priorHighIndex++)
+     {
+      if(High[shift + priorHighIndex] > pivotHigh)
          return false;
-   for(int laterHighIndex = 1; laterHighIndex <= VShapeReverseConfirmBars; laterHighIndex++)
-      if(High[shift - laterHighIndex] > pivotHigh + baseToleranceRaw)
+     }
+   for(int laterHighIndex = shift - 1; laterHighIndex >= confirmEndShift; laterHighIndex--)
+     {
+      if(High[laterHighIndex] >= pivotHigh)
          return false;
+     }
 
-   confirmationMove = pivotHigh - Close[latestConfirmShift];
+   double incomingLow = Low[shift + 1];
+   for(int incomingLowIndex = 2; incomingLowIndex <= effectiveLookback; incomingLowIndex++)
+      incomingLow = MathMin(incomingLow, Low[shift + incomingLowIndex]);
+
    outGapRaw = pivotHigh - incomingLow;
-   return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] < Open[latestConfirmShift] &&
-           confirmationMove >= atr * 0.25);
+   if(outGapRaw < minimumGapRaw)
+      return false;
+
+   double approachLow = Low[shift + 1];
+   int bullishApproachCount = 0;
+   for(int a2 = 1; a2 <= effectiveApproach; a2++)
+     {
+      int aShift2 = shift + a2;
+      approachLow = MathMin(approachLow, Low[aShift2]);
+      if(Close[aShift2] > Open[aShift2])
+         bullishApproachCount++;
+     }
+   if(pivotHigh - approachLow < MathMax(atr * 0.75, 60.0))
+      return false;
+   if(bullishApproachCount < 2 && Close[shift] <= Close[shift + effectiveApproach])
+      return false;
+
+   double minDropReboundRaw = MathMax(VShapeReverseMinReboundRaw,
+                                      outGapRaw * (MathMax(0.0, VShapeReverseMinReboundPct) / 100.0));
+   int bearishConfirmCount = 0;
+   double lowestConfirmClose = Close[shift - 1];
+   double lowestConfirmLow = Low[shift - 1];
+   for(int cShift2 = shift - 1; cShift2 >= confirmEndShift; cShift2--)
+     {
+      if(Close[cShift2] < Open[cShift2])
+         bearishConfirmCount++;
+      lowestConfirmClose = MathMin(lowestConfirmClose, Close[cShift2]);
+      lowestConfirmLow = MathMin(lowestConfirmLow, Low[cShift2]);
+     }
+   double dropFromClose = pivotHigh - lowestConfirmClose;
+   double latestSelloff = pivotHigh - Close[confirmEndShift];
+   return (bearishConfirmCount >= 1 &&
+           dropFromClose >= minDropReboundRaw &&
+           pivotHigh - lowestConfirmLow >= minDropReboundRaw &&
+           latestSelloff >= MathMax(atr * 0.50, minDropReboundRaw * 0.55));
   }
 
 void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
@@ -24615,20 +25092,30 @@ void DrawHistoricalVShapeReversePoints()
   {
    static bool historyScanned = false;
    if(historyScanned || !InpShowVShapeReverseIcons ||
-      Bars <= MathMax(VShapeReverseSwingLookbackBars, 14) + 1)
+      Bars <= MathMax(VShapeReverseConfirmBars, 14) + 8)
       return;
 
-   int lookback = MathMin(1000, Bars - MathMax(VShapeReverseSwingLookbackBars, 14) - VShapeReverseSwingLookbackBars - 1);
-   if(lookback < 1)
+   int lookback = MathMin(1000, Bars - 16);
+   if(lookback < VShapeReverseConfirmBars + 1)
       return;
 
+   int cooldownSec = MathMax(0, VShapeReverseMinSignalCooldownBars) * Period() * 60;
    for(int i = lookback; i >= VShapeReverseConfirmBars + 1; i--)
      {
+      datetime barTime = Time[i];
       double gapRaw = 0.0;
-      if(DetectVShapeReversePoint(1, i, gapRaw))
+      if(DetectVShapeReversePoint(1, i, gapRaw) &&
+         (cooldownSec <= 0 || g_lastVShapeBuyIconTime == 0 || (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
+        {
          DrawVShapeReverseIcon(i, 1, gapRaw);
-      if(DetectVShapeReversePoint(-1, i, gapRaw))
+         g_lastVShapeBuyIconTime = barTime;
+        }
+      if(DetectVShapeReversePoint(-1, i, gapRaw) &&
+         (cooldownSec <= 0 || g_lastVShapeSellIconTime == 0 || (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
+        {
          DrawVShapeReverseIcon(i, -1, gapRaw);
+         g_lastVShapeSellIconTime = barTime;
+        }
      }
 
    historyScanned = true;
@@ -24681,8 +25168,25 @@ bool HasVShapeSignalOrder(int direction, datetime signalTime)
    return false;
   }
 
+double CalculateEntryLotsWithMultiplier(int orderType, string reason)
+  {
+   double prevGlobalLots = Lots;
+   double openPL = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? GlobalSellPL : GlobalBuyPL;
+   ChangeLots(openPL, reason, orderType, 0, "");
+   double scaledLots = NormalizeLots(Lots);
+   Lots = prevGlobalLots;
+   if(scaledLots <= 0.0)
+     {
+      int bMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      scaledLots = NormalizeLots(0.01 * bMult);
+     }
+   return scaledLots;
+  }
+
 int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
   {
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
    if((direction != 1 && direction != -1) || pivotShift < 1 || pivotShift >= Bars)
       return -1;
 
@@ -24707,13 +25211,13 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
       return -1;
      }
 
-   if(Lots <= 0.0)
+   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   if(lots <= 0.0)
      {
-      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; configured lot size is invalid.",
+      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; computed lot size is invalid.",
                   side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
       return -1;
      }
-   double lots = NormalizeLots(Lots);
 
    RefreshRates();
    double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
@@ -24738,33 +25242,19 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
      }
 
    color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
-   ResetLastError();
-   int ticket = OrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                          orderComment, MagicNumber, 0, orderColor);
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, orderColor,
+                              "CreateVShapeReverseOrder",
+                              StringFormat("Confirmed %s reversal; pivot=%s swing range=%.2f raw",
+                                           side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw));
    if(ticket > 0)
      {
-      InvalidateTotalEAOrdersCache();
-      RegisterPostOrderSLTPVerification(ticket, stopLoss, takeProfit);
-      RegisterCreatedOrderLifecycle(ticket, "CreateVShapeReverseOrder",
-                                     StringFormat("Confirmed %s reversal; pivot=%s swing range=%.2f raw",
-                                                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw),
-                                     (stopLoss > 0.0 ? "" : "NoSLRequested"));
       PrintFormat(">>> [V-SHAPE %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s pivot=%s gap=%.2f raw active=%d/2",
                   side, ticket, lots, DoubleToString(entryPrice, Digits),
                   DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
                   TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw, activeCount + 1);
       return ticket;
      }
-
-   int errorCode = GetLastError();
-   LogEAError(errorCode, "CreateVShapeReverseOrder", -1,
-              StringFormat("Side=%s lots=%.2f price=%s SL=%s TP=%s pivot=%s gap=%.2f raw",
-                           side, lots, DoubleToString(entryPrice, Digits),
-                           DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
-                           TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw));
-   PrintFormat(">>> [V-SHAPE %s SEND FAILED] Error=%d lots=%.2f price=%s pivot=%s",
-               side, errorCode, lots, DoubleToString(entryPrice, Digits),
-               TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
    return -1;
   }
 
@@ -25230,6 +25720,8 @@ string GetPatternOrderKey(string pattern)
 
 int CreateNamedPatternOrder(string pattern, int direction, int signalShift, double rangeRaw)
   {
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
    if((direction != 1 && direction != -1) || signalShift < 1 || signalShift >= Bars)
       return -1;
 
@@ -25246,13 +25738,14 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
      }
    if(HasNamedPatternSignalOrder(pattern, direction, signalTime))
       return -1;
-   if(!IsConnected() || !IsTradeAllowed() || Lots <= 0.0)
+
+   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   if(!IsConnected() || !IsTradeAllowed() || lots <= 0.0)
      {
       PrintFormat(">>> [PATTERN ORDER NOT SENT] %s %s; terminal/account trading unavailable or lot size invalid.", pattern, side);
       return -1;
      }
 
-   double lots = NormalizeLots(Lots);
    RefreshRates();
    double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
    double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
@@ -25275,30 +25768,19 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
      }
 
    color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
-   ResetLastError();
-   int ticket = OrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                          orderComment, MagicNumber, 0, orderColor);
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, orderColor,
+                              "CreateNamedPatternOrder",
+                              StringFormat("Confirmed %s %s; raw pattern/impulse range=%.2f",
+                                           pattern, side, rangeRaw));
    if(ticket > 0)
      {
-      InvalidateTotalEAOrdersCache();
-      RegisterPostOrderSLTPVerification(ticket, stopLoss, takeProfit);
-      RegisterCreatedOrderLifecycle(ticket, "CreateNamedPatternOrder",
-                                     StringFormat("Confirmed %s %s; raw pattern/impulse range=%.2f",
-                                                  pattern, side, rangeRaw),
-                                     (stopLoss > 0.0 ? "" : "NoSLRequested"));
       PrintFormat(">>> [PATTERN %s %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s range=%.2f raw active=%d/%d",
                   pattern, side, ticket, lots, DoubleToString(entryPrice, Digits),
                   DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
                   rangeRaw, activeCount + 1, PatternMaximumActiveOrdersPerSide);
       return ticket;
      }
-
-   int errorCode = GetLastError();
-   LogEAError(errorCode, "CreateNamedPatternOrder", -1,
-              StringFormat("Pattern=%s side=%s lots=%.2f entry=%s range=%.2f raw",
-                           pattern, side, lots, DoubleToString(entryPrice, Digits), rangeRaw));
-   PrintFormat(">>> [PATTERN %s %s SEND FAILED] Error=%d entry=%s range=%.2f raw",
-               pattern, side, errorCode, DoubleToString(entryPrice, Digits), rangeRaw);
    return -1;
   }
 
@@ -27453,9 +27935,6 @@ Lots = 0.01;
 //   }
 //*************************************final*****************************************************************
 
-
-   if(Lots > MaxRecoveryLot)
-      Lots=MaxRecoveryLot;
 
    if(Lots < 0.01)
       Lots = 0.01;
@@ -30863,31 +31342,34 @@ void ManagePartialClosesLoss()
 
       bool conditionMet = false;
       string triggerReason = "";
-      if(MathAbs(orderLots - (0.06 * baseMult)) < 0.000001)
+      if(orderLots >= (0.06 * baseMult) - 0.000001)
         {
-         if(rawLossDistance >= 600.0/2)
+         double distThreshold = 600.0 / 2.0;
+         if(rawLossDistance >= distThreshold)
            {
             conditionMet = true;
-            triggerReason = StringFormat("0.06L Raw Dist $%.1f >= $600", rawLossDistance);
+            triggerReason = StringFormat(">=0.06L Raw Dist $%.1f >= $%.0f", rawLossDistance, distThreshold);
            }
         }
       else
 
          if(MathAbs(orderLots - (0.05 * baseMult)) < 0.000001)
            {
-            if(rawLossDistance >= 1000.0/2)
+            double distThreshold = 1000.0 / 2.0;
+            if(rawLossDistance >= distThreshold)
               {
                conditionMet = true;
-               triggerReason = StringFormat("0.05L Raw Dist $%.1f >= $1000", rawLossDistance);
+               triggerReason = StringFormat("0.05L Raw Dist $%.1f >= $%.0f", rawLossDistance, distThreshold);
               }
            }
          else
             if(MathAbs(orderLots - (0.04 * baseMult)) < 0.000001)
               {
-               if(rawLossDistance >= 1400.0/2)
+               double distThreshold = 1400.0 / 2.0;
+               if(rawLossDistance >= distThreshold)
                  {
                   conditionMet = true;
-                  triggerReason = StringFormat("0.04L Raw Dist $%.1f >= $1400", rawLossDistance);
+                  triggerReason = StringFormat("0.04L Raw Dist $%.1f >= $%.0f", rawLossDistance, distThreshold);
                  }
               }
             else
@@ -31449,31 +31931,29 @@ void ManageProfitLadderWithRawPriceGap()
       if(rawProfitGap < stepGap)
          continue;
 
-      int alignedDir = (orderType == OP_BUY) ? 1 : -1;
       double curAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-      bool isEmaAlignedStrong = (EMADirection == alignedDir && (alignedDir * curAngle) > 3.0);
 
       int stepLevel = (int)MathFloor(rawProfitGap / stepGap);
       if(stepLevel < 1)
          continue;
 
-      double desiredSLOffset = isEmaAlignedStrong
-                               ? (stepLevel * 50.0)
-                               : ((stepLevel * stepGap) - 200.0);
+      double desiredSLOffset = stepLevel * 50.0;
+      double trailBackUSD = 0.0;
+      if(MathAbs(curAngle) > 6.0)
+        {
+         trailBackUSD = 500.0;
+         desiredSLOffset = (stepLevel * stepGap) - trailBackUSD;
+        }
+      else if(MathAbs(curAngle) > 3.0)
+        {
+         trailBackUSD = 200.0;
+         desiredSLOffset = (stepLevel * stepGap) - trailBackUSD;
+        }
 
-
-                               desiredSLOffset=((stepLevel * 50));
-
-if(curAngle<-3 ||  curAngle>3)  desiredSLOffset=((stepLevel * stepGap) - 200.0);
-
-if(curAngle<-6 ||  curAngle>6)  desiredSLOffset=((stepLevel * stepGap) - 500.0);
-
-
-
-      string why = isEmaAlignedStrong
-                   ? StringFormat("RawGap Aligned step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
-                                  stepLevel, stepLevel * stepGap, desiredSLOffset)
-                   : StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$200)",
+      string why = (trailBackUSD > 0.0)
+                   ? StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$%.0f)",
+                                  stepLevel, stepLevel * stepGap, desiredSLOffset, trailBackUSD)
+                   : StringFormat("RawGap Base step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
                                   stepLevel, stepLevel * stepGap, desiredSLOffset);
 
       if(desiredSLOffset <= 0.0)

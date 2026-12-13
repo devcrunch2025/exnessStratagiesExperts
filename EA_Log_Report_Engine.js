@@ -277,7 +277,8 @@ function normalizeCommentLabel(raw) {
   if (/^RECOVERY_\d+_LSD$/i.test(base)) return "RECOVERY_LSD";
   if (/^to #\d+$/i.test(base)) return "PARTIAL_SLICE (to #)";
   if (/^from #\d+$/i.test(base)) return "PARTIAL_RUNNER (from #)";
-  return base;
+  const grouped = base.replace(/^(V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d{6,}$/i, "$1");
+  return grouped;
 }
 
 function extractPartialRef(raw) {
@@ -292,6 +293,10 @@ function extractPartialRef(raw) {
 function classifyCommentFamily(comment) {
   const c = String(comment || "").toUpperCase();
   if (!c || c === "(NO COMMENT)") return "UNSPECIFIED";
+  if (/^V_(?:BUY|SELL)(?:_|$)/.test(c)) return "V_REVERSE";
+  if (/^RSB_(?:BUY|SELL)(?:_|$)/.test(c)) return "RECOVERING_STRENGTH";
+  if (/^PAT_/.test(c)) return "CHART_PATTERN";
+  if (c.includes("T3_TREND_EXHAUSTION") || c.includes("T3_REVERSAL")) return "T3_EXHAUSTION_REV";
   if (c.includes("M7_RISE") || c.includes("M7_FALL")) return "M7_RISE_FALL";
   if (c.includes("REENTRY")) return "PROFIT_REENTRY";
   if (c.includes("SPIKE")) return "SSL_SPIKE";
@@ -299,7 +304,7 @@ function classifyCommentFamily(comment) {
   if (c.includes("SWEEP")) return "SSL_SWEEP";
   if (c.includes("CEMA")) return "SSL_CEMA";
   if (c.includes("FLIPBASKETSUPPORT")) return "FLIP_BASKET_SUPPORT";
-  if (c.includes("LOSS_RECOVERY") || c.includes("RECOVERY_")) return "RECOVERY_BASKET";
+  if (c.includes("LOSS_RECOVERY") || c.includes("RECOVERY_") || c.includes("HORIZREC")) return "RECOVERY_BASKET";
   if (c.includes("EQH") || c.includes("EQL")) return "EQH_EQL";
   if (c.includes("HLINE")) return "HLINE";
   if (c.includes("VMON")) return "V_MONITOR";
@@ -334,13 +339,20 @@ function parseLogBalEq(rawBody) {
 function classifyCloseCategory(o) {
   const fn = String(o.closingFunction || "");
   const caller = String(o.closeCaller || "");
+  const modCaller = String(o.lastModifyCaller || "");
   const reason = String(o.exitReason || o.logCloseReason || "");
-  const combined = `${fn} ${caller} ${reason}`;
-  if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder/i.test(combined)) {
+  const combined = `${fn} ${caller} ${modCaller} ${reason}`;
+  if (fn === "DailyEquityMaxLossStop" || caller === "DailyEquityMaxLossStop" || /Daily Equity MaxLoss/i.test(reason)) {
+    return "Daily Equity Max Loss Stop";
+  }
+  if (/Daily Equity .*Step\s*#?\d*\s*Hit/i.test(reason) || /DayStepLadder|EquityLadder|DailyEquityStepHit/i.test(combined)) {
     return "Daily Step Hit";
   }
-  if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit/i.test(combined)) {
+  if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit|DailyEquityTargetHit/i.test(combined)) {
     return "Day Profit Target Hit";
+  }
+  if (fn === "VShapeSameOrderVisitCloseAllOrders" || caller === "VShapeSameOrderVisitCloseAllOrders" || /returned to entry after \$1000 adverse move/i.test(reason)) {
+    return "V-Shape $1000 Revisit Close";
   }
   if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
   if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") {
@@ -353,10 +365,19 @@ function classifyCloseCategory(o) {
   if (fn === "Emergency90PercentSLCut" || /90pct SL adverse partial cut/i.test(reason)) {
     return "90% SL Partial Cut";
   }
+  if (fn === "ManagePartialClosesLoss" || fn === "ManageAdversePriceStepLossCut" || fn === "ManageHourlySideLoss20PctCut" || fn === "ManageEquityDrawdownTieredLotReduction") {
+    return "Partial Loss Reduction";
+  }
   if (/Spike .* Post-End Loss Cut/i.test(reason)) return "Spike Post-End Loss Cut";
   if (/Spike .* Post-End Timeout/i.test(reason)) return "Spike Post-End Timeout";
   if (fn === "ManageSpikeLadderPartial" || /Spike .* (?:Retrace|Ladder)/i.test(reason)) {
     return "Spike Ladder / Retrace";
+  }
+  if (fn === "ManageProfitLadderWithRawPriceGap" || modCaller === "ManageProfitLadderWithRawPriceGap" || /RawGap/i.test(combined)) {
+    return "Raw Price Gap Profit Ladder";
+  }
+  if (fn === "CloseOppositeOrdersOnEmaDirectionChange" || caller === "CloseOppositeOrdersOnEmaDirectionChange") {
+    return "EMA Direction Change Close";
   }
   if (fn === "STOP_LOSS_HIT") return "Stop Loss Hit (Full SL)";
   if (fn === "CloseMarketOrderDirect" || /Combination profit market close/i.test(reason) || /Method\s*6/i.test(combined)) {
@@ -2147,6 +2168,63 @@ class ReportEngine {
       }))
       .sort((a, b) => b.netProfit - a.netProfit);
 
+    const familyMap = new Map();
+    for (const c of commentStats) {
+      if (!familyMap.has(c.family)) {
+        familyMap.set(c.family, {
+          family: c.family,
+          groups: 0,
+          trades: 0,
+          wins: 0,
+          losses: 0,
+          be: 0,
+          buyCount: 0,
+          buyNet: 0,
+          sellCount: 0,
+          sellNet: 0,
+          lots: 0,
+          grossProfit: 0,
+          grossLoss: 0,
+          netProfit: 0
+        });
+      }
+      const fm = familyMap.get(c.family);
+      fm.groups++;
+      fm.trades += c.trades;
+      fm.wins += c.wins;
+      fm.losses += c.losses;
+      fm.be += c.be;
+      fm.buyCount += c.buyCount;
+      fm.buyNet += c.buyNet;
+      fm.sellCount += c.sellCount;
+      fm.sellNet += c.sellNet;
+      fm.lots += c.lots;
+      fm.grossProfit += c.grossProfit;
+      fm.grossLoss += c.grossLoss;
+      fm.netProfit += c.netProfit;
+    }
+    const commentFamilyStats = Array.from(familyMap.values())
+      .map(f => ({
+        family: f.family,
+        groups: f.groups,
+        trades: f.trades,
+        wins: f.wins,
+        losses: f.losses,
+        be: f.be,
+        winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0,
+        buyCount: f.buyCount,
+        buyNet: Number(f.buyNet.toFixed(2)),
+        sellCount: f.sellCount,
+        sellNet: Number(f.sellNet.toFixed(2)),
+        lots: Number(f.lots.toFixed(2)),
+        grossProfit: Number(f.grossProfit.toFixed(2)),
+        grossLoss: Number(f.grossLoss.toFixed(2)),
+        netProfit: Number(f.netProfit.toFixed(2)),
+        avgProfit: f.trades ? Number((f.netProfit / f.trades).toFixed(2)) : 0,
+        profitFactor: f.grossLoss > 0 ? Number((f.grossProfit / f.grossLoss).toFixed(2)) : f.grossProfit > 0 ? 99.99 : 0
+      }))
+      .sort((a, b) => b.netProfit - a.netProfit);
+
     const methodStats = Array.from(methodMap.values())
       .map(m => ({
         method: m.method,
@@ -2369,6 +2447,7 @@ class ReportEngine {
       hourlyStats,
       dateHourMatrix,
       commentStats,
+      commentFamilyStats,
       methodStats,
       closingFunctionStats,
       exitReasonStats: exitReasonStats.slice(0, 60),

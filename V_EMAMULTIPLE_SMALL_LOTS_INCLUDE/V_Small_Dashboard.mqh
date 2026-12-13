@@ -2743,9 +2743,7 @@ void UpdateDashboard(DailyProtectionState &state)
    if(dayOfWeekDash == 0 || dayOfWeekDash == 6)
       dashboardSuggestedLot = MathMin(dashboardSuggestedLot, 0.02);
 
-   int dashboardLotMultiplier=(int)(AccountEquity()/AccountMultiplierLOT);
-   if(dashboardLotMultiplier<1)
-      dashboardLotMultiplier=1;
+   int dashboardLotMultiplier = (balancelomultipler > 0) ? balancelomultipler : 1;
    double dashboardFinalLot=NormalizeLots(MathMin(0.10,dashboardSuggestedLot*dashboardLotMultiplier));
 
    string h1Mark=h1Confirm?"PASS":(h1Opposite?"OPPOSITE":"NO");

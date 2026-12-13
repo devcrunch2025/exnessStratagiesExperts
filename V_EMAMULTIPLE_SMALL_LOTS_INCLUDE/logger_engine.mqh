@@ -735,6 +735,42 @@ void DeriveOrderCreateContextFromComment(string comment, int orderType, string &
       if(outReason == "") outReason = "Type1 recovery order (" + cmt + ")";
       return;
      }
+   if(StringFind(cmt, "V_BUY_") == 0 || StringFind(cmt, "V_SELL_") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateVShapeReverseOrder";
+      if(outReason == "") outReason = "V-Shape reversal entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "RSB_BUY_") == 0 || StringFind(cmt, "RSB_SELL_") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateRecoveringStrengthOrder";
+      if(outReason == "") outReason = "Recovering strength RSB entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "PAT_") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateNamedPatternOrder";
+      if(outReason == "") outReason = "Chart pattern entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "T3_TREND_EXHAUSTION_") == 0)
+     {
+      if(outCaller == "") outCaller = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "OpenBuy" : "OpenSell";
+      if(outReason == "") outReason = "T3 trend exhaustion entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "T3_REVERSAL_") == 0)
+     {
+      if(outCaller == "") outCaller = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "OpenBuy" : "OpenSell";
+      if(outReason == "") outReason = "T3 climax reversal entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "T1_STALL") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateType1StallBreakoutPendingOrder";
+      if(outReason == "") outReason = "Type 1 stall breakout (" + cmt + ")";
+      return;
+     }
    if(StringFind(cmt, "M7_") == 0)
      {
       if(outCaller == "") outCaller = "CheckStrategy2CandleRiseFall";
@@ -751,6 +787,12 @@ void DeriveOrderCreateContextFromComment(string comment, int orderType, string &
      {
       if(outCaller == "") outCaller = "CreateMethod6PendingOrderAfterClose";
       if(outReason == "") outReason = "Method 6 post-win pending (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "MOM_BUY") >= 0 || StringFind(cmt, "MOM_SELL") >= 0)
+     {
+      if(outCaller == "") outCaller = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "OpenBuy" : "OpenSell";
+      if(outReason == "") outReason = "Momentum breakout entry (" + cmt + ")";
       return;
      }
    if(StringFind(cmt, "SSL Long") >= 0 || StringFind(cmt, "SSL Short") >= 0)
@@ -1398,10 +1440,31 @@ string CategorizeOrderStrategy(int ticket, string comment)
       return "RECOVERY_TYPE2_LSD";
    if(StringFind(effComment, "RECOVERY_") == 0)
       return "RECOVERY_TYPE1";
+   if(StringFind(effComment, "V_BUY_") == 0 || StringFind(effComment, "V_SELL_") == 0)
+      return "V_REVERSE";
+   if(StringFind(effComment, "RSB_BUY_") == 0 || StringFind(effComment, "RSB_SELL_") == 0)
+      return "RECOVERING_STRENGTH";
+   if(StringFind(effComment, "PAT_") == 0)
+      return "CHART_PATTERN";
+   if(StringFind(effComment, "SPIKE") >= 0)
+      return "SSL_SPIKE";
+   if(StringFind(effComment, "T3_TREND_EXHAUSTION_") == 0)
+      return "T3_EXHAUSTION";
+   if(StringFind(effComment, "T3_REVERSAL_") == 0)
+      return "T3_REVERSAL";
+   if(StringFind(effComment, "M7_") == 0)
+      return "M7_TWO_WAY";
+   if(StringFind(effComment, "EQH-") >= 0 || StringFind(effComment, "EQL-") >= 0 ||
+      StringFind(effComment, "1h Pending") >= 0 || StringFind(effComment, "HLINE_") >= 0)
+      return "HLINE_SWEEP";
+   if(StringFind(effComment, "T1_STALL") == 0)
+      return "T1_STALL";
    if(IsFLIPBasketSupportOrder(ticket, effComment))
       return "FLIP_SUPPORT";
    if(StringFind(effComment, "ReEntry") >= 0)
       return "REENTRY";
+   if(StringFind(effComment, "MOM_BUY") >= 0 || StringFind(effComment, "MOM_SELL") >= 0)
+      return "MOM_BREAKOUT";
    if(StringFind(effComment, "SSL Long") >= 0)
       return "SSL_LONG";
    if(StringFind(effComment, "SSL Short") >= 0)
@@ -1416,6 +1479,19 @@ string CategorizeOrderStrategy(int ticket, string comment)
 //+------------------------------------------------------------------+
 string GetClosingFunctionName(string reason, string strategy)
   {
+   if(StringFind(reason, "VShapeSameOrderVisitCloseAllOrders") >= 0 ||
+      StringFind(reason, "returned to entry after $1000 adverse move") >= 0)
+      return "VShapeSameOrderVisitCloseAllOrders";
+   if(StringFind(reason, "DailyEquityMaxLossStop") >= 0 || StringFind(reason, "Daily Equity MaxLoss") >= 0)
+      return "DailyEquityMaxLossStop";
+   if(StringFind(reason, "DailyEquityTargetHit") >= 0 || StringFind(reason, "Daily Equity Target Hit") >= 0)
+      return "DailyEquityTargetHit";
+   if(StringFind(reason, "DailyEquityStepHit") >= 0 || StringFind(reason, "Daily Equity +") >= 0)
+      return "DailyEquityStepHit";
+   if(StringFind(reason, "ManageProfitLadderWithRawPriceGap") >= 0)
+      return "ManageProfitLadderWithRawPriceGap";
+   if(StringFind(reason, "ManageSpikeLadderPartial") >= 0 || (StringFind(reason, "Spike") >= 0 && StringFind(reason, "Retrace") >= 0))
+      return "ManageSpikeLadderPartial";
    if(StringFind(reason, "MANUAL_PAUSE_CLOSE") >= 0)
       return "MANUAL_PAUSE";
    if(StringFind(reason, "STEP_TRAILING_SL_PROFIT") >= 0)
@@ -1915,11 +1991,11 @@ void GenerateTesterSummaryReport()
    double grossLoss   = 0.0;
    double netTotal    = 0.0;
 
-   // Strategy counters: [0]=SSL_MAIN, [1]=REENTRY, [2]=TYPE1, [3]=TYPE2_LSD, [4]=TYPE3_EMA, [5]=FLIP_SUPPORT, [6]=OTHER
-   int stratTotal[8];
-   int stratWins[8];
-   int stratLosses[8];
-   double stratNet[8];
+   // Strategy counters
+   int stratTotal[15];
+   int stratWins[15];
+   int stratLosses[15];
+   double stratNet[15];
    ArrayInitialize(stratTotal, 0);
    ArrayInitialize(stratWins, 0);
    ArrayInitialize(stratLosses, 0);
@@ -1970,14 +2046,21 @@ void GenerateTesterSummaryReport()
          beCount++;
 
       // Strat index
-      int sIdx = 7;
-      if(strat == "SSL_LONG" || strat == "SSL_SHORT") sIdx = 0;
+      int sIdx = 14;
+      if(strat == "SSL_LONG" || strat == "SSL_SHORT" || strat == "MOM_BREAKOUT") sIdx = 0;
       else if(strat == "REENTRY")                     sIdx = 1;
       else if(strat == "RECOVERY_TYPE1")              sIdx = 2;
       else if(strat == "RECOVERY_TYPE2_LSD")          sIdx = 3;
       else if(strat == "RECOVERY_TYPE3")              sIdx = 4;
       else if(strat == "RECOVERY_HEDGE" || strat == "RECOVERY_REVERSE100") sIdx = 5;
       else if(strat == "FLIP_SUPPORT")                sIdx = 6;
+      else if(strat == "V_REVERSE")                   sIdx = 7;
+      else if(strat == "CHART_PATTERN")               sIdx = 8;
+      else if(strat == "SSL_SPIKE")                   sIdx = 9;
+      else if(strat == "T3_EXHAUSTION" || strat == "T3_REVERSAL") sIdx = 10;
+      else if(strat == "M7_TWO_WAY")                  sIdx = 11;
+      else if(strat == "HLINE_SWEEP" || strat == "T1_STALL") sIdx = 12;
+      else if(strat == "RECOVERING_STRENGTH")         sIdx = 13;
 
       stratTotal[sIdx]++;
       stratNet[sIdx] += profit;
@@ -2032,15 +2115,22 @@ void GenerateTesterSummaryReport()
    WriteReportLineToFile(summaryFileName, subSep, true);
 
    WriteReportLineToFile(summaryFileName, ">>> WHICH METHOD BOOKED PROFITS (METHOD PROFITABILITY ANALYSIS):", true);
-   string stratNames[8] = {"1. SSL Regular Orders      ",
-                           "2. ReEntry Orders          ",
-                           "3. Recovery Type 1 Classic ",
-                           "4. Recovery Type 2 (LSD)   ",
-                           "5. Recovery Type 3 (WeakEMA)",
-                           "6. Recovery Rev100 / Hedge ",
-                           "7. FLIP Basket Support     ",
-                           "8. Other / Scalp           "};
-   for(int s = 0; s < 8; s++)
+   string stratNames[15] = {"1.  SSL / MOM Regular      ",
+                            "2.  ReEntry Orders         ",
+                            "3.  Recovery Type 1 Classic",
+                            "4.  Recovery Type 2 (LSD)  ",
+                            "5.  Recovery Type 3 WeakEMA",
+                            "6.  Recovery Rev100 / Hedge",
+                            "7.  FLIP Basket Support    ",
+                            "8.  V-Shape Reversal (V_)  ",
+                            "9.  Chart Patterns (PAT_)  ",
+                            "10. Type 3 Spike Orders    ",
+                            "11. T3 Exhaustion / Rev    ",
+                            "12. Two-Way M7 Rise/Fall   ",
+                            "13. H-Line / T1 Stall      ",
+                            "14. Recovering Str (RSB_)  ",
+                            "15. Other / Partial Split  "};
+   for(int s = 0; s < 15; s++)
      {
       double sWinRate = (stratTotal[s] > 0) ? ((double)stratWins[s] / stratTotal[s] * 100.0) : 0.0;
       WriteReportLineToFile(summaryFileName,
