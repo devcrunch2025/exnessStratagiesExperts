@@ -45,7 +45,7 @@ CheckBasketProfitClose  Total open basket profit
 */
 
 string glbVersion      = "LIVE  TESTING V-SMALL -4070 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4070";
+string glbVersionShort = "V-SMALL-4070 V orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
