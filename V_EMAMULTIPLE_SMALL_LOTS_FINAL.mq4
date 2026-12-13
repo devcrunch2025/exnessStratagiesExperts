@@ -216,6 +216,11 @@ double   g_deepDrawdownArmedPrice            = 0.0;   // Price level where V-Mon
 double   g_deepDrawdownArmedTarget           = 0.0;   // Target equity amount calculated when shield was armed
 
 bool EnableBounceBackDetection = false;
+bool   InpShowVShapeReverseIcons = true; // Show confirmed V reversal markers; qualified signals also open V orders
+double VShapeReverseMinGapRaw = 500.0; // Minimum $500 raw price gap from EMA for an RSB marker
+int    VShapeReverseSwingLookbackBars = 6; // Bars used to confirm the incoming swing into a V pivot
+int    VShapeReverseConfirmBars = 2; // Closed bars required after the pivot before drawing its marker
+int    VShapeReverseApproachBars = 4; // Bars used to confirm the move into the pivot
 
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
@@ -2814,6 +2819,10 @@ string NO_MANUAL_WARN_NAME     = "SSL_NO_MANUAL_WARNING";
 void UpdateLeftLiveOrdersDashboard(bool force = false);
 void UpdateTopCenterDubaiTimeDisplay(bool force = false);
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false);
+int CountActiveVShapeOrders(int direction);
+bool HasVShapeSignalOrder(int direction, datetime signalTime);
+int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw);
+void ResumeDayTradingOnSignal(string reason);
 void UpdateMomentumBackground();
 void ToggleDashboardsVisibility();
 void DeleteTopCenterGapObjects();
@@ -10686,6 +10695,7 @@ int OnInit()
    OriginalStopLossUSD = StopLossUSD;
 
    DeleteOurObjects();
+   DrawHistoricalVShapeReversePoints();
    g_eqDdLastIconTier          = 0;
    g_eqDdCycleHighestTier      = 0;
    g_eqDdLastLoggedTier        = 0;
@@ -12873,6 +12883,7 @@ void CheckBasketLossDeRiskAndBreakevenProtection()
 //+------------------------------------------------------------------+
 void OnTick()
   {
+   DrawHistoricalVShapeReversePoints();
    RefreshRates();
 
 // Update live trend & angle metrics on every incoming tick (even when paused)
@@ -13107,6 +13118,35 @@ void OnTick()
       GlobalVShapeBuy = false;
       GlobalVShapeSell = false;
       LastVShapeCheckedTime = Time[0];
+
+      int firstConfirmedPivotShift = VShapeReverseConfirmBars + 1;
+      int lastRecentPivotShift = firstConfirmedPivotShift + VShapeReverseConfirmBars + 2;
+      for(int pivotShift = firstConfirmedPivotShift; pivotShift <= lastRecentPivotShift; pivotShift++)
+        {
+         double bullishVGapRaw = 0.0;
+         if(DetectVShapeReversePoint(1, pivotShift, bullishVGapRaw))
+           {
+            if(InpShowVShapeReverseIcons)
+               DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
+            if(pivotShift == firstConfirmedPivotShift)
+              {
+               ResumeDayTradingOnSignal("BULLISH V SIGNAL");
+               CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
+              }
+           }
+
+         double bearishVGapRaw = 0.0;
+         if(DetectVShapeReversePoint(-1, pivotShift, bearishVGapRaw))
+           {
+            if(InpShowVShapeReverseIcons)
+               DrawVShapeReverseIcon(pivotShift, -1, bearishVGapRaw);
+            if(pivotShift == firstConfirmedPivotShift)
+              {
+               ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
+               CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
+              }
+           }
+        }
 
       // 1. Alert, Clear Opposite Orders, and Draw
       if(DetectBounceback(1, 1))
@@ -18087,6 +18127,276 @@ void DrawHistoricalBouncebacks()
       if(DetectBounceback(-1, i))
          DrawBouncebackIcon(Time[i], High[i] + (50 * Point), -1);
      }
+  }
+
+bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
+  {
+   outGapRaw = 0.0;
+   if((direction != 1 && direction != -1) || InpEMA200Period <= 0 ||
+      VShapeReverseSwingLookbackBars < 2 || VShapeReverseConfirmBars < 1 ||
+      VShapeReverseApproachBars < 2 || shift < VShapeReverseConfirmBars + 1 ||
+      shift + VShapeReverseSwingLookbackBars + InpEMA200Period >= Bars || shift + 14 >= Bars)
+      return false;
+
+   double ema = iMA(Symbol(), Period(), InpEMA200Period, 0, MODE_EMA, PRICE_CLOSE, shift);
+   double atr = iATR(Symbol(), Period(), 14, shift);
+   if(ema <= 0.0 || atr <= 0.0)
+      return false;
+
+   double minimumGapRaw = MathMax(VShapeReverseMinGapRaw, atr * 1.5);
+   int approachMatches = 0;
+   for(int approachIndex = 1; approachIndex <= VShapeReverseApproachBars; approachIndex++)
+     {
+      int approachShift = shift + approachIndex;
+      if((direction == 1 && Close[approachShift] < Open[approachShift]) ||
+         (direction == -1 && Close[approachShift] > Open[approachShift]))
+         approachMatches++;
+     }
+   if(approachMatches < VShapeReverseApproachBars - 1)
+      return false;
+
+   int latestConfirmShift = shift - 1;
+   double confirmationMove = 0.0;
+   int confirmMatches = 0;
+   for(int confirmIndex = 1; confirmIndex <= VShapeReverseConfirmBars; confirmIndex++)
+     {
+      int confirmShift = shift - confirmIndex;
+      if((direction == 1 && Close[confirmShift] > Open[confirmShift]) ||
+         (direction == -1 && Close[confirmShift] < Open[confirmShift]))
+         confirmMatches++;
+     }
+   if(confirmMatches < 1)
+      return false;
+
+   if(direction == 1)
+     {
+      double pivotLow = Low[shift];
+      for(int priorLowIndex = 1; priorLowIndex <= VShapeReverseSwingLookbackBars; priorLowIndex++)
+         if(Low[shift + priorLowIndex] <= pivotLow)
+            return false;
+      for(int laterLowIndex = 1; laterLowIndex <= VShapeReverseConfirmBars; laterLowIndex++)
+         if(Low[shift - laterLowIndex] <= pivotLow)
+            return false;
+
+      confirmationMove = Close[latestConfirmShift] - pivotLow;
+      outGapRaw = ema - pivotLow;
+      return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] > Open[latestConfirmShift] &&
+              confirmationMove >= atr * 0.25);
+     }
+
+   double pivotHigh = High[shift];
+   for(int priorHighIndex = 1; priorHighIndex <= VShapeReverseSwingLookbackBars; priorHighIndex++)
+      if(High[shift + priorHighIndex] >= pivotHigh)
+         return false;
+   for(int laterHighIndex = 1; laterHighIndex <= VShapeReverseConfirmBars; laterHighIndex++)
+      if(High[shift - laterHighIndex] >= pivotHigh)
+         return false;
+
+   confirmationMove = pivotHigh - Close[latestConfirmShift];
+   outGapRaw = pivotHigh - ema;
+   return (outGapRaw >= minimumGapRaw && Close[latestConfirmShift] < Open[latestConfirmShift] &&
+           confirmationMove >= atr * 0.25);
+  }
+
+void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
+  {
+   if(shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
+      return;
+
+   string side = (direction == 1) ? "BUY_" : "SELL_";
+   string objName = "VSHAPE_REVERSE_" + side + IntegerToString((int)Time[shift]);
+   double atr = iATR(Symbol(), Period(), 14, shift);
+   double markerGap = MathMax(50 * Point, (atr > 0.0 ? atr * 0.20 : 0.0));
+   double markerPrice = (direction == 1) ? Low[shift] - markerGap : High[shift] + markerGap;
+   string iconText = (direction == 1) ? "V" : "^";
+   color iconColor = (direction == 1) ? clrLimeGreen : clrTomato;
+
+   if(ObjectFind(0, objName) >= 0 && ObjectType(objName) != OBJ_TEXT)
+      ObjectDelete(0, objName);
+   if(ObjectFind(0, objName) < 0 && !ObjectCreate(0, objName, OBJ_TEXT, 0, Time[shift], markerPrice))
+      return;
+
+   ObjectMove(0, objName, 0, Time[shift], markerPrice);
+   ObjectSetText(objName, iconText, 24, "Arial", iconColor);
+   ObjectSetInteger(0, objName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
+   ObjectSetString(0, objName, OBJPROP_TOOLTIP,
+                   StringFormat("%s reversal %s | EMA gap %.2f raw (minimum %.2f)",
+                                (direction == 1 ? "Bullish BUY" : "Bearish SELL"),
+                                iconText,
+                                gapRaw, VShapeReverseMinGapRaw));
+  }
+
+void DrawHistoricalVShapeReversePoints()
+  {
+   static bool historyScanned = false;
+   if(historyScanned || !InpShowVShapeReverseIcons || InpEMA200Period <= 0 ||
+      Bars <= MathMax(InpEMA200Period, 14) + 1)
+      return;
+
+   int lookback = MathMin(1000, Bars - MathMax(InpEMA200Period, 14) - VShapeReverseSwingLookbackBars - 1);
+   if(lookback < 1)
+      return;
+
+   for(int i = lookback; i >= VShapeReverseConfirmBars + 1; i--)
+     {
+      double gapRaw = 0.0;
+      if(DetectVShapeReversePoint(1, i, gapRaw))
+         DrawVShapeReverseIcon(i, 1, gapRaw);
+      if(DetectVShapeReversePoint(-1, i, gapRaw))
+         DrawVShapeReverseIcon(i, -1, gapRaw);
+     }
+
+   historyScanned = true;
+   ChartRedraw(0);
+  }
+
+int CountActiveVShapeOrders(int direction)
+  {
+   if(direction != 1 && direction != -1)
+      return 0;
+
+   string commentPrefix = (direction == 1) ? "V_BUY_" : "V_SELL_";
+   int expectedType = (direction == 1) ? OP_BUY : OP_SELL;
+   int count = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != expectedType)
+         continue;
+      if(StringFind(OrderComment(), commentPrefix, 0) == 0)
+         count++;
+     }
+   return count;
+  }
+
+bool HasVShapeSignalOrder(int direction, datetime signalTime)
+  {
+   string commentPrefix = (direction == 1) ? "V_BUY_" : "V_SELL_";
+   string signalComment = commentPrefix + IntegerToString((int)signalTime);
+   int expectedType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == expectedType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+
+   for(int historyIndex = OrdersHistoryTotal() - 1; historyIndex >= 0; historyIndex--)
+     {
+      if(!OrderSelect(historyIndex, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber && OrderType() == expectedType &&
+         StringFind(OrderComment(), signalComment, 0) == 0)
+         return true;
+     }
+   return false;
+  }
+
+int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
+  {
+   if((direction != 1 && direction != -1) || pivotShift < 1 || pivotShift >= Bars)
+      return -1;
+
+   datetime signalTime = Time[pivotShift];
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string orderComment = (direction == 1 ? "V_BUY_" : "V_SELL_") + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   int activeCount = CountActiveVShapeOrders(direction);
+   if(activeCount >= 2)
+     {
+      PrintFormat(">>> [V-SHAPE ORDER LIMIT] %s signal at %s skipped; %d active V-%s orders already open (maximum 2).",
+                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), activeCount, side);
+      return -1;
+     }
+
+   if(HasVShapeSignalOrder(direction, signalTime))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed())
+     {
+      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; terminal or account trading is unavailable.",
+                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
+      return -1;
+     }
+
+   if(Lots <= 0.0)
+     {
+      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; configured lot size is invalid.",
+                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
+      return -1;
+     }
+   double lots = NormalizeLots(Lots);
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
+   double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
+   double stopLoss = (stopLossDistance > 0.0)
+                     ? NormalizeDouble(entryPrice + (direction == 1 ? -stopLossDistance : stopLossDistance), Digits)
+                     : 0.0;
+   double takeProfit = (takeProfitDistance > 0.0)
+                       ? NormalizeDouble(entryPrice + (direction == 1 ? takeProfitDistance : -takeProfitDistance), Digits)
+                       : 0.0;
+
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
+   if(takeProfit > 0.0)
+     {
+      double minDistance = GetRequiredStopDistance();
+      if(direction == 1 && takeProfit < entryPrice + minDistance)
+         takeProfit = NormalizeDouble(entryPrice + minDistance, Digits);
+      else if(direction == -1 && takeProfit > entryPrice - minDistance)
+         takeProfit = NormalizeDouble(entryPrice - minDistance, Digits);
+     }
+
+   color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
+   ResetLastError();
+   int ticket = OrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                          orderComment, MagicNumber, 0, orderColor);
+   if(ticket > 0)
+     {
+      InvalidateTotalEAOrdersCache();
+      RegisterPostOrderSLTPVerification(ticket, stopLoss, takeProfit);
+      RegisterCreatedOrderLifecycle(ticket, "CreateVShapeReverseOrder",
+                                     StringFormat("Confirmed %s reversal; pivot=%s EMA gap=%.2f raw",
+                                                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw),
+                                     (stopLoss > 0.0 ? "" : "NoSLRequested"));
+      PrintFormat(">>> [V-SHAPE %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s pivot=%s gap=%.2f raw active=%d/2",
+                  side, ticket, lots, DoubleToString(entryPrice, Digits),
+                  DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
+                  TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw, activeCount + 1);
+      return ticket;
+     }
+
+   int errorCode = GetLastError();
+   LogEAError(errorCode, "CreateVShapeReverseOrder", -1,
+              StringFormat("Side=%s lots=%.2f price=%s SL=%s TP=%s pivot=%s gap=%.2f raw",
+                           side, lots, DoubleToString(entryPrice, Digits),
+                           DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
+                           TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw));
+   PrintFormat(">>> [V-SHAPE %s SEND FAILED] Error=%d lots=%.2f price=%s pivot=%s",
+               side, errorCode, lots, DoubleToString(entryPrice, Digits),
+               TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
+   return -1;
+  }
+
+void ResumeDayTradingOnSignal(string reason)
+  {
+   bool pausedOrStopped = (g_dailyEquityTradingBlocked || g_manualTradingPaused ||
+                           DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday ||
+                           TradingHaltedUntilNextFlip || !EnableTrading ||
+                           g_deepDrawdownLiveSlClamped ||
+                           (g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil));
+   if(!pausedOrStopped)
+      return;
+
+   PerformDayTradingResume(reason);
   }
 
 //+------------------------------------------------------------------+
