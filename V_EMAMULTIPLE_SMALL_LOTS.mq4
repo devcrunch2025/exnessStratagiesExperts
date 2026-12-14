@@ -338,7 +338,7 @@ double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the i
 int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
 bool   InpModifyProfitOrdersSLOnVSignal   = true; // On V / V-R signal: tighten open profit orders SL to -$100 raw from live price
 double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live price (BUY: Bid-100, SELL: Ask+100) for profit orders on V / V-R signal
-bool   InpResumeDayTradingOnAllPatternSignals = true; // Resume Day Trading whenever any pattern signal is detected (PAT_*, RSB_*, SFP_*, TRAP_*, V/V-R, Gold Diamond)
+bool   InpResumeDayTradingOnAllPatternSignals = false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
@@ -367,8 +367,8 @@ int    InpSfpMinSweepAgeBars                     = 4;     // Exclude immediate r
 double InpSfpMinSweepRaw                         = 50.0;  // Minimum raw pierce beyond prior swing level ($50)
 double InpSfpMaxSweepRaw                         = 250.0; // Maximum raw pierce beyond prior swing level ($250)
 double InpSfpMinWickPct                          = 45.0;  // Minimum rejection wick % of bar range
-double InpSfpSlBufferRaw                         = 50.0;  // Tight structural SL buffer outside sweep wick ($50 raw)
-double InpSfpMaxRiskRaw                          = 600.0; // Skip SFP if entry-to-SL distance exceeds $600 raw ($6 on 0.01L)
+double InpSfpSlBufferRaw                         = 50.0;   // Wick SL buffer used for SFP setup risk/TP sizing ($50 raw)
+double InpSfpMaxRiskRaw                          = 1200.0; // Skip SFP if sweep wick risk exceeds $1200 raw (actual SL uses StopLossRawPriceGap)
 double InpSfpMinTpRaw                            = 250.0; // Minimum raw TP distance ($250)
 double InpSfpRiskReward                          = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
 int    InpSfpMaxActivePerSide                    = 2;     // Max concurrent SFP orders per side
@@ -1549,7 +1549,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
  double InpSpikeEndReverseFixedLot            = 0.01;  // Fixed lot size (0.01) for SPK_REV_* orders
- double InpSpikeEndReverseStopLossRaw         = 250.0; // Tight SL distance ($250 raw = -$2.50 on 0.01L)
+ double InpSpikeEndReverseStopLossRaw         = 1000.0; // Widened SL distance ($1000 raw = -$10.00 on 0.01L; raised from 250.0)
  double InpSpikeEndReverseTakeProfitRaw       = 500.0; // TP distance ($500 raw = +$5.00 on 0.01L)
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
  double InpSpikeEndReverseMinGapRaw           = 100.0; // Minimum raw price gap between same-side SPK_REV_* orders
@@ -26569,20 +26569,27 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
       return -1;
 
    double slBuffer = (InpSfpSlBufferRaw > 0.0) ? InpSfpSlBufferRaw : 50.0;
-   double stopLoss = NormalizeDouble((direction == 1) ? (wickExtreme - slBuffer) : (wickExtreme + slBuffer), Digits);
+   double wickSL = NormalizeDouble((direction == 1) ? (wickExtreme - slBuffer) : (wickExtreme + slBuffer), Digits);
    double minStopDist = GetRequiredStopDistance();
-   if(direction == 1 && (entryPrice - stopLoss) < minStopDist)
-      stopLoss = NormalizeDouble(entryPrice - minStopDist, Digits);
-   else if(direction == -1 && (stopLoss - entryPrice) < minStopDist)
-      stopLoss = NormalizeDouble(entryPrice + minStopDist, Digits);
+   if(direction == 1 && (entryPrice - wickSL) < minStopDist)
+      wickSL = NormalizeDouble(entryPrice - minStopDist, Digits);
+   else if(direction == -1 && (wickSL - entryPrice) < minStopDist)
+      wickSL = NormalizeDouble(entryPrice + minStopDist, Digits);
 
-   double riskRaw = MathAbs(entryPrice - stopLoss);
+   double riskRaw = MathAbs(entryPrice - wickSL);
    if(riskRaw <= 0.0 || (InpSfpMaxRiskRaw > 0.0 && riskRaw > InpSfpMaxRiskRaw))
      {
-      PrintFormat(">>> [SFP SKIPPED] %s risk=%.2f raw exceeds max %.2f raw (Wick=%s Entry=%s)",
+      PrintFormat(">>> [SFP SKIPPED] %s wick risk=%.2f raw exceeds max %.2f raw (Wick=%s Entry=%s)",
                   side, riskRaw, InpSfpMaxRiskRaw, DoubleToString(wickExtreme, Digits), DoubleToString(entryPrice, Digits));
       return -1;
      }
+
+   // Use centralized StopLossRawPriceGap variable for the actual order StopLoss
+   double slGapDist = GetDynamicStopLossRawPriceGap(orderComment);
+   if(slGapDist < minStopDist) slGapDist = minStopDist;
+   double stopLoss = NormalizeDouble((direction == 1) ? (entryPrice - slGapDist) : (entryPrice + slGapDist), Digits);
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
 
    double tpDist = MathMax(InpSfpMinTpRaw, riskRaw * ((InpSfpRiskReward > 0.0) ? InpSfpRiskReward : 2.0));
    if(tpDist < minStopDist) tpDist = minStopDist;
@@ -26594,12 +26601,12 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
    int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
                               orderComment, MagicNumber, (direction == 1 ? clrAqua : clrMagenta),
                               "CreateSfpOrder",
-                              StringFormat("Swing Failure Pattern %s (Level=%s, Wick=%s, Risk=$%.1f)",
-                                           side, DoubleToString(sweepLevel, Digits), DoubleToString(wickExtreme, Digits), riskRaw));
+                              StringFormat("Swing Failure Pattern %s (Level=%s, Wick=%s, WickRisk=$%.1f, SLGap=$%.0f)",
+                                           side, DoubleToString(sweepLevel, Digits), DoubleToString(wickExtreme, Digits), riskRaw, slGapDist));
    if(ticket > 0)
-      PrintFormat(">>> [SFP %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s Risk=$%.1f SweepLvl=%s",
+      PrintFormat(">>> [SFP %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s (gap=$%.0f) TP=%s WickRisk=$%.1f SweepLvl=%s",
                   side, ticket, lots, DoubleToString(entryPrice, Digits), DoubleToString(stopLoss, Digits),
-                  DoubleToString(takeProfit, Digits), riskRaw, DoubleToString(sweepLevel, Digits));
+                  slGapDist, DoubleToString(takeProfit, Digits), riskRaw, DoubleToString(sweepLevel, Digits));
    return ticket;
   }
 

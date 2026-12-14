@@ -2282,12 +2282,23 @@ body {
     return state.meta;
   }
 
+  function extractShortVersion(rawVer) {
+    const s = String(rawVer || "").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    const m = s.match(/(V-SMALL\s*-?\s*\d+(?:\.\d+)?)/i);
+    if (m) return m[1].replace(/\s*-\s*/g, "-").replace(/\s+/g, "-").toUpperCase();
+    const m2 = s.match(/\b(V\d+(?:\.\d+)*)\b/i);
+    if (m2) return m2[1].toUpperCase();
+    return s.slice(0, 28);
+  }
+
   function formatTesterRunOption(r) {
     const dt = r.currentRunDate ? `${r.currentRunDate} ${r.runTime || "--:--:--"}` : "Legacy";
     const span = r.testStartDate ? (r.maxDate && r.maxDate > r.testStartDate ? `${r.testStartDate}..${r.maxDate}` : r.testStartDate) : `${r.minDate}..${r.maxDate}`;
     const tag = r.shortId ? `#${r.shortId}` : r.runId;
+    const shortVer = r.shortVersion || extractShortVersion(r.version);
     const extra = r.hasOrders ? fmtBytes(r.csvBytes) : `0 trades · ${fmtBytes(r.logBytes)} log`;
-    return `Ran ${dt} | Start ${span} (${tag} · ${extra})`;
+    return `Ran ${dt}${shortVer ? ` · ${shortVer}` : ""} | Start ${span} (${tag} · ${extra})`;
   }
 
   function populateTesterFilters() {
@@ -2807,8 +2818,9 @@ body {
       if (r.runId === "__ALL__") {
         testerRunBanner = `<div class="banner warn"><span><strong>Combined View Warning:</strong> Merging ${runsList.length || "multiple"} separate Strategy Tester runs into one timeline. To inspect each test individually, switch to <em>Individual Test Runs</em> or pick one specific run above.</span><button type="button" class="btn btn-sm primary" data-switch-tab="runs">View Each Run Separately (${runsList.length})</button></div>`;
       } else {
+        const shortVer = curMeta?.shortVersion || extractShortVersion(curMeta?.version || ss.version);
         const metaText = curMeta
-          ? `Start ${esc(curMeta.testStartDate || curMeta.minDate)}..${esc(curMeta.maxDate)} · Ran ${esc(curMeta.currentRunDate || "-")} ${esc(curMeta.runTime || "")} · ID #${esc(curMeta.shortId || curMeta.runId)}`
+          ? `${shortVer ? `${esc(shortVer)} · ` : ""}Start ${esc(curMeta.testStartDate || curMeta.minDate)}..${esc(curMeta.maxDate)} · Ran ${esc(curMeta.currentRunDate || "-")} ${esc(curMeta.runTime || "")} · ID #${esc(curMeta.shortId || curMeta.runId)}`
           : `Run ID: ${esc(r.runId || "Single Run")}`;
         testerRunBanner = `<div class="banner info"><span><strong>Isolated Single Test Run:</strong> <span class="mono">${metaText}</span>${runsList.length > 1 ? ` · <strong>${runsList.length}</strong> separate runs match current filters.` : ""}</span>${runsList.length > 1 ? `<button type="button" class="btn btn-sm" data-switch-tab="runs">See All ${runsList.length} Separate Runs</button>` : ""}</div>`;
       }
@@ -3365,10 +3377,11 @@ body {
 
     const cardsHtml = `<div class="runs-card-grid">${runs.map((r, idx) => {
       const isCur = r.runId === activeRunId;
+      const shortVer = r.shortVersion || extractShortVersion(r.version);
       return `<article class="run-card${isCur ? " active" : ""}">
         <div class="run-card-head">
           <div>
-            <strong>Test #${idx + 1} · Ran ${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</strong>
+            <strong title="${esc(r.version || "")}">Test #${idx + 1}${shortVer ? ` · <span class="pill info mono" style="font-size:0.75em;padding:0.08rem 0.42rem;vertical-align:middle;">${esc(shortVer)}</span>` : ""} · Ran ${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</strong>
             <div class="kpi-sub mono">Sim ${esc(r.dateRange)} · ID #${esc(r.shortId)}</div>
           </div>
           <span class="pill ${usdCls(r.netProfit) === "pos" ? "good" : usdCls(r.netProfit) === "neg" ? "bad" : ""}">${fmtUSD(r.netProfit)}</span>
@@ -3397,7 +3410,7 @@ body {
       { key: "runTime", label: "Ran Date & Time", sortVal: r => `${r.currentRunDate} ${r.runTime}`, render: r => `<button type="button" class="link-btn mono" data-select-tester-run="${esc(r.runId)}">${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</button>` },
       { key: "shortId", label: "Unique ID", cls: "mono" },
       { key: "dateRange", label: "Tested Dates" },
-      { key: "version", label: "EA Ver" },
+      { key: "version", label: "EA Ver", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
       { key: "trades", label: "Trades", type: "number", cls: "num" },
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: r => `${r.winRate}%` },
       { key: "netProfit", label: "Net P&L $", type: "number", cls: r => `num ${usdCls(r.netProfit)}`, render: r => fmtUSD(r.netProfit) },
@@ -3855,7 +3868,7 @@ body {
     $("compare-content").innerHTML = buildSortableTable("tbl-compare", "Environment & Run Comparison Scorecard", [
       { key: "env", label: "Env", render: r => `<span class="pill ${r.env === "LIVE" ? "good" : r.env === "DEMO" ? "info" : "warn"}">${esc(r.env)}</span>` },
       { key: "label", label: "Account / Tester Run", render: r => `<button type="button" class="link-btn" data-open-compare-run="${esc(r.runId)}" data-env="${esc(r.env)}">${esc(r.label)}</button>` },
-      { key: "version", label: "EA Version" },
+      { key: "version", label: "EA Version", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
       { key: "dateRange", label: "Date Range" },
       { key: "trades", label: "Trades", type: "number", cls: "num" },
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: r => `${r.winRate}%` },
@@ -4191,9 +4204,9 @@ body {
       { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. On detection, tightens all open profit orders' SL to -$100 raw from live price (BUY: Bid-100, SELL: Ask+100; tighten-only). Enforces $50 gap and bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks." },
       { family: "RECOVERING_STRENGTH", prefix: "RSB_BUY_<ts> / RSB_SELL_<ts>", status: "ACTIVE", desc: "Recovering Strength profit-direction orders ($500+ EMA200 extension, 50% pullback reclaim, per-peak dedup, max 2/side, $100 gap). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation." },
       { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range (W/M >= $300): W (BUY, peak spacing 4–45 bars, break window 3–20 bars), M (SELL, peak spacing 4–45 bars, break window 3–20 bars), HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (fixed 0.01L, max 2/side). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation; breakout shapes (FLAG/PENNANT/TRIANGLE/DIAMOND) still check Squeeze Momentum filter." },
-      { family: "SFP_SWEEP", prefix: "SFP_BUY_<ts> / SFP_SELL_<ts>", status: "ACTIVE", desc: "Swing Failure Pattern liquidity sweep ($50–$250 pierce beyond 4–40 bar swing high/low, close back inside, wick >=45%). Opens in profit direction bypassing EMA/angle/H-line/sweep/stacking/regime gates (still honors Daily Equity & Deep DD halts). Fixed 0.01L, tight wick SL (±$50 raw, max $600 risk), TP >=$250 / 2:1 RR, max 2/side." },
+      { family: "SFP_SWEEP", prefix: "SFP_BUY_<ts> / SFP_SELL_<ts>", status: "ACTIVE", desc: "Swing Failure Pattern liquidity sweep ($50–$250 pierce beyond 4–40 bar swing high/low, close back inside, wick >=45%). Opens in profit direction bypassing EMA/angle/H-line/sweep/stacking/regime gates (still honors Daily Equity & Deep DD halts). Fixed 0.01L, SL uses StopLossRawPriceGap via GetDynamicStopLossRawPriceGap(), TP >=$250 / 2:1 wick risk, max 2/side." },
       { family: "TRAP_FAKEOUT", prefix: "TRAP_BUY_<ts> / TRAP_SELL_<ts>", status: "ACTIVE", desc: "Inverse of failed FLAG/PENNANT breakouts closing back inside consolidation box within 3 bars. Opens in profit direction bypassing EMA/angle/H-line/sweep/stacking/regime gates (still honors Daily Equity & Deep DD halts). Fixed 0.01L, tight extreme SL (±$50 raw, max $600 risk), TP >=$250 / 2:1 RR, max 2/side." },
-      { family: "SPIKE_REVERSE", prefix: "SPK_REV_BUY_<ts> / SPK_REV_SELL_<ts>", status: "ACTIVE", desc: "Opens opposite fixed 0.01L order when SPIKE_END fires (Bull spike end -> SELL, Bear spike end -> BUY). Tight SL $250 raw (-$2.50), TP $500 raw (+$5.00), max 2/side, $100 gap. Bypasses directional/EMA/H-line/sweep/stacking/regime gates; separate from Spike bucket ladder." },
+      { family: "SPIKE_REVERSE", prefix: "SPK_REV_BUY_<ts> / SPK_REV_SELL_<ts>", status: "ACTIVE", desc: "Opens opposite fixed 0.01L order when SPIKE_END fires (Bull spike end -> SELL, Bear spike end -> BUY). SL $1000 raw (-$10.00), TP $500 raw (+$5.00), max 2/side, $100 gap. Bypasses directional/EMA/H-line/sweep/stacking/regime gates; separate from Spike bucket ladder." },
       { family: "T3_REVERSAL_EXHAUSTION", prefix: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", desc: "Trend exhaustion consolidation breakout/reversal (6-candle run >=80% agree, 4-candle consolidation). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation." },
       { family: "PROFIT_REENTRY", prefix: "SSL Profit ReEntry", status: "ACTIVE", desc: "Re-entry after profitable close; always requires EMADirection == trade direction." },
       { family: "T1_STALL", prefix: "T1_STALL_PENDING", status: "ACTIVE", desc: "Auto-expiring breakout pending stop ($30 raw gap, 15m expire) after flat-range stall close leaves 0 same-side orders." },

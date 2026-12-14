@@ -6,6 +6,33 @@ const path = require("node:path");
 const GST_OFFSET_MS = 4 * 60 * 60 * 1000;
 const LOG_EXTENSIONS = new Set([".log", ".txt", ".csv"]);
 
+function extractShortVersion(rawVer) {
+  const s = String(rawVer || "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const m = s.match(/(V-SMALL\s*-?\s*\d+(?:\.\d+)?)/i);
+  if (m) return m[1].replace(/\s*-\s*/g, "-").replace(/\s+/g, "-").toUpperCase();
+  const m2 = s.match(/\b(V\d+(?:\.\d+)*)\b/i);
+  if (m2) return m2[1].toUpperCase();
+  return s.slice(0, 28);
+}
+
+async function peekLogVersionHeader(realPath) {
+  let fh;
+  try {
+    fh = await fs.open(realPath, "r");
+    const buf = Buffer.alloc(4096);
+    const { bytesRead } = await fh.read(buf, 0, 4096, 0);
+    if (!bytesRead) return "";
+    const txt = buf.toString("utf8", 0, bytesRead);
+    const vm = txt.match(/Version=([^|\r\n]+)/);
+    return vm ? vm[1].trim() : "";
+  } catch {
+    return "";
+  } finally {
+    if (fh) await fh.close();
+  }
+}
+
 function isWithinDirectory(parent, candidate) {
   const relative = path.relative(parent, candidate);
   return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
@@ -1317,7 +1344,12 @@ class ReportEngine {
             csvBytes: 0,
             logBytes: 0,
             fileCount: 0,
-            hasOrders: false
+            hasOrders: false,
+            firstLogPath: "",
+            firstLogDate: "",
+            firstLogMtime: 0,
+            version: "",
+            shortVersion: ""
           });
         }
         const run = testerRunsMap.get(f.runId);
@@ -1329,8 +1361,32 @@ class ReportEngine {
           run.csvBytes += f.size;
           if (f.size > 380) run.hasOrders = true;
         }
-        if (f.kind === "ea_log") run.logBytes += f.size;
+        if (f.kind === "ea_log") {
+          run.logBytes += f.size;
+          if (!run.firstLogPath || (f.fileDate && f.fileDate < run.firstLogDate)) {
+            run.firstLogPath = f.realPath;
+            run.firstLogDate = f.fileDate || "9999-99-99";
+            run.firstLogMtime = f.lastModified || 0;
+          }
+        }
       }
+    }
+
+    if (!this.versionPeekCache) this.versionPeekCache = new Map();
+    for (const run of testerRunsMap.values()) {
+      if (run.firstLogPath) {
+        const cacheKey = `${run.firstLogPath}|${run.firstLogMtime}`;
+        let ver = this.versionPeekCache.get(cacheKey);
+        if (ver === undefined) {
+          ver = await peekLogVersionHeader(run.firstLogPath);
+          this.versionPeekCache.set(cacheKey, ver);
+        }
+        run.version = ver;
+        run.shortVersion = extractShortVersion(ver);
+      }
+      delete run.firstLogPath;
+      delete run.firstLogDate;
+      delete run.firstLogMtime;
     }
 
     const testerRuns = Array.from(testerRunsMap.values()).sort((a, b) => {
@@ -2547,6 +2603,7 @@ class ReportEngine {
         runId,
         label,
         version: sess.version || "",
+        shortVersion: extractShortVersion(sess.version || ""),
         dateRange: extra.dateRange || "",
         trades: orders.length,
         winRate: orders.length ? Number(((wins / orders.length) * 100).toFixed(1)) : 0,
@@ -2638,6 +2695,7 @@ class ReportEngine {
         testStartDate: r.testStartDate,
         dateRange: `${r.minDate} .. ${r.maxDate}`,
         version: sess.version || "",
+        shortVersion: extractShortVersion(sess.version || ""),
         account: r.account,
         magic: r.magic,
         fileCount: r.fileCount,
