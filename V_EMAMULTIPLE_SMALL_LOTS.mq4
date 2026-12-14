@@ -343,6 +343,13 @@ int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to co
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
 
+// --- Widened M / W (Double Top / Double Bottom) Pattern Settings ---
+double DoubleTopBottomMinRangeRaw        = 300.0; // Minimum raw height from peaks/troughs to neckline ($300)
+int    DoubleTopBottomMinPeakSpacingBars = 4;     // Minimum bars between 1st and 2nd peak/trough
+int    DoubleTopBottomMaxPeakSpacingBars = 45;    // Maximum bars between 1st and 2nd peak/trough (widened from 16 to cover 30-60m M1 M/W shapes)
+int    DoubleTopBottomMinBreakWindowBars = 3;     // Minimum bars from 2nd peak/trough to neckline break
+int    DoubleTopBottomMaxBreakWindowBars = 20;    // Maximum bars from 2nd peak/trough to neckline break (widened from 9)
+
 // --- #4: Squeeze Momentum Filter (TTM / LazyBear) ---
 bool   InpEnableSqueezeFilterForPatternBreakouts = true;  // Gate PAT_FLAG/PEN/TRI/DIA breakouts: require Squeeze OFF + aligned momentum
 bool   InpEnableSqueezeFilterForSsl              = false; // Optional: set true to filter regular SSL entries by Squeeze Momentum
@@ -22522,8 +22529,8 @@ bool IsMatchingMOMOverrideOrder(int orderType, string orderComment)
    if(StringFind(normalizedComment, "MOM", 0) < 0)
       return false;
 
-   return ((isBuySideOrder && g_momOverrideDirection == 1 && EMADirection == 1) ||
-           (isSellSideOrder && g_momOverrideDirection == -1 && EMADirection == -1));
+   return ((isBuySideOrder && g_momOverrideDirection == 1) ||
+           (isSellSideOrder && g_momOverrideDirection == -1));
   }
 
 //+------------------------------------------------------------------+
@@ -22790,8 +22797,8 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 bool IsDayResumeGatedSslOrder(string comment)
   {
-   // Apply strictly to SSL orders — never patterns (PAT_, V_, RSB_, SFP_, TRAP_, T3_), FLIP, H-line, or SPIKE
-   if(StringFind(comment, "SPIKE", 0) >= 0)
+   // Apply strictly to SSL orders — never patterns (PAT_, V_, RSB_, SFP_, TRAP_, T3_), MOM, FLIP, H-line, or SPIKE
+   if(StringFind(comment, "SPIKE", 0) >= 0 || IsMomOrderComment(comment))
       return false;
    return (StringFind(comment, "SSL Long", 0) == 0 ||
            StringFind(comment, "SSL Short", 0) == 0 ||
@@ -22887,11 +22894,15 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
                                   StringFind(comment, "TRAP_BUY_") == 0 || StringFind(comment, "TRAP_SELL_") == 0);
    bool isSpikeEndRevOrder     = (StringFind(comment, "SPK_REV_BUY_") == 0 || StringFind(comment, "SPK_REV_SELL_") == 0);
+   bool isNamedPatternOrder    = (StringFind(comment, "PAT_") == 0);
+   bool isRsbOrder             = (StringFind(comment, "RSB_BUY_") == 0 || StringFind(comment, "RSB_SELL_") == 0);
+   bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0 || StringFind(comment, "T3_REVERSAL_") == 0);
+   bool isMomOrder             = (IsMomOrderComment(comment) || StringFind(comment, "MOM", 0) >= 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
+   bool isPatternNoEmaCheck    = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder);
    if(!isDirectProfitOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
-   bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
-   if(!isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
+   if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
    if(!isDirectProfitOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
@@ -22970,7 +22981,6 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   bool isMomOrder = (StringFind(comment, "MOM", 0) >= 0);
    bool isSpikeComment = (StringFind(comment, "SPIKE", 0) >= 0);
    bool blockBuyOnBullishMismatch = (isSslOrder && !isMomOrder && !isSpikeComment && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < 0.0);
    bool blockSellOnBearishMismatch = (isSslOrder && !isMomOrder && !isSpikeComment && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 0.0);
@@ -23149,7 +23159,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isDirectProfitOrder)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -23163,8 +23173,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isDirectProfitOrder)
+   // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate (EMA200 side check)
+   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -23172,7 +23182,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction.
       // This SSL-specific gate intentionally does not require an EMA angle threshold.
@@ -23373,7 +23383,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    bool isVShapeOverride = ((orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) && GlobalVShapeBuy) ||
                            ((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) && GlobalVShapeSell) ||
-                           StoredSignalOverride || isTrendExhaustionOrder || isDirectProfitOrder; // Signal overrides directional strategy filters.
+                           StoredSignalOverride || isPatternNoEmaCheck; // Signal overrides directional strategy filters.
 
 // --- STRATEGY FILTERS (IGNORED FOR BOUNCE ORDERS) ---
    if(!isVShapeOverride)
@@ -23462,7 +23472,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectHLineStart && !isPatternNoEmaCheck && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
    if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
@@ -25782,21 +25792,31 @@ bool IsPatternSwingLow(int shift, int strength)
 bool DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw)
   {
    outRangeRaw = 0.0;
-   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 35 >= Bars)
+   int pivotStrength = MathMax(1, PatternSwingPivotStrengthBars);
+   int minSpacing    = MathMax(2, DoubleTopBottomMinPeakSpacingBars);
+   int maxSpacing    = MathMax(minSpacing, DoubleTopBottomMaxPeakSpacingBars);
+   int minBreak      = MathMax(pivotStrength + 1, DoubleTopBottomMinBreakWindowBars);
+   int maxBreak      = MathMax(minBreak, DoubleTopBottomMaxBreakWindowBars);
+   int maxLookback   = maxBreak + maxSpacing + pivotStrength;
+   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + maxLookback >= Bars)
       return false;
 
-   for(int secondPivot = signalShift + 3; secondPivot <= signalShift + 9; secondPivot++)
+   double minRange = (DoubleTopBottomMinRangeRaw > 0.0) ? DoubleTopBottomMinRangeRaw : PatternMinObservationRangeRaw;
+
+   for(int secondPivot = signalShift + minBreak; secondPivot <= signalShift + maxBreak; secondPivot++)
      {
-      if(direction == 1 && !IsPatternSwingLow(secondPivot, PatternSwingPivotStrengthBars))
+      if(direction == 1 && !IsPatternSwingLow(secondPivot, pivotStrength))
          continue;
-      if(direction == -1 && !IsPatternSwingHigh(secondPivot, PatternSwingPivotStrengthBars))
+      if(direction == -1 && !IsPatternSwingHigh(secondPivot, pivotStrength))
          continue;
 
-      for(int firstPivot = secondPivot + 4; firstPivot <= MathMin(signalShift + 30, secondPivot + 16); firstPivot++)
+      int firstMin = secondPivot + minSpacing;
+      int firstMax = MathMin(signalShift + maxBreak + maxSpacing, secondPivot + maxSpacing);
+      for(int firstPivot = firstMin; firstPivot <= firstMax; firstPivot++)
         {
-         if(direction == 1 && !IsPatternSwingLow(firstPivot, PatternSwingPivotStrengthBars))
+         if(direction == 1 && !IsPatternSwingLow(firstPivot, pivotStrength))
             continue;
-         if(direction == -1 && !IsPatternSwingHigh(firstPivot, PatternSwingPivotStrengthBars))
+         if(direction == -1 && !IsPatternSwingHigh(firstPivot, pivotStrength))
             continue;
 
          double neckline = (direction == 1) ? High[secondPivot + 1] : Low[secondPivot + 1];
@@ -25808,7 +25828,7 @@ bool DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw)
          outRangeRaw = (direction == 1)
                        ? neckline - MathMin(firstEdge, secondEdge)
                        : MathMax(firstEdge, secondEdge) - neckline;
-         if(outRangeRaw < PatternMinObservationRangeRaw)
+         if(outRangeRaw < minRange)
             continue;
 
          double tolerance = MathMax(50.0, outRangeRaw * 0.15);
@@ -26062,9 +26082,12 @@ void DrawObservedPatternMarker(string pattern, int direction, int shift, double 
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
+   double tooltipMinRange = ((pattern == "M" || pattern == "W") && DoubleTopBottomMinRangeRaw > 0.0)
+                            ? DoubleTopBottomMinRangeRaw
+                            : PatternMinObservationRangeRaw;
    ObjectSetString(0, objName, OBJPROP_TOOLTIP,
                    StringFormat("%s %s | pattern/impulse range %.2f raw (minimum %.2f)",
-                                pattern, side, rangeRaw, PatternMinObservationRangeRaw));
+                                pattern, side, rangeRaw, tooltipMinRange));
   }
 
 void ProcessChartPatternSignals(int signalShift, bool allowTrading)
@@ -31508,13 +31531,7 @@ void OpenBuy(string MOMorder="")
    bool isTrendExhaustionOrder = (MOMorder == "T3_TREND_EXHAUSTION_BUY");
    bool isSweepSignal = (MOMorder == "SWEEP_BUY" || g_isSweepSignalOrder);
    bool isMomBuy = (!isReversalOrder && (MOMorder == "MOM_BUY" || isMOMOrder));
-   if(isMomBuy && EMADirection != 1)
-     {
-      RecordLastOrderCreationBlock("MOM BUY BLOCKED | EMA NOT BULLISH",
-                                   StringFormat("MOM BUY requires EMADirection=+1, current=%d", EMADirection), OP_BUY);
-      Print(">>> [MOM BUY BLOCKED] EMADirection is not bullish (+1).");
-      return;
-     }
+   bool isPatternOrMomBuy = (isMomBuy || isReversalOrder || isTrendExhaustionOrder);
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_BUY));
    string buyComment = isTrendExhaustionOrder ? "T3_TREND_EXHAUSTION_BUY" : (isReversalOrder ? "T3_REVERSAL_BUY" : (isSpikeOrder ? "SSL Long SPIKE" : (isSweepSignal ? "SSL Long SWEEP" : (isCounterEmaExhaustion ? "SSL Long CEMA" : ((MOMorder == "MOM_BUY" || isMOMOrder) ? "SSL Long MOM" : "SSL Long")))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_BUY))
@@ -31528,18 +31545,18 @@ void OpenBuy(string MOMorder="")
 
    bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
-   if(InpEnableTwoRegimeSystem &&
+   if(InpEnableTwoRegimeSystem && !isPatternOrMomBuy &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_BUY : OP_BUYSTOP) : OP_BUY), buyComment, 1))
       return;
 
    if(!isSpikeOrder)
      {
-      if(InpEnableCustomRules && !PassesUserRules(OP_BUY))
+      if(!isPatternOrMomBuy && InpEnableCustomRules && !PassesUserRules(OP_BUY))
         {
          Print("Order Blocked InpEnableCustomRules");
          return;
         }
-      if(!IsSafeToCreateMarketOrder(OP_BUY) || (!isTrendExhaustionOrder && !PassesEMAFilter(OP_BUY)))
+      if(!IsSafeToCreateMarketOrder(OP_BUY) || (!isPatternOrMomBuy && !PassesEMAFilter(OP_BUY)))
         {
          Print("Order Blocked IsSafeToCreateMarketOrder/PassesEMAFilter");
          return;
@@ -31666,13 +31683,7 @@ void OpenSell(string MOMorder="")
    bool isTrendExhaustionOrder = (MOMorder == "T3_TREND_EXHAUSTION_SELL");
    bool isSweepSignal = (MOMorder == "SWEEP_SELL" || g_isSweepSignalOrder);
    bool isMomSell = (!isReversalOrder && (MOMorder == "MOM_SELL" || isMOMOrder));
-   if(isMomSell && EMADirection != -1)
-     {
-      RecordLastOrderCreationBlock("MOM SELL BLOCKED | EMA NOT BEARISH",
-                                   StringFormat("MOM SELL requires EMADirection=-1, current=%d", EMADirection), OP_SELL);
-      Print(">>> [MOM SELL BLOCKED] EMADirection is not bearish (-1).");
-      return;
-     }
+   bool isPatternOrMomSell = (isMomSell || isReversalOrder || isTrendExhaustionOrder);
    bool isCounterEmaExhaustion = (!isSpikeOrder && !isSweepSignal && MOMorder == "" && !isMOMOrder && IsCounterEmaExhaustionSetup(OP_SELL));
    string sellComment = isTrendExhaustionOrder ? "T3_TREND_EXHAUSTION_SELL" : (isReversalOrder ? "T3_REVERSAL_SELL" : (isSpikeOrder ? "SSL Short SPIKE" : (isSweepSignal ? "SSL Short SWEEP" : (isCounterEmaExhaustion ? "SSL Short CEMA" : ((MOMorder == "MOM_SELL" || isMOMOrder) ? "SSL Short MOM" : "SSL Short")))));
    if(!IsOrderCreationAllowedByTypeSwitches((isSpikeOrder ? "SPIKE" : MOMorder), true, OP_SELL))
@@ -31686,18 +31697,18 @@ void OpenSell(string MOMorder="")
 
    bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
    // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
-   if(InpEnableTwoRegimeSystem &&
+   if(InpEnableTwoRegimeSystem && !isPatternOrMomSell &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_SELL : OP_SELLSTOP) : OP_SELL), sellComment, -1))
       return;
 
    if(!isSpikeOrder)
      {
-      if(InpEnableCustomRules && !PassesUserRules(OP_SELL))
+      if(!isPatternOrMomSell && InpEnableCustomRules && !PassesUserRules(OP_SELL))
         {
          Print("InpEnableCustomRules ");
          return;
         }
-      if(!IsSafeToCreateMarketOrder(OP_SELL) || (!isTrendExhaustionOrder && !PassesEMAFilter(OP_SELL)))
+      if(!IsSafeToCreateMarketOrder(OP_SELL) || (!isPatternOrMomSell && !PassesEMAFilter(OP_SELL)))
         {
          Print("IsSafeToCreateMarketOrder/PassesEMAFilter ");
          return;
@@ -33542,29 +33553,22 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
            }
 
           bool recoveryStrengthMomBuyEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
-                                                g_recoveringStrengthMomDirection == 1 && EMADirection == 1 &&
+                                                g_recoveringStrengthMomDirection == 1 &&
                                                 g_recoveringStrengthMomConfirmTime > 0 &&
                                                 Time[1] > g_recoveringStrengthMomConfirmTime);
-          // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals.
+          // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals without EMA checks.
           if((InpEnableMomOrderEntries || recoveryStrengthMomBuyEnabled) &&
              i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
             s_lastTriggeredMomBuyBar = Time[1];
-            if(EMADirection != 1)
-              {
-               Print(">>> [MOM BUY SUPPRESSED] Green MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is not bullish (+1) -> Ignored");
-              }
-            else
-              {
-               GlobalSSLDirection     = 1;
-               g_momOverrideDirection = 1;
-               g_momOverrideBarTime   = Time[0];
+            GlobalSSLDirection     = 1;
+            g_momOverrideDirection = 1;
+            g_momOverrideBarTime   = Time[0];
 
-               isMOMOrder = true;
-               Print(">>> [MOM BUY TRIGGER] Green MOM marker on Bar ", TimeToString(Time[1]), " with bullish EMADirection -> GlobalSSLDirection set to BUY (+1)");
-               OpenBuy("MOM_BUY");
-               isMOMOrder = false;
-              }
+            isMOMOrder = true;
+            Print(">>> [MOM BUY TRIGGER] Green MOM marker on Bar ", TimeToString(Time[1]), " (EMA checks bypassed) -> GlobalSSLDirection set to BUY (+1)");
+            OpenBuy("MOM_BUY");
+            isMOMOrder = false;
            }
         }
       else
@@ -33587,29 +33591,22 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
               }
 
             bool recoveryStrengthMomSellEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
-                                                   g_recoveringStrengthMomDirection == -1 && EMADirection == -1 &&
+                                                   g_recoveringStrengthMomDirection == -1 &&
                                                    g_recoveringStrengthMomConfirmTime > 0 &&
                                                    Time[1] > g_recoveringStrengthMomConfirmTime);
-            // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals.
+            // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals without EMA checks.
             if((InpEnableMomOrderEntries || recoveryStrengthMomSellEnabled) &&
                i == 1 && !forceVisualRedraw && s_lastTriggeredMomSellBar != Time[1])
               {
                s_lastTriggeredMomSellBar = Time[1];
-               if(EMADirection != -1)
-                 {
-                 Print(">>> [MOM SELL SUPPRESSED] Red MOM marker on Bar ", TimeToString(Time[1]), " but EMADirection is not bearish (-1) -> Ignored");
-                 }
-               else
-                 {
-                  GlobalSSLDirection     = -1;
-                  g_momOverrideDirection = -1;
-                  g_momOverrideBarTime   = Time[0];
+               GlobalSSLDirection     = -1;
+               g_momOverrideDirection = -1;
+               g_momOverrideBarTime   = Time[0];
 
-                  isMOMOrder = true;
-                  Print(">>> [MOM SELL TRIGGER] Red MOM marker on Bar ", TimeToString(Time[1]), " with bearish EMADirection -> GlobalSSLDirection set to SELL (-1)");
-                  OpenSell("MOM_SELL");
-                  isMOMOrder = false;
-                 }
+               isMOMOrder = true;
+               Print(">>> [MOM SELL TRIGGER] Red MOM marker on Bar ", TimeToString(Time[1]), " (EMA checks bypassed) -> GlobalSSLDirection set to SELL (-1)");
+               OpenSell("MOM_SELL");
+               isMOMOrder = false;
               }
            }
      }
