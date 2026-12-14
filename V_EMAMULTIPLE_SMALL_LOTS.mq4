@@ -341,7 +341,7 @@ double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live
 bool   InpResumeDayTradingOnAllPatternSignals = true;//false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
-double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
+double PatternOrderFixedLot = 0.01; // Base lot size (0.01 × balancelomultipler) for all PAT_* chart pattern orders
 
 // --- Widened M / W (Double Top / Double Bottom) Pattern Settings ---
 double DoubleTopBottomMinRangeRaw        = 300.0; // Minimum raw height from peaks/troughs to neckline ($300)
@@ -361,7 +361,7 @@ int    InpSqueezeFiredLookbackBars               = 6;     // Recent closed bars 
 
 // --- #4: Swing Failure Pattern (SFP) Orders ---
 bool   InpEnableSfpOrders                        = false; // Disabled: Do not create SFP_* orders or SFP markers
-double InpSfpFixedLot                            = 0.01;  // Fixed lot size (0.01) for SFP_* orders
+double InpSfpFixedLot                            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SFP_* orders
 int    InpSfpSwingLookbackBars                   = 40;    // Closed bars searched back for prior swing high/low
 int    InpSfpMinSweepAgeBars                     = 4;     // Exclude immediate recent bars from swept swing reference
 double InpSfpMinSweepRaw                         = 50.0;  // Minimum raw pierce beyond prior swing level ($50)
@@ -378,7 +378,7 @@ bool   InpShowSfpTrapIcons                       = true;  // Draw SFP / TRAP tex
 
 // --- #4: Failed Breakout Trap Orders (Inverse of PAT_FLAG / PAT_PEN) ---
 bool   InpEnableTrapOrders                       = true;  // Fade failed FLAG/PENNANT breakouts closing back inside consolidation box
-double InpTrapFixedLot                           = 0.01;  // Fixed lot size (0.01) for TRAP_* orders
+double InpTrapFixedLot                           = 0.01;  // Base lot size (0.01 × balancelomultipler) for TRAP_* orders
 int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
 double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
 double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if entry-to-SL distance exceeds $600 raw ($6 on 0.01L)
@@ -412,7 +412,7 @@ double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakse
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   InpEnableFLIPBasketSupportOrders = true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
-double FLIPBasketSupportLot = 0.01;//0.02;//0.06/3;//0.06; // FLIP Basket Support fixed order lot size (0.01)
+double FLIPBasketSupportLot = 0.01;//0.02;//0.06/3;//0.06; // FLIP Basket Support base lot size (0.01 × balancelomultipler)
 double FLIPBasketSupportPendingGapRaw = 50.0;       // Raw gap (BTC price points) for FLIPBasketSupport pending stop order placement
 double FLIPBasketSupportTakeProfitDistanceRaw = 2000;// Take profit distance (raw BTC price distance) for FLIPBasketSupport orders
 double FLIPBasketSupportTakeProfitDistanceStopLossStep = 100.0; // Positive profit move step size (raw BTC price) to ratchet FLIPBasketSupport StopLoss
@@ -477,6 +477,7 @@ int EMALineBars = 500;
 string EMA_PREFIX = "SSL_EMA_LINE_";
 bool   InpShowRecoveringStrengthLabel          = true;  // Draw confirmed recovery events at their candle time/price; keep prior markers
 bool   InpEnableRecoveringStrengthEntries        = true;  // Open BUY/SELL market orders in profit direction on confirmed RSB signals
+double InpRecoveringStrengthFixedLot             = 0.01;  // Base lot size (0.01 × balancelomultipler) for RSB_BUY / RSB_SELL orders
 double InpRecoveringStrengthMinPeakExtensionRaw  = 500.0; // Minimum raw price extension ($500) beyond EMA200 to prevent noisy RSB signals
 int    InpRecoveringStrengthMaxActivePerSide     = 2;     // Maximum concurrent active RSB_BUY / RSB_SELL orders per direction
 double InpRecoveringStrengthMinGapRaw            = 100.0; // Minimum raw price gap between consecutive same-side RSB entries
@@ -1496,7 +1497,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
  double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
- double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
+ double InpType3SpikeLotOrder4                 = 0.01; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder5                 = 0.04; // Type 3 Order #5+ Lot (Max pyramid when Strong EMA & speed >= Start)
  double InpType3SpikeLotMinSpeedRatio          = 1.10; // Scale-up confirmation: current speed must be >= 110% of start speed
  double InpType3ScaleMinPrevProfitUSD          = 0.10; // Minimum previous spike profit required before scaling above scout lot
@@ -1548,7 +1549,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary Mode: true = only trigger at 5-min clock boundaries; false = rolling + step check
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
- double InpSpikeEndReverseFixedLot            = 0.01;  // Fixed lot size (0.01) for SPK_REV_* orders
+ double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
  double InpSpikeEndReverseStopLossRaw         = 1000.0; // Widened SL distance ($1000 raw = -$10.00 on 0.01L; raised from 250.0)
  double InpSpikeEndReverseTakeProfitRaw       = 500.0; // TP distance ($500 raw = +$5.00 on 0.01L)
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
@@ -2878,7 +2879,9 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
       return -1;
      }
 
-   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   int rsbMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double rsbBaseLot = (InpRecoveringStrengthFixedLot > 0.0) ? InpRecoveringStrengthFixedLot : 0.01;
+   double lots = NormalizeLots(rsbBaseLot * rsbMult);
    if(lots <= 0.0)
       return -1;
 
@@ -9410,7 +9413,8 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
      }
 
    RefreshRates();
-   double flipLots = NormalizeLots((FLIPBasketSupportLot > 0.0) ? FLIPBasketSupportLot : 0.01);
+   int flipMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double flipLots = NormalizeLots(((FLIPBasketSupportLot > 0.0) ? FLIPBasketSupportLot : 0.01) * flipMult);
 
    int ticket = -1;
    string comment = "FLIPBasketSupport" + commentSuffix;
@@ -26281,7 +26285,8 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
    if(HasNamedPatternSignalOrder(pattern, direction, signalTime))
       return -1;
 
-   double lots = NormalizeLots((PatternOrderFixedLot > 0.0) ? PatternOrderFixedLot : 0.01);
+   int patMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(((PatternOrderFixedLot > 0.0) ? PatternOrderFixedLot : 0.01) * patMult);
    if(!IsConnected() || !IsTradeAllowed() || lots <= 0.0)
      {
       PrintFormat(">>> [PATTERN ORDER NOT SENT] %s %s; terminal/account trading unavailable or lot size invalid.", pattern, side);
@@ -26594,7 +26599,8 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
    double tpDist = MathMax(InpSfpMinTpRaw, riskRaw * ((InpSfpRiskReward > 0.0) ? InpSfpRiskReward : 2.0));
    if(tpDist < minStopDist) tpDist = minStopDist;
    double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
-   double lots = NormalizeLots((InpSfpFixedLot > 0.0) ? InpSfpFixedLot : 0.01);
+   int sfpMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(((InpSfpFixedLot > 0.0) ? InpSfpFixedLot : 0.01) * sfpMult);
    if(lots <= 0.0)
       return -1;
 
@@ -26655,7 +26661,8 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
    double tpDist = MathMax(InpTrapMinTpRaw, riskRaw * ((InpTrapRiskReward > 0.0) ? InpTrapRiskReward : 2.0));
    if(tpDist < minStopDist) tpDist = minStopDist;
    double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
-   double lots = NormalizeLots((InpTrapFixedLot > 0.0) ? InpTrapFixedLot : 0.01);
+   int trapMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(((InpTrapFixedLot > 0.0) ? InpTrapFixedLot : 0.01) * trapMult);
    if(lots <= 0.0)
       return -1;
 
@@ -26706,7 +26713,8 @@ int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
    if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
       stopLoss = 0.0;
 
-   double lots = NormalizeLots((InpSpikeEndReverseFixedLot > 0.0) ? InpSpikeEndReverseFixedLot : 0.01);
+   int spkRevMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(((InpSpikeEndReverseFixedLot > 0.0) ? InpSpikeEndReverseFixedLot : 0.01) * spkRevMult);
    if(lots <= 0.0)
       return -1;
 
