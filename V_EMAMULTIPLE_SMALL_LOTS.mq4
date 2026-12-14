@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  FINAL TESTED  V-SMALL -5003  All Pattern Enabled armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersion      = "LIVE  WORKING GOOD  TESTED  V-SMALL -5003  All Pattern Enabled armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
 string glbVersionShort = "V-SMALL-5003 Flipbasket orders+All Patterns ";
 
 
@@ -1497,7 +1497,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
  double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
- double InpType3SpikeLotOrder4                 = 0.01; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
+ double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
  double InpType3SpikeLotOrder5                 = 0.04; // Type 3 Order #5+ Lot (Max pyramid when Strong EMA & speed >= Start)
  double InpType3SpikeLotMinSpeedRatio          = 1.10; // Scale-up confirmation: current speed must be >= 110% of start speed
  double InpType3ScaleMinPrevProfitUSD          = 0.10; // Minimum previous spike profit required before scaling above scout lot
