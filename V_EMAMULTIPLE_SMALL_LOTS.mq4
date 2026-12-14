@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  WORKING GOOD  TESTED  V-SMALL -5003  All Pattern Enabled armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-5003 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE  6001 WORKING - OK  Testing Profit Floor ";
+string glbVersionShort = "V-SMALL-6001 Testing Profit Floor ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -57,7 +57,7 @@ double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum req
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
 double DailyEquitySafetyFloor      =300;//100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
-double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Dynamic Tiered: Peak>$50->50%, >$100->30%, >$200->20%, >$300->10%)
+double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Ratchets UP: <$20*m->50%, >=$20*m->60%, >=$30*m->70%, >=$40*m->80%; never below baseline)
 double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Protection ($60 * mult): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
@@ -87,6 +87,14 @@ bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trad
  bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
  bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
  bool   InpRequireStrongEmaForDayResumeFirstOrder = true; // Day Equity resume / Day Target / Day Step: wait for EMA: STRONG before opening the first order
+
+//--- Equity Above Balance Profit Collector (Trail Peak & Collect on 50% Retrace) ---
+bool   InpEnableEqAboveBalProfitCollector = true;  // Collect floating profit when Equity > Balance
+double InpEqAboveBalMinProfitUSD          = 2.0;   // Start tracking once (Equity - Balance) >= $2.00 * mult
+double InpEqAboveBalRetracePct            = 50.0;  // Close ALL orders when floating profit retraces 50% from peak
+bool   InpEqAboveBalPauseDuringSpike      = true;  // Pause while Type 3 Spike is active (let Spike Ladder manage spikes)
+bool   g_eqAboveBalArmed                  = false;
+double g_eqAboveBalPeakUSD                = 0.0;
 
 //--- Dynamic Hourly Target Decay (V-SMALL-1024) ---
 bool   InpEnableHourlyTargetDecay        = false;  // Legacy setting; target stays fixed until hit
@@ -13124,6 +13132,8 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_eqSepArmed                    = false;
    g_eqSepProtectFloorEquity       = 0.0;
    g_eqSepLastTriggerTime          = 0;
+   g_eqAboveBalArmed               = false;
+   g_eqAboveBalPeakUSD             = 0.0;
 
 // 11. Chart Visual Objects Clean-up
    g_testerPausedVisualsCleaned    = false;
@@ -14374,8 +14384,8 @@ void PerformDayTradingResume(string reason)
                               ? (TimeGMT() + 4 * 3600)
                               : (TimeCurrent() + ServerToDubaiOffsetHours * 3600);
    bool isWeekendResume = (TimeDayOfWeek(resumeDubaiTime) == 6 || TimeDayOfWeek(resumeDubaiTime) == 0);
-   double effDailyStopUSD = isWeekendResume ? (DailyEquityStopUSD / 2.0) : DailyEquityStopUSD;
-   double effDailyStepUSD = isWeekendResume ? (DailyEquityTrailStepUSD / 2.0) : DailyEquityTrailStepUSD;
+   double effDailyStopUSD = DailyEquityStopUSD;     // Full amount on Sat/Sun (no weekend halving)
+   double effDailyStepUSD = DailyEquityTrailStepUSD; // Full amount on Sat/Sun (no weekend halving)
    double stepUSD = effDailyStepUSD * dailyAmountMultiplier;
    double safetyFloorUSD = (DailyEquitySafetyFloor > 0.0)
                            ? DailyEquitySafetyFloor * balanceMultiplier
@@ -15138,28 +15148,32 @@ bool IsDailyEquityStopReacheddmanual()
 //|                                                                  |
 
 //+------------------------------------------------------------------+
-//| GetDailyEquityRetraceFloorPct: Dynamic tiered retrace floor %     |
-//| USER RULE (VMULTI-1235):                                         |
-//| Peak >= $300 -> Floor is 10%                                     |
-//| Peak >= $200 -> Floor is 20%                                     |
-//| Peak >= $100 -> Floor is 30%                                     |
-//| Peak >= $50  -> Floor is 50%                                     |
-//| Peak <  $50  -> Floor is Baseline (Default 50% / 70%)            |
+//| GetDailyEquityRetraceFloorPct: Ratcheting retrace floor %         |
+//| Never drops as profit grows (always >= DailyEquityRetraceFloorPct):|
+//| Peak >= $40 * mult -> Floor is 80%                                |
+//| Peak >= $30 * mult -> Floor is 70%                                |
+//| Peak >= $20 * mult -> Floor is 60%                                |
+//| Peak >= $10 * mult -> Floor is 50%                                |
+//| Peak <  $10 * mult -> Floor is Baseline (DailyEquityRetraceFloorPct)|
 //+------------------------------------------------------------------+
 double GetDailyEquityRetraceFloorPct(double peakProfit)
   {
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double basePct = (DailyEquityRetraceFloorPct > 0.0) ? DailyEquityRetraceFloorPct : 50.0;
+   double floorPct = basePct;
 
-   if(peakProfit >= (200.0 / 5.0) * mult)   // $60 * multiplier
-      return 10.0;
-   if(peakProfit >= (150.0 / 5.0) * mult)   // $40 * multiplier
-      return 20.0;
-   if(peakProfit >= (100.0 / 5.0) * mult)   // $20 * multiplier
-      return 30.0;
-   if(peakProfit >= (50.0 / 5.0) * mult)    // $10 * multiplier
-      return 50.0;
+   if(peakProfit >= (200.0 / 5.0) * mult)   // $40 * multiplier
+      floorPct = 80.0;
+   else if(peakProfit >= (150.0 / 5.0) * mult)   // $30 * multiplier
+      floorPct = 70.0;
+   else if(peakProfit >= (100.0 / 5.0) * mult)   // $20 * multiplier
+      floorPct = 60.0;
+   else if(peakProfit >= (50.0 / 5.0) * mult)    // $10 * multiplier
+      floorPct = 50.0;
 
-   return (DailyEquityRetraceFloorPct > 0.0) ? DailyEquityRetraceFloorPct : 50.0;
+   if(floorPct < basePct)
+      floorPct = basePct;
+   return floorPct;
   }
 
 double GetDailyEquityFloorBaseEquity()
@@ -15187,8 +15201,7 @@ double GetEffectiveDailyTargetEquity(int &outHoursDecay, double &outDecayUSD)
       dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
 
    int dayOfWeek = TimeDayOfWeek(dubaiTime);
-   if(dayOfWeek == 6 || dayOfWeek == 0)
-      dailyTarget = DailyEquityStopUSD / 2.0;
+   // Full DailyEquityStopUSD on Sat/Sun (no weekend halving)
 
    double mult = GetDailyEquityAmountMultiplier();
    double openBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
@@ -15465,12 +15478,7 @@ bool IsDailyEquityStopReached()
 
    int dayOfWeek = TimeDayOfWeek(dubaiTime);
 
-// Saturday = 6, Sunday = 0
-   if(dayOfWeek == 6 || dayOfWeek == 0)
-     {
-      dailyTarget = DailyEquityStopUSD / 2.0;
-      dailyStep   = DailyEquityTrailStepUSD / 2.0;
-     }
+// Saturday = 6, Sunday = 0: full DailyEquityStopUSD & DailyEquityTrailStepUSD (no weekend halving)
 
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double dailyAmountMultiplier = mult * GetDailyEquityBasketTypeMultiplier();
@@ -15707,6 +15715,90 @@ bool IsDailyEquityStopReached()
         }
 
    return g_dailyEquityTradingBlocked;
+  }
+
+//+------------------------------------------------------------------+
+//| ManageEquityAboveBalanceProfitCollector:                         |
+//| When (Equity - Balance) >= $2 * mult, track peak floating profit |
+//| and close ALL orders & delete pendings on 50% retrace from peak. |
+//| Pauses during active Type 3 Spike so Spike Ladder manages spikes.|
+//+------------------------------------------------------------------+
+void ManageEquityAboveBalanceProfitCollector()
+  {
+   if(!InpEnableEqAboveBalProfitCollector)
+      return;
+
+   int openMarketOrders = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      if(t == OP_BUY || t == OP_SELL)
+         openMarketOrders++;
+     }
+
+   if(openMarketOrders <= 0)
+     {
+      g_eqAboveBalArmed   = false;
+      g_eqAboveBalPeakUSD = 0.0;
+      return;
+     }
+
+   if(InpEqAboveBalPauseDuringSpike &&
+      (IsType3SpikeActive(false) || s_spikeLifecycleState == 1 || g_dayProfitPausedBySpike))
+      return;
+
+   double curBal = AccountBalance();
+   double curEq  = AccountEquity();
+   double floatingProfit = curEq - curBal;
+   int    mult      = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double minProfit = InpEqAboveBalMinProfitUSD * mult;
+   double retPct    = (InpEqAboveBalRetracePct > 0.0 && InpEqAboveBalRetracePct < 100.0) ? InpEqAboveBalRetracePct : 50.0;
+
+   if(!g_eqAboveBalArmed)
+     {
+      if(floatingProfit >= minProfit)
+        {
+         g_eqAboveBalArmed   = true;
+         g_eqAboveBalPeakUSD = floatingProfit;
+         PrintFormat(">>> [EQ > BAL ARMED] Equity=$%.2f > Balance=$%.2f (Float=+$%.2f >= $%.2f) | Tracking peak; will close ALL on %.0f%% retrace.",
+                     curEq, curBal, floatingProfit, minProfit, retPct);
+        }
+      return;
+     }
+
+   if(floatingProfit > g_eqAboveBalPeakUSD)
+      g_eqAboveBalPeakUSD = floatingProfit;
+
+   if(floatingProfit <= 0.0)
+     {
+      PrintFormat(">>> [EQ > BAL DISARMED] Floating profit dropped back to $%.2f (<= $0) before positive retrace collect; peak was +$%.2f. Waiting for next +$%.2f.",
+                  floatingProfit, g_eqAboveBalPeakUSD, minProfit);
+      g_eqAboveBalArmed   = false;
+      g_eqAboveBalPeakUSD = 0.0;
+      return;
+     }
+
+   double floorUSD = g_eqAboveBalPeakUSD * (1.0 - (retPct / 100.0));
+   if(floatingProfit <= floorUSD)
+     {
+      string reason = StringFormat("Eq>Bal Profit Collect (Peak=+$%.2f -> +$%.2f <= Floor +$%.2f | %.0f%% retrace)",
+                                   g_eqAboveBalPeakUSD, floatingProfit, floorUSD, retPct);
+      PrintFormat(">>> [EQ > BAL COLLECTED] %s | Eq=$%.2f Bal=$%.2f | OpenOrders=%d | Closing ALL orders & deleting pendings.",
+                  reason, curEq, curBal, openMarketOrders);
+      DrawDayEquityHitVLine(StringFormat("EQBAL_%d", (int)TimeCurrent()),
+                            StringFormat("EQ>BAL +$%.2f (Pk +$%.2f)", floatingProfit, g_eqAboveBalPeakUSD),
+                            curEq, clrGold, STYLE_DOT, 2,
+                            StringFormat("Bal=$%.2f Eq=$%.2f Floor=+$%.2f", curBal, curEq, floorUSD));
+      LogEAEvent("INFO", "EQ_ABOVE_BAL_PROFIT_COLLECT",
+                 StringFormat("%s | Bal=$%.2f Eq=$%.2f", reason, curBal, curEq));
+      g_eqAboveBalArmed   = false;
+      g_eqAboveBalPeakUSD = 0.0;
+      CloseAndDeleteAllEAOrdersOnTradingStop(true, "EqAboveBalProfitCollect", reason, reason + " (pending)");
+     }
   }
 //+------------------------------------------------------------------+
 //|                                                                  |
@@ -17489,6 +17581,9 @@ void OnTick()
 
    // Record every tick highest spike bucket profit and protect 50% of profit (runs on every incoming tick)
    ManageSpikeProfitLadder();
+
+   // Collect floating profit when Equity > Balance ($2 * mult start, close ALL on 50% retrace; paused during Spike)
+   ManageEquityAboveBalanceProfitCollector();
 
    // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
    ManageHorizontalLineProfitLiveStopLoss();

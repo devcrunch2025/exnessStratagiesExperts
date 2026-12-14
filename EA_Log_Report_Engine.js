@@ -385,6 +385,9 @@ function classifyCloseCategory(o) {
     return "V-Shape $1000 Revisit Close";
   }
   if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
+  if (fn === "EqAboveBalProfitCollect" || /Eq>Bal Profit Collect/i.test(reason)) {
+    return "Equity > Balance Profit Collect";
+  }
   if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") {
     return "Equity > Balance Trail SL";
   }

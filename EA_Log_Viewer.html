@@ -2526,6 +2526,7 @@ body {
     if (/Daily Equity Target Hit/i.test(reason) || /ManageDayProfit|DayProfit|DailyEquityTargetHit/i.test(combined)) return "Day Profit Target Hit";
     if (fn === "VShapeSameOrderVisitCloseAllOrders" || caller === "VShapeSameOrderVisitCloseAllOrders" || /returned to entry after \$1000 adverse move/i.test(reason)) return "V-Shape $1000 Revisit Close";
     if (/EQ-?SEP\b.*Protect/i.test(reason)) return "EQ-SEP Drawdown Protect";
+    if (fn === "EqAboveBalProfitCollect" || /Eq>Bal Profit Collect/i.test(reason)) return "Equity > Balance Profit Collect";
     if (/Equity is more than Balance/i.test(reason) || caller === "ModifyOpenOrdersToCurrentPriceSL") return "Equity > Balance Trail SL";
     if (fn === "CloseLosingOrdersAndLiveSLProfitOrders") return "Daily Equity / LiveSL Cut";
     if (fn === "TradingStopFlatten" || /Trading stop flattened/i.test(reason)) return "Daily Floor / Trading Stop Flatten";
@@ -4031,7 +4032,7 @@ body {
 
     const kpiHtml = `<div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">Divisor using MathRound(Equity / div)</div></div>
-      <div class="kpi-card"><div class="kpi-label">DailyEquityStopUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">x lotMult x basketMult (half on Sat/Sun)</div></div>
+      <div class="kpi-card"><div class="kpi-label">DailyEquityStopUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">x lotMult x basketMult (full on Sat/Sun)</div></div>
       <div class="kpi-card"><div class="kpi-label">DailyEquityTrailStepUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">Step profit target after Day Target hit</div></div>
       <div class="kpi-card"><div class="kpi-label">DailyEquityMaxLossUSD</div><div class="kpi-val">-$300</div><div class="kpi-sub">x lotMult (closes all &amp; pauses day)</div></div>
       <div class="kpi-card"><div class="kpi-label">Regular SL / Same Gap</div><div class="kpi-val">10000 / 50</div><div class="kpi-sub">Raw price points (StopLossRawPriceGap / MinGap)</div></div>
@@ -4063,13 +4064,13 @@ body {
       <div class="rules-formula-grid">
         <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathRound(AccountEquity / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$868 / 500 = 1.736</code> → rounds to <strong>2X</strong> (not 1X!).</div></div>
         <div class="rules-formula"><strong>Daily Equity Basket Multiplier</strong><code>Empty or Mixed BUY+SELL = 1X\nSingle-Side (BUY-only or SELL-only) = 2X</code></div>
-        <div class="rules-formula"><strong>Effective Daily Target / Step Multiplier</strong><code>DailyAmountMult = balancelomultipler × BasketMult\nWeekend (Sat/Sun) halves DailyEquityStopUSD &amp; TrailStep</code></div>
+        <div class="rules-formula"><strong>Effective Daily Target / Step Multiplier</strong><code>DailyAmountMult = balancelomultipler × BasketMult\nWeekend (Sat/Sun) uses full 100% amount (no halving)</code></div>
       </div>
       <div class="filter-grid" style="margin-block-end:0.75rem;">
         <div class="field"><label for="rule-eq-input">Test Equity / Balance ($)</label><input type="number" id="rule-eq-input" min="1" step="10" value="868"></div>
         <div class="field"><label for="rule-div-input">AccountMultiplierLOT</label><input type="number" id="rule-div-input" min="1" step="50" value="500"></div>
         <div class="field"><label for="rule-basket-select">Basket State (Day Equity)</label><select id="rule-basket-select"><option value="1">Empty / Mixed BUY+SELL (1X)</option><option value="2">Single-Side BUY-only or SELL-only (2X)</option></select></div>
-        <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">Weekday (100%)</option><option value="0.5">Weekend Sat/Sun (50%)</option></select></div>
+        <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">Weekday (100%)</option><option value="1">Weekend Sat/Sun (100% — full)</option></select></div>
       </div>
       <div id="rules-mult-live-out" class="banner info" style="margin-block-end:0.75rem;"></div>
       <div id="rules-mult-table-host"></div>
@@ -4154,11 +4155,12 @@ body {
 
     // 4. Day Trading Profit, Step Trading & Observers
     const dayRows = [
-      { observer: "Day Profit Target (Phase 1)", status: "ACTIVE", trigger: "DailyEquityStopUSD = $1 × lotMult × basketMult (half Sat/Sun)", action: "Closes ALL orders & deletes pendings, draws green V-line TARGET, switches into Phase 2 step tracking." },
+      { observer: "Day Profit Target (Phase 1)", status: "ACTIVE", trigger: "DailyEquityStopUSD = $1 × lotMult × basketMult (full Sat/Sun)", action: "Closes ALL orders & deletes pendings, draws green V-line TARGET, switches into Phase 2 step tracking." },
       { observer: "Day Step Trading (Phase 2)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-close equity", action: "On each step hit: closes ALL orders & deletes pendings, draws aqua V-line STEP_#N, advances next step target." },
+      { observer: "Equity > Balance Profit Collector", status: "ACTIVE", trigger: "Floating profit (Equity − Balance) >= $2 × mult; closes on 50% retrace from peak while > $0 (paused during active Type 3 Spike)", action: "Closes ALL open orders & deletes pendings (EqAboveBalProfitCollect), draws dotted Gold V-line, keeps trading active." },
       { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders, draws orange dashed V-line RETRACE_STOP, pauses trading until Dubai reset / auto-resume." },
       { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ALL orders, draws red V-line ADVERSE_STOP, pauses until next Dubai reset (20:00). Uses lotMult only (not basketMult)." },
-      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), All Pattern Signals (ON: V/V-R, Gold Diamond, PAT_*, RSB_*, SFP_*, TRAP_*), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $100 buffer. First SSL order (non-SPIKE) after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (patterns, V/V-R, RSB, SFP, TRAP unaffected)." },
+      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), V/V-R & Gold Diamond (ON), InpResumeDayTradingOnAllPatternSignals (OFF: PAT_*/RSB_*/SFP_*/TRAP_* do not auto-resume), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $300 × mult buffer. First SSL order (non-SPIKE, non-MOM) after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (patterns, MOM, V/V-R, RSB, TRAP unaffected)." },
       { observer: "Step Trading Momentum Cap", status: "ACTIVE", trigger: "InpCapStepTradingMomentumLot001 = true", action: "During resumed/step trading, caps strong momentum lot to 0.01 × lotMult (InpStepTradingMomentumUsesMultiplier = true)." },
       { observer: "Pause Day Profit During Spike", status: "ACTIVE", trigger: "InpPauseDayProfitDuringSpike = true (Continue on Opp Loss = true)", action: "Holds Day Target/Step/Floor while Type 3 Spike is active, unless an opposite open order is in floating loss." },
       { observer: "Spike Bucket Profit Ladder", status: "ACTIVE", trigger: "Min $2×mult, Step $10×mult; Protect <$20: 80%, >=$20: 70%, >=$40: 90%; TP=1000 raw", action: "Only SPIKE orders. Post-end runs >=30m: protects small peaks ($1×mult at 50%), cuts dead losing buckets at -$5×mult." },
@@ -4172,11 +4174,11 @@ body {
       { observer: "Legacy DayProfitLadder / StepLoss / EqDD Lot / Basket / TwoWay / EQL5", status: "DISABLED", trigger: "EnableDayProfitLadder=false, StepLoss=false, EqDdLotReduction=false, BasketProfitClose=false, TwoWayEngine=false, EQL5=false, BasketDeRisk=false", action: "Disabled in current code defaults." }
     ];
     const retraceRows = [
-      { peak: "Peak < $10 × mult", pct: "50% (baseline DailyEquityRetraceFloorPct = 50.0)", note: "Baseline floor when peak profit is below first tier" },
-      { peak: "Peak >= $10 × mult (50.0 / 5.0)", pct: "50%", note: "Code evaluates 50/5 = 10 × mult" },
-      { peak: "Peak >= $20 × mult (100.0 / 5.0)", pct: "30%", note: "Code evaluates 100/5 = 20 × mult" },
-      { peak: "Peak >= $30 × mult (150.0 / 5.0)", pct: "20%", note: "Code evaluates 150/5 = 30 × mult (comment says $40)" },
-      { peak: "Peak >= $40 × mult (200.0 / 5.0)", pct: "10%", note: "Code evaluates 200/5 = 40 × mult (comment says $60)" }
+      { peak: "Peak < $10 × mult", pct: "50% (baseline DailyEquityRetraceFloorPct = 50.0)", note: "Baseline floor; never drops below DailyEquityRetraceFloorPct" },
+      { peak: "Peak >= $10 × mult (50.0 / 5.0)", pct: "50%", note: "Locks 50% of peak profit" },
+      { peak: "Peak >= $20 × mult (100.0 / 5.0)", pct: "60%", note: "Ratchets UP from 50% to 60% (floor never drops)" },
+      { peak: "Peak >= $30 × mult (150.0 / 5.0)", pct: "70%", note: "Ratchets UP from 60% to 70% (floor never drops)" },
+      { peak: "Peak >= $40 × mult (200.0 / 5.0)", pct: "80%", note: "Ratchets UP from 70% to 80% (floor never drops)" }
     ];
     const dayHtml = `<div class="card rules-section" id="sec-day-obs">
       <h2>4. Day Trading Profit, Day Step Trading &amp; Other Observers</h2>

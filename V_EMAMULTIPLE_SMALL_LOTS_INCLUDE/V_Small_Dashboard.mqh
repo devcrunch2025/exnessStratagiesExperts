@@ -857,20 +857,34 @@ string FormatDashUSD(double val)
    return DoubleToString(val, 0);
   }
 
+string FormatDayEquityRetraceFloorNextTier(double peakProfit)
+  {
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   if(peakProfit >= (200.0 / 5.0) * mult)   // >= $40 * mult
+      return "MAX 80%";
+   if(peakProfit >= (150.0 / 5.0) * mult)   // >= $30 * mult
+      return StringFormat("Nxt:80%%@$%s", FormatDashUSD(40.0 * mult));
+   if(peakProfit >= (100.0 / 5.0) * mult)   // >= $20 * mult
+      return StringFormat("Nxt:70%%@$%s", FormatDashUSD(30.0 * mult));
+   return StringFormat("Nxt:60%%@$%s", FormatDashUSD(20.0 * mult));
+  }
+
 string FormatDayEquityRetraceFloorBadge(double openBase, double peakProfit, double floorPct)
   {
    if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       if(!g_dailyEquityResumedStepHit)
-         return StringFormat("SafetyFlr:$%.2f", g_dailyEquityResumeSafetyFloor);
+         return StringFormat("SafetyFlr:$%.2f | Retrace:50-80%%", g_dailyEquityResumeSafetyFloor);
 
       double legPk  = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
       double legPct = GetDailyEquityRetraceFloorPct(legPk);
       double legFlr = MathMax(g_dailyEquityResumeEquity, g_dailyEquityResumeEquity + (legPk * (legPct / 100.0)));
-      return StringFormat("Flr:$%.2f (%.0f%%)", legFlr, legPct);
+      return StringFormat("Flr:$%.2f (%.0f%% UP | Pk+$%s | %s)",
+                          legFlr, legPct, FormatDashUSD(legPk), FormatDayEquityRetraceFloorNextTier(legPk));
      }
    double floorEq = openBase + (peakProfit * (floorPct / 100.0));
-   return StringFormat("Flr:$%.2f (%.0f%%)", floorEq, floorPct);
+   return StringFormat("Flr:$%.2f (%.0f%% UP | Pk+$%s | %s)",
+                       floorEq, floorPct, FormatDashUSD(peakProfit), FormatDayEquityRetraceFloorNextTier(peakProfit));
   }
 
 //+------------------------------------------------------------------+
