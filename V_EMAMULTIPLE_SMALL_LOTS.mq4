@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE    V-SMALL -4073 Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4073 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -4074   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4074 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -86,6 +86,7 @@ int    InpTradingResumeIconCode             = 241;  // Chart icon Wingdings code
 bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trading: false = delete pending only & keep open market orders; true = close all market orders
  bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
  bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
+ bool   InpRequireStrongEmaForDayResumeFirstOrder = true; // Day Equity resume / Day Target / Day Step: wait for EMA: STRONG before opening the first order
 
 //--- Dynamic Hourly Target Decay (V-SMALL-1024) ---
 bool   InpEnableHourlyTargetDecay        = false;  // Legacy setting; target stays fixed until hit
@@ -103,7 +104,7 @@ double InpDeepDrawdownMinGapPct            = 0.0;   // Minimum equity drawdown %
 double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below balance ($2.0 * multiplier) to trigger Live SL clamp
 bool   InpDeepDrawdownDeletePendings       = true;  // Delete all pending orders on recovery trigger
 bool   InpDeepDrawdownTrailLiveSL          = true;  // Ratchet/trail SL higher if market continues moving into profit
-bool   InpArmShieldModifyLiveSL            = true;  // ARM SHIELD: Modify open orders to live market price SL when armed
+bool   InpArmShieldModifyLiveSL            = false; // Disabled: Do not modify open orders to live market price SL when ARM SHIELD triggers
 enum ENUM_ARM_SHIELD_TARGET_SIDE
   {
    ARM_SHIELD_AUTO_DETECT  = 0, // Auto Detect: Bearish -> modify SELL only | Bullish -> modify BUY only
@@ -115,6 +116,7 @@ enum ENUM_ARM_SHIELD_TARGET_SIDE
 int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes after clamped basket exits completely
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
+double InpDeepDrawdownClampOffsetRaw       = 200.0; // Recovery clamp offset from live price (-200 Bearish / +200 Bullish)
 
 //--- Equity-Balance Separation Bounce 50% Protection ---
  bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
@@ -287,6 +289,9 @@ bool     g_dailyEquityIsResumedLeg           = false; // True if trading unpause
 bool     g_dailyEquityResumedStepHit         = false; // True once Step 1 has been achieved in the resumed leg
 double   g_dailyEquityResumeEquity           = 0.0;   // Equity baseline captured at the moment trading resumed
 double   g_dailyEquityResumeSafetyFloor      = 0.0;   // Safety floor prior to Step 1 hit (ResumeEquity - StepUSD)
+bool     g_dayResumeWaitingStrongEmaFirstOrder = false; // Blocks first order after Day Equity resume / Target / Step hit while EMA is WEAK
+string   g_dayResumeStrongEmaWaitReason        = "";    // Reason that armed the strong-EMA first-order gate
+datetime g_lastDayResumeStrongEmaBlockLogTime  = 0;     // Throttle for weak-EMA block logs
 datetime g_dayTargetStartTime                = 0;     // Timestamp of active day target cycle start
 bool     g_dayProfitPausedBySpike            = false; // True while Day Profit calculation is paused during an active Spike
 bool     g_dayProfitSpikeBypassedByOppLoss   = false; // True when Spike is active but Day Profit continues to close opposite losing order(s) first
@@ -300,6 +305,8 @@ double   g_deepDrawdownCycleStartBalance     = 0.0;   // Account balance when th
 double   g_deepDrawdownCycleLowestEquity     = 0.0;   // Lowest equity recorded during this active basket cycle
 bool     g_deepDrawdownCycleArmed            = false; // True when drawdown gap >= InpDeepDrawdownMinGapUSD * mult
 bool     g_deepDrawdownLiveSlClamped         = false; // True once Live SL clamping has been executed for this basket
+double   g_deepDrawdownClampedExitPrice      = 0.0;   // Shared +/-200 exit price locked on recovery clamp
+int      g_deepDrawdownClampedEmaDir         = 0;     // EMADirection (+1/-1) captured on recovery clamp
 
 // Equity-Balance Separation Bounce 50% Protection State Variables
 double   g_eqSepLastAlignedEquity          = 0.0;   // Last aligned Equity/Balance value before divergence
@@ -331,6 +338,7 @@ double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the i
 int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
+double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
 double TrendExhaustionMinRunAgreementPct = 80.0; // Allow one outlier in six; at least five must agree
 int    TrendExhaustionConsolidationCandles = 4; // Closed candles used to confirm post-run consolidation
@@ -345,7 +353,7 @@ double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakse
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   InpEnableFLIPBasketSupportOrders = true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
-double FLIPBasketSupportLot = 0.02;//0.06/3;//0.06;                 // FLIP Basket Support order lot size (0.06)
+double FLIPBasketSupportLot = 0.01;//0.02;//0.06/3;//0.06; // FLIP Basket Support fixed order lot size (0.01)
 double FLIPBasketSupportPendingGapRaw = 50.0;       // Raw gap (BTC price points) for FLIPBasketSupport pending stop order placement
 double FLIPBasketSupportTakeProfitDistanceRaw = 2000;// Take profit distance (raw BTC price distance) for FLIPBasketSupport orders
 double FLIPBasketSupportTakeProfitDistanceStopLossStep = 100.0; // Positive profit move step size (raw BTC price) to ratchet FLIPBasketSupport StopLoss
@@ -4306,6 +4314,10 @@ void UpdateEmaAlignedSslGateDisplay();
 void DeleteEmaAlignedSslGateDisplay();
 void RecordLastOrderCreationBlock(string headline, string detail = "", int orderType = -1, string methodName = "");
 void ClearLastOrderCreationBlock();
+int  CountOpenMarketOrdersForDayResume();
+void ArmDayResumeStrongEmaFirstOrderGate(string reason);
+bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool logBlock = true);
+void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment);
 string FormatBrokerErrorShortDesc(int err);
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false);
 void UpdateMomentumBackground();
@@ -8783,6 +8795,8 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
   {
    if(!InpEnableFLIPBasketSupportOrders)
       return -1;
+   if(IsDayResumeFirstOrderBlockedByWeakEma(pendingType, comment, true))
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches(comment, true, pendingType))
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(pendingType), pendingType, true, comment))
@@ -8847,6 +8861,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
       if(ticket > 0)
         {
          InvalidateTotalEAOrdersCache();
+         OnDayResumeFirstOrderOpened(ticket, pendingType, comment);
          RegisterCreatedOrderLifecycle(ticket, "PlaceFLIPBasketSupportOrder", "FLIP basket support opposite order (" + comment + ")");
          return ticket;
         }
@@ -8878,6 +8893,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
            {
             Print("FLIPBasketSupport Order #", ticket, " opened with SL and no TP after invalid TP/SL settings.");
             InvalidateTotalEAOrdersCache();
+            OnDayResumeFirstOrderOpened(ticket, pendingType, comment);
             RegisterCreatedOrderLifecycle(ticket, "PlaceFLIPBasketSupportOrder", "FLIP basket support opposite order (" + comment + ")", "DroppedTP_AfterErr130");
             return ticket;
            }
@@ -9314,44 +9330,7 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
      }
 
    RefreshRates();
-   double flipLots = FLIPBasketSupportLot * (balancelomultipler > 0 ? balancelomultipler : 1);
-
-// Booster & Method 2 lot enforcement for FLIPBasketSupport
-   double boosterMinLot = (InpLsdBoosterMinLot > 0.0) ? InpLsdBoosterMinLot : 0.02;
-   bool eqhR_active = (IsLsdSweepRedLinePresent() || GetEQR_R_Price(true) > 0.0);
-   bool eqhG_active = (IsLsdSweepGreenLinePresent() || GetEQR_G_Price(true) > 0.0);
-
-   if(flipDirection == 1) // BUY support order
-     {
-      // Method 1 booster (EQH-R + EMA -1)
-      if(eqhR_active && EMADirection == -1 && flipLots < boosterMinLot)
-         flipLots = boosterMinLot;
-
-      // Method 2 booster (EQH-G + EMA ANY: min 0.02)
-      if(eqhG_active && (InpLsdSupportMode == LSD_MODE_METHOD2_BOUNCE || InpLsdSupportMode == LSD_MODE_BOTH))
-        {
-         double m2BuyMin = InpLsdMethod2MinLotBase * (InpLsdMethod2BuyUsesMultiplier ? (balancelomultipler > 0 ? balancelomultipler : 1) : 1);
-         if(flipLots < m2BuyMin)
-            flipLots = m2BuyMin;
-        }
-     }
-   else
-      if(flipDirection == -1) // SELL support order
-        {
-         // Method 1 booster (EQH-G + EMA 1)
-         if(eqhG_active && EMADirection == 1 && flipLots < boosterMinLot)
-            flipLots = boosterMinLot;
-
-         // Method 2 booster (EQH-R + EMA ANY: min 0.02Xmultiplier)
-         if(eqhR_active && (InpLsdSupportMode == LSD_MODE_METHOD2_BOUNCE || InpLsdSupportMode == LSD_MODE_BOTH))
-           {
-            double m2SellMin = InpLsdMethod2MinLotBase * (balancelomultipler > 0 ? balancelomultipler : 1);
-            if(flipLots < m2SellMin)
-               flipLots = m2SellMin;
-           }
-        }
-
-   flipLots = NormalizeLots(flipLots);
+   double flipLots = NormalizeLots((FLIPBasketSupportLot > 0.0) ? FLIPBasketSupportLot : 0.01);
 
    int ticket = -1;
    string comment = "FLIPBasketSupport" + commentSuffix;
@@ -12713,6 +12692,9 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_dailyEquityResumedStepHit      = false;
    g_dailyEquityResumeEquity        = 0.0;
    g_dailyEquityResumeSafetyFloor   = 0.0;
+   g_dayResumeWaitingStrongEmaFirstOrder = false;
+   g_dayResumeStrongEmaWaitReason        = "";
+   g_lastDayResumeStrongEmaBlockLogTime  = 0;
    g_dayProfitPausedBySpike         = false;
    g_dayProfitSpikeBypassedByOppLoss = false;
    g_dayProfitSpikePauseStartEquity = 0.0;
@@ -13033,6 +13015,8 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_drawdownReliefHitSuccessCount = 0;
    g_deepDrawdownCooldownUntil     = 0;
    g_deepDrawdownLiveSlClamped     = false;
+   g_deepDrawdownClampedExitPrice  = 0.0;
+   g_deepDrawdownClampedEmaDir     = 0;
    g_deepDrawdownCycleArmed        = false;
    g_deepDrawdownArmedTarget       = 0.0;
    g_deepDrawdownCycleStartBalance = (AccountBalance() > 0.0) ? AccountBalance() : 0.0;
@@ -14380,6 +14364,7 @@ void PerformDayTradingResume(string reason)
 
    g_lastTradingResumeTime   = TimeCurrent();
    g_lastTradingResumeReason = reason;
+   ArmDayResumeStrongEmaFirstOrderGate("DayResume: " + reason);
    if(SyncDayProfitSpikePauseState())
      {
       // Keep the freshly resumed baselines intact when resuming inside an active Spike
@@ -14973,6 +14958,9 @@ void CheckForNewDay()
       g_dailyEquityResumedStepHit      = false;
       g_dailyEquityResumeEquity        = 0.0;
       g_dailyEquityResumeSafetyFloor   = 0.0;
+      g_dayResumeWaitingStrongEmaFirstOrder = false;
+      g_dayResumeStrongEmaWaitReason        = "";
+      g_lastDayResumeStrongEmaBlockLogTime  = 0;
       g_dayProfitPausedBySpike         = false;
       g_dayProfitSpikeBypassedByOppLoss = false;
       g_dayProfitSpikePauseStartEquity = 0.0;
@@ -15018,6 +15006,9 @@ void CheckForNewDayOld()
       g_dailyEquityResumedStepHit    = false;
       g_dailyEquityResumeEquity      = 0.0;
       g_dailyEquityResumeSafetyFloor = 0.0;
+      g_dayResumeWaitingStrongEmaFirstOrder = false;
+      g_dayResumeStrongEmaWaitReason        = "";
+      g_lastDayResumeStrongEmaBlockLogTime  = 0;
 
       Print("NEW DAY detected. Opening Balance = ",
             DoubleToString(g_dayOpeningBalance, 2));
@@ -15493,6 +15484,7 @@ bool IsDailyEquityStopReached()
                                StringFormat("NextStep=$%.2f Floor=$%.2f", (curEquity + stepUSD), resumedFloorEquity));
          LogEAEvent("INFO", "DAILY_EQUITY_RESUMED_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", resStepReason, curEquity, resumedFloorEquity));
          CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityResumedStepHit", resStepReason, resStepReason + " (pending)");
+         ArmDayResumeStrongEmaFirstOrderGate(resStepReason);
          double postCloseResEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
          if(postCloseResEq > g_dailyEquityPeakEquity)
             g_dailyEquityPeakEquity = postCloseResEq;
@@ -15552,6 +15544,7 @@ bool IsDailyEquityStopReached()
                                   StringFormat("Base=$%.2f Target=$%.2f%s", g_dayOpeningBalance, targetEquity, decayNote));
             LogEAEvent("INFO", "DAILY_EQUITY_TARGET_HIT", StringFormat("%s | Base=$%.2f Target=$%.2f CurEq=$%.2f", tgtCloseReason, g_dayOpeningBalance, targetEquity, curEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityTargetHit", tgtCloseReason, tgtCloseReason + " (pending)");
+            ArmDayResumeStrongEmaFirstOrderGate(tgtCloseReason);
             double postCloseTgtEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
             if(postCloseTgtEq > g_dailyEquityPeakEquity)
                g_dailyEquityPeakEquity = postCloseTgtEq;
@@ -15590,6 +15583,7 @@ bool IsDailyEquityStopReached()
                                   StringFormat("NextStep=$%.2f Floor=$%.2f", (curEquity + stepUSD), floorEquity));
             LogEAEvent("INFO", "DAILY_EQUITY_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", stepCloseReason, curEquity, floorEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityStepHit", stepCloseReason, stepCloseReason + " (pending)");
+            ArmDayResumeStrongEmaFirstOrderGate(stepCloseReason);
             double postCloseStepEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
             if(postCloseStepEq > g_dailyEquityPeakEquity)
                g_dailyEquityPeakEquity = postCloseStepEq;
@@ -15775,6 +15769,8 @@ void CheckDeepDrawdownRecoveryShield()
         }
 
       g_deepDrawdownLiveSlClamped         = false;
+      g_deepDrawdownClampedExitPrice      = 0.0;
+      g_deepDrawdownClampedEmaDir         = 0;
       g_deepDrawdownCycleArmed            = false;
       g_deepDrawdownArmedTarget           = 0.0;
       return;
@@ -15876,8 +15872,13 @@ void CheckDeepDrawdownRecoveryShield()
             DeleteAllPendingEAOrders();
            }
 
-         // 2. Clamp open market orders to Live Market SL (forceAllOrders = true, filtered to Bearish=Sell / Bullish=Buy)
-         ModifyOpenOrdersToCurrentPriceSL(StringFormat("Deep Drawdown Recovery Shield [%s]", sideTag), true, targetType);
+         // 2. Clamp ALL open BUY and SELL orders (unconditional, dedicated OrderModify retry path)
+         //    Bearish (-1): Bid - 200 -> BUY SL / SELL TP at the exact same price level
+         //    Bullish (+1): Ask + 200 -> SELL SL / BUY TP at the exact same price level
+         g_deepDrawdownClampedEmaDir    = EMADirection;
+         g_deepDrawdownClampedExitPrice = 0.0;
+         ApplyVShapeRecoveryClampToAllOrders(g_deepDrawdownClampedEmaDir, InpDeepDrawdownClampOffsetRaw,
+                                             "Deep Drawdown Recovery Clamp", g_deepDrawdownClampedExitPrice);
 
          // 3. Display chart icon and label to show V-Equity Clamped
          CreateDeepDrawdownClampedChartIcon(curEq, effectiveTarget, curEmaAng, isSteepAngle);
@@ -15885,12 +15886,199 @@ void CheckDeepDrawdownRecoveryShield()
      }
 
 // -------------------------------------------------------------
-// 5. TRAIL CLAMPED SL: If price continues running into profit
+// 5. KEEP CLAMPED EXIT PRICE APPLIED (never overwrite with tight live SL)
 // -------------------------------------------------------------
-   if(g_deepDrawdownLiveSlClamped && InpDeepDrawdownTrailLiveSL)
+   if(g_deepDrawdownLiveSlClamped && g_deepDrawdownClampedExitPrice > 0.0)
      {
-      ModifyOpenOrdersToCurrentPriceSL(StringFormat("Deep Drawdown Recovery Trailing [%s]", sideTag), true, targetType);
+      ApplyVShapeRecoveryClampToAllOrders(g_deepDrawdownClampedEmaDir, InpDeepDrawdownClampOffsetRaw,
+                                          "Deep Drawdown Recovery Clamp Verify", g_deepDrawdownClampedExitPrice);
      }
+  }
+
+//+------------------------------------------------------------------+
+//| ApplyVShapeRecoveryClampToAllOrders                              |
+//| Special direct OrderModify helper (no SafeOrderModify close      |
+//| fallback, no trend/profit/order-type exclusions).                |
+//| Applies ONE shared price level across ALL open BUY & SELL orders:|
+//| - EMADirection == -1 (Bearish): target = Bid - offset (200)      |
+//|     BUY  -> StopLoss   = target                                  |
+//|     SELL -> TakeProfit = target (MT4 forbids SL < Ask on SELL)   |
+//| - EMADirection == +1 (Bullish): target = Ask + offset (200)      |
+//|     SELL -> StopLoss   = target                                  |
+//|     BUY  -> TakeProfit = target (MT4 forbids SL > Bid on BUY)    |
+//+------------------------------------------------------------------+
+int ApplyVShapeRecoveryClampToAllOrders(int emaDir, double offsetRaw, string reason, double &lockedPrice)
+  {
+   int dir = emaDir;
+   if(dir != 1 && dir != -1)
+     {
+      double curAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      dir = (curAng >= 0.0) ? 1 : -1;
+     }
+
+   double effOffset = (offsetRaw > 0.0) ? offsetRaw : 200.0;
+   RefreshRates();
+   double minStopDist = GetRequiredStopDistance(1.25);
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+
+   double targetPrice = lockedPrice;
+   if(targetPrice <= 0.0)
+     {
+      if(dir == -1)
+         targetPrice = NormalizeDouble(Bid - MathMax(effOffset, minStopDist), Digits);
+      else
+         targetPrice = NormalizeDouble(Ask + MathMax(effOffset, minStopDist), Digits);
+      lockedPrice = targetPrice;
+     }
+
+   int modifiedCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+
+      int ticket = OrderTicket();
+      double origSL = OrderStopLoss();
+      double origTP = OrderTakeProfit();
+      double newSL  = origSL;
+      double newTP  = origTP;
+      bool needsChange = false;
+
+      if(dir == -1)
+        {
+         if(oType == OP_BUY)
+           {
+            double maxValidBuySL = NormalizeDouble(Bid - minStopDist, Digits);
+            newSL = (targetPrice < maxValidBuySL) ? targetPrice : maxValidBuySL;
+            if(MathAbs(origSL - newSL) >= Point * 0.5 && newSL > 0.0)
+               needsChange = true;
+           }
+         else
+           {
+            double maxValidSellTP = NormalizeDouble(Ask - minStopDist, Digits);
+            newTP = (targetPrice < maxValidSellTP) ? targetPrice : maxValidSellTP;
+            if(MathAbs(origTP - newTP) >= Point * 0.5 && newTP > 0.0)
+               needsChange = true;
+           }
+        }
+      else
+        {
+         if(oType == OP_SELL)
+           {
+            double minValidSellSL = NormalizeDouble(Ask + minStopDist, Digits);
+            newSL = (targetPrice > minValidSellSL) ? targetPrice : minValidSellSL;
+            if(MathAbs(origSL - newSL) >= Point * 0.5 && newSL > 0.0)
+               needsChange = true;
+           }
+         else
+           {
+            double minValidBuyTP = NormalizeDouble(Bid + minStopDist, Digits);
+            newTP = (targetPrice > minValidBuyTP) ? targetPrice : minValidBuyTP;
+            if(MathAbs(origTP - newTP) >= Point * 0.5 && newTP > 0.0)
+               needsChange = true;
+           }
+        }
+
+      if(!needsChange)
+         continue;
+
+      bool ok = false;
+      int lastErr = 0;
+      for(int attempt = 0; attempt < 3; attempt++)
+        {
+         RefreshRates();
+         if(!SelectOpenOrderByTicket(ticket))
+            break;
+         double oOpen = OrderOpenPrice();
+         double cSL   = OrderStopLoss();
+         double cTP   = OrderTakeProfit();
+         double trySL = cSL;
+         double tryTP = cTP;
+         double curMinDist = GetRequiredStopDistance(1.25 + (attempt * 0.5));
+         if(curMinDist < Point * 10.0)
+            curMinDist = Point * 10.0;
+
+         if(dir == -1)
+           {
+            if(oType == OP_BUY)
+              {
+               double capSL = NormalizeDouble(Bid - curMinDist, Digits);
+               trySL = (targetPrice < capSL) ? targetPrice : capSL;
+               if(tryTP > 0.0 && tryTP <= Bid + curMinDist)
+                  tryTP = 0.0;
+              }
+            else
+              {
+               double capTP = NormalizeDouble(Ask - curMinDist, Digits);
+               tryTP = (targetPrice < capTP) ? targetPrice : capTP;
+               if(trySL > 0.0 && trySL <= Ask + curMinDist)
+                  trySL = 0.0;
+              }
+           }
+         else
+           {
+            if(oType == OP_SELL)
+              {
+               double capSL = NormalizeDouble(Ask + curMinDist, Digits);
+               trySL = (targetPrice > capSL) ? targetPrice : capSL;
+               if(tryTP > 0.0 && tryTP >= Ask - curMinDist)
+                  tryTP = 0.0;
+              }
+            else
+              {
+               double capTP = NormalizeDouble(Bid + curMinDist, Digits);
+               tryTP = (targetPrice > capTP) ? targetPrice : capTP;
+               if(trySL > 0.0 && trySL >= Bid - curMinDist)
+                  trySL = 0.0;
+              }
+           }
+
+         if(MathAbs(cSL - trySL) < Point * 0.5 && MathAbs(cTP - tryTP) < Point * 0.5)
+           {
+            ok = true;
+            break;
+           }
+
+         ResetLastError();
+         if(OrderModify(ticket, oOpen, trySL, tryTP, 0, (dir == 1 ? clrLimeGreen : clrTomato)))
+           {
+            ok = true;
+            modifiedCount++;
+            LogOrderModifiedEvent(ticket, "VShapeRecoveryClampAll",
+                                  StringFormat("%s | EMA=%+d Target=%s", reason, dir, DoubleToString(targetPrice, Digits)),
+                                  oOpen, oOpen, cSL, trySL, cTP, tryTP);
+            PrintFormat(">>> [V-SHAPE CLAMP ALL] #%d %s | EMA=%+d | Target=%s | SL:%s->%s | TP:%s->%s",
+                        ticket, (oType == OP_BUY ? "BUY" : "SELL"), dir,
+                        DoubleToString(targetPrice, Digits),
+                        DoubleToString(cSL, Digits), DoubleToString(trySL, Digits),
+                        DoubleToString(cTP, Digits), DoubleToString(tryTP, Digits));
+            break;
+           }
+
+         lastErr = GetLastError();
+         if(lastErr == 1)
+           {
+            ok = true;
+            break;
+           }
+        }
+
+      if(!ok)
+        {
+         PrintFormat(">>> [V-SHAPE CLAMP ALL FAILED] #%d %s | Err=%d | Target=%s | Bid=%s Ask=%s",
+                     ticket, (oType == OP_BUY ? "BUY" : "SELL"), lastErr,
+                     DoubleToString(targetPrice, Digits),
+                     DoubleToString(Bid, Digits), DoubleToString(Ask, Digits));
+        }
+     }
+
+   return modifiedCount;
   }
 
 //+------------------------------------------------------------------+
@@ -22511,8 +22699,90 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Day Equity Resume / Day Step First-Order Strong EMA Gate         |
+//+------------------------------------------------------------------+
+int CountOpenMarketOrdersForDayResume()
+  {
+   int openCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      if(t == OP_BUY || t == OP_SELL)
+         openCount++;
+     }
+   return openCount;
+  }
+
+void ArmDayResumeStrongEmaFirstOrderGate(string reason)
+  {
+   if(!InpRequireStrongEmaForDayResumeFirstOrder)
+      return;
+   g_dayResumeWaitingStrongEmaFirstOrder = true;
+   g_dayResumeStrongEmaWaitReason        = reason;
+   g_lastDayResumeStrongEmaBlockLogTime  = 0;
+   PrintFormat(">>> [DAY RESUME STRONG EMA GATE ARMED] Reason=%s | First order will wait until EMA is STRONG.",
+               g_dayResumeStrongEmaWaitReason);
+  }
+
+bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool logBlock = true)
+  {
+   if(!InpRequireStrongEmaForDayResumeFirstOrder || !g_dayResumeWaitingStrongEmaFirstOrder)
+      return false;
+
+   // Once at least one market order is live, normal order creation resumes
+   if(CountOpenMarketOrdersForDayResume() > 0)
+     {
+      PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] Existing open market order detected | PrevReason=%s",
+                  g_dayResumeStrongEmaWaitReason);
+      g_dayResumeWaitingStrongEmaFirstOrder = false;
+      g_dayResumeStrongEmaWaitReason        = "";
+      g_lastDayResumeStrongEmaBlockLogTime  = 0;
+      return false;
+     }
+
+   // Match the dashboard's canonical EMA: STRONG / WEAK indicator
+   if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+      return false;
+
+   if(logBlock)
+     {
+      RecordLastOrderCreationBlock("ORDER BLOCKED | DAY RESUME WAITS STRONG EMA",
+                                   StringFormat("%s | Blocked '%s' while EMA is WEAK", g_dayResumeStrongEmaWaitReason, comment),
+                                   orderType, comment);
+      datetime nowTime = TimeCurrent();
+      if(g_lastDayResumeStrongEmaBlockLogTime == 0 || (nowTime - g_lastDayResumeStrongEmaBlockLogTime) >= 30)
+        {
+         g_lastDayResumeStrongEmaBlockLogTime = nowTime;
+         PrintFormat(">>> [DAY RESUME STRONG EMA BLOCK] First order '%s' (%s) blocked because EMA is WEAK | WaitReason=%s | EMADir=%+d Angle=%.1f",
+                     comment, GetOrderTypeText(orderType), g_dayResumeStrongEmaWaitReason, EMADirection, GlobalEmaAngle30);
+        }
+     }
+   return true;
+  }
+
+void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment)
+  {
+   if(!g_dayResumeWaitingStrongEmaFirstOrder || ticket <= 0)
+      return;
+   // Only release once an actual market order opens (not a pending order)
+   if(orderType != OP_BUY && orderType != OP_SELL)
+      return;
+   PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] First order #%d (%s '%s') opened on EMA: STRONG | PrevReason=%s",
+               ticket, GetOrderTypeText(orderType), comment, g_dayResumeStrongEmaWaitReason);
+   g_dayResumeWaitingStrongEmaFirstOrder = false;
+   g_dayResumeStrongEmaWaitReason        = "";
+   g_lastDayResumeStrongEmaBlockLogTime  = 0;
+  }
+
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
+   if(IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
+      return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    if(!isVShapeReverseOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
@@ -23216,6 +23486,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      {
       ClearLastOrderCreationBlock();
       InvalidateTotalEAOrdersCache();
+      OnDayResumeFirstOrderOpened(ticket,orderType,comment);
       RegisterPostOrderSLTPVerification(ticket,safeSL,takeProfit);
       RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, (safeSL == 0.0 ? "NoSLRequested" : ""));
       return ticket;
@@ -23225,6 +23496,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(existing>0)
      {
       ClearLastOrderCreationBlock();
+      OnDayResumeFirstOrderOpened(existing,orderType,comment);
       if(OrderSelect(existing,SELECT_BY_TICKET,MODE_TRADES))
          RegisterPostOrderSLTPVerification(existing,safeSL,takeProfit);
       RegisterCreatedOrderLifecycle(existing, createCaller, createReason, "MatchedExistingOrder");
@@ -23250,6 +23522,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
             ClearLastOrderCreationBlock();
             Print(">>> [OFF-QUOTES RETRY SUCCESS] Order #", ticket, " placed successfully after transient quote recovery!");
             InvalidateTotalEAOrdersCache();
+            OnDayResumeFirstOrderOpened(ticket, orderType, comment);
             RegisterPostOrderSLTPVerification(ticket, retrySL, retryTP);
             RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, StringFormat("QuoteRetrySuccessAfterErr%d", err));
             ServerRecoveryPending = false;
@@ -23281,6 +23554,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
             ClearLastOrderCreationBlock();
             Print(">>> [RETRY SUCCESS AFTER ERR 148] Order #", ticket, " placed successfully after freeing pending slot!");
             InvalidateTotalEAOrdersCache();
+            OnDayResumeFirstOrderOpened(ticket, orderType, comment);
             RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, "FreedPendingSlotAfterErr148");
             ServerRecoveryPending = false;
             TradeOperationFailedThisTick = false;
@@ -23314,6 +23588,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          ClearLastOrderCreationBlock();
          Print(">>> [ERR 130 ADAPTIVE RETRY SUCCESS] Order #", ticket, " placed with expanded stop clearance (", DoubleToString(widePrice, Digits), ")!");
          InvalidateTotalEAOrdersCache();
+         OnDayResumeFirstOrderOpened(ticket, orderType, comment);
          RegisterPostOrderSLTPVerification(ticket, wideSL, wideTP);
          RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, "WidenedStopsAfterErr130");
          ServerRecoveryPending = false;
@@ -23341,6 +23616,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          ClearLastOrderCreationBlock();
          Print(">>> [RETRY SUCCESS] Order #", ticket, " successfully opened WITHOUT SL/TP!");
          InvalidateTotalEAOrdersCache();
+         OnDayResumeFirstOrderOpened(ticket, orderType, comment);
          RegisterCreatedOrderLifecycle(ticket, createCaller, createReason, StringFormat("RetriedWithoutSLTP_AfterErr%d", err));
          ServerRecoveryPending = false;
          TradeOperationFailedThisTick = false;
@@ -25768,7 +26044,7 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
    if(HasNamedPatternSignalOrder(pattern, direction, signalTime))
       return -1;
 
-   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   double lots = NormalizeLots((PatternOrderFixedLot > 0.0) ? PatternOrderFixedLot : 0.01);
    if(!IsConnected() || !IsTradeAllowed() || lots <= 0.0)
      {
       PrintFormat(">>> [PATTERN ORDER NOT SENT] %s %s; terminal/account trading unavailable or lot size invalid.", pattern, side);

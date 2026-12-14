@@ -1681,6 +1681,8 @@ bool HasMinimumHorizontalOrderGap(int orderType, double proposedPrice, double mi
 //+------------------------------------------------------------------+
 int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
+   if(IsDayResumeFirstOrderBlockedByWeakEma(OP_SELL, "EQH-R Short", true))
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
@@ -1761,6 +1763,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
    if(ticket > 0)
      {
       InvalidateTotalEAOrdersCache();
+      OnDayResumeFirstOrderOpened(ticket, OP_SELL, "EQH-R Short");
       OrderCreatedThisCandle = true;
       LastOrderCandleTime    = Time[0];
       Print(">>> [NEW RED LINE] Successfully opened immediate market SELL order Ticket #", ticket,
@@ -1877,6 +1880,8 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    RefreshRates();
    double livePrice = (orderType == OP_BUY) ? Ask : Bid;
    string recComment = "RECOVERY_" + IntegerToString(parentTicket) + "_LSD";
+   if(IsDayResumeFirstOrderBlockedByWeakEma(orderType, recComment, true))
+      return -1;
    if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
       return -1;
    if(IsBlockedByActiveHorizontalLines(orderType, livePrice, recComment))
@@ -1926,6 +1931,7 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
 
    if(recTicket > 0)
      {
+      OnDayResumeFirstOrderOpened(recTicket, orderType, recComment);
       RegisterParentRecoveryAttempt(parentTicket);
       OrderCreatedThisCandle = true;
       LastOrderCandleTime    = Time[0];
@@ -2481,6 +2487,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 //+------------------------------------------------------------------+
 int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
+   if(IsDayResumeFirstOrderBlockedByWeakEma(OP_BUY, "EQH-G Long", true))
+      return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
       return -1;
    if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
@@ -2561,6 +2569,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
    if(ticket > 0)
      {
       InvalidateTotalEAOrdersCache();
+      OnDayResumeFirstOrderOpened(ticket, OP_BUY, "EQH-G Long");
       OrderCreatedThisCandle = true;
       LastOrderCandleTime    = Time[0];
       Print(">>> [NEW GREEN LINE] Successfully opened immediate market BUY order Ticket #", ticket,
@@ -3234,6 +3243,7 @@ void Check1HourHorizontalLinePendingOrders()
               }
 
              if(!hasExistingRedPending &&
+               !IsDayResumeFirstOrderBlockedByWeakEma(OP_SELL, "EQH-R 1h Pending", true) &&
                IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
               {
@@ -3342,6 +3352,7 @@ void Check1HourHorizontalLinePendingOrders()
               }
 
              if(!hasExistingGreenPending &&
+               !IsDayResumeFirstOrderBlockedByWeakEma(OP_BUY, "EQH-G 1h Pending", true) &&
                IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
               {
