@@ -850,6 +850,13 @@ struct LeftDashOrderSnapshot
 //| FormatDayEquityRetraceFloorBadge                                 |
 //| Returns formatted live Daily Equity Retrace/Safety Floor string. |
 //+------------------------------------------------------------------+
+string FormatDashUSD(double val)
+  {
+   if(MathAbs(val - MathRound(val)) >= 0.005)
+      return DoubleToString(val, 2);
+   return DoubleToString(val, 0);
+  }
+
 string FormatDayEquityRetraceFloorBadge(double openBase, double peakProfit, double floorPct)
   {
    if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
@@ -919,8 +926,8 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       double pauseBaseUSD = (g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0) ? g_dailyEquityResumeEquity : deqOpenBase;
       double pauseTgtUSD  = (g_dailyEquityTargetHitToday && g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
       string pauseMultTag = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
-      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                 deqStatusTxt, pauseBaseUSD, pauseTgtUSD, MathMax(0.0, pauseTgtUSD - pauseBaseUSD), pauseMultTag);
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%s  T:$%s (+$%s%s)",
+                                 deqStatusTxt, FormatDashUSD(pauseBaseUSD), FormatDashUSD(pauseTgtUSD), FormatDashUSD(MathMax(0.0, pauseTgtUSD - pauseBaseUSD)), pauseMultTag);
      }
    else if(g_dayProfitPausedBySpike)
      {
@@ -1023,8 +1030,8 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
 
       string resMultTag = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
       double nextStepTarget = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : (g_dailyEquityResumeEquity + resStepUSD);
-      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s)",
-                                 deqStatusTxt, g_dailyEquityResumeEquity, nextStepTarget, MathMax(0.0, nextStepTarget - g_dailyEquityResumeEquity), resMultTag);
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%s  T:$%s (+$%s%s)",
+                                 deqStatusTxt, FormatDashUSD(g_dailyEquityResumeEquity), FormatDashUSD(nextStepTarget), FormatDashUSD(MathMax(0.0, nextStepTarget - g_dailyEquityResumeEquity)), resMultTag);
      }
    else if(g_dailyEquityTargetHitToday)
      {
@@ -1035,8 +1042,8 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
       outRightTxt  = StringFormat("P/L:%s$%.2f (Pk:$%.2f)  %s", deqSign, deqProfit, deqPeakProfit, flrBadge);
       outRightClr  = clrGold;
       double nextStepTarget = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : deqTarget;
-      outLeftTxt  = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f",
-                                 deqStatusTxt, deqOpenBase, nextStepTarget);
+      outLeftTxt  = StringFormat("DAY: [%s] B:$%s  T:$%s",
+                                 deqStatusTxt, FormatDashUSD(deqOpenBase), FormatDashUSD(nextStepTarget));
      }
    else if(deqPct >= 90.0)
      {
@@ -1075,24 +1082,24 @@ void BuildDayEquityTargetBarData(bool includeSpecialOverrides,
      {
       string multTag  = (deqAmountMult > 1) ? StringFormat(" [x%.0f]", deqAmountMult) : "";
       string decayTag = (deqHoursDecay > 0) ? StringFormat(" (%dH-Decay)", deqHoursDecay) : "";
-      outLeftTxt = StringFormat("DAY: [%s] B:$%.0f  T:$%.0f (+$%.0f%s%s)",
-                                deqStatusTxt, deqOpenBase, deqTarget, deqTgtProfit, multTag, decayTag);
+      outLeftTxt = StringFormat("DAY: [%s] B:$%s  T:$%s (+$%s%s%s)",
+                                deqStatusTxt, FormatDashUSD(deqOpenBase), FormatDashUSD(deqTarget), FormatDashUSD(deqTgtProfit), multTag, decayTag);
      }
    double safetyBufferBaseUSD = (DailyEquitySafetyFloor > 0.0) ? DailyEquitySafetyFloor : DailyEquityTrailStepUSD;
    double safetyBufferMult = (DailyEquitySafetyFloor > 0.0) ? deqMult : deqAmountMult;
    double safetyBufferUSD = safetyBufferBaseUSD * safetyBufferMult;
-   outCloseInfoTxt = "DAILY EQUITY CLOSE: DISABLED";
+   outCloseInfoTxt = "MAX LOSS: DISABLED";
    if(DailyEquityMaxLossUSD > 0.0)
       {
        double maxLossUSD = DailyEquityMaxLossUSD * deqMult;
        if(g_dayOpeningBalance > 0.0)
-          outCloseInfoTxt = StringFormat("DAILY EQUITY CLOSE: MaxLoss $%.0f x %.0f = $%.0f; close when equity <= $%.2f",
+          outCloseInfoTxt = StringFormat("MAX LOSS: $%.0f x %.0f = $%.0f | Close <= $%.2f",
                                          DailyEquityMaxLossUSD, deqMult, maxLossUSD, g_dayOpeningBalance - maxLossUSD);
        else
-          outCloseInfoTxt = StringFormat("DAILY EQUITY CLOSE: MaxLoss $%.0f x %.0f = $%.0f; close level waiting for baseline",
+          outCloseInfoTxt = StringFormat("MAX LOSS: $%.0f x %.0f = $%.0f | Waiting base",
                                          DailyEquityMaxLossUSD, deqMult, maxLossUSD);
       }
-   outFloorInfoTxt = StringFormat("ACTIVE FLOOR: Safety buffer $%.0f x %.0f = $%.0f | Current floor: %s",
+   outFloorInfoTxt = StringFormat("SAFETY: $%.0f x %.0f = $%.0f | %s",
                                   safetyBufferBaseUSD, safetyBufferMult, safetyBufferUSD, flrBadge);
    outRightTxt = StringFormat("DT-%s DTS-%d",
                               g_dailyEquityTargetHitToday ? "Yes" : "NO",
@@ -1128,13 +1135,12 @@ void RenderDayEquityProtectionInfo(int x, int curY, int width, int fontSize,
   {
    int infoFontSize = (fontSize >= 14) ? 10 : fontSize;
    int charPx = (infoFontSize >= 10) ? 7 : 6;
-   int closeWidth = MathMax(width, (StringLen(closeInfoTxt) * charPx) + 24);
-   int floorWidth = MathMax(width, (StringLen(floorInfoTxt) * charPx) + 24);
+   int barWidth = MathMax(width, MathMax((StringLen(closeInfoTxt) * charPx) + 24, (StringLen(floorInfoTxt) * charPx) + 24));
 
-   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_BAR", x, curY, closeWidth, 22, C'34,22,18');
-   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_TXT", closeInfoTxt, x+12, curY+5, infoFontSize, clrWhite);
-   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_BAR", x, curY+22, floorWidth, 22, C'18,28,38');
-   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_TXT", floorInfoTxt, x+12, curY+27, infoFontSize, clrGold);
+   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_BAR", x, curY, barWidth, 22, C'34,22,18');
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_CLOSE_TXT", closeInfoTxt, x+12, curY+4, infoFontSize, clrWhite);
+   CreateLeftLivePanel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_BAR", x, curY+22, barWidth, 22, C'18,28,38');
+   CreateLeftLiveLabel(LEFT_LIVE_PREFIX+"DEQINFO_FLOOR_TXT", floorInfoTxt, x+12, curY+26, infoFontSize, clrGold);
   }
 
 //+------------------------------------------------------------------+

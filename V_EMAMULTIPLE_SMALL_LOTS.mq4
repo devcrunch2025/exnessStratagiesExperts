@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  TESTING V-SMALL -4071 V orders+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4071 V orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -4072 Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4072 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -354,10 +354,11 @@ double FLIPBasketSupportTakeProfitStepExtraSLRaw   = 25.0; // Extra raw BTC prof
 double FLIPBasketSupportMinEmaDistance = 10;//100;       // Minimum raw price gap from live price to EMA ($100) required to open FLIPBasketSupport order
 double FLIPBasketSupportMinOpenOrderGapRaw = 100.0; // Gate 6: Minimum raw price gap ($100) between open order and FLIPBasketSupportOrder
 int    FLIPBasketSupportMinCloseGapSeconds = 300;   // Minimum 5-minute gap (300s) from recent closed FLIPBasketSupport order
-double FLIPBasketSupportRecreateMinAngle = 5.0;     // Minimum MathAbs(GlobalEmaAngle30) (> 5.0) required for recreated support order
+double FLIPBasketSupportRecreateMinAngle = 5.0;     // [Legacy Unused] Former recreate min angle
+double FLIPBasketSupportMaxEmaAngle = 2.0;          // Only create FLIPBasketSupport orders when MathAbs(EMA angle) < 2.0 deg (0 = disabled)
 double FLIPBasketSupportRecreateOppositeMinLossUSD = 5.0; // Minimum loss (>$5.00) on opposite order type required for recreated support order
 bool   FLIPBasketSupportBlockOnWeakEma = true;     // Block FLIPBasketSupport order creation when IsEmaWEAKDistanceReduced50PercentFromPeak is weak
-bool   FLIPBasketSupportCloseOnEmaFlip = true;//false;    // Disabled: Do not auto-close FLIPBasketSupport orders solely on EMA flip
+bool   FLIPBasketSupportCloseOnEmaFlip = false;   // Disabled: Do not auto-close FLIPBasketSupport orders solely on EMA flip
 int    FLIPBasketSupportMinFlipElapsedSeconds =60*1;// 900; // Minimum 15 minutes (60*15 = 900s) elapsed after EMA flip time
 int    g_flipBasketSupportCreatedInCycle = 0;      // Number of FLIPBasketSupport orders created in current flip cycle
 datetime LastClosedFLIPBasketSupportTime = 0;       // Timestamp of most recently closed FLIPBasketSupport order
@@ -2705,7 +2706,7 @@ void UpdateRecoveringStrengthChartLabel()
                                        DoubleToString(recoveryPullbackExtreme, Digits),
                                        DoubleToString(Close[1], Digits));
    ObjectSetInteger(0, markerName, OBJPROP_ANCHOR, recoveryBullish ? ANCHOR_UPPER : ANCHOR_LOWER);
-   ObjectSetInteger(0, markerName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, markerName, OBJPROP_BACK, true);
     ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrRed);
    ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
@@ -8912,6 +8913,27 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
      {
       Print("FLIPBasketSupport order skipped: MaxOpenOrders reached");
       return -1;
+     }
+
+   if(FLIPBasketSupportMaxEmaAngle > 0.0)
+     {
+      double curFlipEmaAngle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      if(MathAbs(curFlipEmaAngle) >= FLIPBasketSupportMaxEmaAngle)
+        {
+         static datetime lastFlipAngleLogTime = 0;
+         if(TimeCurrent() - lastFlipAngleLogTime >= 30)
+           {
+            lastFlipAngleLogTime = TimeCurrent();
+            PrintFormat("FLIPBasketSupport%s order blocked: |EMA Angle| = %.2f deg >= %.2f deg (requires < %.2f deg).",
+                        commentSuffix, MathAbs(curFlipEmaAngle), FLIPBasketSupportMaxEmaAngle, FLIPBasketSupportMaxEmaAngle);
+           }
+         int flipBlockType = (flipDirection == 1) ? OP_BUY : OP_SELL;
+         RecordLastOrderCreationBlock("FLIP SUPPORT BLOCKED | EMA ANGLE >= 2",
+                                      StringFormat("|Angle|=%.2f deg >= %.2f deg ('FLIPBasketSupport%s')",
+                                                   MathAbs(curFlipEmaAngle), FLIPBasketSupportMaxEmaAngle, commentSuffix),
+                                      flipBlockType, "FLIPBasketSupport" + commentSuffix);
+         return -1;
+        }
      }
 
    if(!ignoreAllGates)
@@ -25077,7 +25099,7 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
 
    ObjectMove(0, objName, 0, Time[shift], markerPrice);
    ObjectSetText(objName, iconText, 24, "Arial", iconColor);
-   ObjectSetInteger(0, objName, OBJPROP_BACK, false);
+   ObjectSetInteger(0, objName, OBJPROP_BACK, true);
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);

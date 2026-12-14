@@ -1244,6 +1244,7 @@ void UpsertHorizontalSweepLineAndMarker(string lineName, datetime startTime, dat
    ObjectSetInteger(0, lineName, OBJPROP_WIDTH, 2);
    ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_SOLID);
    ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, lineName, OBJPROP_BACK, true);
    ObjectSetInteger(0, lineName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, lineName, OBJPROP_HIDDEN, true);
 
@@ -1255,6 +1256,7 @@ void UpsertHorizontalSweepLineAndMarker(string lineName, datetime startTime, dat
    ObjectSetString(0, markerName, OBJPROP_FONT, "Arial Bold");
    ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
    ObjectSetInteger(0, markerName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, markerName, OBJPROP_BACK, true);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, markerName, OBJPROP_HIDDEN, true);
   }
@@ -4537,7 +4539,7 @@ bool DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, fontSize);
       ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_CENTER);
       ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
-      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetInteger(0, name, OBJPROP_BACK, true);
       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
       return true;
@@ -4564,7 +4566,7 @@ bool DrawLiquidityPivotCircle(datetime pivotTime, double price, bool isHigh, boo
    ObjectSetInteger(0, name, OBJPROP_ARROWCODE, 159); // Wingdings filled circle
    ObjectSetInteger(0, name, OBJPROP_COLOR, markerColor);
    ObjectSetInteger(0, name, OBJPROP_WIDTH, markerWidth);
-   ObjectSetInteger(0, name, OBJPROP_BACK, false);
+   ObjectSetInteger(0, name, OBJPROP_BACK, true);
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
    return true;

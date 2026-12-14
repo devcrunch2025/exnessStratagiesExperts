@@ -965,6 +965,61 @@ body {
   padding-block-start: 0.45rem;
   border-block-start: 1px solid var(--border);
 }
+
+.rules-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block: 0.75rem 0;
+}
+
+.rules-section {
+  scroll-margin-block-start: 5rem;
+  margin-block-start: 1rem;
+}
+
+.rules-formula-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.7rem;
+  margin-block-end: 0.85rem;
+}
+
+.rules-formula {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.83rem;
+}
+
+.rules-formula code {
+  display: block;
+  margin-block-start: 0.3rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rules-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: flex-end;
+  margin-block-end: 0.65rem;
+}
+
+.rules-search-bar .field {
+  flex: 1 1 260px;
+}
+
+.rules-note {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-block: 0.35rem 0.65rem;
+}
 </style>
 </head>
 <body>
@@ -983,6 +1038,7 @@ body {
           <li><a href="#demo" data-route="demo" id="nav-demo">Demo Account</a></li>
           <li><a href="#live" data-route="live" id="nav-live">Live Account</a></li>
           <li><a href="#compare" data-route="compare" id="nav-compare">Compare All</a></li>
+          <li><a href="#rules" data-route="rules" id="nav-rules">EA Rules &amp; Tables</a></li>
           <li><a href="#logs" data-route="logs" id="nav-logs">Raw Log Explorer</a></li>
         </ul>
       </nav>
@@ -1223,6 +1279,20 @@ body {
       </div>
     </div>
   </section>
+
+  <!-- EA Reference Rules & Tables View -->
+  <section id="view-rules" aria-labelledby="rules-heading" hidden>
+    <div class="page-title-bar">
+      <div>
+        <h1 id="rules-heading">EA Rules, Ladders &amp; Reference Tables</h1>
+        <p class="kpi-sub">Quick table reference directly matched to <code>V_EMAMULTIPLE_SMALL_LOTS.mq4</code> (<code>V-SMALL-4071 V orders+All Patterns</code>). No code inspection required.</p>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+        <span class="pill info">Source Defaults (MT4 .set overrides at runtime)</span>
+      </div>
+    </div>
+    <div id="rules-container"></div>
+  </section>
 </main>
 
 <dialog id="ticket-dialog" class="ticket-dialog" aria-labelledby="ticket-dialog-title">
@@ -1363,9 +1433,9 @@ body {
   // Detect initial route from pathname or hash
   function resolveRouteFromUrl() {
     const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "logs"].includes(h)) return h;
+    if (["tester", "demo", "live", "compare", "rules", "logs"].includes(h)) return h;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "logs"].includes(p)) return p;
+    if (["tester", "demo", "live", "compare", "rules", "logs"].includes(p)) return p;
     return "demo";
   }
 
@@ -1378,11 +1448,12 @@ body {
       demo: "Demo Account Report | EA Log Viewer",
       live: "Live Account Report | EA Log Viewer",
       compare: "Compare Tester vs Demo vs Live | EA Log Viewer",
+      rules: "EA Rules & Reference Tables | EA Log Viewer",
       logs: "Raw Log Explorer | EA Log Viewer"
     };
     document.title = titles[route] || "EA Log Viewer";
 
-    for (const r of ["tester", "demo", "live", "compare", "logs"]) {
+    for (const r of ["tester", "demo", "live", "compare", "rules", "logs"]) {
       const link = $(`nav-${r}`);
       if (link) {
         if (r === route) link.setAttribute("aria-current", "page");
@@ -1393,6 +1464,7 @@ body {
     const isReport = route === "tester" || route === "demo" || route === "live";
     $("view-report").hidden = !isReport;
     $("view-compare").hidden = route !== "compare";
+    $("view-rules").hidden = route !== "rules";
     $("view-logs").hidden = route !== "logs";
 
     if (isReport) {
@@ -1420,6 +1492,8 @@ body {
       loadActiveReport();
     } else if (route === "compare") {
       loadComparison();
+    } else if (route === "rules") {
+      renderRulesReference();
     } else if (route === "logs") {
       loadRawFilesList();
     }
@@ -3917,6 +3991,385 @@ body {
     resetTesterToLatestSession(false);
     setRoute(state.route, false);
   });
+
+  // EA Reference Rules & Tables (Source-verified defaults from V_EMAMULTIPLE_SMALL_LOTS.mq4)
+  let rulesRendered = false;
+  function statusPill(status) {
+    const s = String(status || "").toUpperCase();
+    if (s === "ACTIVE" || s === "ON") return `<span class="pill good">${esc(status)}</span>`;
+    if (s === "DISABLED" || s === "OFF") return `<span class="pill bad">${esc(status)}</span>`;
+    if (s.includes("PAUSED") || s.includes("OVERRIDE") || s.includes("WARN") || s.includes("CONDITIONAL")) return `<span class="pill warn">${esc(status)}</span>`;
+    return `<span class="pill info">${esc(status)}</span>`;
+  }
+
+  function calcLotMult(equity, divisor) {
+    const d = divisor > 0 ? divisor : 1001;
+    const m = Math.round(equity / d);
+    return m > 0 ? m : 1;
+  }
+
+  function renderRulesReference() {
+    if (rulesRendered) {
+      updateMultiplierViews();
+      return;
+    }
+    const container = $("rules-container");
+    if (!container) return;
+
+    const kpiHtml = `<div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">Divisor using MathRound(Equity / div)</div></div>
+      <div class="kpi-card"><div class="kpi-label">DailyEquityStopUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">x lotMult x basketMult (half on Sat/Sun)</div></div>
+      <div class="kpi-card"><div class="kpi-label">DailyEquityTrailStepUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">Step profit target after Day Target hit</div></div>
+      <div class="kpi-card"><div class="kpi-label">DailyEquityMaxLossUSD</div><div class="kpi-val">-$300</div><div class="kpi-sub">x lotMult (closes all &amp; pauses day)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Regular SL / Same Gap</div><div class="kpi-val">10000 / 50</div><div class="kpi-sub">Raw price points (StopLossRawPriceGap / MinGap)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Max Orders (Total / Side)</div><div class="kpi-val">100 / 10</div><div class="kpi-sub">MaxOpenOrders / InpMaxSameSideOrdersTotal</div></div>
+    </div>`;
+
+    const toolbarHtml = `<div class="card">
+      <div class="rules-search-bar">
+        <div class="field">
+          <label for="rules-search-input">Search Across All Reference Tables</label>
+          <input type="search" id="rules-search-input" placeholder="e.g. M6, RSB, V_BUY, Spike, 200, STALL, DUBAI, ANGLE, 500...">
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-rules-clear-search">Clear Search</button>
+      </div>
+      <div class="rules-toc" role="navigation" aria-label="Jump to reference table">
+        <a class="btn btn-sm" href="#sec-mult" data-rules-jump="sec-mult">Balance Multiplier</a>
+        <a class="btn btn-sm" href="#sec-ind-ladder" data-rules-jump="sec-ind-ladder">Individual Profit Ladder</a>
+        <a class="btn btn-sm" href="#sec-m6" data-rules-jump="sec-m6">M6 Combination Table</a>
+        <a class="btn btn-sm" href="#sec-day-obs" data-rules-jump="sec-day-obs">Day Trading &amp; Observers</a>
+        <a class="btn btn-sm" href="#sec-order-types" data-rules-jump="sec-order-types">Types of Orders (15)</a>
+        <a class="btn btn-sm" href="#sec-blocked-types" data-rules-jump="sec-blocked-types">Types of Blocked Orders</a>
+      </div>
+      <div id="rules-search-count" class="kpi-sub" style="margin-block-start:0.45rem;"></div>
+    </div>`;
+
+    // 1. Balance Multiplier section (with interactive simulator)
+    const multHtml = `<div class="card rules-section" id="sec-mult">
+      <h2>1. Balance Multiplier (<code>balancelomultipler</code>) &amp; Examples</h2>
+      <div class="rules-formula-grid">
+        <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathRound(AccountEquity / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$868 / 500 = 1.736</code> → rounds to <strong>2X</strong> (not 1X!).</div></div>
+        <div class="rules-formula"><strong>Daily Equity Basket Multiplier</strong><code>Empty or Mixed BUY+SELL = 1X\nSingle-Side (BUY-only or SELL-only) = 2X</code></div>
+        <div class="rules-formula"><strong>Effective Daily Target / Step Multiplier</strong><code>DailyAmountMult = balancelomultipler × BasketMult\nWeekend (Sat/Sun) halves DailyEquityStopUSD &amp; TrailStep</code></div>
+      </div>
+      <div class="filter-grid" style="margin-block-end:0.75rem;">
+        <div class="field"><label for="rule-eq-input">Test Equity / Balance ($)</label><input type="number" id="rule-eq-input" min="1" step="10" value="868"></div>
+        <div class="field"><label for="rule-div-input">AccountMultiplierLOT</label><input type="number" id="rule-div-input" min="1" step="50" value="500"></div>
+        <div class="field"><label for="rule-basket-select">Basket State (Day Equity)</label><select id="rule-basket-select"><option value="1">Empty / Mixed BUY+SELL (1X)</option><option value="2">Single-Side BUY-only or SELL-only (2X)</option></select></div>
+        <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">Weekday (100%)</option><option value="0.5">Weekend Sat/Sun (50%)</option></select></div>
+      </div>
+      <div id="rules-mult-live-out" class="banner info" style="margin-block-end:0.75rem;"></div>
+      <div id="rules-mult-table-host"></div>
+      <p class="rules-note">Refreshed on fresh init, broker balance recovery, and daily Dubai 20:00 rollover (fixed during the day so floating drawdown doesn't shrink lot sizing mid-session). Max Loss uses <code>lotMult</code> only (not BasketMult).</p>
+    </div>`;
+
+    // 2. Individual Order Profit Ladder
+    const ladderRows = [];
+    for (let step = 1; step <= 10; step++) {
+      const move = step * 200;
+      const a0 = step * 50;
+      const a1 = move - 200;
+      const a2 = move - 500;
+      ladderRows.push({
+        step,
+        move,
+        flatSL: `+$${a0} SL`,
+        midSL: a1 > 0 ? `+$${a1} SL` : `Skipped ($${a1})`,
+        steepSL: a2 > 0 ? `+$${a2} SL` : `Skipped ($${a2})`,
+        midNum: a1,
+        steepNum: a2
+      });
+    }
+    const ladderTableHtml = buildSortableTable(
+      "tbl-ref-ind-ladder",
+      "Active Individual Order Ladder — ManageProfitLadderWithRawPriceGap() (stepGap = $200 raw)",
+      [
+        { key: "step", label: "Step", type: "number", cls: "num" },
+        { key: "move", label: "Favorable Raw Move", type: "number", cls: "num", render: r => `+$${r.move}` },
+        { key: "flatSL", label: "|EMA Angle| <= 3.0 (step × $50)", cls: "num pos" },
+        { key: "midSL", label: "3.0 < |EMA Angle| <= 6.0 (move - $200)", sortVal: r => r.midNum, cls: r => r.midNum > 0 ? "num pos" : "num" },
+        { key: "steepSL", label: "|EMA Angle| > 6.0 (move - $500)", sortVal: r => r.steepNum, cls: r => r.steepNum > 0 ? "num pos" : "num" }
+      ],
+      ladderRows
+    );
+
+    const otherIndRows = [
+      { name: "ManageProfitLadderWithRawPriceGap()", status: "ACTIVE", scope: "OP_BUY / OP_SELL (excl. Recovery)", rule: "EnableProfitLadder1 = true. Every $200 raw move steps SL per angle table above. Ratchet-only + broker stop distance check." },
+      { name: "IsIndividualProfitLadderPausedForOrder()", status: "ACTIVE", scope: "EMA-aligned runners (alignedDir × Angle > 4°)", rule: "InpHoldProfitLadderUntilEmaCircle = true & UnlockOnWeakEma = true. Pauses ladder until opposite circle/line (RED EQH for BUY, GREEN EQL for SELL), EMA WEAK (50% peak dist drop), or EMA flip." },
+      { name: "ManageType1ProfitBooking()", status: "ACTIVE", scope: "Flat range |Angle| <= 3.0 (excl. FLIP, Recovery, Type 3)", rule: "Peak move >= $60 (cur >= $30), profit >= $0.50×mult, stalled 600s without +$10 push -> closes market if retrace >= $15, else tightens SL $15 behind live price (MethodT1SidewayStall)." },
+      { name: "ManageFLIPBasketSupportTrailingStopLoss()", status: "ACTIVE", scope: "FLIPBasketSupport & Recovery orders only", rule: "stepSize=100, extraMove=25, extraSL=25: +$125 -> +$25 SL, +$225 -> +$125 SL, +$325 -> +$225 SL, +(N×100+25) -> +((N-1)×100+25)." },
+      { name: "SecureOneDollarProfit() (Table A / Table B)", status: "DISABLED", scope: "Legacy common ladder + Level 1+ half-close", rule: "SecureOneDollarProfitPerOrder = 0. Legacy Table A ($125 L1, $50 SL/step) & Table B ($200 L1, $50 SL, $150 step) are OFF; ManageType2ProfitBooking() delegates here so Type 2 uses RawPriceGap above." },
+      { name: "ManagePartialCloses()", status: "DISABLED", scope: "0.01L partial profit close", rule: "InpEnablePartialProfitClose = false." },
+      { name: "ManageProfitLadder() (USD ladder)", status: "DISABLED", scope: "Old dollar-based ladder", rule: "Replaced in OnTick by ManageProfitLadderWithRawPriceGap()." },
+      { name: "ManageSingleOrderReverseMomentumShield()", status: "DISABLED", scope: "Single-order reverse exit", rule: "InpEnableSingleOrderReverseShield = false." }
+    ];
+    const otherIndHtml = buildSortableTable(
+      "tbl-ref-ind-rules",
+      "Individual Order Profit Modules & Execution Status",
+      [
+        { key: "name", label: "Function / Rule", render: r => `<code>${esc(r.name)}</code>` },
+        { key: "status", label: "Status", render: r => statusPill(r.status) },
+        { key: "scope", label: "Applies To" },
+        { key: "rule", label: "Behavior / Active Threshold" }
+      ],
+      otherIndRows
+    );
+    const indHtml = `<div class="card rules-section" id="sec-ind-ladder"><h2>2. Individual Order Profit Ladder</h2>${ladderTableHtml}<div style="margin-block-start:0.85rem;"></div>${otherIndHtml}</div>`;
+
+    // 3. Method 6 (M6) Table
+    const m6RulesRows = [
+      { item: "Master Switch", value: "ON (InpEnableMethod6CombinationSLModify = true)", detail: "Runs Priority #1 before individual ladder; skips SecureOneDollarProfit on ticks where M6 acts." },
+      { item: "Min Order Count & Search Limits", value: "Min 2 orders | Pairs: 30, Triplets: 20, Quartets: 12", detail: "Evaluates >= 2 orders (pairs, triplets, quartets) from up to 100 eligible candidates." },
+      { item: "Weak EMA Override", value: "Always uses Low-Angle column", detail: "When IsEmaWEAKDistanceReduced50PercentFromPeak() is true, even |Angle| > 4° uses the low-angle thresholds." },
+      { item: "Priority Order", value: "1) Opposite losers first, 2) Same-side losers", detail: "InpMethod6PrioritizeOppositeLosers = true." },
+      { item: "Full Combo Action", value: "Close losers → Close winner at market (true)", detail: "InpMethod6CloseWinnerAtMarket = true; if false, tightens winner SL by InpMethod6SLDistanceUSD ($20)." },
+      { item: "Partial Lot Combo", value: "ON (max auto-safe cut; winner half-close >0.01L)", detail: "InpMethod6EnablePartialLotCombination = true, InpMethod6PartialHalfCloseWinner = true, InpMethod6PartialMaxCutLots = 0.0 (auto max leaving >=0.01L)." },
+      { item: "Pending Re-Entry After Winner Close", value: "ON (only when 0 open orders remain)", detail: "InpMethod6CreatePendingOnWinnerClose = true." },
+      { item: "Excluded Orders", value: "Recovery, FLIP Support, M7_, shielded SPIKE", detail: "Recovery with/without parent, FLIPBasketSupport, and active/shielded Type 3 orders are skipped." }
+    ];
+    const m6Html = `<div class="card rules-section" id="sec-m6">
+      <h2>3. Method 6 (M6) Multi-Order Combination Table</h2>
+      <div id="rules-m6-matrix-host"></div>
+      <div style="margin-block-start:0.85rem;"></div>
+      ${buildSortableTable("tbl-ref-m6-rules", "M6 Execution Priority, Actions & Filters", [
+        { key: "item", label: "Setting / Rule", render: r => `<strong>${esc(r.item)}</strong>` },
+        { key: "value", label: "Current Default" },
+        { key: "detail", label: "Notes" }
+      ], m6RulesRows)}
+    </div>`;
+
+    // 4. Day Trading Profit, Step Trading & Observers
+    const dayRows = [
+      { observer: "Day Profit Target (Phase 1)", status: "ACTIVE", trigger: "DailyEquityStopUSD = $1 × lotMult × basketMult (half Sat/Sun)", action: "Closes ALL orders & deletes pendings, draws green V-line TARGET, switches into Phase 2 step tracking." },
+      { observer: "Day Step Trading (Phase 2)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-close equity", action: "On each step hit: closes ALL orders & deletes pendings, draws aqua V-line STEP_#N, advances next step target." },
+      { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders, draws orange dashed V-line RETRACE_STOP, pauses trading until Dubai reset / auto-resume." },
+      { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ALL orders, draws red V-line ADVERSE_STOP, pauses until next Dubai reset (20:00). Uses lotMult only (not basketMult)." },
+      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $100 buffer." },
+      { observer: "Step Trading Momentum Cap", status: "ACTIVE", trigger: "InpCapStepTradingMomentumLot001 = true", action: "During resumed/step trading, caps strong momentum lot to 0.01 × lotMult (InpStepTradingMomentumUsesMultiplier = true)." },
+      { observer: "Pause Day Profit During Spike", status: "ACTIVE", trigger: "InpPauseDayProfitDuringSpike = true (Continue on Opp Loss = true)", action: "Holds Day Target/Step/Floor while Type 3 Spike is active, unless an opposite open order is in floating loss." },
+      { observer: "Spike Bucket Profit Ladder", status: "ACTIVE", trigger: "Min $2×mult, Step $10×mult; Protect <$20: 80%, >=$20: 70%, >=$40: 90%; TP=1000 raw", action: "Only SPIKE orders. Post-end runs >=30m: protects small peaks ($1×mult at 50%), cuts dead losing buckets at -$5×mult." },
+      { observer: "Price Gap >1000 & Day >5%", status: "ACTIVE", trigger: "|Price - EMA flip anchor| > 1000 raw AND Day Equity Profit > 5% vs Dubai 00:00", action: "InpEnablePriceGapDayProfitClose = true -> closes ALL open orders." },
+      { observer: "Deep Drawdown Shield (Choice B)", status: "ACTIVE", trigger: "DD gap >= $200, recovers to Balance - $2×mult (or 90% early if |Angle| > 6°)", action: "Deletes pendings, clamps open orders to Live SL, trails SL higher, 30m cooldown after exit. Auto-detect side." },
+      { observer: "Eq-Balance Separation 50%", status: "ACTIVE", trigger: "Gap >= $50×mult locks sep point; peak gain >= $30×mult arms floor", action: "InpEnableEqSepBounceProtect = true -> retains 50% of (Peak - SepPoint); closes losers & secures winners to Live SL." },
+      { observer: "Lone Order V-Visit Close", status: "ACTIVE", trigger: "InpEnableVShapeSameOrderVisitCloseAllOrders = true", action: "Closes EA orders after a lone position retraces back to entry following $1000 adverse move." },
+      { observer: "Hourly Plans A / B / C / D", status: "CONDITIONAL", trigger: "A: 1h >5% (ON) | B: 1h side loss >30% cut 20%L (ON) | C: 15m >10% (ON) | D: 1m 31%..90% (OFF)", action: "Vs Dubai 00:00 opening equity. Plans A & C close ALL; Plan B cuts 20% of losing side lots." },
+      { observer: "Dubai Night / 11-16 Close", status: "ACTIVE", trigger: "11AM–4PM Dubai one-side (0 BUY or 0 SELL), OR >5% day profit, OR 11:45 PM force close (Angle 0–1° filter)", action: "Closes all open orders once per day when triggered." },
+      { observer: "5% Equity Ladder Reset", status: "DISABLED", trigger: "enable5PercentClose = true BUT CloseOrdersAtProfitFromOpeningBalanceEveryStep = 0", action: "Returns immediately (inactive while step value is 0)." },
+      { observer: "Legacy DayProfitLadder / StepLoss / EqDD Lot / Basket / TwoWay / EQL5", status: "DISABLED", trigger: "EnableDayProfitLadder=false, StepLoss=false, EqDdLotReduction=false, BasketProfitClose=false, TwoWayEngine=false, EQL5=false, BasketDeRisk=false", action: "Disabled in current code defaults." }
+    ];
+    const retraceRows = [
+      { peak: "Peak < $10 × mult", pct: "50% (baseline DailyEquityRetraceFloorPct = 50.0)", note: "Baseline floor when peak profit is below first tier" },
+      { peak: "Peak >= $10 × mult (50.0 / 5.0)", pct: "50%", note: "Code evaluates 50/5 = 10 × mult" },
+      { peak: "Peak >= $20 × mult (100.0 / 5.0)", pct: "30%", note: "Code evaluates 100/5 = 20 × mult" },
+      { peak: "Peak >= $30 × mult (150.0 / 5.0)", pct: "20%", note: "Code evaluates 150/5 = 30 × mult (comment says $40)" },
+      { peak: "Peak >= $40 × mult (200.0 / 5.0)", pct: "10%", note: "Code evaluates 200/5 = 40 × mult (comment says $60)" }
+    ];
+    const dayHtml = `<div class="card rules-section" id="sec-day-obs">
+      <h2>4. Day Trading Profit, Day Step Trading &amp; Other Observers</h2>
+      ${buildSortableTable("tbl-ref-day-obs", "Daily Equity Cycle, Protections & Background Observers", [
+        { key: "observer", label: "Observer / Engine", render: r => `<strong>${esc(r.observer)}</strong>` },
+        { key: "status", label: "Status", render: r => statusPill(r.status) },
+        { key: "trigger", label: "Trigger / Active Threshold" },
+        { key: "action", label: "Action Taken" }
+      ], dayRows)}
+      <div style="margin-block-start:0.85rem;"></div>
+      ${buildSortableTable("tbl-ref-retrace", "Dynamic Tiered Retrace Floor — GetDailyEquityRetraceFloorPct() (Actual Code Math)", [
+        { key: "peak", label: "Peak Profit Collected", render: r => `<strong>${esc(r.peak)}</strong>` },
+        { key: "pct", label: "Retrace Floor % of Peak Profit" },
+        { key: "note", label: "Code Verification Note" }
+      ], retraceRows)}
+    </div>`;
+
+    // 5. Types of Orders (15 Comment Families)
+    const orderTypesRows = [
+      { family: "SSL_REGULAR", prefix: "SSL Long / SSL Short", status: "ACTIVE", desc: "Standard SSL crossover trend entries (same-order gap >= $50, SL 10000 raw)." },
+      { family: "SSL_MOM", prefix: "MOM_BUY / MOM_SELL / SSL * MOM", status: "ACTIVE", desc: "Momentum-confirmed SSL entries; required near EMA200 (<= $100) and gated by EMA direction." },
+      { family: "SSL_CEMA", prefix: "SSL Long CEMA / SSL Short CEMA", status: "ACTIVE", desc: "Counter-EMA SSL entries; strictly require matching MOM_BUY / MOM_SELL on latest closed candle." },
+      { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (EMADir=1 & angle<0 -> BUY; EMADir=-1 & angle>0 -> SELL). TP = $1000 raw, managed by Spike Profit Ladder." },
+      { family: "SSL_SWEEP", prefix: "*SWEEP*", status: "ACTIVE", desc: "Liquidity sweep SSL entries triggered on BSL/SSL sweep signals." },
+      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown, max 2/side). Overrides counter-EMA angle & 30m mom filter." },
+      { family: "RECOVERING_STRENGTH", prefix: "RSB_BUY_<ts> / RSB_SELL_<ts>", status: "ACTIVE", desc: "Recovering Strength profit-direction orders ($500+ EMA200 extension, 50% pullback reclaim, per-peak dedup, max 2/side, $100 gap)." },
+      { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range: W, M, HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (max 2/side)." },
+      { family: "T3_REVERSAL_EXHAUSTION", prefix: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", desc: "Trend exhaustion consolidation breakout/reversal (6-candle run >=80% agree, 4-candle consolidation; bypasses counter-EMA steep-angle block)." },
+      { family: "PROFIT_REENTRY", prefix: "SSL Profit ReEntry", status: "ACTIVE", desc: "Re-entry after profitable close; always requires EMADirection == trade direction." },
+      { family: "T1_STALL", prefix: "T1_STALL_PENDING", status: "ACTIVE", desc: "Auto-expiring breakout pending stop ($30 raw gap, 15m expire) after flat-range stall close leaves 0 same-side orders." },
+      { family: "HLINE_SWEEP", prefix: "EQH / EQL / HLINE", status: "ACTIVE", desc: "Horizontal equal-high/equal-low line breakout/pending orders (1h live pending check, live SL tightening rules)." },
+      { family: "FLIP_SUPPORT", prefix: "FLIPBasketSupport", status: "ACTIVE", desc: "Support hedge order (0.02L base, SL 10000, TP 2000, step-trail +125->+25; requires |EMA Angle| < 2.0 deg; InpEnableFLIPBasketSupportOrders = true)." },
+      { family: "M7_TWO_WAY", prefix: "M7_RISE / M7_FALL / M7_EQL_REBOUND / M7_EQH_REBOUND", status: "DISABLED", desc: "Method 7 Two-Way Waterfall / V-Rebound engine (InpEnableTwoWayEngine = false)." },
+      { family: "RECOVERY_BASKET", prefix: "RECOVERY_* / LOSS_RECOVERY / HORIZREC", status: "DISABLED", desc: "Excluded from normal M6/Individual ladders; uses dedicated step-trail (InpEnableHorizontalLineRecovery = false, InpEnableLsdStructuralRecovery = false)." }
+    ];
+    const orderTypesHtml = `<div class="card rules-section" id="sec-order-types">
+      <h2>5. Types of Orders (All 15 Report Comment Families)</h2>
+      ${buildSortableTable("tbl-ref-order-types", "Order Families, Comment Prefixes & Rules", [
+        { key: "family", label: "Family Key", render: r => `<code>${esc(r.family)}</code>` },
+        { key: "prefix", label: "MT4 Comment Pattern", render: r => `<code>${esc(r.prefix)}</code>` },
+        { key: "status", label: "Default", render: r => statusPill(r.status) },
+        { key: "desc", label: "How It Triggers / Special Handling" }
+      ], orderTypesRows)}
+    </div>`;
+
+    // 6. Types of Blocked Orders
+    const blockedRows = [
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop, retrace floor, or adverse max loss paused new orders." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY PROFIT LADDER STOPPED", reason: "Legacy Day Profit Ladder halted trading." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD SHIELD CLAMPED", reason: "Deep Drawdown Recovery Shield is clamping live SLs until basket closes." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD COOLDOWN", reason: "30-minute cooldown active after clamped basket exited." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DUBAI PAUSE HOUR", reason: "Current Dubai hour matches DubaiTradingPauseHours." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | FLIP ISOLATION MODE", reason: "OnlyAllowFLIPBasketSupportOrders = true blocks all non-FLIP orders." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | SPREAD TOO HIGH", reason: "Spread > MaxAllowedSpreadUSD ($35). Currently OFF (InpEnableSpreadFilter = false)." },
+      { cat: "Global / Session", tag: "NEW ORDERS BLOCKED | POST-SPIKE WIND-DOWN", reason: "Waiting for open Type 3 orders to close after spike auto-resume ended." },
+      { cat: "Global / Session", tag: "NEW ORDER BLOCKED | TYPE 1/2/3 DISABLED", reason: "Master switch (InpEnableType1/2/3Orders) is OFF for current regime." },
+      { cat: "Capacity / Broker", tag: "BUY/SELL BLOCKED | MAX OPEN ORDERS REACHED", reason: "Total EA or account orders hit MaxOpenOrders (100)." },
+      { cat: "Capacity / Broker", tag: "ORDER BLOCKED | MAX CAPACITY REACHED", reason: "Max orders / same-side stacking cap (InpMaxSameSideOrdersTotal = 10 market + pending)." },
+      { cat: "Capacity / Broker", tag: "ORDER BLOCKED | ERR 148 TOO MANY ORDERS", reason: "Broker account order limit rejected send (Error 148)." },
+      { cat: "Capacity / Broker", tag: "ORDER BLOCKED | PREV TRADE ERROR / RETRY GUARD", reason: "Skips repeat sends on the same tick after an earlier trade error." },
+      { cat: "Capacity / Broker", tag: "ORDER BLOCKED | TRADE REQUEST BUDGET FULL", reason: "Per-tick trade request throttle cap reached." },
+      { cat: "Capacity / Broker", tag: "ORDER SEND FAILED | <err>", reason: "MT4 OrderSend returned an error code (e.g. requote/invalid stops)." },
+      { cat: "Capacity / Broker", tag: "BUY/SELL BLOCKED | 1 ORDER PER CANDLE", reason: "One-order-per-candle rate guard active." },
+      { cat: "Capacity / Broker", tag: "BUY/SELL BLOCKED | SSL SIGNAL PENDING USED", reason: "This SSL crossover signal already placed its pending order." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | EMA IS BEARISH/BULLISH", reason: "Requested side opposes EMADirection." },
+      { cat: "EMA / Angle / MOM", tag: "FLIP SUPPORT BLOCKED | EMA ANGLE >= 2", reason: "FLIPBasketSupport orders only open when |EMA Angle| < 2.0 deg (FLIPBasketSupportMaxEmaAngle = 2.0)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH EMA & |ANGLE|>3", reason: "Counter-EMA steep angle block (>3°). Bypassed by T3_TREND_EXHAUSTION_ & V_BUY_/V_SELL_." },
+      { cat: "EMA / Angle / MOM", tag: "STRONG OPPOSITE EMA (>4 DEG)", reason: "Opposes EMADirection with |GlobalEmaAngle30| > 4° (unless exhaustion/V/Type1 weak opposite)." },
+      { cat: "EMA / Angle / MOM", tag: "EMA DIST WEAK (<50% PEAK)", reason: "Same-side order blocked while EMA distance fell below 50% of peak with |Angle| > 4°." },
+      { cat: "EMA / Angle / MOM", tag: "SSL ORDER EMA WEAK SAME DIRECTION", reason: "Regular SSL order blocked whenever EMA is weak in same direction (no angle threshold)." },
+      { cat: "EMA / Angle / MOM", tag: "EMA DIRECTION/ANGLE MISMATCH", reason: "Bullish EMA with angle < 0 or Bearish EMA with angle > 0 (blocks regular non-MOM/non-SPIKE SSL)." },
+      { cat: "EMA / Angle / MOM", tag: "MOM BUY/SELL BLOCKED | EMA NOT BULLISH/BEARISH", reason: "MOM entry requires matching EMADirection." },
+      { cat: "EMA / Angle / MOM", tag: "SSL CEMA BLOCKED | MOM REQUIRED", reason: "Counter-EMA CEMA order missing MOM_BUY/MOM_SELL on closed bar." },
+      { cat: "EMA / Angle / MOM", tag: "SSL BUY/SELL BLOCKED | MOM CONFIRMATION REQUIRED", reason: "EMA distance <= $100 requires MOM confirmation for aligned SSL." },
+      { cat: "EMA / Angle / MOM", tag: "SSL PROFIT REENTRY BLOCKED | EMA DIRECTION MISMATCH", reason: "Re-entry must match current EMADirection." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | PRICE BELOW/ABOVE 200 EMA", reason: "Price on wrong side of EMA200 for entry rule." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL DEFERRED | WAITING 30-MIN MOMENTUM", reason: "Queued pending 30m momentum filter (bypassed by V_BUY_/V_SELL_ override)." },
+      { cat: "EMA / Angle / MOM", tag: "SELL BLOCKED | DUBAI HOUR COUNTER-TREND", reason: "Dubai 14/16/17 counter-EMA SELL block (when enabled)." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | SSL EQH/EQL GATE", reason: "Opposite active horizontal line or new circle gate blocks regular SSL orders until EMA flip." },
+      { cat: "Zone / Line / Spike", tag: "GREEN/RED H-LINE BLOCKED | STRONG EMA ANGLE / WARM-UP", reason: "Horizontal line order blocked by strong opposing angle or waiting on warm-up timer." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | OSCILLATION CEILING/FLOOR ZONE", reason: "Type 1 range zone prevents buying ceiling or selling floor." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | REGIME 2 CLIMAX CEILING/FLOOR", reason: "Regime 2 capital-preservation climax guard." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH BREAKOUT PROTECTION", reason: "Blocks counter-breakout order during rapid momentum break." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL SPIKE BLOCKED | SPIKE END LOCK", reason: "Waits for a fresh SPIKE_START after SPIKE_END lock." },
+      { cat: "Zone / Line / Spike", tag: "BUY RISE / SELL FALL BLOCKED | SPIKE ENDED", reason: "M7_RISE / M7_FALL wait for fresh SPIKE_START after SPIKE_END." },
+      { cat: "Zone / Line / Spike", tag: "RECOVERY BLOCKED | LSD RECOVERY DISABLED", reason: "RECOVERY_*_LSD disabled by config switches." }
+    ];
+    const blockedHtml = `<div class="card rules-section" id="sec-blocked-types">
+      <h2>6. Types of Blocked Orders (<code>SafeOrderSend</code> &amp; Gate Reasons)</h2>
+      ${buildSortableTable("tbl-ref-blocked-types", "All Order Creation Block Tags", [
+        { key: "cat", label: "Category", render: r => `<span class="pill info">${esc(r.cat)}</span>` },
+        { key: "tag", label: "Log / Banner Tag", render: r => `<code>${esc(r.tag)}</code>` },
+        { key: "reason", label: "Why It Was Blocked / Override Rule" }
+      ], blockedRows)}
+    </div>`;
+
+    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}`;
+    rulesRendered = true;
+
+    // Bind dynamic controls
+    ["rule-eq-input", "rule-div-input", "rule-basket-select", "rule-weekend-select"].forEach(id => {
+      $(id).addEventListener("input", updateMultiplierViews);
+      $(id).addEventListener("change", updateMultiplierViews);
+    });
+    $("rules-search-input").addEventListener("input", applyRulesSearch);
+    $("btn-rules-clear-search").addEventListener("click", () => {
+      $("rules-search-input").value = "";
+      applyRulesSearch();
+    });
+    container.querySelectorAll("[data-rules-jump]").forEach(a => {
+      a.addEventListener("click", e => {
+        e.preventDefault();
+        const target = $(a.dataset.rulesJump);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    updateMultiplierViews();
+  }
+
+  function updateMultiplierViews() {
+    const eq = Math.max(1, Number($("rule-eq-input")?.value) || 868);
+    const div = Math.max(1, Number($("rule-div-input")?.value) || 500);
+    const basketMult = Number($("rule-basket-select")?.value) || 1;
+    const weekendFactor = Number($("rule-weekend-select")?.value) || 1;
+    const lotMult = calcLotMult(eq, div);
+    const dailyMult = lotMult * basketMult;
+    const dayTarget = 1.0 * dailyMult * weekendFactor;
+    const dayStep = 1.0 * dailyMult * weekendFactor;
+    const maxLoss = 300.0 * lotMult;
+    const baseLot = (0.01 * lotMult).toFixed(2);
+
+    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation:</strong> Equity <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong>, Max Loss <strong>-$${maxLoss.toFixed(2)}</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
+
+    const sampleEquities = [250, 400, 500, 749, 750, 868, 1000, 1250, 1500, 2000, 2500, 5000];
+    if (!sampleEquities.includes(Math.round(eq))) sampleEquities.push(Math.round(eq));
+    sampleEquities.sort((a, b) => a - b);
+    const multRows = sampleEquities.map(e => {
+      const m = calcLotMult(e, div);
+      return {
+        eq: e,
+        ratio: e / div,
+        mult: m,
+        lot: 0.01 * m,
+        m6Mixed: `$${(1 * m).toFixed(0)} / $${(2 * m).toFixed(0)}`,
+        dayTgt: `$${(1 * m * weekendFactor).toFixed(2)} / $${(2 * m * weekendFactor).toFixed(2)}`,
+        dayStep: `$${(1 * m * weekendFactor).toFixed(2)} / $${(2 * m * weekendFactor).toFixed(2)}`,
+        maxLoss: -300 * m,
+        isCurrent: Math.round(e) === Math.round(eq)
+      };
+    });
+    $("rules-mult-table-host").innerHTML = buildSortableTable(
+      "tbl-ref-mult-examples",
+      `Balance Multiplier Examples (Divisor = ${div}, ${weekendFactor === 0.5 ? "Weekend 50%" : "Weekday 100%"})`,
+      [
+        { key: "eq", label: "Equity / Balance", type: "number", cls: "num", render: r => r.isCurrent ? `<strong>$${r.eq.toLocaleString()} ★</strong>` : `$${r.eq.toLocaleString()}` },
+        { key: "ratio", label: `Equity ÷ ${div}`, type: "number", cls: "num", render: r => r.ratio.toFixed(3) },
+        { key: "mult", label: "Lot Mult (MathRound)", type: "number", cls: "num", render: r => `<strong>${r.mult}X</strong>` },
+        { key: "lot", label: "0.01L × Mult", type: "number", cls: "num", render: r => `${r.lot.toFixed(2)}L` },
+        { key: "m6Mixed", label: "M6 Mixed Low / Steep", sortVal: r => r.mult },
+        { key: "dayTgt", label: "Day Target (1X Mixed / 2X 1-Side)", sortVal: r => r.mult },
+        { key: "dayStep", label: "Day Step (1X Mixed / 2X 1-Side)", sortVal: r => r.mult },
+        { key: "maxLoss", label: "Max Loss (-$300 × Mult)", type: "number", cls: "num neg", render: r => `-$${Math.abs(r.maxLoss).toLocaleString()}` }
+      ],
+      multRows
+    );
+
+    const m6MatrixRows = [
+      { type: "Mixed (BUY + SELL)", lowBase: 1.0, steepBase: 2.0, lowLive: 1.0 * lotMult, steepLive: 2.0 * lotMult, note: "1st Priority — clears losing hedge legs first" },
+      { type: "Same Side, NOT EMA-Aligned", lowBase: 5.0, steepBase: 10.0, lowLive: 5.0 * lotMult, steepLive: 10.0 * lotMult, note: "2nd Priority — counter-EMA or neutral basket" },
+      { type: "Same Side, EMA-Aligned", lowBase: 10.0, steepBase: 20.0, lowLive: 10.0 * lotMult, steepLive: 20.0 * lotMult, note: "Higher room to let aligned winners run" }
+    ];
+    $("rules-m6-matrix-host").innerHTML = buildSortableTable(
+      "tbl-ref-m6-matrix",
+      `M6 Profit Threshold Matrix (Base 1X vs Live ${lotMult}X Multiplier — InpMethod6SteepAngleDegrees = 4.0°)`,
+      [
+        { key: "type", label: "Combination Type", render: r => `<strong>${esc(r.type)}</strong>` },
+        { key: "lowBase", label: "Base: |Angle| <= 4° or Weak EMA", type: "number", cls: "num", render: r => `$${r.lowBase.toFixed(2)}` },
+        { key: "steepBase", label: "Base: Strong |Angle| > 4°", type: "number", cls: "num", render: r => `$${r.steepBase.toFixed(2)}` },
+        { key: "lowLive", label: `At ${lotMult}X: <= 4° / Weak`, type: "number", cls: "num pos", render: r => `$${r.lowLive.toFixed(2)}` },
+        { key: "steepLive", label: `At ${lotMult}X: Strong > 4°`, type: "number", cls: "num pos", render: r => `$${r.steepLive.toFixed(2)}` },
+        { key: "note", label: "Purpose" }
+      ],
+      m6MatrixRows
+    );
+
+    if ($("rules-search-input")?.value.trim()) applyRulesSearch();
+  }
+
+  function applyRulesSearch() {
+    const q = ($("rules-search-input")?.value || "").trim().toLowerCase();
+    const tables = $("rules-container")?.querySelectorAll("table.data-table") || [];
+    let visibleRows = 0;
+    let totalRows = 0;
+    tables.forEach(tbl => {
+      const trs = tbl.tBodies[0]?.querySelectorAll("tr") || [];
+      trs.forEach(tr => {
+        totalRows++;
+        const rowText = Array.from(tr.cells, c => c.textContent).join(" ").toLowerCase();
+        const match = !q || rowText.includes(q);
+        tr.hidden = !match;
+        if (match) visibleRows++;
+      });
+    });
+    const out = $("rules-search-count");
+    if (out) out.textContent = q ? `Showing ${visibleRows} of ${totalRows} rows matching "${q}".` : `Showing all ${totalRows} rows across ${tables.length} reference tables.`;
+  }
 
   // Init
   setRoute(resolveRouteFromUrl(), false);
