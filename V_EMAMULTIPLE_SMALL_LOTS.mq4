@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE    V-SMALL -5001   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-5001 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -5002  All Pattern Enabled armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-5002 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -338,7 +338,7 @@ double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the i
 int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
 bool   InpModifyProfitOrdersSLOnVSignal   = true; // On V / V-R signal: tighten open profit orders SL to -$100 raw from live price
 double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live price (BUY: Bid-100, SELL: Ask+100) for profit orders on V / V-R signal
-bool   InpResumeDayTradingOnAllPatternSignals = false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
+bool   InpResumeDayTradingOnAllPatternSignals = true;//false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
@@ -360,7 +360,7 @@ double InpSqueezeKCMult                          = 1.5;   // Keltner Channel ATR
 int    InpSqueezeFiredLookbackBars               = 6;     // Recent closed bars scanned for Squeeze release
 
 // --- #4: Swing Failure Pattern (SFP) Orders ---
-bool   InpEnableSfpOrders                        = true;  // Trade liquidity sweeps closing back inside prior swing high/low with rejection wick
+bool   InpEnableSfpOrders                        = false; // Disabled: Do not create SFP_* orders or SFP markers
 double InpSfpFixedLot                            = 0.01;  // Fixed lot size (0.01) for SFP_* orders
 int    InpSfpSwingLookbackBars                   = 40;    // Closed bars searched back for prior swing high/low
 int    InpSfpMinSweepAgeBars                     = 4;     // Exclude immediate recent bars from swept swing reference
