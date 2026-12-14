@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE    V-SMALL -4076   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4076 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -5001   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-5001 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -336,6 +336,9 @@ double VShapeReverseBaseToleranceRaw = 50.0; // Base tolerance for rounded/flat 
 double VShapeReverseMinReboundRaw = 150.0; // Minimum raw-price rebound from V pivot to confirm reversal
 double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the incoming swing range
 int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
+bool   InpModifyProfitOrdersSLOnVSignal   = true; // On V / V-R signal: tighten open profit orders SL to -$100 raw from live price
+double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live price (BUY: Bid-100, SELL: Ask+100) for profit orders on V / V-R signal
+bool   InpResumeDayTradingOnAllPatternSignals = true; // Resume Day Trading whenever any pattern signal is detected (PAT_*, RSB_*, SFP_*, TRAP_*, V/V-R, Gold Diamond)
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
@@ -952,6 +955,7 @@ int      CreateRecoveringStrengthOrder(int direction, datetime signalTime, doubl
 int      CountActiveVShapeOrders(int direction);
 bool     HasVShapeSignalOrder(int direction, datetime signalTime);
 int      CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw);
+int      ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw);
 void     ResumeDayTradingOnSignal(string reason);
 bool     IsPatternSwingHigh(int shift, int strength = 2);
 bool     IsPatternSwingLow(int shift, int strength = 2);
@@ -970,6 +974,7 @@ int      CountActivePrefixOrders(string prefix, int orderType);
 bool     HasPrefixSignalOrder(string fullComment, int orderType);
 int      CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double wickExtreme);
 int      CreateTrapOrder(int direction, datetime signalTime, string pattern, double extremePrice, double boxHigh, double boxLow);
+int      CreateSpikeEndReverseOrder(int spikeDir, datetime endTime);
 void     ProcessSfpAndTrapSignals();
 void     DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw);
 void     ProcessChartPatternSignals(int signalShift, bool allowTrading);
@@ -1535,6 +1540,12 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpType3Spike5MinEndMinStepGap         = 50.0;  // 5-Min Step End: If completed 5-min step expands < $50 (or reverses), mark SPIKE END
  bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary Mode: true = only trigger at 5-min clock boundaries; false = rolling + step check
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
+ bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
+ double InpSpikeEndReverseFixedLot            = 0.01;  // Fixed lot size (0.01) for SPK_REV_* orders
+ double InpSpikeEndReverseStopLossRaw         = 250.0; // Tight SL distance ($250 raw = -$2.50 on 0.01L)
+ double InpSpikeEndReverseTakeProfitRaw       = 500.0; // TP distance ($500 raw = +$5.00 on 0.01L)
+ int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
+ double InpSpikeEndReverseMinGapRaw           = 100.0; // Minimum raw price gap between same-side SPK_REV_* orders
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
@@ -2827,9 +2838,11 @@ bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
 
 int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double peakExt, double halfLevel)
   {
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
-      return -1;
    if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+   if(InpResumeDayTradingOnAllPatternSignals)
+      ResumeDayTradingOnSignal("RSB " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
       return -1;
 
    string side = (direction == 1) ? "BUY" : "SELL";
@@ -11154,6 +11167,8 @@ string ClassifyOrderCommentFamily(string groupName)
       return "SFP_SWEEP";
    if(StringFind(u, "TRAP_") == 0)
       return "TRAP_FAKEOUT";
+   if(StringFind(u, "SPK_REV_") == 0)
+      return "SPIKE_REVERSE";
    if(StringFind(u, "SPIKE") >= 0)
       return "SSL_SPIKE";
    if(StringFind(u, "T3_TREND_EXHAUSTION") >= 0 || StringFind(u, "T3_REVERSAL") >= 0)
@@ -17970,6 +17985,7 @@ void OnTick()
               {
                g_lastVShapeBuySignalTime = pivotTime;
                ResumeDayTradingOnSignal("BULLISH V SIGNAL");
+               ModifyProfitOrdersSLOnVSignal(1, InpVSignalProfitOrderSLGapRaw);
                CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
               }
            }
@@ -17992,6 +18008,7 @@ void OnTick()
               {
                g_lastVShapeSellSignalTime = pivotTime;
                ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
+               ModifyProfitOrdersSLOnVSignal(-1, InpVSignalProfitOrderSLGapRaw);
                CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
               }
            }
@@ -22867,12 +22884,16 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
-   if(!isVShapeReverseOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
+                                  StringFind(comment, "TRAP_BUY_") == 0 || StringFind(comment, "TRAP_SELL_") == 0);
+   bool isSpikeEndRevOrder     = (StringFind(comment, "SPK_REV_BUY_") == 0 || StringFind(comment, "SPK_REV_SELL_") == 0);
+   bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
+   if(!isDirectProfitOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
-   if(!isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
+   if(!isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
-   if(!isVShapeReverseOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
+   if(!isDirectProfitOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
    // Directional EMA-angle vetoes for SSL orders:
@@ -23128,7 +23149,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isVShapeReverseOrder)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isDirectProfitOrder)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -23143,7 +23164,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isVShapeReverseOrder)
+   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isDirectProfitOrder)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -23151,7 +23172,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder)
      {
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction.
       // This SSL-specific gate intentionally does not require an EMA angle threshold.
@@ -23352,7 +23373,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    bool isVShapeOverride = ((orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) && GlobalVShapeBuy) ||
                            ((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) && GlobalVShapeSell) ||
-                           StoredSignalOverride || isTrendExhaustionOrder || isVShapeReverseOrder; // Signal overrides directional strategy filters.
+                           StoredSignalOverride || isTrendExhaustionOrder || isDirectProfitOrder; // Signal overrides directional strategy filters.
 
 // --- STRATEGY FILTERS (IGNORED FOR BOUNCE ORDERS) ---
    if(!isVShapeOverride)
@@ -23438,10 +23459,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
+   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
    if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
@@ -25651,6 +25672,78 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    return -1;
   }
 
+int ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw)
+  {
+   if(!InpModifyProfitOrdersSLOnVSignal || gapRaw <= 0.0)
+      return 0;
+
+   RefreshRates();
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double effGap = MathMax(gapRaw, minStopDist);
+   double improveEps = Point * 5.0;
+   int modifiedCount = 0;
+   string sigLabel = (signalDirection == 1) ? "V BUY" : "V-R SELL";
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int type = OrderType();
+      if(type != OP_BUY && type != OP_SELL)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL <= 0.0)
+         continue;
+
+      int    ticket = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double newSL  = 0.0;
+
+      if(type == OP_BUY)
+        {
+         newSL = NormalizeDouble(Bid - effGap, Digits);
+         if((Bid - newSL) < minStopDist)
+            continue;
+         // Only tighten, never loosen an already tighter SL
+         if(curSL > 0.0 && newSL <= curSL + improveEps)
+            continue;
+        }
+      else // OP_SELL
+        {
+         newSL = NormalizeDouble(Ask + effGap, Digits);
+         if((newSL - Ask) < minStopDist)
+            continue;
+         // Only tighten, never loosen an already tighter SL
+         if(curSL > 0.0 && newSL >= curSL - improveEps)
+            continue;
+        }
+
+      string reason = StringFormat("%s signal: tighten profit order SL $%.0f from live price (PL=$%.2f)",
+                                   sigLabel, effGap, netPL);
+      if(SafeOrderModify(ticket, openPx, newSL, curTP, 0,
+                         (type == OP_BUY ? clrLimeGreen : clrRed),
+                         "ModifyProfitOrdersSLOnVSignal", reason))
+        {
+         modifiedCount++;
+         PrintFormat(">>> [V SIGNAL PROFIT SL] #%d (%s PL=$%.2f) SL %s -> %s | Trigger=%s",
+                     ticket, (type == OP_BUY ? "BUY" : "SELL"), netPL,
+                     DoubleToString(curSL, Digits), DoubleToString(newSL, Digits), sigLabel);
+        }
+     }
+
+   if(modifiedCount > 0)
+      PrintFormat(">>> [V SIGNAL PROFIT SL SUMMARY] %s modified %d profit order(s) to $%.0f raw SL from live price.",
+                  sigLabel, modifiedCount, effGap);
+   return modifiedCount;
+  }
+
 void ResumeDayTradingOnSignal(string reason)
   {
    bool pausedOrStopped = (g_dailyEquityTradingBlocked || g_manualTradingPaused ||
@@ -26140,9 +26233,11 @@ string GetPatternOrderKey(string pattern)
 
 int CreateNamedPatternOrder(string pattern, int direction, int signalShift, double rangeRaw)
   {
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
-      return -1;
    if((direction != 1 && direction != -1) || signalShift < 1 || signalShift >= Bars)
+      return -1;
+   if(InpResumeDayTradingOnAllPatternSignals)
+      ResumeDayTradingOnSignal("PATTERN " + pattern + " " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
       return -1;
 
    datetime signalTime = Time[signalShift];
@@ -26426,9 +26521,11 @@ bool HasPrefixSignalOrder(string fullComment, int orderType)
 
 int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double wickExtreme)
   {
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
-      return -1;
    if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+   if(InpResumeDayTradingOnAllPatternSignals)
+      ResumeDayTradingOnSignal("SFP " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
       return -1;
 
    string side = (direction == 1) ? "BUY" : "SELL";
@@ -26485,9 +26582,11 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
 
 int CreateTrapOrder(int direction, datetime signalTime, string pattern, double extremePrice, double boxHigh, double boxLow)
   {
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
-      return -1;
    if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+   if(InpResumeDayTradingOnAllPatternSignals)
+      ResumeDayTradingOnSignal("TRAP " + pattern + " " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
       return -1;
 
    string side = (direction == 1) ? "BUY" : "SELL";
@@ -26540,6 +26639,57 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
       PrintFormat(">>> [TRAP %s CREATED] Ticket=%d from failed %s | lots=%.2f entry=%s SL=%s TP=%s Risk=$%.1f",
                   side, ticket, pattern, lots, DoubleToString(entryPrice, Digits),
                   DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits), riskRaw);
+   return ticket;
+  }
+
+int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
+  {
+   if(!InpCreateReverseOrderOnSpikeEnd || !EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
+   if((spikeDir != 1 && spikeDir != -1) || endTime <= 0)
+      return -1;
+
+   // Reverse direction: Bullish spike ended -> SELL | Bearish spike ended -> BUY
+   int revDir = (spikeDir > 0) ? -1 : 1;
+   string side = (revDir == 1) ? "BUY" : "SELL";
+   string prefix = (revDir == 1) ? "SPK_REV_BUY_" : "SPK_REV_SELL_";
+   string orderComment = prefix + IntegerToString((int)endTime);
+   int orderType = (revDir == 1) ? OP_BUY : OP_SELL;
+
+   int maxOrders = (InpSpikeEndReverseMaxActivePerSide > 0) ? InpSpikeEndReverseMaxActivePerSide : 2;
+   int activeCount = CountActivePrefixOrders(prefix, orderType);
+   if(activeCount >= maxOrders || HasPrefixSignalOrder(orderComment, orderType))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed())
+      return -1;
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((revDir == 1) ? Ask : Bid, Digits);
+   if(InpSpikeEndReverseMinGapRaw > 0.0 && !HasMinimumSameOrderGap(orderType, InpSpikeEndReverseMinGapRaw, entryPrice))
+      return -1;
+
+   double minStopDist = GetRequiredStopDistance();
+   double slDist = (InpSpikeEndReverseStopLossRaw > 0.0) ? MathMax(InpSpikeEndReverseStopLossRaw, minStopDist) : 0.0;
+   double tpDist = (InpSpikeEndReverseTakeProfitRaw > 0.0) ? MathMax(InpSpikeEndReverseTakeProfitRaw, minStopDist) : 0.0;
+   double stopLoss   = (slDist > 0.0) ? NormalizeDouble((revDir == 1) ? (entryPrice - slDist) : (entryPrice + slDist), Digits) : 0.0;
+   double takeProfit = (tpDist > 0.0) ? NormalizeDouble((revDir == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits) : 0.0;
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
+
+   double lots = NormalizeLots((InpSpikeEndReverseFixedLot > 0.0) ? InpSpikeEndReverseFixedLot : 0.01);
+   if(lots <= 0.0)
+      return -1;
+
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, (revDir == 1 ? clrLimeGreen : clrTomato),
+                              "CreateSpikeEndReverseOrder",
+                              StringFormat("Reverse %s on %s SPIKE_END (SL=$%.0f, TP=$%.0f)",
+                                           side, (spikeDir > 0 ? "BULL" : "BEAR"), slDist, tpDist));
+   if(ticket > 0)
+      PrintFormat(">>> [SPIKE END REVERSE %s CREATED] Ticket=%d after %s SPIKE_END | lots=%.2f entry=%s SL=%s TP=%s active=%d/%d",
+                  side, ticket, (spikeDir > 0 ? "BULL" : "BEAR"), lots,
+                  DoubleToString(entryPrice, Digits), DoubleToString(stopLoss, Digits),
+                  DoubleToString(takeProfit, Digits), activeCount + 1, maxOrders);
    return ticket;
   }
 

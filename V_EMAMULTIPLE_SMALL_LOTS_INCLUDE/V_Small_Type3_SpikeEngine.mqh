@@ -1047,6 +1047,9 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
               }
            }
         }
+
+      int endedSpikeDir = (dir != 0) ? ((dir > 0) ? 1 : -1) : s_lastSpikeSignalDir;
+      CreateSpikeEndReverseOrder(endedSpikeDir, s_lastSpikeEndTime);
      }
    else if(stage == "SPIKE_REV_START")
      {
