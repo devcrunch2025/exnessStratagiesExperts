@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE    V-SMALL -4072 Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4072 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -4073 Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4073 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -22513,13 +22513,13 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
-   if(!IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
+   if(!isVShapeReverseOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0);
-   bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    if(!isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
-   if(IsBlockedBySameSideStacking(orderType, lots, comment, true))
+   if(!isVShapeReverseOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
    // Directional EMA-angle vetoes for SSL orders:
@@ -22662,7 +22662,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    bool allowCounterEmaExhaustion = IsCounterEmaExhaustionSetup(orderType);
-   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart)
+   if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isVShapeReverseOrder)
      {
       if(OnlyAllowFLIPBasketSupportOrders && !isFlipBasketSupport)
         {
@@ -22771,7 +22771,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
 
    // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
-   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart)
+   if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isVShapeReverseOrder)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
       int currentHour = TimeHour(dubaiTime);
@@ -22786,7 +22786,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
    // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate
-   if(InpEnableTwoRegimeSystem && !isDirectHLineStart)
+   if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isVShapeReverseOrder)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
         {
@@ -23081,10 +23081,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
+   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isVShapeReverseOrder && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
    if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
@@ -25207,22 +25207,21 @@ double CalculateEntryLotsWithMultiplier(int orderType, string reason)
 
 int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
   {
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+   if(!EnableTrading || !EAStartupComplete)
       return -1;
    if((direction != 1 && direction != -1) || pivotShift < 1 || pivotShift >= Bars)
       return -1;
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+     {
+      PrintFormat(">>> [V-SHAPE ORDER SKIPPED] MaxOpenOrders (%d) reached.", MaxOpenOrders);
+      return -1;
+     }
 
    datetime signalTime = Time[pivotShift];
    string side = (direction == 1) ? "BUY" : "SELL";
    string orderComment = (direction == 1 ? "V_BUY_" : "V_SELL_") + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
    int activeCount = CountActiveVShapeOrders(direction);
-   if(activeCount >= 2)
-     {
-      PrintFormat(">>> [V-SHAPE ORDER LIMIT] %s signal at %s skipped; %d active V-%s orders already open (maximum 2).",
-                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), activeCount, side);
-      return -1;
-     }
 
    if(HasVShapeSignalOrder(direction, signalTime))
       return -1;
@@ -25230,6 +25229,16 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
      {
       PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; terminal or account trading is unavailable.",
                   side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
+      return -1;
+     }
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+   if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
+     {
+      PrintFormat(">>> [V-SHAPE GAP BLOCKED] %s signal @ %s skipped; within $%.0f raw of existing same-side order.",
+                  side, DoubleToString(entryPrice, Digits), minGap);
       return -1;
      }
 
@@ -25241,8 +25250,6 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
       return -1;
      }
 
-   RefreshRates();
-   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
    double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
    double stopLoss = (stopLossDistance > 0.0)
@@ -25267,14 +25274,14 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
                               orderComment, MagicNumber, orderColor,
                               "CreateVShapeReverseOrder",
-                              StringFormat("Confirmed %s reversal; pivot=%s swing range=%.2f raw",
-                                           side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw));
+                              StringFormat("Confirmed %s reversal; pivot=%s swing range=%.2f raw (minGap=%.0f)",
+                                           side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw, minGap));
    if(ticket > 0)
      {
-      PrintFormat(">>> [V-SHAPE %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s pivot=%s gap=%.2f raw active=%d/2",
+      PrintFormat(">>> [V-SHAPE %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s pivot=%s gap=%.2f raw minGap=%.0f active=%d",
                   side, ticket, lots, DoubleToString(entryPrice, Digits),
                   DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
-                  TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw, activeCount + 1);
+                  TimeToString(signalTime, TIME_DATE|TIME_MINUTES), gapRaw, minGap, activeCount + 1);
       return ticket;
      }
    return -1;
