@@ -277,7 +277,7 @@ function normalizeCommentLabel(raw) {
   if (/^RECOVERY_\d+_LSD$/i.test(base)) return "RECOVERY_LSD";
   if (/^to #\d+$/i.test(base)) return "PARTIAL_SLICE (to #)";
   if (/^from #\d+$/i.test(base)) return "PARTIAL_RUNNER (from #)";
-  const grouped = base.replace(/^(V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d{6,}$/i, "$1");
+  const grouped = base.replace(/^(V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|SFP_(?:BUY|SELL)|TRAP_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d{6,}$/i, "$1");
   return grouped;
 }
 
@@ -296,6 +296,8 @@ function classifyCommentFamily(comment) {
   if (/^V_(?:BUY|SELL)(?:_|$)/.test(c)) return "V_REVERSE";
   if (/^RSB_(?:BUY|SELL)(?:_|$)/.test(c)) return "RECOVERING_STRENGTH";
   if (/^PAT_/.test(c)) return "CHART_PATTERN";
+  if (/^SFP_(?:BUY|SELL)(?:_|$)/.test(c)) return "SFP_SWEEP";
+  if (/^TRAP_(?:BUY|SELL)(?:_|$)/.test(c)) return "TRAP_FAKEOUT";
   if (c.includes("T3_TREND_EXHAUSTION") || c.includes("T3_REVERSAL")) return "T3_EXHAUSTION_REV";
   if (c.includes("M7_RISE") || c.includes("M7_FALL")) return "M7_RISE_FALL";
   if (c.includes("REENTRY")) return "PROFIT_REENTRY";

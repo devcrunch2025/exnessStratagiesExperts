@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE    V-SMALL -4074   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
-string glbVersionShort = "V-SMALL-4074 Flipbasket orders+All Patterns ";
+string glbVersion      = "LIVE    V-SMALL -4076   armshield Flipbasket+All Patterns   InpMaxSameSideOrdersTotal New Spike Ladder  GOLD ICON MomentumBreakout/ $1 50 ORDER GAP with SL 6000  STOPLOSS if order is open Stoploss 500/2000 ProfitLadder - desiredSLOffset=((stepLevel * stepGap) - 200.0);";
+string glbVersionShort = "V-SMALL-4076 Flipbasket orders+All Patterns ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -339,6 +339,55 @@ int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
 int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
 double PatternOrderFixedLot = 0.01; // Fixed lot size (0.01) for all PAT_* chart pattern orders
+
+// --- #4: Squeeze Momentum Filter (TTM / LazyBear) ---
+bool   InpEnableSqueezeFilterForPatternBreakouts = true;  // Gate PAT_FLAG/PEN/TRI/DIA breakouts: require Squeeze OFF + aligned momentum
+bool   InpEnableSqueezeFilterForSsl              = false; // Optional: set true to filter regular SSL entries by Squeeze Momentum
+int    InpSqueezeBBLength                        = 20;    // Bollinger Band period for Squeeze Momentum
+double InpSqueezeBBMult                          = 2.0;   // Bollinger Band StdDev multiplier
+int    InpSqueezeKCLength                        = 20;    // Keltner Channel EMA/ATR period
+double InpSqueezeKCMult                          = 1.5;   // Keltner Channel ATR multiplier (LazyBear default 1.5)
+int    InpSqueezeFiredLookbackBars               = 6;     // Recent closed bars scanned for Squeeze release
+
+// --- #4: Swing Failure Pattern (SFP) Orders ---
+bool   InpEnableSfpOrders                        = true;  // Trade liquidity sweeps closing back inside prior swing high/low with rejection wick
+double InpSfpFixedLot                            = 0.01;  // Fixed lot size (0.01) for SFP_* orders
+int    InpSfpSwingLookbackBars                   = 40;    // Closed bars searched back for prior swing high/low
+int    InpSfpMinSweepAgeBars                     = 4;     // Exclude immediate recent bars from swept swing reference
+double InpSfpMinSweepRaw                         = 50.0;  // Minimum raw pierce beyond prior swing level ($50)
+double InpSfpMaxSweepRaw                         = 250.0; // Maximum raw pierce beyond prior swing level ($250)
+double InpSfpMinWickPct                          = 45.0;  // Minimum rejection wick % of bar range
+double InpSfpSlBufferRaw                         = 50.0;  // Tight structural SL buffer outside sweep wick ($50 raw)
+double InpSfpMaxRiskRaw                          = 600.0; // Skip SFP if entry-to-SL distance exceeds $600 raw ($6 on 0.01L)
+double InpSfpMinTpRaw                            = 250.0; // Minimum raw TP distance ($250)
+double InpSfpRiskReward                          = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
+int    InpSfpMaxActivePerSide                    = 2;     // Max concurrent SFP orders per side
+int    InpSfpCooldownBars                        = 10;    // Minimum bar gap between same-side SFP signals
+double InpSfpMinGapRaw                           = 100.0; // Minimum raw price gap between same-side SFP orders
+bool   InpShowSfpTrapIcons                       = true;  // Draw SFP / TRAP text markers on chart
+
+// --- #4: Failed Breakout Trap Orders (Inverse of PAT_FLAG / PAT_PEN) ---
+bool   InpEnableTrapOrders                       = true;  // Fade failed FLAG/PENNANT breakouts closing back inside consolidation box
+double InpTrapFixedLot                           = 0.01;  // Fixed lot size (0.01) for TRAP_* orders
+int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
+double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
+double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if entry-to-SL distance exceeds $600 raw ($6 on 0.01L)
+double InpTrapMinTpRaw                           = 250.0; // Minimum raw TP distance ($250)
+double InpTrapRiskReward                         = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
+int    InpTrapMaxActivePerSide                   = 2;     // Max concurrent TRAP orders per side
+double InpTrapMinGapRaw                          = 100.0; // Minimum raw price gap between same-side TRAP orders
+
+// #4 Runtime State (SFP + Pending Breakout Traps)
+datetime g_lastSfpBuySignalTime                  = 0;
+datetime g_lastSfpSellSignalTime                 = 0;
+bool     g_trapActive[8];
+string   g_trapPattern[8];
+int      g_trapOrigDir[8];
+datetime g_trapBreakoutTime[8];
+int      g_trapBarsAge[8];
+double   g_trapBoxHigh[8];
+double   g_trapBoxLow[8];
+double   g_trapExtremePrice[8];
 int    TrendExhaustionRunWindowCandles = 6; // Evaluate the six candles immediately before the oscillation
 double TrendExhaustionMinRunAgreementPct = 80.0; // Allow one outlier in six; at least five must agree
 int    TrendExhaustionConsolidationCandles = 4; // Closed candles used to confirm post-run consolidation
@@ -911,6 +960,17 @@ bool     DetectHeadAndShoulders(int direction, int signalShift, double &outRange
 bool     DetectTriangleBreakout(int direction, int signalShift, double &outRangeRaw);
 bool     DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw);
 bool     DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw);
+bool     DetectFlagPennantBreakoutBox(int direction, int signalShift, bool pennant, double &outRangeRaw, double &outBoxHigh, double &outBoxLow);
+bool     EvaluateSqueezeMomentumState(int shift, bool &outSqueezeOn, bool &outSqueezeFired, double &outMom, double &outPrevMom);
+bool     IsBlockedBySqueezeMomentumFilter(int direction, string contextTag, int orderType = -1, bool logBlock = true);
+void     ResetPendingBreakoutTraps();
+void     RegisterPendingBreakoutTrap(string pattern, int origDir, datetime breakoutTime, double boxHigh, double boxLow, double extremePrice);
+void     DrawSfpTrapMarker(string prefix, int direction, int shift, string tooltip);
+int      CountActivePrefixOrders(string prefix, int orderType);
+bool     HasPrefixSignalOrder(string fullComment, int orderType);
+int      CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double wickExtreme);
+int      CreateTrapOrder(int direction, datetime signalTime, string pattern, double extremePrice, double boxHigh, double boxLow);
+void     ProcessSfpAndTrapSignals();
 void     DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw);
 void     ProcessChartPatternSignals(int signalShift, bool allowTrading);
 void     DrawHistoricalChartPatterns();
@@ -9603,6 +9663,7 @@ double InpOverallBasketSLGapUSD             = 100.0;  // Method 5: Overall hedge
 
 // Method 6: Multi-Order Combinations (thresholds below scale by balance multiplier)
 bool   InpEnableMethod6CombinationSLModify  = true;   // Method 6: Enable multi-order combination handling
+bool   InpPauseMethod6DuringSpike           = true;   // Method 6: Pause multi-order combinations while SPIKE is active
 double InpMethod6MixedLowAngleProfitUSD     = 1.0;    // Mixed BUY/SELL: angle <=4 or weak EMA
 double InpMethod6MixedSteepAngleProfitUSD   = 2.0;    // Mixed BUY/SELL: strong EMA angle >4
 double InpMethod6SameLowAngleProfitUSD      = 5.0;    // Same side, not EMA aligned: angle <=4 or weak EMA
@@ -11089,6 +11150,10 @@ string ClassifyOrderCommentFamily(string groupName)
       return "RECOVERING_STRENGTH";
    if(StringFind(u, "PAT_") == 0)
       return "CHART_PATTERN";
+   if(StringFind(u, "SFP_") == 0)
+      return "SFP_SWEEP";
+   if(StringFind(u, "TRAP_") == 0)
+      return "TRAP_FAKEOUT";
    if(StringFind(u, "SPIKE") >= 0)
       return "SSL_SPIKE";
    if(StringFind(u, "T3_TREND_EXHAUSTION") >= 0 || StringFind(u, "T3_REVERSAL") >= 0)
@@ -12995,6 +13060,9 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_lastVShapeSellIconTime              = 0;
    g_lastVShapeBuySignalTime             = 0;
    g_lastVShapeSellSignalTime            = 0;
+   g_lastSfpBuySignalTime                = 0;
+   g_lastSfpSellSignalTime               = 0;
+   ResetPendingBreakoutTraps();
 
 // 9. Order Cache & Execution Sequences
    InvalidateOrderCache();
@@ -17930,6 +17998,7 @@ void OnTick()
         }
 
       ProcessChartPatternSignals(1, true);
+      ProcessSfpAndTrapSignals();
 
       // Bounceback markers are visual-only by default. The legacy V-shape trading
       // trigger remains separately gated by EnableBounceBackDetection.
@@ -22702,6 +22771,16 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 //| Day Equity Resume / Day Step First-Order Strong EMA Gate         |
 //+------------------------------------------------------------------+
+bool IsDayResumeGatedSslOrder(string comment)
+  {
+   // Apply strictly to SSL orders — never patterns (PAT_, V_, RSB_, SFP_, TRAP_, T3_), FLIP, H-line, or SPIKE
+   if(StringFind(comment, "SPIKE", 0) >= 0)
+      return false;
+   return (StringFind(comment, "SSL Long", 0) == 0 ||
+           StringFind(comment, "SSL Short", 0) == 0 ||
+           StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
+  }
+
 int CountOpenMarketOrdersForDayResume()
   {
    int openCount = 0;
@@ -22712,7 +22791,7 @@ int CountOpenMarketOrdersForDayResume()
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       int t = OrderType();
-      if(t == OP_BUY || t == OP_SELL)
+      if((t == OP_BUY || t == OP_SELL) && IsDayResumeGatedSslOrder(OrderComment()))
          openCount++;
      }
    return openCount;
@@ -22725,7 +22804,7 @@ void ArmDayResumeStrongEmaFirstOrderGate(string reason)
    g_dayResumeWaitingStrongEmaFirstOrder = true;
    g_dayResumeStrongEmaWaitReason        = reason;
    g_lastDayResumeStrongEmaBlockLogTime  = 0;
-   PrintFormat(">>> [DAY RESUME STRONG EMA GATE ARMED] Reason=%s | First order will wait until EMA is STRONG.",
+   PrintFormat(">>> [DAY RESUME STRONG EMA GATE ARMED] Reason=%s | First SSL order will wait until EMA is STRONG (patterns/V/RSB/SFP/TRAP unaffected).",
                g_dayResumeStrongEmaWaitReason);
   }
 
@@ -22734,10 +22813,14 @@ bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool l
    if(!InpRequireStrongEmaForDayResumeFirstOrder || !g_dayResumeWaitingStrongEmaFirstOrder)
       return false;
 
-   // Once at least one market order is live, normal order creation resumes
+   // Only gate SSL orders; patterns, V/V-R, RSB, SFP, TRAP, SPIKE, FLIP, and H-line orders pass freely
+   if(!IsDayResumeGatedSslOrder(comment))
+      return false;
+
+   // Once at least one SSL market order is live, normal SSL order creation resumes
    if(CountOpenMarketOrdersForDayResume() > 0)
      {
-      PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] Existing open market order detected | PrevReason=%s",
+      PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] Existing open SSL market order detected | PrevReason=%s",
                   g_dayResumeStrongEmaWaitReason);
       g_dayResumeWaitingStrongEmaFirstOrder = false;
       g_dayResumeStrongEmaWaitReason        = "";
@@ -22752,13 +22835,13 @@ bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool l
    if(logBlock)
      {
       RecordLastOrderCreationBlock("ORDER BLOCKED | DAY RESUME WAITS STRONG EMA",
-                                   StringFormat("%s | Blocked '%s' while EMA is WEAK", g_dayResumeStrongEmaWaitReason, comment),
+                                   StringFormat("%s | Blocked SSL '%s' while EMA is WEAK", g_dayResumeStrongEmaWaitReason, comment),
                                    orderType, comment);
       datetime nowTime = TimeCurrent();
       if(g_lastDayResumeStrongEmaBlockLogTime == 0 || (nowTime - g_lastDayResumeStrongEmaBlockLogTime) >= 30)
         {
          g_lastDayResumeStrongEmaBlockLogTime = nowTime;
-         PrintFormat(">>> [DAY RESUME STRONG EMA BLOCK] First order '%s' (%s) blocked because EMA is WEAK | WaitReason=%s | EMADir=%+d Angle=%.1f",
+         PrintFormat(">>> [DAY RESUME STRONG EMA BLOCK] First SSL order '%s' (%s) blocked because EMA is WEAK | WaitReason=%s | EMADir=%+d Angle=%.1f",
                      comment, GetOrderTypeText(orderType), g_dayResumeStrongEmaWaitReason, EMADirection, GlobalEmaAngle30);
         }
      }
@@ -22769,10 +22852,10 @@ void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment)
   {
    if(!g_dayResumeWaitingStrongEmaFirstOrder || ticket <= 0)
       return;
-   // Only release once an actual market order opens (not a pending order)
-   if(orderType != OP_BUY && orderType != OP_SELL)
+   // Only release once an actual SSL market order opens (not a pending order or pattern order)
+   if((orderType != OP_BUY && orderType != OP_SELL) || !IsDayResumeGatedSslOrder(comment))
       return;
-   PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] First order #%d (%s '%s') opened on EMA: STRONG | PrevReason=%s",
+   PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] First SSL order #%d (%s '%s') opened on EMA: STRONG | PrevReason=%s",
                ticket, GetOrderTypeText(orderType), comment, g_dayResumeStrongEmaWaitReason);
    g_dayResumeWaitingStrongEmaFirstOrder = false;
    g_dayResumeStrongEmaWaitReason        = "";
@@ -22805,6 +22888,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isSslOrder = (StringFind(comment, "SSL Long", 0) >= 0 ||
                       StringFind(comment, "SSL Short", 0) >= 0 ||
                        isSslProfitReEntry);
+   if(InpEnableSqueezeFilterForSsl && isSslOrder && !isVShapeReverseOrder &&
+      StringFind(comment, "SPIKE", 0) < 0 &&
+      IsBlockedBySqueezeMomentumFilter((isBuyOrder ? 1 : -1), "SSL", orderType, true))
+      return -1;
 
     // Counter-EMA SSL entries are allowed only with their matching MOM signal
     // on the latest closed candle (the same source used for chart MOM markers).
@@ -25365,8 +25452,8 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
    double atr = iATR(Symbol(), Period(), 14, shift);
    double markerGap = MathMax(50 * Point, (atr > 0.0 ? atr * 0.20 : 0.0));
    double markerPrice = (direction == 1) ? Low[shift] - markerGap : High[shift] + markerGap;
-   string iconText = (direction == 1) ? "V" : "^";
-   color iconColor = (direction == 1) ? clrLimeGreen : clrTomato;
+   string iconText = (direction == 1) ? "V" : "V-R";
+   color iconColor = (direction == 1) ? clrLimeGreen : clrRed;
 
    if(ObjectFind(0, objName) >= 0 && ObjectType(objName) != OBJ_TEXT)
       ObjectDelete(0, objName);
@@ -25375,6 +25462,7 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
 
    ObjectMove(0, objName, 0, Time[shift], markerPrice);
    ObjectSetText(objName, iconText, 24, "Arial", iconColor);
+   ObjectSetInteger(0, objName, OBJPROP_ANCHOR, (direction == 1) ? ANCHOR_UPPER : ANCHOR_LOWER);
    ObjectSetInteger(0, objName, OBJPROP_BACK, true);
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
@@ -25790,9 +25878,11 @@ bool DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw)
    return (Close[signalShift] < recentLow && Close[signalShift + 1] >= recentLow);
   }
 
-bool DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw)
+bool DetectFlagPennantBreakoutBox(int direction, int signalShift, bool pennant, double &outRangeRaw, double &outBoxHigh, double &outBoxLow)
   {
    outRangeRaw = 0.0;
+   outBoxHigh  = 0.0;
+   outBoxLow   = 0.0;
    if((direction != 1 && direction != -1) || signalShift < 1 || signalShift + 16 >= Bars)
       return false;
 
@@ -25843,9 +25933,17 @@ bool DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, dou
    if((pennant && !pennantShape) || (!pennant && (!flagShape || pennantShape)))
       return false;
 
+   outBoxHigh = consolidationHigh;
+   outBoxLow  = consolidationLow;
    if(direction == 1)
       return (Close[signalShift] > consolidationHigh && Close[signalShift + 1] <= consolidationHigh);
    return (Close[signalShift] < consolidationLow && Close[signalShift + 1] >= consolidationLow);
+  }
+
+bool DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw)
+  {
+   double boxHigh = 0.0, boxLow = 0.0;
+   return DetectFlagPennantBreakoutBox(direction, signalShift, pennant, outRangeRaw, boxHigh, boxLow);
   }
 
 void DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw)
@@ -25933,27 +26031,44 @@ void ProcessChartPatternSignals(int signalShift, bool allowTrading)
       if(allowTrading) CreateNamedPatternOrder("TRIANGLE", -1, signalShift, rangeRaw);
      }
 
+   double fpBoxHigh = 0.0, fpBoxLow = 0.0;
    rangeRaw = 0.0;
-   if(DetectFlagPennantBreakout(1, signalShift, true, rangeRaw))
+   if(DetectFlagPennantBreakoutBox(1, signalShift, true, rangeRaw, fpBoxHigh, fpBoxLow))
      {
       DrawObservedPatternMarker("PENNANT", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("PENNANT", 1, signalShift, rangeRaw);
+      if(allowTrading)
+        {
+         RegisterPendingBreakoutTrap("PENNANT", 1, Time[signalShift], fpBoxHigh, fpBoxLow, High[signalShift]);
+         CreateNamedPatternOrder("PENNANT", 1, signalShift, rangeRaw);
+        }
      }
-   else if(DetectFlagPennantBreakout(1, signalShift, false, rangeRaw))
+   else if(DetectFlagPennantBreakoutBox(1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
      {
       DrawObservedPatternMarker("FLAG", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("FLAG", 1, signalShift, rangeRaw);
+      if(allowTrading)
+        {
+         RegisterPendingBreakoutTrap("FLAG", 1, Time[signalShift], fpBoxHigh, fpBoxLow, High[signalShift]);
+         CreateNamedPatternOrder("FLAG", 1, signalShift, rangeRaw);
+        }
      }
    rangeRaw = 0.0;
-   if(DetectFlagPennantBreakout(-1, signalShift, true, rangeRaw))
+   if(DetectFlagPennantBreakoutBox(-1, signalShift, true, rangeRaw, fpBoxHigh, fpBoxLow))
      {
       DrawObservedPatternMarker("PENNANT", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("PENNANT", -1, signalShift, rangeRaw);
+      if(allowTrading)
+        {
+         RegisterPendingBreakoutTrap("PENNANT", -1, Time[signalShift], fpBoxHigh, fpBoxLow, Low[signalShift]);
+         CreateNamedPatternOrder("PENNANT", -1, signalShift, rangeRaw);
+        }
      }
-   else if(DetectFlagPennantBreakout(-1, signalShift, false, rangeRaw))
+   else if(DetectFlagPennantBreakoutBox(-1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
      {
       DrawObservedPatternMarker("FLAG", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("FLAG", -1, signalShift, rangeRaw);
+      if(allowTrading)
+        {
+         RegisterPendingBreakoutTrap("FLAG", -1, Time[signalShift], fpBoxHigh, fpBoxLow, Low[signalShift]);
+         CreateNamedPatternOrder("FLAG", -1, signalShift, rangeRaw);
+        }
      }
   }
 
@@ -26034,6 +26149,10 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
    string side = (direction == 1) ? "BUY" : "SELL";
    string orderComment = "PAT_" + GetPatternOrderKey(pattern) + "_" + side + "_" + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+   bool isBreakoutPattern = (pattern == "FLAG" || pattern == "PENNANT" || pattern == "TRIANGLE" || pattern == "DIAMOND");
+   if(InpEnableSqueezeFilterForPatternBreakouts && isBreakoutPattern &&
+      IsBlockedBySqueezeMomentumFilter(direction, "PAT_" + GetPatternOrderKey(pattern), orderType, true))
+      return -1;
    int activeCount = CountActiveNamedPatternOrders(pattern, direction);
    if(activeCount >= PatternMaximumActiveOrdersPerSide)
      {
@@ -26087,6 +26206,438 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
       return ticket;
      }
    return -1;
+  }
+
+//+------------------------------------------------------------------+
+//| #4: Squeeze Momentum Filter (LazyBear TTM Squeeze)               |
+//+------------------------------------------------------------------+
+double CalcSqueezeLinRegVal(int shift, int length)
+  {
+   if(length < 2 || shift < 0 || shift + length * 2 >= Bars)
+      return 0.0;
+   double sumX = 0.0, sumY = 0.0, sumXY = 0.0, sumXX = 0.0;
+   for(int i = 0; i < length; i++)
+     {
+      // x=0 is oldest bar (shift + length - 1), x=length-1 is newest bar (shift)
+      int bar = shift + (length - 1 - i);
+      double hi = High[bar];
+      double lo = Low[bar];
+      for(int k = 1; k < length; k++)
+        {
+         if(High[bar + k] > hi) hi = High[bar + k];
+         if(Low[bar + k] < lo)  lo = Low[bar + k];
+        }
+      double sma = iMA(Symbol(), Period(), length, 0, MODE_SMA, PRICE_CLOSE, bar);
+      double mid = 0.5 * (0.5 * (hi + lo) + sma);
+      double y = Close[bar] - mid;
+      double x = (double)i;
+      sumX  += x;
+      sumY  += y;
+      sumXY += x * y;
+      sumXX += x * x;
+     }
+   double denom = (length * sumXX) - (sumX * sumX);
+   if(MathAbs(denom) < 1e-12)
+      return 0.0;
+   double slope = (length * sumXY - sumX * sumY) / denom;
+   double intercept = (sumY - slope * sumX) / length;
+   return intercept + slope * (length - 1);
+  }
+
+bool EvaluateSqueezeMomentumState(int shift, bool &outSqueezeOn, bool &outSqueezeFired, double &outMom, double &outPrevMom)
+  {
+   outSqueezeOn    = false;
+   outSqueezeFired = false;
+   outMom          = 0.0;
+   outPrevMom      = 0.0;
+
+   int bbLen = MathMax(5, InpSqueezeBBLength);
+   int kcLen = MathMax(5, InpSqueezeKCLength);
+   double bbMult = (InpSqueezeBBMult > 0.0) ? InpSqueezeBBMult : 2.0;
+   double kcMult = (InpSqueezeKCMult > 0.0) ? InpSqueezeKCMult : 1.5;
+   int needBars = MathMax(bbLen, kcLen) * 2 + MathMax(2, InpSqueezeFiredLookbackBars) + 4;
+   if(shift < 1 || shift + needBars >= Bars)
+      return false;
+
+   double bbUpper = iBands(Symbol(), Period(), bbLen, bbMult, 0, PRICE_CLOSE, MODE_UPPER, shift);
+   double bbLower = iBands(Symbol(), Period(), bbLen, bbMult, 0, PRICE_CLOSE, MODE_LOWER, shift);
+   double kcMid   = iMA(Symbol(), Period(), kcLen, 0, MODE_EMA, PRICE_CLOSE, shift);
+   double kcAtr   = iATR(Symbol(), Period(), kcLen, shift);
+   double kcUpper = kcMid + kcAtr * kcMult;
+   double kcLower = kcMid - kcAtr * kcMult;
+
+   outSqueezeOn = (bbLower > kcLower && bbUpper < kcUpper);
+   bool squeezeOff = (bbLower < kcLower && bbUpper > kcUpper);
+
+   if(squeezeOff)
+     {
+      int lb = MathMax(1, InpSqueezeFiredLookbackBars);
+      for(int j = 1; j <= lb; j++)
+        {
+         double pBbU = iBands(Symbol(), Period(), bbLen, bbMult, 0, PRICE_CLOSE, MODE_UPPER, shift + j);
+         double pBbL = iBands(Symbol(), Period(), bbLen, bbMult, 0, PRICE_CLOSE, MODE_LOWER, shift + j);
+         double pKcM = iMA(Symbol(), Period(), kcLen, 0, MODE_EMA, PRICE_CLOSE, shift + j);
+         double pKcA = iATR(Symbol(), Period(), kcLen, shift + j);
+         if(pBbL > (pKcM - pKcA * kcMult) && pBbU < (pKcM + pKcA * kcMult))
+           {
+            outSqueezeFired = true;
+            break;
+           }
+        }
+     }
+
+   outMom     = CalcSqueezeLinRegVal(shift, kcLen);
+   outPrevMom = CalcSqueezeLinRegVal(shift + 1, kcLen);
+   return true;
+  }
+
+bool IsBlockedBySqueezeMomentumFilter(int direction, string contextTag, int orderType = -1, bool logBlock = true)
+  {
+   bool sqzOn = false, sqzFired = false;
+   double mom = 0.0, prevMom = 0.0;
+   if(!EvaluateSqueezeMomentumState(1, sqzOn, sqzFired, mom, prevMom))
+      return false;
+
+   bool momAligned = (direction == 1 && mom > 0.0) || (direction == -1 && mom < 0.0);
+   if(!sqzOn && momAligned)
+      return false;
+
+   if(logBlock)
+     {
+      string reason = sqzOn
+                      ? StringFormat("%s blocked: TTM Squeeze ON (compressed chop) | Mom=%.2f", contextTag, mom)
+                      : StringFormat("%s blocked: Squeeze Momentum opposed (Dir=%+d, Mom=%.2f, Prev=%.2f)", contextTag, direction, mom, prevMom);
+      RecordLastOrderCreationBlock("ORDER BLOCKED | SQUEEZE MOMENTUM FILTER", reason, orderType, contextTag);
+      PrintFormat(">>> [SQUEEZE FILTER BLOCK] %s | SqzOn=%s Fired=%s Mom=%.2f Prev=%.2f",
+                  reason, (sqzOn ? "YES" : "NO"), (sqzFired ? "YES" : "NO"), mom, prevMom);
+     }
+   return true;
+  }
+
+//+------------------------------------------------------------------+
+//| #4: SFP & Failed Breakout Trap Helpers                           |
+//+------------------------------------------------------------------+
+void ResetPendingBreakoutTraps()
+  {
+   for(int i = 0; i < 8; i++)
+     {
+      g_trapActive[i]       = false;
+      g_trapPattern[i]      = "";
+      g_trapOrigDir[i]      = 0;
+      g_trapBreakoutTime[i] = 0;
+      g_trapBarsAge[i]      = 0;
+      g_trapBoxHigh[i]      = 0.0;
+      g_trapBoxLow[i]       = 0.0;
+      g_trapExtremePrice[i] = 0.0;
+     }
+  }
+
+void RegisterPendingBreakoutTrap(string pattern, int origDir, datetime breakoutTime, double boxHigh, double boxLow, double extremePrice)
+  {
+   if(!InpEnableTrapOrders || (origDir != 1 && origDir != -1) || breakoutTime <= 0 || boxHigh <= boxLow)
+      return;
+
+   for(int i = 0; i < 8; i++)
+     {
+      if(g_trapActive[i] && g_trapPattern[i] == pattern && g_trapOrigDir[i] == origDir && g_trapBreakoutTime[i] == breakoutTime)
+         return;
+     }
+
+   int slot = -1;
+   for(int s = 0; s < 8; s++)
+     {
+      if(!g_trapActive[s]) { slot = s; break; }
+     }
+   if(slot < 0)
+     {
+      int oldestAge = -1;
+      for(int k = 0; k < 8; k++)
+        {
+         if(g_trapBarsAge[k] > oldestAge) { oldestAge = g_trapBarsAge[k]; slot = k; }
+        }
+     }
+   g_trapActive[slot]       = true;
+   g_trapPattern[slot]      = pattern;
+   g_trapOrigDir[slot]      = origDir;
+   g_trapBreakoutTime[slot] = breakoutTime;
+   g_trapBarsAge[slot]      = 0;
+   g_trapBoxHigh[slot]      = boxHigh;
+   g_trapBoxLow[slot]       = boxLow;
+   g_trapExtremePrice[slot] = extremePrice;
+  }
+
+void DrawSfpTrapMarker(string prefix, int direction, int shift, string tooltip)
+  {
+   if(!InpShowSfpTrapIcons || shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
+      return;
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string objName = "OBS_" + prefix + "_" + side + "_" + IntegerToString((int)Time[shift]);
+   if(ObjectFind(0, objName) >= 0)
+      return;
+   double atr = iATR(Symbol(), Period(), 14, shift);
+   double offset = MathMax(55.0 * Point, (atr > 0.0 ? atr * 0.25 : 0.0));
+   double markerPrice = (direction == 1) ? Low[shift] - offset : High[shift] + offset;
+   color markerColor = (direction == 1) ? clrAqua : clrMagenta;
+   if(!ObjectCreate(0, objName, OBJ_TEXT, 0, Time[shift], markerPrice))
+      return;
+   ObjectSetText(objName, prefix + " " + side, 9, "Arial Bold", markerColor);
+   ObjectSetInteger(0, objName, OBJPROP_ANCHOR, (direction == 1) ? ANCHOR_UPPER : ANCHOR_LOWER);
+   ObjectSetInteger(0, objName, OBJPROP_BACK, true);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
+   ObjectSetInteger(0, objName, OBJPROP_HIDDEN, true);
+   ObjectSetString(0, objName, OBJPROP_TOOLTIP, tooltip);
+  }
+
+int CountActivePrefixOrders(string prefix, int orderType)
+  {
+   int count = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber &&
+         OrderType() == orderType && StringFind(OrderComment(), prefix, 0) == 0)
+         count++;
+     }
+   return count;
+  }
+
+bool HasPrefixSignalOrder(string fullComment, int orderType)
+  {
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber &&
+         OrderType() == orderType && StringFind(OrderComment(), fullComment, 0) == 0)
+         return true;
+     }
+   for(int h = OrdersHistoryTotal() - 1; h >= 0; h--)
+     {
+      if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber &&
+         OrderType() == orderType && StringFind(OrderComment(), fullComment, 0) == 0)
+         return true;
+     }
+   return false;
+  }
+
+int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double wickExtreme)
+  {
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
+   if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string prefix = (direction == 1) ? "SFP_BUY_" : "SFP_SELL_";
+   string orderComment = prefix + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   int maxOrders = (InpSfpMaxActivePerSide > 0) ? InpSfpMaxActivePerSide : 2;
+   int activeCount = CountActivePrefixOrders(prefix, orderType);
+   if(activeCount >= maxOrders || HasPrefixSignalOrder(orderComment, orderType))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed())
+      return -1;
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   if(InpSfpMinGapRaw > 0.0 && !HasMinimumSameOrderGap(orderType, InpSfpMinGapRaw, entryPrice))
+      return -1;
+
+   double slBuffer = (InpSfpSlBufferRaw > 0.0) ? InpSfpSlBufferRaw : 50.0;
+   double stopLoss = NormalizeDouble((direction == 1) ? (wickExtreme - slBuffer) : (wickExtreme + slBuffer), Digits);
+   double minStopDist = GetRequiredStopDistance();
+   if(direction == 1 && (entryPrice - stopLoss) < minStopDist)
+      stopLoss = NormalizeDouble(entryPrice - minStopDist, Digits);
+   else if(direction == -1 && (stopLoss - entryPrice) < minStopDist)
+      stopLoss = NormalizeDouble(entryPrice + minStopDist, Digits);
+
+   double riskRaw = MathAbs(entryPrice - stopLoss);
+   if(riskRaw <= 0.0 || (InpSfpMaxRiskRaw > 0.0 && riskRaw > InpSfpMaxRiskRaw))
+     {
+      PrintFormat(">>> [SFP SKIPPED] %s risk=%.2f raw exceeds max %.2f raw (Wick=%s Entry=%s)",
+                  side, riskRaw, InpSfpMaxRiskRaw, DoubleToString(wickExtreme, Digits), DoubleToString(entryPrice, Digits));
+      return -1;
+     }
+
+   double tpDist = MathMax(InpSfpMinTpRaw, riskRaw * ((InpSfpRiskReward > 0.0) ? InpSfpRiskReward : 2.0));
+   if(tpDist < minStopDist) tpDist = minStopDist;
+   double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
+   double lots = NormalizeLots((InpSfpFixedLot > 0.0) ? InpSfpFixedLot : 0.01);
+   if(lots <= 0.0)
+      return -1;
+
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, (direction == 1 ? clrAqua : clrMagenta),
+                              "CreateSfpOrder",
+                              StringFormat("Swing Failure Pattern %s (Level=%s, Wick=%s, Risk=$%.1f)",
+                                           side, DoubleToString(sweepLevel, Digits), DoubleToString(wickExtreme, Digits), riskRaw));
+   if(ticket > 0)
+      PrintFormat(">>> [SFP %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s Risk=$%.1f SweepLvl=%s",
+                  side, ticket, lots, DoubleToString(entryPrice, Digits), DoubleToString(stopLoss, Digits),
+                  DoubleToString(takeProfit, Digits), riskRaw, DoubleToString(sweepLevel, Digits));
+   return ticket;
+  }
+
+int CreateTrapOrder(int direction, datetime signalTime, string pattern, double extremePrice, double boxHigh, double boxLow)
+  {
+   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+      return -1;
+   if((direction != 1 && direction != -1) || signalTime <= 0)
+      return -1;
+
+   string side = (direction == 1) ? "BUY" : "SELL";
+   string prefix = (direction == 1) ? "TRAP_BUY_" : "TRAP_SELL_";
+   string orderComment = prefix + IntegerToString((int)signalTime);
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   int maxOrders = (InpTrapMaxActivePerSide > 0) ? InpTrapMaxActivePerSide : 2;
+   int activeCount = CountActivePrefixOrders(prefix, orderType);
+   if(activeCount >= maxOrders || HasPrefixSignalOrder(orderComment, orderType))
+      return -1;
+   if(!IsConnected() || !IsTradeAllowed())
+      return -1;
+
+   RefreshRates();
+   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+   if(InpTrapMinGapRaw > 0.0 && !HasMinimumSameOrderGap(orderType, InpTrapMinGapRaw, entryPrice))
+      return -1;
+
+   double slBuffer = (InpTrapSlBufferRaw > 0.0) ? InpTrapSlBufferRaw : 50.0;
+   double stopLoss = NormalizeDouble((direction == 1) ? (extremePrice - slBuffer) : (extremePrice + slBuffer), Digits);
+   double minStopDist = GetRequiredStopDistance();
+   if(direction == 1 && (entryPrice - stopLoss) < minStopDist)
+      stopLoss = NormalizeDouble(entryPrice - minStopDist, Digits);
+   else if(direction == -1 && (stopLoss - entryPrice) < minStopDist)
+      stopLoss = NormalizeDouble(entryPrice + minStopDist, Digits);
+
+   double riskRaw = MathAbs(entryPrice - stopLoss);
+   if(riskRaw <= 0.0 || (InpTrapMaxRiskRaw > 0.0 && riskRaw > InpTrapMaxRiskRaw))
+     {
+      PrintFormat(">>> [TRAP SKIPPED] %s (%s) risk=%.2f raw exceeds max %.2f raw",
+                  side, pattern, riskRaw, InpTrapMaxRiskRaw);
+      return -1;
+     }
+
+   double tpDist = MathMax(InpTrapMinTpRaw, riskRaw * ((InpTrapRiskReward > 0.0) ? InpTrapRiskReward : 2.0));
+   if(tpDist < minStopDist) tpDist = minStopDist;
+   double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
+   double lots = NormalizeLots((InpTrapFixedLot > 0.0) ? InpTrapFixedLot : 0.01);
+   if(lots <= 0.0)
+      return -1;
+
+   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
+                              orderComment, MagicNumber, (direction == 1 ? clrAqua : clrMagenta),
+                              "CreateTrapOrder",
+                              StringFormat("Failed %s Breakout Trap %s (Box=[%s..%s], Extreme=%s, Risk=$%.1f)",
+                                           pattern, side, DoubleToString(boxLow, Digits), DoubleToString(boxHigh, Digits),
+                                           DoubleToString(extremePrice, Digits), riskRaw));
+   if(ticket > 0)
+      PrintFormat(">>> [TRAP %s CREATED] Ticket=%d from failed %s | lots=%.2f entry=%s SL=%s TP=%s Risk=$%.1f",
+                  side, ticket, pattern, lots, DoubleToString(entryPrice, Digits),
+                  DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits), riskRaw);
+   return ticket;
+  }
+
+void ProcessSfpAndTrapSignals()
+  {
+   if(Bars <= MathMax(InpSfpSwingLookbackBars, 20) + 5)
+      return;
+
+   datetime barTime = Time[1];
+   int maxWindow = MathMax(1, InpTrapConfirmWindowBars);
+
+   // 1. Evaluate pending Failed Breakout Traps (inverse of FLAG / PENNANT)
+   if(InpEnableTrapOrders)
+     {
+      for(int i = 0; i < 8; i++)
+        {
+         if(!g_trapActive[i] || barTime <= g_trapBreakoutTime[i])
+            continue;
+         g_trapBarsAge[i]++;
+         if(g_trapOrigDir[i] == 1)
+           {
+            if(High[1] > g_trapExtremePrice[i]) g_trapExtremePrice[i] = High[1];
+            if(Close[1] < g_trapBoxHigh[i] && Close[1] > g_trapBoxLow[i])
+              {
+               string pat = g_trapPattern[i];
+               double ext = g_trapExtremePrice[i], bh = g_trapBoxHigh[i], bl = g_trapBoxLow[i];
+               g_trapActive[i] = false;
+               DrawSfpTrapMarker("TRAP", -1, 1, StringFormat("Failed %s Bull Breakout Trap SELL | Box [%s..%s] Ext=%s", pat, DoubleToString(bl, Digits), DoubleToString(bh, Digits), DoubleToString(ext, Digits)));
+               CreateTrapOrder(-1, barTime, pat, ext, bh, bl);
+               continue;
+              }
+           }
+         else if(g_trapOrigDir[i] == -1)
+           {
+            if(Low[1] < g_trapExtremePrice[i]) g_trapExtremePrice[i] = Low[1];
+            if(Close[1] > g_trapBoxLow[i] && Close[1] < g_trapBoxHigh[i])
+              {
+               string pat2 = g_trapPattern[i];
+               double ext2 = g_trapExtremePrice[i], bh2 = g_trapBoxHigh[i], bl2 = g_trapBoxLow[i];
+               g_trapActive[i] = false;
+               DrawSfpTrapMarker("TRAP", 1, 1, StringFormat("Failed %s Bear Breakout Trap BUY | Box [%s..%s] Ext=%s", pat2, DoubleToString(bl2, Digits), DoubleToString(bh2, Digits), DoubleToString(ext2, Digits)));
+               CreateTrapOrder(1, barTime, pat2, ext2, bh2, bl2);
+               continue;
+              }
+           }
+         if(g_trapBarsAge[i] >= maxWindow)
+            g_trapActive[i] = false;
+        }
+     }
+
+   // 2. Evaluate 1-bar Swing Failure Pattern (SFP) liquidity sweep + wick rejection
+   if(InpEnableSfpOrders)
+     {
+      int minAge = MathMax(2, InpSfpMinSweepAgeBars);
+      int lookback = MathMax(minAge + 2, InpSfpSwingLookbackBars);
+      double barRange = High[1] - Low[1];
+      if(barRange <= Point * 10.0)
+         return;
+
+      double priorHigh = High[minAge];
+      double priorLow  = Low[minAge];
+      for(int b = minAge + 1; b <= lookback; b++)
+        {
+         if(High[b] > priorHigh) priorHigh = High[b];
+         if(Low[b]  < priorLow)  priorLow  = Low[b];
+        }
+
+      int cooldownSec = MathMax(0, InpSfpCooldownBars) * Period() * 60;
+      double upperWick = High[1] - MathMax(Open[1], Close[1]);
+      double lowerWick = MathMin(Open[1], Close[1]) - Low[1];
+      double minWickRatio = (InpSfpMinWickPct > 0.0) ? (InpSfpMinWickPct / 100.0) : 0.45;
+
+      // Bearish SFP: swept above priorHigh, closed back below priorHigh with rejection upper wick
+      double bearSweepRaw = High[1] - priorHigh;
+      if(bearSweepRaw >= InpSfpMinSweepRaw && bearSweepRaw <= InpSfpMaxSweepRaw &&
+         Close[1] < priorHigh && (upperWick / barRange) >= minWickRatio)
+        {
+         if(cooldownSec <= 0 || g_lastSfpSellSignalTime == 0 || (barTime - g_lastSfpSellSignalTime) >= cooldownSec)
+           {
+            g_lastSfpSellSignalTime = barTime;
+            DrawSfpTrapMarker("SFP", -1, 1, StringFormat("Bearish SFP SELL | Swept %s by $%.1f raw, Wick %.0f%%", DoubleToString(priorHigh, Digits), bearSweepRaw, (upperWick / barRange) * 100.0));
+            CreateSfpOrder(-1, barTime, priorHigh, High[1]);
+           }
+        }
+
+      // Bullish SFP: swept below priorLow, closed back above priorLow with rejection lower wick
+      double bullSweepRaw = priorLow - Low[1];
+      if(bullSweepRaw >= InpSfpMinSweepRaw && bullSweepRaw <= InpSfpMaxSweepRaw &&
+         Close[1] > priorLow && (lowerWick / barRange) >= minWickRatio)
+        {
+         if(cooldownSec <= 0 || g_lastSfpBuySignalTime == 0 || (barTime - g_lastSfpBuySignalTime) >= cooldownSec)
+           {
+            g_lastSfpBuySignalTime = barTime;
+            DrawSfpTrapMarker("SFP", 1, 1, StringFormat("Bullish SFP BUY | Swept %s by $%.1f raw, Wick %.0f%%", DoubleToString(priorLow, Digits), bullSweepRaw, (lowerWick / barRange) * 100.0));
+            CreateSfpOrder(1, barTime, priorLow, Low[1]);
+           }
+        }
+     }
   }
 
 // Candle direction helper used by the run-then-oscillation detector.

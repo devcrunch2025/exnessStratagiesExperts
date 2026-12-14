@@ -971,6 +971,18 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
   {
    if(!InpEnableMethod6CombinationSLModify)
       return;
+   if(InpPauseMethod6DuringSpike && (IsType3SpikeActive(false) || s_spikeLifecycleState == 1 || g_dayProfitPausedBySpike))
+     {
+      static datetime s_lastM6SpikePauseLog = 0;
+      datetime nowT = TimeCurrent();
+      if(s_lastM6SpikePauseLog == 0 || (nowT - s_lastM6SpikePauseLog) >= 60)
+        {
+         s_lastM6SpikePauseLog = nowT;
+         PrintFormat(">>> [METHOD 6 PAUSED BY SPIKE] Active spike detected (Live=%s, Lifecycle=%d, DayPaused=%s) -> Skipping M6 combinations.",
+                     (IsType3SpikeActive(false) ? "YES" : "NO"), s_spikeLifecycleState, (g_dayProfitPausedBySpike ? "YES" : "NO"));
+        }
+      return;
+     }
 
 #define MAX_M6_ORDERS 100
    int    candTickets[MAX_M6_ORDERS];

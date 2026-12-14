@@ -753,6 +753,18 @@ void DeriveOrderCreateContextFromComment(string comment, int orderType, string &
       if(outReason == "") outReason = "Chart pattern entry (" + cmt + ")";
       return;
      }
+   if(StringFind(cmt, "SFP_BUY_") == 0 || StringFind(cmt, "SFP_SELL_") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateSfpOrder";
+      if(outReason == "") outReason = "Swing Failure Pattern liquidity sweep entry (" + cmt + ")";
+      return;
+     }
+   if(StringFind(cmt, "TRAP_BUY_") == 0 || StringFind(cmt, "TRAP_SELL_") == 0)
+     {
+      if(outCaller == "") outCaller = "CreateTrapOrder";
+      if(outReason == "") outReason = "Failed FLAG/PENNANT breakout trap entry (" + cmt + ")";
+      return;
+     }
    if(StringFind(cmt, "T3_TREND_EXHAUSTION_") == 0)
      {
       if(outCaller == "") outCaller = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? "OpenBuy" : "OpenSell";
@@ -1446,6 +1458,10 @@ string CategorizeOrderStrategy(int ticket, string comment)
       return "RECOVERING_STRENGTH";
    if(StringFind(effComment, "PAT_") == 0)
       return "CHART_PATTERN";
+   if(StringFind(effComment, "SFP_BUY_") == 0 || StringFind(effComment, "SFP_SELL_") == 0)
+      return "SFP_SWEEP";
+   if(StringFind(effComment, "TRAP_BUY_") == 0 || StringFind(effComment, "TRAP_SELL_") == 0)
+      return "TRAP_FAKEOUT";
    if(StringFind(effComment, "SPIKE") >= 0)
       return "SSL_SPIKE";
    if(StringFind(effComment, "T3_TREND_EXHAUSTION_") == 0)
@@ -1992,10 +2008,10 @@ void GenerateTesterSummaryReport()
    double netTotal    = 0.0;
 
    // Strategy counters
-   int stratTotal[15];
-   int stratWins[15];
-   int stratLosses[15];
-   double stratNet[15];
+   int stratTotal[17];
+   int stratWins[17];
+   int stratLosses[17];
+   double stratNet[17];
    ArrayInitialize(stratTotal, 0);
    ArrayInitialize(stratWins, 0);
    ArrayInitialize(stratLosses, 0);
@@ -2046,7 +2062,7 @@ void GenerateTesterSummaryReport()
          beCount++;
 
       // Strat index
-      int sIdx = 14;
+      int sIdx = 16;
       if(strat == "SSL_LONG" || strat == "SSL_SHORT" || strat == "MOM_BREAKOUT") sIdx = 0;
       else if(strat == "REENTRY")                     sIdx = 1;
       else if(strat == "RECOVERY_TYPE1")              sIdx = 2;
@@ -2061,6 +2077,8 @@ void GenerateTesterSummaryReport()
       else if(strat == "M7_TWO_WAY")                  sIdx = 11;
       else if(strat == "HLINE_SWEEP" || strat == "T1_STALL") sIdx = 12;
       else if(strat == "RECOVERING_STRENGTH")         sIdx = 13;
+      else if(strat == "SFP_SWEEP")                   sIdx = 14;
+      else if(strat == "TRAP_FAKEOUT")                sIdx = 15;
 
       stratTotal[sIdx]++;
       stratNet[sIdx] += profit;
@@ -2115,7 +2133,7 @@ void GenerateTesterSummaryReport()
    WriteReportLineToFile(summaryFileName, subSep, true);
 
    WriteReportLineToFile(summaryFileName, ">>> WHICH METHOD BOOKED PROFITS (METHOD PROFITABILITY ANALYSIS):", true);
-   string stratNames[15] = {"1.  SSL / MOM Regular      ",
+   string stratNames[17] = {"1.  SSL / MOM Regular      ",
                             "2.  ReEntry Orders         ",
                             "3.  Recovery Type 1 Classic",
                             "4.  Recovery Type 2 (LSD)  ",
@@ -2129,8 +2147,10 @@ void GenerateTesterSummaryReport()
                             "12. Two-Way M7 Rise/Fall   ",
                             "13. H-Line / T1 Stall      ",
                             "14. Recovering Str (RSB_)  ",
-                            "15. Other / Partial Split  "};
-   for(int s = 0; s < 15; s++)
+                            "15. SFP Sweep (SFP_)       ",
+                            "16. Failed Breakout (TRAP_)",
+                            "17. Other / Partial Split  "};
+   for(int s = 0; s < 17; s++)
      {
       double sWinRate = (stratTotal[s] > 0) ? ((double)stratWins[s] / stratTotal[s] * 100.0) : 0.0;
       WriteReportLineToFile(summaryFileName,

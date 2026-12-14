@@ -4125,7 +4125,8 @@ body {
       { item: "Full Combo Action", value: "Close losers → Close winner at market (true)", detail: "InpMethod6CloseWinnerAtMarket = true; if false, tightens winner SL by InpMethod6SLDistanceUSD ($20)." },
       { item: "Partial Lot Combo", value: "ON (max auto-safe cut; winner half-close >0.01L)", detail: "InpMethod6EnablePartialLotCombination = true, InpMethod6PartialHalfCloseWinner = true, InpMethod6PartialMaxCutLots = 0.0 (auto max leaving >=0.01L)." },
       { item: "Pending Re-Entry After Winner Close", value: "ON (only when 0 open orders remain)", detail: "InpMethod6CreatePendingOnWinnerClose = true." },
-      { item: "Excluded Orders", value: "Recovery, FLIP Support, M7_, shielded SPIKE", detail: "Recovery with/without parent, FLIPBasketSupport, and active/shielded Type 3 orders are skipped." }
+      { item: "Excluded Orders", value: "Recovery, FLIP Support, M7_, shielded SPIKE", detail: "Recovery with/without parent, FLIPBasketSupport, and active/shielded Type 3 orders are skipped." },
+      { item: "Pause During Active SPIKE", value: "InpPauseMethod6DuringSpike = true", detail: "Pauses all Method 6 combinations while live Spike velocity/climax, Spike lifecycle state 1, or Day Profit Spike pause is active." }
     ];
     const m6Html = `<div class="card rules-section" id="sec-m6">
       <h2>3. Method 6 (M6) Multi-Order Combination Table</h2>
@@ -4144,7 +4145,7 @@ body {
       { observer: "Day Step Trading (Phase 2)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-close equity", action: "On each step hit: closes ALL orders & deletes pendings, draws aqua V-line STEP_#N, advances next step target." },
       { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders, draws orange dashed V-line RETRACE_STOP, pauses trading until Dubai reset / auto-resume." },
       { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ALL orders, draws red V-line ADVERSE_STOP, pauses until next Dubai reset (20:00). Uses lotMult only (not basketMult)." },
-      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $100 buffer. First order after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (InpRequireStrongEmaForDayResumeFirstOrder = true)." },
+      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $100 buffer. First SSL order (non-SPIKE) after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (patterns, V/V-R, RSB, SFP, TRAP unaffected)." },
       { observer: "Step Trading Momentum Cap", status: "ACTIVE", trigger: "InpCapStepTradingMomentumLot001 = true", action: "During resumed/step trading, caps strong momentum lot to 0.01 × lotMult (InpStepTradingMomentumUsesMultiplier = true)." },
       { observer: "Pause Day Profit During Spike", status: "ACTIVE", trigger: "InpPauseDayProfitDuringSpike = true (Continue on Opp Loss = true)", action: "Holds Day Target/Step/Floor while Type 3 Spike is active, unless an opposite open order is in floating loss." },
       { observer: "Spike Bucket Profit Ladder", status: "ACTIVE", trigger: "Min $2×mult, Step $10×mult; Protect <$20: 80%, >=$20: 70%, >=$40: 90%; TP=1000 raw", action: "Only SPIKE orders. Post-end runs >=30m: protects small peaks ($1×mult at 50%), cuts dead losing buckets at -$5×mult." },
@@ -4187,9 +4188,11 @@ body {
       { family: "SSL_CEMA", prefix: "SSL Long CEMA / SSL Short CEMA", status: "ACTIVE", desc: "Counter-EMA SSL entries; strictly require matching MOM_BUY / MOM_SELL on latest closed candle." },
       { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (EMADir=1 & angle<0 -> BUY; EMADir=-1 & angle>0 -> SELL). TP = $1000 raw, managed by Spike Profit Ladder." },
       { family: "SSL_SWEEP", prefix: "*SWEEP*", status: "ACTIVE", desc: "Liquidity sweep SSL entries triggered on BSL/SSL sweep signals." },
-      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Enforces MinimumSameOrderGapRawMatched ($50) and bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks toward profit direction (still waits for EMA: STRONG when it would be the very first order after Day Equity resume / Target / Step hit)." },
+      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. Enforces MinimumSameOrderGapRawMatched ($50) and bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks toward profit direction (not blocked by Day Resume SSL strong-EMA gate)." },
       { family: "RECOVERING_STRENGTH", prefix: "RSB_BUY_<ts> / RSB_SELL_<ts>", status: "ACTIVE", desc: "Recovering Strength profit-direction orders ($500+ EMA200 extension, 50% pullback reclaim, per-peak dedup, max 2/side, $100 gap)." },
-      { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range: W, M, HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (fixed 0.01L, max 2/side)." },
+      { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range: W, M, HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (fixed 0.01L, max 2/side). Breakout shapes (FLAG/PENNANT/TRIANGLE/DIAMOND) require Squeeze OFF + aligned TTM Squeeze Momentum." },
+      { family: "SFP_SWEEP", prefix: "SFP_BUY_<ts> / SFP_SELL_<ts>", status: "ACTIVE", desc: "Swing Failure Pattern liquidity sweep ($50–$250 pierce beyond 4–40 bar swing high/low, close back inside, wick >=45%). Fixed 0.01L, tight wick SL (±$50 raw, max $600 risk), TP >=$250 / 2:1 RR, max 2/side." },
+      { family: "TRAP_FAKEOUT", prefix: "TRAP_BUY_<ts> / TRAP_SELL_<ts>", status: "ACTIVE", desc: "Inverse of failed FLAG/PENNANT breakouts closing back inside consolidation box within 3 bars. Fixed 0.01L, tight extreme SL (±$50 raw, max $600 risk), TP >=$250 / 2:1 RR, max 2/side." },
       { family: "T3_REVERSAL_EXHAUSTION", prefix: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", desc: "Trend exhaustion consolidation breakout/reversal (6-candle run >=80% agree, 4-candle consolidation; bypasses counter-EMA steep-angle block)." },
       { family: "PROFIT_REENTRY", prefix: "SSL Profit ReEntry", status: "ACTIVE", desc: "Re-entry after profitable close; always requires EMADirection == trade direction." },
       { family: "T1_STALL", prefix: "T1_STALL_PENDING", status: "ACTIVE", desc: "Auto-expiring breakout pending stop ($30 raw gap, 15m expire) after flat-range stall close leaves 0 same-side orders." },
@@ -4199,7 +4202,7 @@ body {
       { family: "RECOVERY_BASKET", prefix: "RECOVERY_* / LOSS_RECOVERY / HORIZREC", status: "DISABLED", desc: "Excluded from normal M6/Individual ladders; uses dedicated step-trail (InpEnableHorizontalLineRecovery = false, InpEnableLsdStructuralRecovery = false)." }
     ];
     const orderTypesHtml = `<div class="card rules-section" id="sec-order-types">
-      <h2>5. Types of Orders (All 15 Report Comment Families)</h2>
+      <h2>5. Types of Orders (All 17 Report Comment Families)</h2>
       ${buildSortableTable("tbl-ref-order-types", "Order Families, Comment Prefixes & Rules", [
         { key: "family", label: "Family Key", render: r => `<code>${esc(r.family)}</code>` },
         { key: "prefix", label: "MT4 Comment Pattern", render: r => `<code>${esc(r.prefix)}</code>` },
@@ -4211,7 +4214,8 @@ body {
     // 6. Types of Blocked Orders
     const blockedRows = [
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop, retrace floor, or adverse max loss paused new orders." },
-      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First order after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit is blocked while EMA is WEAK (!emaflipstrongorweak() / dashboard EMA: WEAK). Clears once the first market order opens on EMA: STRONG." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First SSL order (SSL Long / SSL Short / SSL Profit ReEntry, excluding SPIKE) after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit is blocked while EMA is WEAK. Patterns (PAT_*), V/V-R, RSB, SFP, TRAP, SPIKE, FLIP, and H-line orders are NOT blocked." },
+      { cat: "Signal / Filter", tag: "ORDER BLOCKED | SQUEEZE MOMENTUM FILTER", reason: "TTM Squeeze Momentum (BB 20,2.0 vs KC 20,1.5 ATR) is compressed (Squeeze ON) or momentum opposes trade direction (active on FLAG/PENNANT/TRIANGLE/DIAMOND breakouts; optional for SSL via InpEnableSqueezeFilterForSsl)." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAY PROFIT LADDER STOPPED", reason: "Legacy Day Profit Ladder halted trading." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD SHIELD CLAMPED", reason: "Deep Drawdown Recovery Shield is clamping live SLs until basket closes." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD COOLDOWN", reason: "30-minute cooldown active after clamped basket exited." },
