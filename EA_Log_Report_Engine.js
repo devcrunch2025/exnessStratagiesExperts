@@ -11,9 +11,14 @@ function extractShortVersion(rawVer) {
   if (!s) return "";
   const m = s.match(/(V-SMALL\s*-?\s*\d+(?:\.\d+)?)/i);
   if (m) return m[1].replace(/\s*-\s*/g, "-").replace(/\s+/g, "-").toUpperCase();
+  const mLive = s.match(/\b(LIVE|DEMO|TESTER)\s*-?\s*(\d{3,6}(?:\.\d+)?)\b/i);
+  if (mLive) return `${mLive[1].toUpperCase()}-${mLive[2]}`;
   const m2 = s.match(/\b(V\d+(?:\.\d+)*)\b/i);
   if (m2) return m2[1].toUpperCase();
-  return s.slice(0, 28);
+  if (s.length <= 36) return s;
+  const cut = s.slice(0, 36);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 16 ? cut.slice(0, sp) : cut).trim();
 }
 
 async function peekLogVersionHeader(realPath) {
@@ -1215,6 +1220,10 @@ function parseEaLogText(text, desc) {
     }
 
     if (
+      tag === "DAILY_EQUITY_TARGET_HIT" ||
+      tag === "DAILY_EQUITY_STEP_HIT" ||
+      tag === "DAILY_EQUITY_RESUMED_STEP_HIT" ||
+      tag === "EQ_ABOVE_BAL_PROFIT_COLLECT" ||
       tag === "DAY_PROFIT_SPIKE_PAUSE" ||
       tag === "DAY_PROFIT_SPIKE_RESUME" ||
       tag === "DAY_PROFIT_SPIKE_OPP_LOSS" ||
@@ -2472,6 +2481,7 @@ class ReportEngine {
         csvCount: bundle.csvCount,
         logCount: bundle.logCount,
         version: startSession.version || "",
+        shortVersion: extractShortVersion(startSession.version || ""),
         symbol: startSession.symbol || "",
         account: lastAccount.account || bundle.orders[0]?.account || "",
         broker: lastAccount.broker || "",

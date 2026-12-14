@@ -452,23 +452,22 @@ body {
 /* Sub-report Tablist */
 .tablist {
   display: flex;
-  overflow-x: auto;
+  flex-wrap: wrap;
   gap: 0.25rem;
   border-block-end: 2px solid var(--border);
-  padding-block-end: 0.1rem;
-  scrollbar-width: thin;
+  padding-block-end: 0.15rem;
 }
 
 .tablist [role="tab"] {
   flex: none;
-  min-block-size: 2.4rem;
-  padding: 0.45rem 0.9rem;
+  min-block-size: 2.25rem;
+  padding: 0.38rem 0.68rem;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius) var(--radius) 0 0;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   position: relative;
@@ -2006,7 +2005,7 @@ body {
             errCode: eM ? Number(eM[1]) : -1, errDesc: eM ? eM[2] : tag, op: kv.Op || "",
             ticket: tktM ? Number(tktM[1]) : 0, caller: kv.Caller || "", details: kv.Details || body
           });
-        } else if (/^(DAY_PROFIT_SPIKE_|DEEP_DD_SHIELD|EQ_SEP_PROTECT|RESUME_DAY_TRADING|MANUAL_PAUSE|TRADING_PAUSED|TRADING_RESUMED)/.test(tag)) {
+        } else if (/^(DAILY_EQUITY_|EQ_ABOVE_BAL_|DAY_PROFIT_SPIKE_|DEEP_DD_SHIELD|EQ_SEP_PROTECT|RESUME_DAY_TRADING|MANUAL_PAUSE|TRADING_PAUSED|TRADING_RESUMED)/.test(tag)) {
           protectionEvents.push({ tag, timeGst, timeSrv, dateGst, dateSrv: dateGst, message: body });
         }
       }
@@ -2287,9 +2286,14 @@ body {
     if (!s) return "";
     const m = s.match(/(V-SMALL\s*-?\s*\d+(?:\.\d+)?)/i);
     if (m) return m[1].replace(/\s*-\s*/g, "-").replace(/\s+/g, "-").toUpperCase();
+    const mLive = s.match(/\b(LIVE|DEMO|TESTER)\s*-?\s*(\d{3,6}(?:\.\d+)?)\b/i);
+    if (mLive) return `${mLive[1].toUpperCase()}-${mLive[2]}`;
     const m2 = s.match(/\b(V\d+(?:\.\d+)*)\b/i);
     if (m2) return m2[1].toUpperCase();
-    return s.slice(0, 28);
+    if (s.length <= 36) return s;
+    const cut = s.slice(0, 36);
+    const sp = cut.lastIndexOf(" ");
+    return (sp > 16 ? cut.slice(0, sp) : cut).trim();
   }
 
   function formatTesterRunOption(r) {
@@ -2780,8 +2784,10 @@ body {
 
   function renderReport(r) {
     const ss = r.sourceStats || {};
-    $("report-subtitle").textContent = `${r.env} | Account ${ss.account ? "#" + ss.account : "N/A"} | Files: ${ss.fileCount || 0} (${ss.csvCount || 0} CSV, ${ss.logCount || 0} LOG) | Version: ${ss.version || "N/A"}`;
+    const shortVerHdr = ss.shortVersion || extractShortVersion(ss.version);
+    $("report-subtitle").textContent = `${r.env} | Account ${ss.account ? "#" + ss.account : "N/A"} | Files: ${ss.fileCount || 0} (${ss.csvCount || 0} CSV, ${ss.logCount || 0} LOG) | Version: ${shortVerHdr || "N/A"}`;
     $("report-badges").innerHTML = [
+      shortVerHdr ? `<span class="pill info mono" title="${esc(ss.version || "")}">${esc(shortVerHdr)}</span>` : "",
       ss.broker ? `<span class="pill">${esc(ss.broker)} (${esc(ss.server)})</span>` : "",
       ss.latestBalance ? `<span class="pill info">Bal ${esc(ss.latestBalance)}</span>` : "",
       ss.latestEquity ? `<span class="pill info">Eq ${esc(ss.latestEquity)}</span>` : "",
@@ -2803,8 +2809,10 @@ body {
     </div>`;
 
     const liveEmptyNote = r.env === "LIVE" && k.closedTrades === 0
-      ? `<div class="banner warn" style="margin-block:0.75rem;"><span><strong>No closed trades logged in LIVE yet.</strong> Check the <em>Blocked, Errors &amp; Protections</em> tab — for example, Live logs recorded <code>OnInit</code> warnings where Account Balance ($0.00) was below MinimumOpeningBalanceUSD ($90.00). Once Live trades run, all reports populate here automatically.</span></div>`
-      : "";
+      ? `<div class="banner warn" style="margin-block:0.75rem;"><span><strong>No closed trades logged in LIVE yet.</strong> Check the <em>Blocked, Errors &amp; Protections</em> tab — current <code>MinimumOpeningBalanceUSD</code> is <strong>$60.00</strong> (older Live log recorded <code>$0.00</code> balance under <code>${esc(shortVerHdr || "legacy version")}</code>). Once Live trades run, all tabs populate automatically.</span></div>`
+      : r.env === "DEMO"
+        ? `<div class="banner info" style="margin-block:0.75rem;"><span><strong>DEMO Account Snapshot:</strong> ${ss.account ? `#${esc(ss.account)}` : "N/A"}${ss.server ? ` · ${esc(ss.server)}` : ""}${shortVerHdr ? ` · Running <span class="mono">${esc(shortVerHdr)}</span>` : ""} · ${k.closedTrades} closed trades across ${ss.csvCount || 0} CSV file(s). Compare against latest Tester builds in <em>Compare All</em>.</span><button type="button" class="btn btn-sm" data-switch-route="compare">Open Compare All →</button></div>`
+        : "";
 
     let testerRunBanner = "";
     if (r.env === "TESTER") {
@@ -2846,7 +2854,7 @@ body {
       ? `<details class="panel-details"><summary>EA Sessions &amp; Versions (${r.sessions.length})</summary>${buildSortableTable("tbl-sessions", "Sessions & Restarts", [
           { key: "timeGst", label: "Time (GST)" },
           { key: "type", label: "Event" },
-          { key: "version", label: "Version" },
+          { key: "version", label: "Version", render: s => { const sv = extractShortVersion(s.version); return sv ? `<span class="mono" title="${esc(s.version || "")}">${esc(sv)}</span>` : "-"; } },
           { key: "balance", label: "Balance" },
           { key: "equity", label: "Equity" },
           { key: "reason", label: "Reason / Raw" }
@@ -3106,15 +3114,23 @@ body {
         return `<div><span class="pill ${pillCls}">${cnt} mod${cnt === 1 ? "" : "s"}</span></div>${o.lastModifyCaller ? `<div class="kpi-sub">${esc(o.lastModifyCaller)}: ${esc(o.lastModifyReason || "")}</div>` : `<div class="kpi-sub">Unmodified (${o.sl > 0 ? "SL " + Number(o.sl).toFixed(2) : "No SL"})</div>`}`;
       }},
       { key: "closingFunction", label: "Why Closed & By Which Method", render: o => `<div><strong>${esc(o.closingFunction)}</strong>${o.closeCaller && o.closeCaller !== o.closingFunction ? ` <span class="kpi-sub">(${esc(o.closeCaller)})</span>` : ""}</div><div class="kpi-sub">${esc(o.exitReason)}</div>${o.rescuedInBasket ? `<span class="pill good">RESCUED IN BASKET</span>` : ""}` },
-      { key: "dayEquityWhy", label: "Why Closed (DayProfit / DayStepLadderEquity)", sortVal: o => {
+      { key: "dayEquityWhy", label: "Day Equity / Eq>Bal / Step Tag", sortVal: o => {
         const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
+        if (/EqAboveBalProfitCollect|Eq>Bal Profit Collect/i.test(txt)) return "Eq>Bal Profit Collect";
+        if (/DailyEquityMaxLossStop|Daily Equity MaxLoss/i.test(txt)) return "DayMaxLoss";
+        if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) return "DayResumedStep";
+        if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) return "DayStep";
+        if (/DailyEquityTargetHit|Daily Equity Target Hit|DayProfit|ManageDayProfit/i.test(txt)) return "DayTarget";
         if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return "DayStepLadderEquity";
-        if (/DayProfit|ManageDayProfit/i.test(txt)) return "DayProfit";
         return o.exitReason || "-";
       }, render: o => {
         const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
+        if (/EqAboveBalProfitCollect|Eq>Bal Profit Collect/i.test(txt)) return `<span class="pill good">Eq>Bal Collect</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
+        if (/DailyEquityMaxLossStop|Daily Equity MaxLoss/i.test(txt)) return `<span class="pill bad">DayMaxLoss</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
+        if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) return `<span class="pill info">DayResumedStep</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
+        if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) return `<span class="pill info">DayStep</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
+        if (/DailyEquityTargetHit|Daily Equity Target Hit|DayProfit|ManageDayProfit/i.test(txt)) return `<span class="pill good">DayTarget</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
         if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return `<span class="pill info">DayStepLadderEquity</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
-        if (/DayProfit|ManageDayProfit/i.test(txt)) return `<span class="pill good">DayProfit</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
         return `<span class="kpi-sub">${esc(o.exitReason || "-")}</span>`;
       }}
     ], visibleOrders);
@@ -3172,7 +3188,14 @@ body {
 
     const protTbl = buildSortableTable("tbl-protections", "Daily Target, Multiplier, Spike & Shield Events", [
       { key: "timeGst", label: "Time", render: p => esc(r.tz === "server" ? p.timeSrv : p.timeGst) },
-      { key: "tag", label: "Event Tag", render: p => `<span class="pill ${p.tag.includes("SHIELD") || p.tag.includes("PAUSED") ? "warn" : "info"}">${esc(p.tag)}</span>` },
+      { key: "tag", label: "Event Tag", render: p => {
+        const t = String(p.tag || "");
+        const cls = /MAX_LOSS|ERROR|FAIL/i.test(t) ? "bad"
+          : /TARGET_HIT|STEP_HIT|EQ_ABOVE_BAL/i.test(t) ? "good"
+          : /SHIELD|PAUSED|SEP_PROTECT/i.test(t) ? "warn"
+          : "info";
+        return `<span class="pill ${cls}">${esc(t)}</span>`;
+      }},
       { key: "multiplier", label: "Mult", type: "number", cls: "num", render: p => p.multiplier ? `${p.multiplier}X` : "-" },
       { key: "spikeDeltaUSD", label: "Spike Delta $", type: "number", cls: p => `num ${p.spikeDeltaUSD != null ? usdCls(p.spikeDeltaUSD) : "neu"}`, render: p => p.spikeDeltaUSD != null ? fmtUSD(p.spikeDeltaUSD) : "-" },
       { key: "message", label: "Details" }
@@ -3411,7 +3434,7 @@ body {
       { key: "runTime", label: "Ran Date & Time", sortVal: r => `${r.currentRunDate} ${r.runTime}`, render: r => `<button type="button" class="link-btn mono" data-select-tester-run="${esc(r.runId)}">${esc(r.currentRunDate || "-")} ${esc(r.runTime || "")}</button>` },
       { key: "shortId", label: "Unique ID", cls: "mono" },
       { key: "dateRange", label: "Tested Dates" },
-      { key: "version", label: "EA Ver", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
+      { key: "version", label: "EA Ver", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" style="white-space:nowrap;" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
       { key: "trades", label: "Trades", type: "number", cls: "num" },
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: r => `${r.winRate}%` },
       { key: "netProfit", label: "Net P&L $", type: "number", cls: r => `num ${usdCls(r.netProfit)}`, render: r => fmtUSD(r.netProfit) },
@@ -3508,6 +3531,11 @@ body {
     const switchTabBtn = e.target.closest("[data-switch-tab]");
     if (switchTabBtn) {
       selectSubTab(switchTabBtn.dataset.switchTab, true);
+      return;
+    }
+    const switchRouteBtn = e.target.closest("[data-switch-route]");
+    if (switchRouteBtn) {
+      setRoute(switchRouteBtn.dataset.switchRoute, true);
       return;
     }
     const selRunBtn = e.target.closest("[data-select-tester-run]");
@@ -3869,8 +3897,8 @@ body {
     $("compare-content").innerHTML = buildSortableTable("tbl-compare", "Environment & Run Comparison Scorecard", [
       { key: "env", label: "Env", render: r => `<span class="pill ${r.env === "LIVE" ? "good" : r.env === "DEMO" ? "info" : "warn"}">${esc(r.env)}</span>` },
       { key: "label", label: "Account / Tester Run", render: r => `<button type="button" class="link-btn" data-open-compare-run="${esc(r.runId)}" data-env="${esc(r.env)}">${esc(r.label)}</button>` },
-      { key: "version", label: "EA Version", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
-      { key: "dateRange", label: "Date Range" },
+      { key: "version", label: "EA Version", render: r => { const sv = r.shortVersion || extractShortVersion(r.version); return sv ? `<span class="mono" style="white-space:nowrap;" title="${esc(r.version || "")}">${esc(sv)}</span>` : "-"; } },
+      { key: "dateRange", label: "Date Range", render: r => `<span style="white-space:nowrap;">${esc(r.dateRange || "-")}</span>` },
       { key: "trades", label: "Trades", type: "number", cls: "num" },
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: r => `${r.winRate}%` },
       { key: "netProfit", label: "Net P&L $", type: "number", cls: r => `num ${usdCls(r.netProfit)}`, render: r => fmtUSD(r.netProfit) },
@@ -4031,29 +4059,31 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">Divisor using MathRound(Equity / div)</div></div>
-      <div class="kpi-card"><div class="kpi-label">DailyEquityStopUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">x lotMult x basketMult (full on Sat/Sun)</div></div>
-      <div class="kpi-card"><div class="kpi-label">DailyEquityTrailStepUSD</div><div class="kpi-val">$1</div><div class="kpi-sub">Step profit target after Day Target hit</div></div>
-      <div class="kpi-card"><div class="kpi-label">DailyEquityMaxLossUSD</div><div class="kpi-val">-$300</div><div class="kpi-sub">x lotMult (closes all &amp; pauses day)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Regular SL / Same Gap</div><div class="kpi-val">10000 / 50</div><div class="kpi-sub">Raw price points (StopLossRawPriceGap / MinGap)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Max Orders (Total / Side)</div><div class="kpi-val">100 / 10</div><div class="kpi-sub">MaxOpenOrders / InpMaxSameSideOrdersTotal</div></div>
+      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">MathRound(Equity / 500) · ALL families × m</div></div>
+      <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">× lotMult × basketMult (100% Sat/Sun)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal Collector</div><div class="kpi-val">$2 / 50%</div><div class="kpi-sub">Starts +$2×m, closes ALL on 50% retrace (no Spike)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Max Loss / SL / Gap</div><div class="kpi-val">-$300 / 10000</div><div class="kpi-sub">MinSameGap=50 · MinOpenBal=$60 · SFP=OFF</div></div>
+      <div class="kpi-card"><div class="kpi-label">Max Orders / Pattern EMA</div><div class="kpi-val">100 / 10</div><div class="kpi-sub">Patterns &amp; MOM bypass ALL EMA checks</div></div>
     </div>`;
 
     const toolbarHtml = `<div class="card">
       <div class="rules-search-bar">
         <div class="field">
           <label for="rules-search-input">Search Across All Reference Tables</label>
-          <input type="search" id="rules-search-input" placeholder="e.g. M6, RSB, V_BUY, Spike, 200, STALL, DUBAI, ANGLE, 500...">
+          <input type="search" id="rules-search-input" placeholder="e.g. M6, RSB, V_BUY, Spike, 200, EQ>BAL, 500, 6001...">
         </div>
         <button type="button" class="btn btn-sm" id="btn-rules-clear-search">Clear Search</button>
       </div>
       <div class="rules-toc" role="navigation" aria-label="Jump to reference table">
-        <a class="btn btn-sm" href="#sec-mult" data-rules-jump="sec-mult">Balance Multiplier</a>
-        <a class="btn btn-sm" href="#sec-ind-ladder" data-rules-jump="sec-ind-ladder">Individual Profit Ladder</a>
-        <a class="btn btn-sm" href="#sec-m6" data-rules-jump="sec-m6">M6 Combination Table</a>
-        <a class="btn btn-sm" href="#sec-day-obs" data-rules-jump="sec-day-obs">Day Trading &amp; Observers</a>
-        <a class="btn btn-sm" href="#sec-order-types" data-rules-jump="sec-order-types">Types of Orders (15)</a>
-        <a class="btn btn-sm" href="#sec-blocked-types" data-rules-jump="sec-blocked-types">Types of Blocked Orders</a>
+        <a class="btn btn-sm" href="#sec-mult" data-rules-jump="sec-mult">1. Balance Multiplier</a>
+        <a class="btn btn-sm" href="#sec-ind-ladder" data-rules-jump="sec-ind-ladder">2. Individual Profit Ladder</a>
+        <a class="btn btn-sm" href="#sec-m6" data-rules-jump="sec-m6">3. M6 Combination Table</a>
+        <a class="btn btn-sm" href="#sec-day-obs" data-rules-jump="sec-day-obs">4. Day Trading &amp; Observers</a>
+        <a class="btn btn-sm" href="#sec-order-types" data-rules-jump="sec-order-types">5. Types of Orders (18)</a>
+        <a class="btn btn-sm" href="#sec-blocked-types" data-rules-jump="sec-blocked-types">6. Blocked Orders</a>
+        <a class="btn btn-sm" href="#sec-lot-matrix" data-rules-jump="sec-lot-matrix">7. Pattern Lot Matrix</a>
+        <a class="btn btn-sm" href="#sec-spike-rules" data-rules-jump="sec-spike-rules">8. Spike Rules</a>
       </div>
       <div id="rules-search-count" class="kpi-sub" style="margin-block-start:0.45rem;"></div>
     </div>`;
@@ -4070,7 +4100,7 @@ body {
         <div class="field"><label for="rule-eq-input">Test Equity / Balance ($)</label><input type="number" id="rule-eq-input" min="1" step="10" value="868"></div>
         <div class="field"><label for="rule-div-input">AccountMultiplierLOT</label><input type="number" id="rule-div-input" min="1" step="50" value="500"></div>
         <div class="field"><label for="rule-basket-select">Basket State (Day Equity)</label><select id="rule-basket-select"><option value="1">Empty / Mixed BUY+SELL (1X)</option><option value="2">Single-Side BUY-only or SELL-only (2X)</option></select></div>
-        <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">Weekday (100%)</option><option value="1">Weekend Sat/Sun (100% — full)</option></select></div>
+        <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">All Days — Weekday &amp; Sat/Sun (100%)</option></select></div>
       </div>
       <div id="rules-mult-live-out" class="banner info" style="margin-block-end:0.75rem;"></div>
       <div id="rules-mult-table-host"></div>
@@ -4196,14 +4226,14 @@ body {
       ], retraceRows)}
     </div>`;
 
-    // 5. Types of Orders (15 Comment Families)
+    // 5. Types of Orders (All 18 Comment Families)
     const orderTypesRows = [
       { family: "SSL_REGULAR", prefix: "SSL Long / SSL Short", status: "ACTIVE", desc: "Standard SSL crossover trend entries (same-order gap >= $50, SL 10000 raw)." },
       { family: "SSL_MOM", prefix: "MOM_BUY / MOM_SELL / SSL * MOM", status: "ACTIVE", desc: "Momentum-confirmed entries; bypass EMA distance, EMA direction, EMA angle, Regime 2 EMA200, sweep-opposite angle, and Day Resume weak-EMA gates during order creation (also satisfies near-EMA200 MOM confirmation)." },
       { family: "SSL_CEMA", prefix: "SSL Long CEMA / SSL Short CEMA", status: "ACTIVE", desc: "Counter-EMA SSL entries; strictly require matching MOM_BUY / MOM_SELL on latest closed candle." },
-      { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (EMADir=1 & angle<0 -> BUY; EMADir=-1 & angle>0 -> SELL). TP = $1000 raw, managed by Spike Profit Ladder." },
+      { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (5m dist >= $500 @ >= $400, 1-bar flash >= $300 & >= 3×ATR, or climax >= $1000). Lots: 0.02, 0.02, 0.03, 0.04, 0.04 × m, max 5/side. TP = $1000 raw, managed by Spike Profit Ladder." },
       { family: "SSL_SWEEP", prefix: "*SWEEP*", status: "ACTIVE", desc: "Liquidity sweep SSL entries triggered on BSL/SSL sweep signals." },
-      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. On detection, tightens all open profit orders' SL to -$100 raw from live price (BUY: Bid-100, SELL: Ask+100; tighten-only). Enforces $50 gap and bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks." },
+      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. Uses ChangeLots() × m (0.01–0.03 × m), no per-side cap ($50 gap). On detection, tightens all open profit orders' SL to -$100 raw from live price (BUY: Bid-100, SELL: Ask+100; tighten-only). Bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks." },
       { family: "RECOVERING_STRENGTH", prefix: "RSB_BUY_<ts> / RSB_SELL_<ts>", status: "ACTIVE", desc: "Recovering Strength profit-direction orders ($500+ EMA200 extension, 50% pullback reclaim, per-peak dedup, 0.01L × balancelomultipler, max 2/side, $100 gap). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation." },
       { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range (W/M >= $300): W (BUY, peak spacing 4–45 bars, break window 3–20 bars), M (SELL, peak spacing 4–45 bars, break window 3–20 bars), HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (0.01L × balancelomultipler, max 2/side). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation; breakout shapes (FLAG/PENNANT/TRIANGLE/DIAMOND) still check Squeeze Momentum filter." },
       { family: "SFP_SWEEP", prefix: "SFP_BUY_<ts> / SFP_SELL_<ts>", status: "DISABLED", desc: "Disabled (InpEnableSfpOrders = false). Swing Failure Pattern liquidity sweep ($50–$250 pierce beyond 4–40 bar swing high/low, close back inside, wick >=45%). When enabled: 0.01L × balancelomultipler, SL uses StopLossRawPriceGap via GetDynamicStopLossRawPriceGap(), TP >=$250 / 2:1 wick risk, max 2/side." },
@@ -4230,7 +4260,7 @@ body {
     // 6. Types of Blocked Orders
     const blockedRows = [
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop, retrace floor, or adverse max loss paused new orders." },
-      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First SSL order (SSL Long / SSL Short / SSL Profit ReEntry, excluding SPIKE) after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit is blocked while EMA is WEAK. Patterns (PAT_*), V/V-R, RSB, SFP, TRAP, SPIKE, FLIP, and H-line orders are NOT blocked." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First regular SSL order (SSL Long / SSL Short / SSL Profit ReEntry, excluding SPIKE & MOM) after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit waits for EMA: STRONG. Patterns (PAT_*), MOM, V/V-R, RSB, TRAP, SPIKE, FLIP, and H-line orders are NOT blocked." },
       { cat: "Signal / Filter", tag: "ORDER BLOCKED | SQUEEZE MOMENTUM FILTER", reason: "TTM Squeeze Momentum (BB 20,2.0 vs KC 20,1.5 ATR) is compressed (Squeeze ON) or momentum opposes trade direction (active on FLAG/PENNANT/TRIANGLE/DIAMOND breakouts; optional for SSL via InpEnableSqueezeFilterForSsl)." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAY PROFIT LADDER STOPPED", reason: "Legacy Day Profit Ladder halted trading." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD SHIELD CLAMPED", reason: "Deep Drawdown Recovery Shield is clamping live SLs until basket closes." },
@@ -4250,22 +4280,23 @@ body {
       { cat: "Capacity / Broker", tag: "BUY/SELL BLOCKED | SSL SIGNAL PENDING USED", reason: "This SSL crossover signal already placed its pending order." },
       { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | EMA IS BEARISH/BULLISH", reason: "Requested side opposes EMADirection." },
       { cat: "EMA / Angle / MOM", tag: "FLIP SUPPORT BLOCKED | EMA ANGLE >= 2", reason: "FLIPBasketSupport orders only open when |EMA Angle| < 2.0 deg (FLIPBasketSupportMaxEmaAngle = 2.0)." },
-      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH EMA & |ANGLE|>3", reason: "Counter-EMA steep angle block (>3°). Bypassed by T3_TREND_EXHAUSTION_ & V_BUY_/V_SELL_." },
-      { cat: "EMA / Angle / MOM", tag: "STRONG OPPOSITE EMA (>4 DEG)", reason: "Opposes EMADirection with |GlobalEmaAngle30| > 4° (unless exhaustion/V/Type1 weak opposite)." },
-      { cat: "EMA / Angle / MOM", tag: "EMA DIST WEAK (<50% PEAK)", reason: "Same-side order blocked while EMA distance fell below 50% of peak with |Angle| > 4°." },
-      { cat: "EMA / Angle / MOM", tag: "SSL ORDER EMA WEAK SAME DIRECTION", reason: "Regular SSL order blocked whenever EMA is weak in same direction (no angle threshold)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH EMA & |ANGLE|>3", reason: "Counter-EMA steep angle block (>3°). Bypassed by ALL patterns & MOM signals (isPatternNoEmaCheck: PAT_*, RSB_*, TRAP_*, SFP_*, SPK_REV_*, V_*, T3_*, MOM)." },
+      { cat: "EMA / Angle / MOM", tag: "STRONG OPPOSITE EMA (>4 DEG)", reason: "Opposes EMADirection with |GlobalEmaAngle30| > 4° (regular SSL only; bypassed by isPatternNoEmaCheck & Type 1 weak opposite)." },
+      { cat: "EMA / Angle / MOM", tag: "EMA DIST WEAK (<50% PEAK)", reason: "Same-side regular SSL blocked while EMA distance fell below 50% of peak with |Angle| > 4°. Bypassed by ALL patterns & MOM signals (isPatternNoEmaCheck)." },
+      { cat: "EMA / Angle / MOM", tag: "SSL ORDER EMA WEAK SAME DIRECTION", reason: "Non-MOM regular SSL order blocked whenever EMA is weak in same direction (no angle threshold). Bypassed by ALL patterns & MOM signals." },
       { cat: "EMA / Angle / MOM", tag: "EMA DIRECTION/ANGLE MISMATCH", reason: "Bullish EMA with angle < 0 or Bearish EMA with angle > 0 (blocks regular non-MOM/non-SPIKE SSL)." },
-      { cat: "EMA / Angle / MOM", tag: "MOM BUY/SELL BLOCKED | EMA NOT BULLISH/BEARISH", reason: "MOM entry requires matching EMADirection." },
+      { cat: "EMA / Angle / MOM", tag: "[REMOVED] MOM BUY/SELL BLOCKED | EMA NOT BULLISH/BEARISH", reason: "Removed in LIVE-6001: MOM_BUY / MOM_SELL no longer check EMADirection in DrawMomentumMarkers(), OpenBuy(), OpenSell(), or SafeOrderSend()." },
       { cat: "EMA / Angle / MOM", tag: "SSL CEMA BLOCKED | MOM REQUIRED", reason: "Counter-EMA CEMA order missing MOM_BUY/MOM_SELL on closed bar." },
-      { cat: "EMA / Angle / MOM", tag: "SSL BUY/SELL BLOCKED | MOM CONFIRMATION REQUIRED", reason: "EMA distance <= $100 requires MOM confirmation for aligned SSL." },
+      { cat: "EMA / Angle / MOM", tag: "SSL BUY/SELL BLOCKED | MOM CONFIRMATION REQUIRED", reason: "EMA distance <= $100 requires MOM confirmation for aligned regular SSL." },
       { cat: "EMA / Angle / MOM", tag: "SSL PROFIT REENTRY BLOCKED | EMA DIRECTION MISMATCH", reason: "Re-entry must match current EMADirection." },
-      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | PRICE BELOW/ABOVE 200 EMA", reason: "Price on wrong side of EMA200 for entry rule." },
-      { cat: "EMA / Angle / MOM", tag: "BUY/SELL DEFERRED | WAITING 30-MIN MOMENTUM", reason: "Queued pending 30m momentum filter (bypassed by V_BUY_/V_SELL_ override)." },
-      { cat: "EMA / Angle / MOM", tag: "SELL BLOCKED | DUBAI HOUR COUNTER-TREND", reason: "Dubai 14/16/17 counter-EMA SELL block (when enabled)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | PRICE BELOW/ABOVE 200 EMA", reason: "Price on wrong side of EMA200 for regular SSL (bypassed by ALL patterns & MOM signals)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL DEFERRED | WAITING 30-MIN MOMENTUM", reason: "Queued pending 30m momentum filter (bypassed by isPatternNoEmaCheck / V-shape override)." },
+      { cat: "EMA / Angle / MOM", tag: "SELL BLOCKED | DUBAI HOUR COUNTER-TREND", reason: "Dubai 14/16/17 counter-EMA SELL block (when enabled; bypassed by isPatternNoEmaCheck)." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | ACTIVE SWEEP OPPOSITE", reason: "Sweep-opposite gate when |EMA Angle| >= 4° (bypassed by isPatternNoEmaCheck: all patterns & MOM)." },
       { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | SSL EQH/EQL GATE", reason: "Opposite active horizontal line or new circle gate blocks regular SSL orders until EMA flip." },
       { cat: "Zone / Line / Spike", tag: "GREEN/RED H-LINE BLOCKED | STRONG EMA ANGLE / WARM-UP", reason: "Horizontal line order blocked by strong opposing angle or waiting on warm-up timer." },
       { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | OSCILLATION CEILING/FLOOR ZONE", reason: "Type 1 range zone prevents buying ceiling or selling floor." },
-      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | REGIME 2 CLIMAX CEILING/FLOOR", reason: "Regime 2 capital-preservation climax guard." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | REGIME 2 CLIMAX CEILING/FLOOR", reason: "Regime 2 EMA200 side capital-preservation guard (bypassed by isPatternNoEmaCheck: all patterns & MOM)." },
       { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH BREAKOUT PROTECTION", reason: "Blocks counter-breakout order during rapid momentum break." },
       { cat: "Zone / Line / Spike", tag: "BUY/SELL SPIKE BLOCKED | SPIKE END LOCK", reason: "Waits for a fresh SPIKE_START after SPIKE_END lock." },
       { cat: "Zone / Line / Spike", tag: "BUY RISE / SELL FALL BLOCKED | SPIKE ENDED", reason: "M7_RISE / M7_FALL wait for fresh SPIKE_START after SPIKE_END." },
@@ -4280,7 +4311,30 @@ body {
       ], blockedRows)}
     </div>`;
 
-    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}`;
+    const lotMatrixHtml = `<div class="card rules-section" id="sec-lot-matrix">
+      <h2>7. Pattern &amp; Signal Lot Sizing Matrix (All Use <code>balancelomultipler</code>)</h2>
+      <div id="rules-lot-matrix-host"></div>
+    </div>`;
+
+    const spikeRulesRows = [
+      { stage: "1. 5-Min Velocity Spike", condition: "Live EMA200 dist >= $400 AND net 5m expansion >= $500 (rolling or 5m clock step)", effect: "BULL above EMA200 / BEAR below EMA200. Activates IsType3SpikeActive()." },
+      { stage: "2. 1-Bar M1 Flash Shock", condition: "M1 candle surge >= $300 AND >= 3.0 × M1 ATR(14) moving away from EMA200", effect: "Immediate BULL / BEAR activation (no 5m wait)." },
+      { stage: "3. Climax Distance", condition: "Live EMA200 dist >= $1,000 raw (GetTwoWayClimaxMinDistance floor)", effect: "Always marks Type 3 Spike / Climax active." },
+      { stage: "4. Open Type 3 Orders", condition: "includeOpenOrders = true AND any open SPIKE / Type 3 managed order exists", effect: "Keeps Spike Ladder active until orders close." },
+      { stage: "SPIKE_END (Slowdown)", condition: "After >= 5m since start, completed 5m step < $50 AND rolling 5m delta < $500", effect: "Fires SPIKE_END & opens SPK_REV_* opposite (0.01L × m, SL $1000, TP $500)." },
+      { stage: "SPIKE_END (EMA Return)", condition: "After >= 60s with 0 open Type 3 orders, live EMA200 dist < $50", effect: "Cleans up active spike lifecycle state." },
+      { stage: "During Active Spike", condition: "InpPauseDayProfitDuringSpike = true | InpPauseMethod6DuringSpike = true | InpEqAboveBalPauseDuringSpike = true", effect: "Pauses Day Profit target/step/floor (unless opp losing order), Method 6, & Eq>Bal Collector; Spike Profit Ladder stays ON." }
+    ];
+    const spikeRulesHtml = `<div class="card rules-section" id="sec-spike-rules">
+      <h2>8. Type 3 Spike Activation &amp; <code>SPIKE_END</code> Rules</h2>
+      ${buildSortableTable("tbl-ref-spike-rules", "Live Spike Engine Thresholds (V_Small_Type3_SpikeEngine.mqh)", [
+        { key: "stage", label: "Condition / Phase", render: r => `<strong>${esc(r.stage)}</strong>` },
+        { key: "condition", label: "Exact Threshold" },
+        { key: "effect", label: "Behavior / Side Effect" }
+      ], spikeRulesRows)}
+    </div>`;
+
+    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}${lotMatrixHtml}${spikeRulesHtml}`;
     rulesRendered = true;
 
     // Bind dynamic controls
@@ -4316,7 +4370,7 @@ body {
     const maxLoss = 300.0 * lotMult;
     const baseLot = (0.01 * lotMult).toFixed(2);
 
-    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation:</strong> Equity <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong>, Max Loss <strong>-$${maxLoss.toFixed(2)}</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
+    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation:</strong> Equity <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket, 100% Sat/Sun) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong>, Eq&gt;Bal Start <strong>+$${(2 * lotMult).toFixed(2)}</strong> (50% retrace), Retrace Tiers <strong>50/60/70/80%</strong> at $10/$20/$30/$40×m, Max Loss <strong>-$${maxLoss.toFixed(2)}</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
 
     const sampleEquities = [250, 400, 500, 749, 750, 868, 1000, 1250, 1500, 2000, 2500, 5000];
     if (!sampleEquities.includes(Math.round(eq))) sampleEquities.push(Math.round(eq));
@@ -4337,7 +4391,7 @@ body {
     });
     $("rules-mult-table-host").innerHTML = buildSortableTable(
       "tbl-ref-mult-examples",
-      `Balance Multiplier Examples (Divisor = ${div}, ${weekendFactor === 0.5 ? "Weekend 50%" : "Weekday 100%"})`,
+      `Balance Multiplier Examples (Divisor = ${div}, All Days 100% — Full Sat/Sun)`,
       [
         { key: "eq", label: "Equity / Balance", type: "number", cls: "num", render: r => r.isCurrent ? `<strong>$${r.eq.toLocaleString()} ★</strong>` : `$${r.eq.toLocaleString()}` },
         { key: "ratio", label: `Equity ÷ ${div}`, type: "number", cls: "num", render: r => r.ratio.toFixed(3) },
@@ -4368,6 +4422,32 @@ body {
         { key: "note", label: "Purpose" }
       ],
       m6MatrixRows
+    );
+
+    const lotMatrixRows = [
+      { fam: "PAT_* (W, M, HS, IHS, DIA, TRI, PEN, FLAG)", status: "ACTIVE", rule: "PatternOrderFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
+      { fam: "RSB_* (RSB_BUY / RSB_SELL)", status: "ACTIVE", rule: "InpRecoveringStrengthFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
+      { fam: "TRAP_* (TRAP_BUY / TRAP_SELL)", status: "ACTIVE", rule: "InpTrapFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
+      { fam: "SPK_REV_* (SPK_REV_BUY / SPK_REV_SELL)", status: "ACTIVE", rule: "InpSpikeEndReverseFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
+      { fam: "SFP_* (SFP_BUY / SFP_SELL)", status: "DISABLED", rule: "InpSfpFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
+      { fam: "FLIPBasketSupport", status: "ACTIVE", rule: "FLIPBasketSupportLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "1 / side" },
+      { fam: "V_* (V_BUY / V_SELL)", status: "ACTIVE", rule: "ChangeLots() (0.01 base; LSD boost 0.02–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100 ($50 gap)" },
+      { fam: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
+      { fam: "MOM_BUY / MOM_SELL / SSL * MOM", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m (after RSB)", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
+      { fam: "SSL Long / SSL Short (regular)", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
+      { fam: "SSL * SPIKE (SPIKE_BUY / SPIKE_SELL)", status: "ACTIVE", rule: "0.02, 0.02, 0.03, 0.04, 0.04 × m", liveMax: (0.04 * lotMult).toFixed(2) + "L", cap: "5 / side" }
+    ];
+    $("rules-lot-matrix-host").innerHTML = buildSortableTable(
+      "tbl-ref-lot-matrix",
+      `Max Lot Size per Order at Live ${lotMult}X Multiplier (100 total MaxOpenOrders cap)`,
+      [
+        { key: "fam", label: "Pattern / Order Family", render: r => `<code>${esc(r.fam)}</code>` },
+        { key: "status", label: "Status", render: r => statusPill(r.status) },
+        { key: "rule", label: "Sizing Rule" },
+        { key: "liveMax", label: `Max Lot @ ${lotMult}X`, cls: "num pos" },
+        { key: "cap", label: "Max Active / Side" }
+      ],
+      lotMatrixRows
     );
 
     if ($("rules-search-input")?.value.trim()) applyRulesSearch();
