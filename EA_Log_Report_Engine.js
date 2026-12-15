@@ -1223,6 +1223,7 @@ function parseEaLogText(text, desc) {
       tag === "DAILY_EQUITY_TARGET_HIT" ||
       tag === "DAILY_EQUITY_STEP_HIT" ||
       tag === "DAILY_EQUITY_RESUMED_STEP_HIT" ||
+      tag === "DAILY_EQUITY_MAX_LOSS_CUT" ||
       tag === "EQ_ABOVE_BAL_PROFIT_COLLECT" ||
       tag === "DAY_PROFIT_SPIKE_PAUSE" ||
       tag === "DAY_PROFIT_SPIKE_RESUME" ||

@@ -4046,7 +4046,7 @@ body {
 
   function calcLotMult(equity, divisor) {
     const d = divisor > 0 ? divisor : 1001;
-    const m = Math.round(equity / d);
+    const m = Math.floor(equity / d);
     return m > 0 ? m : 1;
   }
 
@@ -4059,7 +4059,7 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">MathRound(Equity / 500) · ALL families × m</div></div>
+      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">MathFloor(Equity / 500) · 2X at $1,000+ · ALL families × m</div></div>
       <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">× lotMult × basketMult (100% Sat/Sun)</div></div>
       <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
       <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal Collector</div><div class="kpi-val">$2 / 50%</div><div class="kpi-sub">Starts +$2×m, closes ALL on 50% retrace (no Spike)</div></div>
@@ -4092,7 +4092,7 @@ body {
     const multHtml = `<div class="card rules-section" id="sec-mult">
       <h2>1. Balance Multiplier (<code>balancelomultipler</code>) &amp; Examples</h2>
       <div class="rules-formula-grid">
-        <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathRound(AccountEquity / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$868 / 500 = 1.736</code> → rounds to <strong>2X</strong> (not 1X!).</div></div>
+        <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathFloor(AccountEquity / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$868 / 500 = 1.736</code> → floors to <strong>1X</strong>; <strong>2X</strong> starts at <strong>$1,000</strong>.</div></div>
         <div class="rules-formula"><strong>Daily Equity Basket Multiplier</strong><code>Empty or Mixed BUY+SELL = 1X\nSingle-Side (BUY-only or SELL-only) = 2X</code></div>
         <div class="rules-formula"><strong>Effective Daily Target / Step Multiplier</strong><code>DailyAmountMult = balancelomultipler × BasketMult\nWeekend (Sat/Sun) uses full 100% amount (no halving)</code></div>
       </div>
@@ -4189,7 +4189,7 @@ body {
       { observer: "Day Step Trading (Phase 2)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-close equity", action: "On each step hit: closes ALL orders & deletes pendings, draws aqua V-line STEP_#N, advances next step target." },
       { observer: "Equity > Balance Profit Collector", status: "ACTIVE", trigger: "Floating profit (Equity − Balance) >= $2 × mult; closes on 50% retrace from peak while > $0 (paused during active Type 3 Spike)", action: "Closes ALL open orders & deletes pendings (EqAboveBalProfitCollect), draws dotted Gold V-line, keeps trading active." },
       { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders, draws orange dashed V-line RETRACE_STOP, pauses trading until Dubai reset / auto-resume." },
-      { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ALL orders, draws red V-line ADVERSE_STOP, pauses until next Dubai reset (20:00). Uses lotMult only (not basketMult)." },
+      { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ONLY the single highest losing EA market order, draws red V-line ADVERSE_CUT, logs DAILY_EQUITY_MAX_LOSS_CUT, continues trading, and resets Day Equity base/target/max-loss from current AccountBalance()." },
       { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), V/V-R & Gold Diamond (ON), InpResumeDayTradingOnAllPatternSignals (OFF: PAT_*/RSB_*/SFP_*/TRAP_* do not auto-resume), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $300 × mult buffer. First SSL order (non-SPIKE, non-MOM) after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (patterns, MOM, V/V-R, RSB, TRAP unaffected)." },
       { observer: "Step Trading Momentum Cap", status: "ACTIVE", trigger: "InpCapStepTradingMomentumLot001 = true", action: "During resumed/step trading, caps strong momentum lot to 0.01 × lotMult (InpStepTradingMomentumUsesMultiplier = true)." },
       { observer: "Pause Day Profit During Spike", status: "ACTIVE", trigger: "InpPauseDayProfitDuringSpike = true (Continue on Opp Loss = true)", action: "Holds Day Target/Step/Floor while Type 3 Spike is active, unless an opposite open order is in floating loss." },
@@ -4259,7 +4259,7 @@ body {
 
     // 6. Types of Blocked Orders
     const blockedRows = [
-      { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop, retrace floor, or adverse max loss paused new orders." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop or retrace floor paused new orders. (Adverse Day Max Loss cuts only the highest loser and continues.)" },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First regular SSL order (SSL Long / SSL Short / SSL Profit ReEntry, excluding SPIKE & MOM) after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit waits for EMA: STRONG. Patterns (PAT_*), MOM, V/V-R, RSB, TRAP, SPIKE, FLIP, and H-line orders are NOT blocked." },
       { cat: "Signal / Filter", tag: "ORDER BLOCKED | SQUEEZE MOMENTUM FILTER", reason: "TTM Squeeze Momentum (BB 20,2.0 vs KC 20,1.5 ATR) is compressed (Squeeze ON) or momentum opposes trade direction (active on FLAG/PENNANT/TRIANGLE/DIAMOND breakouts; optional for SSL via InpEnableSqueezeFilterForSsl)." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAY PROFIT LADDER STOPPED", reason: "Legacy Day Profit Ladder halted trading." },
@@ -4395,7 +4395,7 @@ body {
       [
         { key: "eq", label: "Equity / Balance", type: "number", cls: "num", render: r => r.isCurrent ? `<strong>$${r.eq.toLocaleString()} ★</strong>` : `$${r.eq.toLocaleString()}` },
         { key: "ratio", label: `Equity ÷ ${div}`, type: "number", cls: "num", render: r => r.ratio.toFixed(3) },
-        { key: "mult", label: "Lot Mult (MathRound)", type: "number", cls: "num", render: r => `<strong>${r.mult}X</strong>` },
+        { key: "mult", label: "Lot Mult (MathFloor)", type: "number", cls: "num", render: r => `<strong>${r.mult}X</strong>` },
         { key: "lot", label: "0.01L × Mult", type: "number", cls: "num", render: r => `${r.lot.toFixed(2)}L` },
         { key: "m6Mixed", label: "M6 Mixed Low / Steep", sortVal: r => r.mult },
         { key: "dayTgt", label: "Day Target (1X Mixed / 2X 1-Side)", sortVal: r => r.mult },

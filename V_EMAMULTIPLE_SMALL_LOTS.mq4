@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6003 $500 to $1000  WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersion      = "LIVE  6003 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
 string glbVersionShort = "V-SMALL-6002 Testing Profit Floor ";
 
 
@@ -2216,7 +2216,8 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    double minLot = MarketInfo(Symbol(), MODE_MINLOT);
    if(minLot <= 0.0)
       minLot = 0.01;
-   double addLot = (proposedLots > 0.0) ? proposedLots : minLot;
+   double scaledMinLot = NormalizeLots(minLot * mult);
+   double addLot = (proposedLots > 0.0) ? proposedLots : scaledMinLot;
    if(IsSameSideLotCapSslOrder(orderType, comment) &&
       maxSideLots > 0.0 && (sameSslTotalLots + addLot) > (maxSideLots + 1e-6))
      {
@@ -4034,11 +4035,15 @@ void CheckMaxLossCap001Lots()
    if(!InpEnableMaxLossCap001Lots)
       return;
 
-   double maxLossUSD = InpMaxLoss001LotsUSD * balancelomultipler;
-   if(maxLossUSD <= 0.0)
+   int curMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double baseMaxLossPer001 = InpMaxLoss001LotsUSD;
+   if(baseMaxLossPer001 <= 0.0)
       return;
 
    RefreshRates();
+
+   // Ensure stranded 0.02L orders opened during 2X are still covered even if balancelomultipler drops 2 -> 1
+   double maxTargetLot = MathMax(0.025, 0.015 * curMult);
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -4052,26 +4057,27 @@ void CheckMaxLossCap001Lots()
          continue;
 
       double oLots = OrderLots();
-      // Specifically target 0.01 lot orders (and small runner leftovers <= 0.015 * multiplier)
-      if(oLots > 0.015 * balancelomultipler)
+      if(oLots > maxTargetLot)
          continue;
 
+      double lotUnits   = MathMax(1.0, MathRound(oLots / 0.01));
+      double maxLossUSD = baseMaxLossPer001 * lotUnits;
       double pl = OrderProfit() + OrderSwap() + OrderCommission();
       if(pl <= -maxLossUSD)
         {
          int tkt = OrderTicket();
          ResetLastError();
-         bool closed = SafeOrderCloseMarket(tkt, oLots, Slippage, clrRed, "CheckMaxLossCap001Lots", StringFormat("0.01L MaxLossCap hit ($%.2f <= -$%.2f)", pl, maxLossUSD));
+         bool closed = SafeOrderCloseMarket(tkt, oLots, Slippage, clrRed, "CheckMaxLossCap001Lots", StringFormat("%.2fL MaxLossCap hit ($%.2f <= -$%.2f)", oLots, pl, maxLossUSD));
          if(closed)
            {
-            Print(">>> [0.01 MAX LOSS CAP HIT] Ticket #", tkt, " (", (oType == OP_BUY ? "BUY " : "SELL "),
+            Print(">>> [SMALL-LOT MAX LOSS CAP HIT] Ticket #", tkt, " (", (oType == OP_BUY ? "BUY " : "SELL "),
                   DoubleToString(oLots, 2), "L) reached max loss cap: Loss=$", DoubleToString(pl, 2),
-                  " <= -$", DoubleToString(maxLossUSD, 2), ". Order closed to protect capital!");
+                  " <= -$", DoubleToString(maxLossUSD, 2), " (Mult=", curMult, "X). Order closed to protect capital!");
             InvalidateTotalEAOrdersCache();
            }
          else
            {
-            Print(">>> [0.01 MAX LOSS CAP CLOSE FAILED] Ticket #", tkt, " Err=", GetLastError());
+            Print(">>> [SMALL-LOT MAX LOSS CAP CLOSE FAILED] Ticket #", tkt, " Err=", GetLastError());
            }
         }
      }
@@ -16933,7 +16939,8 @@ bool CreateProfitFundedOrderIfEligible()
       return false;
 
    RefreshRates();
-   double lots = NormalizeLots(InpProfitFundedNewOrderLot);
+   int pfMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(InpProfitFundedNewOrderLot * pfMult);
    if(lots <= 0.0)
       return false;
    double entry = (orderType == OP_BUY) ? Ask : Bid;
@@ -17446,11 +17453,13 @@ void ProcessActiveHLineLossRecoveryEntries()
       HasOppositeLosingOrderDuringSpike(1, oppositeLossUSD))
      {
       RefreshRates();
-      double lots = NormalizeLots(0.01);
+      int eqlRecMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      double expectedEqlLot = NormalizeLots(0.01 * eqlRecMult);
+      double lots = expectedEqlLot;
       double entry = NormalizeDouble(Ask, Digits);
       double slGap = GetDynamicStopLossRawPriceGap("EQL_LOSS_RECOVERY_BUY");
       double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
-      if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
+      if(lots > 0.0 && MathAbs(lots - expectedEqlLot) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
          double stopLoss = NormalizeDouble(entry - slGap, Digits);
          double takeProfit = NormalizeDouble(entry + tpGap, Digits);
@@ -17476,11 +17485,13 @@ void ProcessActiveHLineLossRecoveryEntries()
       HasOppositeLosingOrderDuringSpike(-1, oppositeLossUSD))
      {
       RefreshRates();
-      double lots = NormalizeLots(0.01);
+      int eqhRecMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      double expectedEqhLot = NormalizeLots(0.01 * eqhRecMult);
+      double lots = expectedEqhLot;
       double entry = NormalizeDouble(Bid, Digits);
       double slGap = GetDynamicStopLossRawPriceGap("EQH_LOSS_RECOVERY_SELL");
       double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : 10000;;
-      if(lots > 0.0 && MathAbs(lots - 0.01) <= 0.000001 && slGap > 0.0 && entry > 0.0)
+      if(lots > 0.0 && MathAbs(lots - expectedEqhLot) <= 0.000001 && slGap > 0.0 && entry > 0.0)
         {
          double stopLoss = NormalizeDouble(entry + slGap, Digits);
          double takeProfit = NormalizeDouble(entry - tpGap, Digits);
@@ -22249,6 +22260,7 @@ void UpdateEmaAlignedSslGateDisplay()
       double sslMinLot = MarketInfo(Symbol(), MODE_MINLOT);
       if(sslMinLot <= 0.0)
          sslMinLot = 0.01;
+      sslMinLot = NormalizeLots(sslMinLot * sslLotCapMult);
       double buySameSideSslLots  = GetSameSideSslOpenLots(OP_BUY);
       double sellSameSideSslLots = GetSameSideSslOpenLots(OP_SELL);
       bool maxBuySslLotsBlocked = (InpEnableSameSideStackingGuard && maxSameSideSslLots > 0.0 &&
@@ -31578,20 +31590,23 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
         }
       if(InpLsdSupportMode == LSD_MODE_METHOD1_BREAKOUT)
         {
+         int reMultM1 = (balancelomultipler > 0 ? balancelomultipler : 1);
+         double reCapM1 = NormalizeLots(0.01 * reMultM1);
+         double reBoostM1 = NormalizeLots(re_bLot * reMultM1);
          if(re_eqhR && EMADirection == -1)
            {
-            if(pendingType == OP_SELLSTOP && Lots > 0.01)
-               Lots = 0.01;
-            if(pendingType == OP_BUYSTOP && Lots < re_bLot)
-               Lots = re_bLot;
+            if(pendingType == OP_SELLSTOP && Lots > reCapM1)
+               Lots = reCapM1;
+            if(pendingType == OP_BUYSTOP && Lots < reBoostM1)
+               Lots = reBoostM1;
            }
          else
             if(re_eqhG && EMADirection == 1)
               {
-               if(pendingType == OP_BUYSTOP && Lots > 0.01)
-                  Lots = 0.01;
-               if(pendingType == OP_SELLSTOP && Lots < re_bLot)
-                  Lots = re_bLot;
+               if(pendingType == OP_BUYSTOP && Lots > reCapM1)
+                  Lots = reCapM1;
+               if(pendingType == OP_SELLSTOP && Lots < reBoostM1)
+                  Lots = reBoostM1;
               }
         }
       Lots = NormalizeLots(Lots);
