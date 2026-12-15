@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6005 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersion      = "LIVE  6005 $1 - 50% Equity Protect $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
 string glbVersionShort = "V-SMALL-6005 $500 to $1000 All LOTS  ";
 
 
@@ -9748,7 +9748,7 @@ double InpEmaAngleBreakevenBreathingAngle  = 4.0;    // Minimum MathAbs(EMAangle
 double InpEmaAngleBreakevenBreathingGapRaw = 50.0;   // Extra raw price gap based on order price (-50.0 raw gap)
 //50% relief-venu
 // USER RULE (VMULTI-1097): 50% Drawdown Relief StopLoss Tightening (Peak Drawdown >= $100)
-bool   InpEnableDrawdownReliefTightenSL   = true;//true;//false;//false;  // Disabled: Tighten Losing Order SL on 50% Drawdown Relief (RLF)
+bool   InpEnableDrawdownReliefTightenSL   = false;  // Disabled: Tighten Losing Order SL on 50% Drawdown Relief (RLF)
 double InpDrawdownReliefMinPeakUSD        = 200;//100;//200;//50;//100.0; GAP between accountbalance-equity // Minimum peak drawdown in USD ($100 * mult) to qualify
 double InpDrawdownReliefPercent           = 0.50;   // Drawdown reduction percentage from peak (50% = 0.50)
 double InpDrawdownReliefSLGapUSD          =  50.0;   // SL cushion in USD ($50) behind relief market price for losing orders (Bid - 50 / Ask + 50)
