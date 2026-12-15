@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6004 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
-string glbVersionShort = "V-SMALL-6004 $500 to $1000 All LOTS  ";
+string glbVersion      = "LIVE  6005 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersionShort = "V-SMALL-6005 $500 to $1000 All LOTS  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -710,8 +710,8 @@ bool   InpEnableSweepSignalOrders                 = true;          // Trade on f
 bool   InpEnableCounterEmaSteepAngleBlock         = true;          // Block counter-EMA BUY when Bearish & |Angle|>3, SELL when Bullish & |Angle|>3
 double InpCounterEmaSteepAngleThreshold           = 3.0;           // Max |EMA Angle| (deg) allowed for counter-EMA BUY/SELL entries
 bool   InpEnableSameSideStackingGuard             = true;          // Block excessive same-side stacking & opposite-EMA additions
-int    InpMaxSameSideOrdersTotal                  = 10;//3;             // Max concurrent market + pending orders on same side (BUY or SELL)
-double InpMaxSameSideOpenLotsBase                 = 0.10;          // Max same-side SSL open + pending lots (scaled by balance multiplier)
+int    InpMaxSameSideOrdersTotal                  = 10;//10;//3;             // Max concurrent market + pending orders on same side (BUY or SELL)
+double InpMaxSameSideOpenLotsBase                 = 0.20;          // Max same-side SSL open + pending lots (scaled by balance multiplier)
 bool   InpBlockSameSideAddWhenEmaOpposite         = true;          // Block adding same-side orders when EMADirection is opposite & side already has orders
 bool   InpEnableMomOrderEntries                   = false;         // Trade every MOM arrow when enabled; recovery-strength continuation is controlled separately below
 bool   InpEnableMomOrdersAfterRecoveringStrength  = true;          // Allow later matching MOM signals after confirmed recovery strength, until EMA direction flips
@@ -13847,6 +13847,11 @@ string   g_sslGateBannerDetailName            = "V_SSL_EQH_EQL_GATE_DETAIL";
 string   g_maxLotCapBannerPanelName           = "V_MAX_LOT_CAP_PANEL";
 string   g_maxLotCapBannerTextName            = "V_MAX_LOT_CAP_TEXT";
 string   g_maxLotCapBannerDetailName          = "V_MAX_LOT_CAP_DETAIL";
+string   g_midCritWarnPanelName               = "V_MID_CRIT_EQ_WARN_PANEL";
+string   g_midCritWarnBarName                 = "V_MID_CRIT_EQ_WARN_BAR";
+string   g_midCritWarnTitleName               = "V_MID_CRIT_EQ_WARN_TITLE";
+string   g_midCritWarnLine1Name               = "V_MID_CRIT_EQ_WARN_LINE1";
+string   g_midCritWarnLine2Name               = "V_MID_CRIT_EQ_WARN_LINE2";
 string   g_lastOrderBlockHeadline             = "";
 string   g_lastOrderBlockDetail               = "";
 datetime g_lastOrderBlockTime                 = 0;
@@ -16528,6 +16533,8 @@ void CheckEquitySeparationBounceProtection()
       g_eqSepLowestEquity       = 0.0;
       g_eqSepLastAlignedEquity  = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
      }
+
+   UpdateMiddleCriticalEquityWarning();
   }
 
 //+------------------------------------------------------------------+
@@ -21922,9 +21929,265 @@ bool DeleteMaxSameSideLotBanner()
    return hadObjects;
   }
 
+bool DeleteMiddleCriticalEquityWarning()
+  {
+   bool hadObjects = false;
+   if(ObjectFind(0, g_midCritWarnTitleName) >= 0) { ObjectDelete(0, g_midCritWarnTitleName); hadObjects = true; }
+   if(ObjectFind(0, g_midCritWarnLine1Name) >= 0) { ObjectDelete(0, g_midCritWarnLine1Name); hadObjects = true; }
+   if(ObjectFind(0, g_midCritWarnLine2Name) >= 0) { ObjectDelete(0, g_midCritWarnLine2Name); hadObjects = true; }
+   if(ObjectFind(0, g_midCritWarnBarName)   >= 0) { ObjectDelete(0, g_midCritWarnBarName);   hadObjects = true; }
+   if(ObjectFind(0, g_midCritWarnPanelName) >= 0) { ObjectDelete(0, g_midCritWarnPanelName); hadObjects = true; }
+   return hadObjects;
+  }
+
+void UpdateMiddleCriticalEquityWarning()
+  {
+   double curEq = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
+   if(curEq <= 0.0)
+     {
+      if(DeleteMiddleCriticalEquityWarning())
+         ChartRedraw(0);
+      return;
+     }
+
+   // Candidate A: EQ-SEP Bounce Protection (warning band: TriggerPct+10% down to TriggerPct, default 60% -> 50%)
+   bool   eqSepWarn     = false;
+   double eqSepGapPct   = 999.0;
+   string eqSepTitle    = "";
+   string eqSepLine1    = "";
+   string eqSepLine2    = "";
+   if(InpEnableEqSepBounceProtect && g_eqSepArmed && g_eqSepPointEquity > 0.0 &&
+      g_eqSepProtectFloorEquity > g_eqSepPointEquity)
+     {
+      double sepGain = g_eqSepPeakEquity - g_eqSepPointEquity;
+      if(sepGain > 0.0)
+        {
+         double trigPct   = MathMax(10.0, MathMin(95.0, InpSepProtectRetainPct));
+         double warnPct   = trigPct + 10.0;
+         double retainPct = ((curEq - g_eqSepPointEquity) / sepGain) * 100.0;
+         if(retainPct <= warnPct)
+           {
+            eqSepWarn   = true;
+            eqSepGapPct = retainPct - trigPct;
+            double distUSD = MathMax(0.0, curEq - g_eqSepProtectFloorEquity);
+            eqSepTitle = StringFormat("SERIOUS WARNING: EQ-SEP CLOSES ORDERS AT %.0f%%!", trigPct);
+            eqSepLine1 = StringFormat("Retained: %.1f%% (%.0f%%->%.0f%% ZONE) | Eq: $%.2f -> Close @ $%.2f ($%.2f left)",
+                                      retainPct, warnPct, trigPct, curEq, g_eqSepProtectFloorEquity, distUSD);
+            eqSepLine2 = StringFormat("Sep: $%.2f | Peak: $%.2f (+$%.2f) | Losers close at market, winners Live-SL",
+                                      g_eqSepPointEquity, g_eqSepPeakEquity, sepGain);
+           }
+        }
+     }
+
+   // Candidate B: Daily Equity Retrace Floor (warning band: FloorPct+10% down to FloorPct, default 60% -> 50%)
+   bool   deqWarn     = false;
+   double deqGapPct   = 999.0;
+   string deqTitle    = "";
+   string deqLine1    = "";
+   string deqLine2    = "";
+   if(!g_dailyEquityTradingBlocked && !g_dayProfitPausedBySpike)
+     {
+      double deqBase  = 0.0;
+      double deqGain  = 0.0;
+      double deqFloor = 0.0;
+      double deqTrig  = 50.0;
+      string deqTag   = "";
+
+      if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+         g_dailyEquityResumedStepHit && g_dailyEquityResumeEquity > 0.0)
+        {
+         deqBase  = g_dailyEquityResumeEquity;
+         deqGain  = (g_dailyEquityPeakEquity > deqBase) ? (g_dailyEquityPeakEquity - deqBase) : 0.0;
+         deqTrig  = GetDailyEquityRetraceFloorPct(deqGain);
+         deqFloor = MathMax(deqBase, deqBase + (deqGain * (deqTrig / 100.0)));
+         deqTag   = "RESUMED FLOOR";
+        }
+      else if(!g_dailyEquityIsResumedLeg && g_dailyEquityTargetHitToday && g_dayOpeningBalance > 0.0)
+        {
+         deqBase  = g_dayOpeningBalance;
+         deqGain  = (g_dailyEquityPeakEquity > deqBase) ? (g_dailyEquityPeakEquity - deqBase) : 0.0;
+         deqTrig  = GetDailyEquityRetraceFloorPct(deqGain);
+         deqFloor = deqBase + (deqGain * (deqTrig / 100.0));
+         deqTag   = "DAY EQUITY FLOOR";
+        }
+
+      if(deqBase > 0.0 && deqGain > 0.0 && deqFloor > deqBase)
+        {
+         double warnPct   = deqTrig + 10.0;
+         double retainPct = ((curEq - deqBase) / deqGain) * 100.0;
+         if(retainPct <= warnPct)
+           {
+            deqWarn   = true;
+            deqGapPct = retainPct - deqTrig;
+            double distUSD = MathMax(0.0, curEq - deqFloor);
+            deqTitle = StringFormat("SERIOUS WARNING: ALL ORDERS CLOSE AT %.0f%% %s!", deqTrig, deqTag);
+            deqLine1 = StringFormat("Retained: %.1f%% (%.0f%%->%.0f%% ZONE) | Eq: $%.2f -> Close @ $%.2f ($%.2f left)",
+                                    retainPct, warnPct, deqTrig, curEq, deqFloor, distUSD);
+            deqLine2 = StringFormat("Base: $%.2f | Peak: $%.2f (+$%.2f) | All orders close & trading pauses",
+                                    deqBase, g_dailyEquityPeakEquity, deqGain);
+           }
+        }
+     }
+
+   if(!eqSepWarn && !deqWarn)
+     {
+      if(DeleteMiddleCriticalEquityWarning())
+         ChartRedraw(0);
+      return;
+     }
+
+   // Pick whichever protection is closer to firing
+   bool   useEqSep = (eqSepWarn && (!deqWarn || eqSepGapPct <= deqGapPct));
+   double gapPct   = useEqSep ? eqSepGapPct : deqGapPct;
+   string title    = useEqSep ? eqSepTitle  : deqTitle;
+   string line1    = useEqSep ? eqSepLine1  : deqLine1;
+   string line2    = useEqSep ? eqSepLine2  : deqLine2;
+   if(eqSepWarn && deqWarn)
+      line2 += useEqSep ? " | ALSO: Day Floor active" : " | ALSO: EQ-SEP active";
+
+   bool  isCritical = (gapPct <= 5.0);
+   bool  pulseAlt   = (isCritical && ((GetTickCount() / 500) % 2 == 1));
+   color panelBg    = isCritical ? C'130,10,10' : C'96,42,0';
+   color borderClr  = isCritical ? (pulseAlt ? clrYellow : clrRed) : clrOrange;
+   color titleClr   = isCritical ? clrYellow : clrGold;
+   color barClr     = isCritical ? clrRed : clrOrange;
+   string tooltip   = title + " | " + line1 + " | " + line2;
+
+   int chartWidth  = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
+   int chartHeight = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS, 0);
+   if(chartWidth  <= 0) chartWidth  = 1400;
+   if(chartHeight <= 0) chartHeight = 800;
+
+   int maxLen      = MathMax(StringLen(title), MathMax(StringLen(line1), StringLen(line2)));
+   int panelWidth  = MathMin(MathMax(340, chartWidth - 40), MathMax(580, maxLen * 7 + 52));
+   int panelHeight = 82;
+   int panelX      = MathMax(10, (chartWidth - panelWidth) / 2);
+   int panelY      = MathMax(120, (chartHeight - panelHeight) / 2);
+   int textX       = chartWidth / 2;
+   int titleFont   = (panelWidth < maxLen * 7 + 40) ? 10 : 12;
+   int detailFont  = (panelWidth < maxLen * 7 + 40) ? 8 : 9;
+
+   // Shrinking bar from 100% width (at 60%) down to 0% (at 50%)
+   double barRatio = MathMax(0.0, MathMin(1.0, gapPct / 10.0));
+   int    barMaxW  = MathMax(20, panelWidth - 16);
+   int    barW     = (int)MathRound(barMaxW * barRatio);
+   if(barW < 2 && barRatio > 0.0) barW = 2;
+   int    barX     = panelX + 8;
+   int    barY     = panelY + panelHeight - 10;
+   bool   changed  = false;
+
+   if(ObjectFind(0, g_midCritWarnPanelName) < 0)
+     {
+      if(!ObjectCreate(0, g_midCritWarnPanelName, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_BACK, false);
+      changed = true;
+     }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_XDISTANCE) != panelX)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_XDISTANCE, panelX); changed = true; }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_YDISTANCE) != panelY)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_YDISTANCE, panelY); changed = true; }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_XSIZE) != panelWidth)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_XSIZE, panelWidth); changed = true; }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_YSIZE) != panelHeight)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_YSIZE, panelHeight); changed = true; }
+   if((color)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_BGCOLOR) != panelBg)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_BGCOLOR, panelBg); changed = true; }
+   if((color)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_COLOR) != borderClr)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_COLOR, borderClr); changed = true; }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_WIDTH) != 3)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_WIDTH, 3); changed = true; }
+   if((int)ObjectGetInteger(0, g_midCritWarnPanelName, OBJPROP_ZORDER) != 9500)
+     { ObjectSetInteger(0, g_midCritWarnPanelName, OBJPROP_ZORDER, 9500); changed = true; }
+   ObjectSetString(0, g_midCritWarnPanelName, OBJPROP_TOOLTIP, tooltip);
+
+   if(barW > 0)
+     {
+      if(ObjectFind(0, g_midCritWarnBarName) < 0)
+        {
+         if(ObjectCreate(0, g_midCritWarnBarName, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+           {
+            ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+            ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+            ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_HIDDEN, true);
+            ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_BACK, false);
+            changed = true;
+           }
+        }
+      if(ObjectFind(0, g_midCritWarnBarName) >= 0)
+        {
+         if((int)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_XDISTANCE) != barX)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_XDISTANCE, barX); changed = true; }
+         if((int)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_YDISTANCE) != barY)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_YDISTANCE, barY); changed = true; }
+         if((int)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_XSIZE) != barW)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_XSIZE, barW); changed = true; }
+         if((int)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_YSIZE) != 5)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_YSIZE, 5); changed = true; }
+         if((color)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_BGCOLOR) != barClr)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_BGCOLOR, barClr); changed = true; }
+         if((color)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_COLOR) != barClr)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_COLOR, barClr); changed = true; }
+         if((int)ObjectGetInteger(0, g_midCritWarnBarName, OBJPROP_ZORDER) != 9501)
+           { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_ZORDER, 9501); changed = true; }
+        }
+     }
+   else if(ObjectFind(0, g_midCritWarnBarName) >= 0)
+     { ObjectDelete(0, g_midCritWarnBarName); changed = true; }
+
+   string lblNames[3];
+   string lblTexts[3];
+   int    lblYs[3];
+   int    lblFonts[3];
+   color  lblClrs[3];
+   string lblFaces[3];
+   lblNames[0] = g_midCritWarnTitleName; lblTexts[0] = title; lblYs[0] = panelY + 8;  lblFonts[0] = titleFont;  lblClrs[0] = titleClr;        lblFaces[0] = "Arial Black";
+   lblNames[1] = g_midCritWarnLine1Name; lblTexts[1] = line1; lblYs[1] = panelY + 32; lblFonts[1] = detailFont; lblClrs[1] = clrWhite;        lblFaces[1] = "Arial Bold";
+   lblNames[2] = g_midCritWarnLine2Name; lblTexts[2] = line2; lblYs[2] = panelY + 50; lblFonts[2] = detailFont; lblClrs[2] = C'255,220,180';  lblFaces[2] = "Arial";
+
+   for(int k = 0; k < 3; k++)
+     {
+      if(ObjectFind(0, lblNames[k]) < 0)
+        {
+         if(!ObjectCreate(0, lblNames[k], OBJ_LABEL, 0, 0, 0))
+            continue;
+         ObjectSetInteger(0, lblNames[k], OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, lblNames[k], OBJPROP_ANCHOR, ANCHOR_UPPER);
+         ObjectSetInteger(0, lblNames[k], OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, lblNames[k], OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, lblNames[k], OBJPROP_BACK, false);
+         ObjectSetString(0, lblNames[k], OBJPROP_FONT, lblFaces[k]);
+         changed = true;
+        }
+      if(ObjectGetString(0, lblNames[k], OBJPROP_TEXT) != lblTexts[k])
+        { ObjectSetString(0, lblNames[k], OBJPROP_TEXT, lblTexts[k]); changed = true; }
+      if((int)ObjectGetInteger(0, lblNames[k], OBJPROP_XDISTANCE) != textX)
+        { ObjectSetInteger(0, lblNames[k], OBJPROP_XDISTANCE, textX); changed = true; }
+      if((int)ObjectGetInteger(0, lblNames[k], OBJPROP_YDISTANCE) != lblYs[k])
+        { ObjectSetInteger(0, lblNames[k], OBJPROP_YDISTANCE, lblYs[k]); changed = true; }
+      if((int)ObjectGetInteger(0, lblNames[k], OBJPROP_FONTSIZE) != lblFonts[k])
+        { ObjectSetInteger(0, lblNames[k], OBJPROP_FONTSIZE, lblFonts[k]); changed = true; }
+      if((color)ObjectGetInteger(0, lblNames[k], OBJPROP_COLOR) != lblClrs[k])
+        { ObjectSetInteger(0, lblNames[k], OBJPROP_COLOR, lblClrs[k]); changed = true; }
+      if((int)ObjectGetInteger(0, lblNames[k], OBJPROP_ZORDER) != (9502 + k))
+        { ObjectSetInteger(0, lblNames[k], OBJPROP_ZORDER, 9502 + k); changed = true; }
+      ObjectSetString(0, lblNames[k], OBJPROP_TOOLTIP, tooltip);
+     }
+
+   if(changed)
+      ChartRedraw(0);
+  }
+
 void DeleteEmaAlignedSslGateDisplay()
   {
    bool hadObjects = DeleteMaxSameSideLotBanner();
+   if(DeleteMiddleCriticalEquityWarning())
+      hadObjects = true;
    if(ObjectFind(0, g_sslGateBannerTextName) >= 0)
      {
       ObjectDelete(0, g_sslGateBannerTextName);
@@ -22253,9 +22516,18 @@ string FormatBrokerErrorShortDesc(int err)
 
 void UpdateEmaAlignedSslGateDisplay()
   {
+   // Critical middle-center 60% -> 50% equity warning always runs even if top
+   // order-block banner is disabled.
+   UpdateMiddleCriticalEquityWarning();
+
    if(!InpShowTopOrderBlockBanner)
      {
-      DeleteEmaAlignedSslGateDisplay();
+      bool hadTopObjs = DeleteMaxSameSideLotBanner();
+      if(ObjectFind(0, g_sslGateBannerTextName) >= 0)   { ObjectDelete(0, g_sslGateBannerTextName);   hadTopObjs = true; }
+      if(ObjectFind(0, g_sslGateBannerDetailName) >= 0) { ObjectDelete(0, g_sslGateBannerDetailName); hadTopObjs = true; }
+      if(ObjectFind(0, g_sslGateBannerPanelName) >= 0)  { ObjectDelete(0, g_sslGateBannerPanelName);  hadTopObjs = true; }
+      if(hadTopObjs)
+         ChartRedraw(0);
       return;
      }
 
