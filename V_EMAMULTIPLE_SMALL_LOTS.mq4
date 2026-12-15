@@ -13844,6 +13844,9 @@ double   g_sslSellCircleGateGreenPrice          = 0.0;
 string   g_sslGateBannerPanelName             = "V_SSL_EQH_EQL_GATE_PANEL";
 string   g_sslGateBannerTextName              = "V_SSL_EQH_EQL_GATE_TEXT";
 string   g_sslGateBannerDetailName            = "V_SSL_EQH_EQL_GATE_DETAIL";
+string   g_maxLotCapBannerPanelName           = "V_MAX_LOT_CAP_PANEL";
+string   g_maxLotCapBannerTextName            = "V_MAX_LOT_CAP_TEXT";
+string   g_maxLotCapBannerDetailName          = "V_MAX_LOT_CAP_DETAIL";
 string   g_lastOrderBlockHeadline             = "";
 string   g_lastOrderBlockDetail               = "";
 datetime g_lastOrderBlockTime                 = 0;
@@ -21898,9 +21901,30 @@ bool IsIndividualProfitLadderPausedForOrder(int orderType)
 //| Show why regular SSL entries are paused by either EQH/EQL gate.   |
 //| The banner is intentionally separate from the Dubai-time panel.  |
 //+------------------------------------------------------------------+
-void DeleteEmaAlignedSslGateDisplay()
+bool DeleteMaxSameSideLotBanner()
   {
    bool hadObjects = false;
+   if(ObjectFind(0, g_maxLotCapBannerTextName) >= 0)
+     {
+      ObjectDelete(0, g_maxLotCapBannerTextName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_maxLotCapBannerDetailName) >= 0)
+     {
+      ObjectDelete(0, g_maxLotCapBannerDetailName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_maxLotCapBannerPanelName) >= 0)
+     {
+      ObjectDelete(0, g_maxLotCapBannerPanelName);
+      hadObjects = true;
+     }
+   return hadObjects;
+  }
+
+void DeleteEmaAlignedSslGateDisplay()
+  {
+   bool hadObjects = DeleteMaxSameSideLotBanner();
    if(ObjectFind(0, g_sslGateBannerTextName) >= 0)
      {
       ObjectDelete(0, g_sslGateBannerTextName);
@@ -21917,6 +21941,194 @@ void DeleteEmaAlignedSslGateDisplay()
       hadObjects = true;
      }
    if(hadObjects)
+      ChartRedraw(0);
+  }
+
+void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
+  {
+   outVisible = false;
+   outBottomY = MathMax(48, MathMin(LeftDashboardY, DashboardTopGap) + 40);
+
+   if(!InpEnableSameSideStackingGuard)
+     {
+      if(DeleteMaxSameSideLotBanner())
+         ChartRedraw(0);
+      return;
+     }
+
+   int lotCapMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double maxSameSideSslLots = (InpMaxSameSideOpenLotsBase > 0.0)
+                               ? (InpMaxSameSideOpenLotsBase * lotCapMult) : 0.0;
+   if(maxSameSideSslLots <= 0.0)
+     {
+      if(DeleteMaxSameSideLotBanner())
+         ChartRedraw(0);
+      return;
+     }
+
+   double minAddLot = MarketInfo(Symbol(), MODE_MINLOT);
+   if(minAddLot <= 0.0)
+      minAddLot = 0.01;
+   minAddLot = NormalizeLots(minAddLot * lotCapMult);
+
+   double buySslLots  = GetSameSideSslOpenLots(OP_BUY);
+   double sellSslLots = GetSameSideSslOpenLots(OP_SELL);
+   bool buyReached  = (buySslLots  + minAddLot > maxSameSideSslLots + 1e-6);
+   bool sellReached = (sellSslLots + minAddLot > maxSameSideSslLots + 1e-6);
+
+   if(!buyReached && !sellReached)
+     {
+      if(DeleteMaxSameSideLotBanner())
+         ChartRedraw(0);
+      return;
+     }
+
+   // Sum all open+pending lots per side for clear comparison against SSL-only cap
+   double buyAllLots = 0.0, sellAllLots = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      if(t == OP_BUY || t == OP_BUYSTOP || t == OP_BUYLIMIT)
+         buyAllLots += OrderLots();
+      else if(t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT)
+         sellAllLots += OrderLots();
+     }
+
+   string headline = "";
+   string detail   = "";
+   color  borderClr = clrGold;
+   color  panelBg   = C'95,48,5';
+   if(buyReached && sellReached)
+     {
+      headline  = "MAX SAME-SIDE SSL LOT REACHED | BUY & SELL BLOCKED";
+      borderClr = clrGold;
+      panelBg   = C'95,48,5';
+     }
+   else if(buyReached)
+     {
+      headline  = "MAX SAME-SIDE SSL LOT REACHED | BUY BLOCKED";
+      borderClr = clrTomato;
+      panelBg   = C'96,16,16';
+     }
+   else
+     {
+      headline  = "MAX SAME-SIDE SSL LOT REACHED | SELL BLOCKED";
+      borderClr = clrLime;
+      panelBg   = C'10,68,30';
+     }
+
+   detail = StringFormat("BUY SSL: %.2f/%.2fL (All:%.2fL) | SELL SSL: %.2f/%.2fL (All:%.2fL) | %dX MinAdd:%.2fL",
+                         buySslLots, maxSameSideSslLots, buyAllLots,
+                         sellSslLots, maxSameSideSslLots, sellAllLots,
+                         lotCapMult, minAddLot);
+   string tooltip = headline + " — " + detail +
+                    " (Regular SSL/ProfitReEntry only; SPIKE/Patterns/FLIP excluded)";
+
+   int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
+   if(chartWidth <= 0)
+      chartWidth = 1400;
+   int availableWidth = MathMax(240, chartWidth - 20);
+   int displayTextLen = MathMax(StringLen(headline), StringLen(detail));
+   int panelWidth     = MathMin(availableWidth, MathMax(460, displayTextLen * 7 + 40));
+   int panelX         = MathMax(10, (chartWidth - panelWidth) / 2);
+   int panelY         = MathMax(48, MathMin(LeftDashboardY, DashboardTopGap) + 40);
+   int fontSize       = (panelWidth < displayTextLen * 7 + 40) ? 9 : 10;
+   int panelHeight    = 46;
+   bool changed       = false;
+
+   if(ObjectFind(0, g_maxLotCapBannerPanelName) < 0)
+     {
+      if(!ObjectCreate(0, g_maxLotCapBannerPanelName, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_BACK, false);
+      changed = true;
+     }
+
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_XDISTANCE) != panelX)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_XDISTANCE, panelX); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_YDISTANCE) != panelY)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_YDISTANCE, panelY); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_XSIZE) != panelWidth)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_XSIZE, panelWidth); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_YSIZE) != panelHeight)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_YSIZE, panelHeight); changed = true; }
+   if((color)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_BGCOLOR) != panelBg)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_BGCOLOR, panelBg); changed = true; }
+   if((color)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_COLOR) != borderClr)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_COLOR, borderClr); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_WIDTH) != 2)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_WIDTH, 2); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_ZORDER) != 9100)
+     { ObjectSetInteger(0, g_maxLotCapBannerPanelName, OBJPROP_ZORDER, 9100); changed = true; }
+   ObjectSetString(0, g_maxLotCapBannerPanelName, OBJPROP_TOOLTIP, tooltip);
+
+   int textX = chartWidth / 2;
+   if(ObjectFind(0, g_maxLotCapBannerTextName) < 0)
+     {
+      if(!ObjectCreate(0, g_maxLotCapBannerTextName, OBJ_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_ANCHOR, ANCHOR_UPPER);
+      ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_BACK, false);
+      ObjectSetString(0, g_maxLotCapBannerTextName, OBJPROP_FONT, "Arial Black");
+      changed = true;
+     }
+
+   if(ObjectGetString(0, g_maxLotCapBannerTextName, OBJPROP_TEXT) != headline)
+     { ObjectSetString(0, g_maxLotCapBannerTextName, OBJPROP_TEXT, headline); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerTextName, OBJPROP_XDISTANCE) != textX)
+     { ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_XDISTANCE, textX); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerTextName, OBJPROP_YDISTANCE) != panelY + 5)
+     { ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_YDISTANCE, panelY + 5); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerTextName, OBJPROP_FONTSIZE) != fontSize)
+     { ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_FONTSIZE, fontSize); changed = true; }
+   if((color)ObjectGetInteger(0, g_maxLotCapBannerTextName, OBJPROP_COLOR) != clrGold)
+     { ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_COLOR, clrGold); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerTextName, OBJPROP_ZORDER) != 9101)
+     { ObjectSetInteger(0, g_maxLotCapBannerTextName, OBJPROP_ZORDER, 9101); changed = true; }
+   ObjectSetString(0, g_maxLotCapBannerTextName, OBJPROP_TOOLTIP, tooltip);
+
+   if(ObjectFind(0, g_maxLotCapBannerDetailName) < 0)
+     {
+      if(!ObjectCreate(0, g_maxLotCapBannerDetailName, OBJ_LABEL, 0, 0, 0))
+         return;
+      ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_ANCHOR, ANCHOR_UPPER);
+      ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_BACK, false);
+      ObjectSetString(0, g_maxLotCapBannerDetailName, OBJPROP_FONT, "Arial");
+      changed = true;
+     }
+
+   int detailFontSize = MathMax(8, fontSize - 1);
+   if(ObjectGetString(0, g_maxLotCapBannerDetailName, OBJPROP_TEXT) != detail)
+     { ObjectSetString(0, g_maxLotCapBannerDetailName, OBJPROP_TEXT, detail); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_XDISTANCE) != textX)
+     { ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_XDISTANCE, textX); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_YDISTANCE) != panelY + 25)
+     { ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_YDISTANCE, panelY + 25); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_FONTSIZE) != detailFontSize)
+     { ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_FONTSIZE, detailFontSize); changed = true; }
+   if((color)ObjectGetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_COLOR) != clrWhite)
+     { ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_COLOR, clrWhite); changed = true; }
+   if((int)ObjectGetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_ZORDER) != 9102)
+     { ObjectSetInteger(0, g_maxLotCapBannerDetailName, OBJPROP_ZORDER, 9102); changed = true; }
+   ObjectSetString(0, g_maxLotCapBannerDetailName, OBJPROP_TOOLTIP, tooltip);
+
+   outVisible = true;
+   outBottomY = panelY + panelHeight;
+   if(changed)
       ChartRedraw(0);
   }
 
@@ -22046,6 +22258,12 @@ void UpdateEmaAlignedSslGateDisplay()
       DeleteEmaAlignedSslGateDisplay();
       return;
      }
+
+   // Dedicated top alert for Max Same-Side SSL Lot cap — never shadowed by
+   // attempt rejections, EQH/EQL gates, or daily pauses.
+   bool maxLotBannerVisible = false;
+   int  maxLotBannerBottomY = 0;
+   UpdateMaxSameSideLotBanner(maxLotBannerVisible, maxLotBannerBottomY);
 
    datetime nowT = TimeCurrent();
 
@@ -22310,7 +22528,7 @@ void UpdateEmaAlignedSslGateDisplay()
          if(eqhEqlActive)
             detailMessage += " | ALSO: " + (buySslPaused && sellSslPaused ? "SSL BUY+SELL Paused (EQH/EQL)" : (buySslPaused ? "SSL BUY Paused (RED EQH)" : "SSL SELL Paused (GREEN EQL)"));
         }
-      else if(maxBuySslLotsBlocked || maxSellSslLotsBlocked)
+      else if(!maxLotBannerVisible && (maxBuySslLotsBlocked || maxSellSslLotsBlocked))
         {
          if(maxBuySslLotsBlocked && maxSellSslLotsBlocked)
            {
@@ -22534,7 +22752,15 @@ void UpdateEmaAlignedSslGateDisplay()
 
    if(message == "")
      {
-      DeleteEmaAlignedSslGateDisplay();
+      bool hadGateObjs = false;
+      if(ObjectFind(0, g_sslGateBannerTextName) >= 0)
+        { ObjectDelete(0, g_sslGateBannerTextName); hadGateObjs = true; }
+      if(ObjectFind(0, g_sslGateBannerDetailName) >= 0)
+        { ObjectDelete(0, g_sslGateBannerDetailName); hadGateObjs = true; }
+      if(ObjectFind(0, g_sslGateBannerPanelName) >= 0)
+        { ObjectDelete(0, g_sslGateBannerPanelName); hadGateObjs = true; }
+      if(hadGateObjs)
+         ChartRedraw(0);
       return;
      }
 
@@ -22549,7 +22775,7 @@ void UpdateEmaAlignedSslGateDisplay()
    int panelWidth = MathMin(availableWidth, MathMax(390, displayTextLength * 7 + 36));
    int panelX = MathMax(10, (chartWidth - panelWidth) / 2);
    int topBarBottom = MathMin(LeftDashboardY, DashboardTopGap) + 40;
-   int panelY = MathMax(48, topBarBottom);
+   int panelY = maxLotBannerVisible ? (maxLotBannerBottomY + 4) : MathMax(48, topBarBottom);
    int fontSize = (panelWidth < displayTextLength * 7 + 36) ? 9 : 10;
    int panelHeight = (detailMessage != "") ? 46 : 28;
    bool changed = false;
