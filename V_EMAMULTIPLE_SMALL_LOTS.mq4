@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6001 WORKING - OK  Testing Profit Floor ";
-string glbVersionShort = "V-SMALL-6001 Testing Profit Floor ";
+string glbVersion      = "LIVE  6002 WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersionShort = "V-SMALL-6002 Testing Profit Floor ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -15485,9 +15485,11 @@ bool IsDailyEquityStopReached()
    double curEquity    = AccountEquity();
 
 // ==============================================================
-// ADVERSE DAY PROTECTION ($200 Loss Stop)
-// If Day Equity drops $200 below Day Opening Balance,
-// close all open orders and pause trading until next day Dubai 16:00
+// ADVERSE DAY PROTECTION (DailyEquityMaxLossUSD * mult)
+// When Day Equity drops maxLossUSD below Day Opening Balance:
+// Close ONLY the single highest losing EA market order, keep
+// trading active, and reset Day Equity base/target/max-loss
+// calculations from the current AccountBalance().
 // ==============================================================
    if(DailyEquityMaxLossUSD > 0.0 && g_dayOpeningBalance > 0.0)
      {
@@ -15495,24 +15497,100 @@ bool IsDailyEquityStopReached()
       double adverseStopEquity = g_dayOpeningBalance - maxLossUSD;
       if(curEquity <= adverseStopEquity)
         {
-         g_dailyEquityTradingBlocked      = true;
-         g_dailyEquityAdverseLossHitToday = true;
-         g_dailyEquityPauseTime           = TimeCurrent();
-         g_dailyEquityPauseSSLDirection   = GetCurrentSSLDirection();
-         g_dailyEquityPauseSslFlipped     = false;
+         int    worstTicket = -1;
+         int    worstType   = -1;
+         double worstLots   = 0.0;
+         double worstPL     = 0.0;
 
-         PrintFormat(">>> [ADVERSE DAY EQUITY PROTECTION HIT (-$%.2f)] Dubai=%s (DayKey=%d) | OpenBal=$%.2f | CurEquity=$%.2f | DayLoss=-$%.2f >= $%.2f | Closing ALL orders and pausing trading until next day Dubai reset (%s).",
-                     maxLossUSD, TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS),
-                     GetDubai16TradingDayKey(dubaiTime), g_dayOpeningBalance, curEquity,
-                     (g_dayOpeningBalance - curEquity), maxLossUSD, GetNextSessionWaitHourStr(dubaiTime));
+         for(int i = OrdersTotal() - 1; i >= 0; i--)
+           {
+            if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+               continue;
+            if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+               continue;
+            int oType = OrderType();
+            if(oType != OP_BUY && oType != OP_SELL)
+               continue;
+            double orderPL = OrderProfit() + OrderSwap() + OrderCommission();
+            if(orderPL < worstPL)
+              {
+               worstPL     = orderPL;
+               worstTicket = OrderTicket();
+               worstLots   = OrderLots();
+               worstType   = oType;
+              }
+           }
 
-         DrawDayEquityHitVLine("ADVERSE_STOP",
-                               StringFormat("DAY MAX LOSS (-$%.0f @ $%.2f)", maxLossUSD, curEquity),
-                               curEquity, clrRed, STYLE_SOLID, 2,
-                               StringFormat("Base=$%.2f CurEq=$%.2f", g_dayOpeningBalance, curEquity));
-         CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityMaxLossStop", StringFormat("Daily Equity MaxLoss -$%.0f Hit", maxLossUSD), StringFormat("Daily Equity MaxLoss -$%.0f Hit (pending)", maxLossUSD));
+         if(worstTicket <= 0)
+           {
+            static datetime s_lastMaxLossNoLoserLog = 0;
+            if(TimeCurrent() - s_lastMaxLossNoLoserLog >= 60)
+              {
+               s_lastMaxLossNoLoserLog = TimeCurrent();
+               PrintFormat(">>> [ADVERSE DAY EQUITY PROTECTION (-$%.2f)] OpenBal=$%.2f CurEquity=$%.2f breached stop, but no losing open EA market order found; continuing.",
+                           maxLossUSD, g_dayOpeningBalance, curEquity);
+              }
+            return false;
+           }
 
-         return true;
+         double oldBaseBal  = g_dayOpeningBalance;
+         string worstSide   = (worstType == OP_BUY) ? "BUY" : "SELL";
+         string closeReason = StringFormat("Daily Equity MaxLoss -$%.0f Hit (Highest Loser Only)", maxLossUSD);
+
+         bool prevForceBudget   = g_eqDdForceCloseBudget;
+         g_eqDdForceCloseBudget = true;
+         bool closed = SafeOrderCloseMarket(worstTicket, worstLots, Slippage, clrRed, "DailyEquityMaxLossStop", closeReason);
+         g_eqDdForceCloseBudget = prevForceBudget;
+
+         if(closed)
+           {
+            double newBaseBal  = (AccountBalance() > 0.0) ? AccountBalance() : AccountEquity();
+            double postCloseEq = AccountEquity();
+
+            // Continue trading and reset day-equity calculation based on current balance
+            ClearDailyEquityTargetState();
+            g_dayOpeningBalance              = newBaseBal;
+            g_dubaiDayOpeningEquity          = newBaseBal;
+            g_dailyEquityFixedTargetEquity   = 0.0;
+            g_dailyEquityTradingBlocked      = false;
+            g_dailyEquityAdverseLossHitToday = false;
+            g_dailyEquityTargetHitToday      = false;
+            g_dailyEquityIsResumedLeg        = false;
+            g_dailyEquityResumedStepHit      = false;
+            g_dailyEquityResumeEquity        = 0.0;
+            g_dailyEquityResumeSafetyFloor   = 0.0;
+            g_dailyEquityPeakEquity          = newBaseBal;
+            g_dailyEquityFloorBaseEquity     = newBaseBal;
+            g_dailyEquityNextStepTarget      = 0.0;
+            g_dailyEquityNextStepBaseEquity  = 0.0;
+            g_dailyEquityStepCount           = 0;
+            g_dayTargetStartTime             = TimeCurrent();
+            g_floatingLossLiveSlTriggered    = false;
+
+            int    tmpHoursDecay   = 0;
+            double tmpDecayUSD     = 0.0;
+            double newTargetEquity = GetEffectiveDailyTargetEquity(tmpHoursDecay, tmpDecayUSD);
+
+            PrintFormat(">>> [ADVERSE DAY EQUITY PROTECTION (-$%.2f) - HIGHEST LOSER ONLY] Dubai=%s (DayKey=%d) | Closed #%d %s %.2fL (PL=$%.2f) | OldBase=$%.2f -> NewBaseBal=$%.2f | PostEq=$%.2f | NewTarget=$%.2f | NewMaxLossStop=$%.2f | Trading CONTINUES.",
+                        maxLossUSD, TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS),
+                        GetDubai16TradingDayKey(dubaiTime), worstTicket, worstSide, worstLots, worstPL,
+                        oldBaseBal, newBaseBal, postCloseEq, newTargetEquity, (newBaseBal - maxLossUSD));
+
+            DrawDayEquityHitVLine("ADVERSE_CUT",
+                                  StringFormat("MAX LOSS CUT #%d (-$%.0f -> Bal $%.2f)", worstTicket, MathAbs(worstPL), newBaseBal),
+                                  postCloseEq, clrRed, STYLE_SOLID, 2,
+                                  StringFormat("OldBase=$%.2f NewBase=$%.2f CutPL=$%.2f", oldBaseBal, newBaseBal, worstPL));
+            LogEAEvent("WARN", "DAILY_EQUITY_MAX_LOSS_CUT",
+                       StringFormat("Closed highest loser #%d %s %.2fL (PL=$%.2f) | OldBase=$%.2f -> NewBaseBal=$%.2f | PostEq=$%.2f | NewTarget=$%.2f | Trading continues",
+                                    worstTicket, worstSide, worstLots, worstPL, oldBaseBal, newBaseBal, postCloseEq, newTargetEquity));
+           }
+         else
+           {
+            PrintFormat(">>> [ADVERSE DAY EQUITY PROTECTION] Failed to close highest loser #%d %s %.2fL (PL=$%.2f) - will retry next tick.",
+                        worstTicket, worstSide, worstLots, worstPL);
+           }
+
+         return false;
         }
      }
 
