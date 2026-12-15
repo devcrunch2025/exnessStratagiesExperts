@@ -45,7 +45,7 @@ CheckBasketProfitClose  Total open basket profit
 */
 
 string glbVersion      = "LIVE  6003 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
-string glbVersionShort = "V-SMALL-6002 Testing Profit Floor ";
+string glbVersionShort = "V-SMALL-6003 $500 to $1000 All LOTS  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
