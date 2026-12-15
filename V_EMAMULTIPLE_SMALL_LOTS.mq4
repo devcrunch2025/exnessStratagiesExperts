@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6003 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
-string glbVersionShort = "V-SMALL-6003 $500 to $1000 All LOTS  ";
+string glbVersion      = "LIVE  6004 $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersionShort = "V-SMALL-6004 $500 to $1000 All LOTS  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -14999,7 +14999,8 @@ void CheckForNewDay()
       g_dayOpeningBalance     = freshBase;
       g_dubaiDayOpeningEquity = freshBase;
 
-      double eqAvailable = (AccountEquity() > 0.0) ? AccountEquity() : freshBase;
+      // Use AccountBalance() (not floating AccountEquity()) so balancelomultipler stays stable during drawdowns
+      double eqAvailable = (AccountBalance() > 0.0) ? AccountBalance() : freshBase;
       int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
       balancelomultipler = (int)MathFloor(eqAvailable / (double)lotMultiplierDivDay);
       if(balancelomultipler <= 0)
@@ -15693,6 +15694,9 @@ bool IsDailyEquityStopReached()
                                StringFormat("DAY RESUMED STOP ($%.2f)", curEquity),
                                curEquity, clrOrange, STYLE_DASH, 2,
                                StringFormat("PeakProfit=$%.2f Steps=%d Floor=$%.2f", profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity));
+         LogEAEvent("WARN", "DAILY_EQUITY_RESUMED_RETRACE_STOP",
+                    StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
+                                 profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
 
          return true;
@@ -15792,6 +15796,9 @@ bool IsDailyEquityStopReached()
                                   StringFormat("DAY RETRACE STOP ($%.2f)", curEquity),
                                   curEquity, clrOrange, STYLE_DASH, 2,
                                   StringFormat("PeakProfit=$%.2f Steps=%d Floor=$%.2f", totalPeakProfit, g_dailyEquityStepCount, floorEquity));
+            LogEAEvent("WARN", "DAILY_EQUITY_RETRACE_STOP",
+                       StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
+                                    totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(false);
 
             return true;

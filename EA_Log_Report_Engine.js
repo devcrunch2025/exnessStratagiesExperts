@@ -1223,6 +1223,8 @@ function parseEaLogText(text, desc) {
       tag === "DAILY_EQUITY_TARGET_HIT" ||
       tag === "DAILY_EQUITY_STEP_HIT" ||
       tag === "DAILY_EQUITY_RESUMED_STEP_HIT" ||
+      tag === "DAILY_EQUITY_RETRACE_STOP" ||
+      tag === "DAILY_EQUITY_RESUMED_RETRACE_STOP" ||
       tag === "DAILY_EQUITY_MAX_LOSS_CUT" ||
       tag === "EQ_ABOVE_BAL_PROFIT_COLLECT" ||
       tag === "DAY_PROFIT_SPIKE_PAUSE" ||
@@ -1843,6 +1845,13 @@ class ReportEngine {
       durationSum: 0
     }));
     const commentMap = new Map();
+    const holdBuckets = [
+      { key: "lt1", label: "< 1 hour", min: 0, max: 60, trades: 0, wins: 0, losses: 0, grossLoss: 0, netProfit: 0, bigLoss25: 0, bigLoss10: 0 },
+      { key: "b1_6", label: "1 - 6 hours", min: 60, max: 360, trades: 0, wins: 0, losses: 0, grossLoss: 0, netProfit: 0, bigLoss25: 0, bigLoss10: 0 },
+      { key: "b6_24", label: "6 - 24 hours", min: 360, max: 1440, trades: 0, wins: 0, losses: 0, grossLoss: 0, netProfit: 0, bigLoss25: 0, bigLoss10: 0 },
+      { key: "b24_48", label: "24 - 48 hours", min: 1440, max: 2880, trades: 0, wins: 0, losses: 0, grossLoss: 0, netProfit: 0, bigLoss25: 0, bigLoss10: 0 },
+      { key: "gt48", label: "> 48 hours", min: 2880, max: Infinity, trades: 0, wins: 0, losses: 0, grossLoss: 0, netProfit: 0, bigLoss25: 0, bigLoss10: 0 }
+    ];
     const methodMap = new Map();
     const closingFnMap = new Map();
     const exitReasonMap = new Map();
@@ -2012,6 +2021,23 @@ class ReportEngine {
           maxWin: 0,
           maxLoss: 0,
           durationSum: 0,
+          durationWinCount: 0,
+          durationWinSum: 0,
+          durationLossCount: 0,
+          durationLossSum: 0,
+          maxDurationMin: 0,
+          maxWinDurationMin: 0,
+          maxLossDurationMin: 0,
+          holdLt1Count: 0,
+          holdLt1Net: 0,
+          hold1to6Count: 0,
+          hold1to6Net: 0,
+          hold6to24Count: 0,
+          hold6to24Net: 0,
+          hold24to48Count: 0,
+          hold24to48Net: 0,
+          holdGt48Count: 0,
+          holdGt48Net: 0,
           closingFns: new Map(),
           sampleRaw: new Set()
         });
@@ -2037,6 +2063,30 @@ class ReportEngine {
       if (np > cRec.maxWin) cRec.maxWin = np;
       if (np < cRec.maxLoss) cRec.maxLoss = np;
       cRec.durationSum += o.durationMin;
+      const oDur = Number(o.durationMin) || 0;
+      if (oDur > cRec.maxDurationMin) cRec.maxDurationMin = oDur;
+      if (np >= 0) {
+        cRec.durationWinCount++;
+        cRec.durationWinSum += oDur;
+        if (oDur > cRec.maxWinDurationMin) cRec.maxWinDurationMin = oDur;
+      } else {
+        cRec.durationLossCount++;
+        cRec.durationLossSum += oDur;
+        if (oDur > cRec.maxLossDurationMin) cRec.maxLossDurationMin = oDur;
+      }
+      if (oDur < 60) { cRec.holdLt1Count++; cRec.holdLt1Net += np; }
+      else if (oDur < 360) { cRec.hold1to6Count++; cRec.hold1to6Net += np; }
+      else if (oDur < 1440) { cRec.hold6to24Count++; cRec.hold6to24Net += np; }
+      else if (oDur < 2880) { cRec.hold24to48Count++; cRec.hold24to48Net += np; }
+      else { cRec.holdGt48Count++; cRec.holdGt48Net += np; }
+      const hb = oDur < 60 ? holdBuckets[0] : oDur < 360 ? holdBuckets[1] : oDur < 1440 ? holdBuckets[2] : oDur < 2880 ? holdBuckets[3] : holdBuckets[4];
+      hb.trades++;
+      if (isEffectiveWin) hb.wins++;
+      else if (isRawLoss && !o.rescuedInBasket) hb.losses++;
+      if (np < 0) hb.grossLoss += Math.abs(np);
+      hb.netProfit += np;
+      if (np <= -10) hb.bigLoss10++;
+      if (np <= -25) hb.bigLoss25++;
       cRec.closingFns.set(o.closingFunction, (cRec.closingFns.get(o.closingFunction) || 0) + 1);
       if (cRec.sampleRaw.size < 4) cRec.sampleRaw.add(o.orderComment);
 
@@ -2235,6 +2285,21 @@ class ReportEngine {
         maxWin: Number(c.maxWin.toFixed(2)),
         maxLoss: Number(c.maxLoss.toFixed(2)),
         avgDurationMin: c.trades ? Number((c.durationSum / c.trades).toFixed(1)) : 0,
+        avgWinDurationMin: c.durationWinCount ? Number((c.durationWinSum / c.durationWinCount).toFixed(1)) : 0,
+        avgLossDurationMin: c.durationLossCount ? Number((c.durationLossSum / c.durationLossCount).toFixed(1)) : 0,
+        maxDurationMin: Number(c.maxDurationMin.toFixed(1)),
+        maxWinDurationMin: Number(c.maxWinDurationMin.toFixed(1)),
+        maxLossDurationMin: Number(c.maxLossDurationMin.toFixed(1)),
+        holdLt1Count: c.holdLt1Count,
+        holdLt1Net: Number(c.holdLt1Net.toFixed(2)),
+        hold1to6Count: c.hold1to6Count,
+        hold1to6Net: Number(c.hold1to6Net.toFixed(2)),
+        hold6to24Count: c.hold6to24Count,
+        hold6to24Net: Number(c.hold6to24Net.toFixed(2)),
+        hold24to48Count: c.hold24to48Count,
+        hold24to48Net: Number(c.hold24to48Net.toFixed(2)),
+        holdGt48Count: c.holdGt48Count,
+        holdGt48Net: Number(c.holdGt48Net.toFixed(2)),
         topClosingFn: Array.from(c.closingFns.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || "",
         sampleRaw: Array.from(c.sampleRaw)
       }))
@@ -2414,6 +2479,37 @@ class ReportEngine {
       tz
     );
 
+    const retraceFloorSummary = (() => {
+      let targetHits = 0, stepHits = 0, resumedStepHits = 0;
+      let retraceStops = 0, resumedRetraceStops = 0, maxLossCuts = 0;
+      let eqAboveBalCollects = 0, legacyDailyEqPauses = 0;
+      for (const p of filteredProtections) {
+        const tag = p.tag || "";
+        const msg = p.message || "";
+        if (tag === "DAILY_EQUITY_TARGET_HIT") targetHits++;
+        else if (tag === "DAILY_EQUITY_STEP_HIT") stepHits++;
+        else if (tag === "DAILY_EQUITY_RESUMED_STEP_HIT") resumedStepHits++;
+        else if (tag === "DAILY_EQUITY_RETRACE_STOP") retraceStops++;
+        else if (tag === "DAILY_EQUITY_RESUMED_RETRACE_STOP") resumedRetraceStops++;
+        else if (tag === "DAILY_EQUITY_MAX_LOSS_CUT") maxLossCuts++;
+        else if (tag === "EQ_ABOVE_BAL_PROFIT_COLLECT") eqAboveBalCollects++;
+        else if (tag === "TRADING_PAUSED" && /DAILY_EQUITY/i.test(msg) && !/ADVERSE_LOSS/i.test(msg)) legacyDailyEqPauses++;
+      }
+      const explicitTotal = retraceStops + resumedRetraceStops;
+      return {
+        targetHits,
+        stepHits,
+        resumedStepHits,
+        retraceStops,
+        resumedRetraceStops,
+        legacyDailyEqPauses,
+        totalRetraceFloorHits: explicitTotal > 0 ? explicitTotal : legacyDailyEqPauses,
+        source: explicitTotal > 0 ? "EXPLICIT" : "LEGACY_PAUSE",
+        maxLossCuts,
+        eqAboveBalCollects
+      };
+    })();
+
     // Blocked summary
     const blockedGateMap = new Map();
     for (const b of filteredBlocked) {
@@ -2520,6 +2616,18 @@ class ReportEngine {
       hourlyStats,
       dateHourMatrix,
       commentStats,
+      holdDurationBuckets: holdBuckets.map(b => ({
+        key: b.key,
+        label: b.label,
+        trades: b.trades,
+        wins: b.wins,
+        losses: b.losses,
+        winRate: b.trades ? Number(((b.wins / b.trades) * 100).toFixed(1)) : 0,
+        grossLoss: Number(b.grossLoss.toFixed(2)),
+        netProfit: Number(b.netProfit.toFixed(2)),
+        bigLoss10: b.bigLoss10,
+        bigLoss25: b.bigLoss25
+      })),
       commentFamilyStats,
       methodStats,
       closingFunctionStats,
@@ -2528,6 +2636,7 @@ class ReportEngine {
       closeCategoryStats,
       equityStepLedger,
       equityStepSummary,
+      retraceFloorSummary,
       multiOrderBaskets: [...multiOrderBaskets].reverse().slice(0, 800),
       blockedSummary,
       blockedEvents: [...filteredBlocked].reverse().slice(0, 600),

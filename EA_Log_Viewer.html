@@ -2182,11 +2182,19 @@ body {
       if (o.type === "BUY") hr.buyNet += o.netProfit; else hr.sellNet += o.netProfit;
       hr.netProfit += o.netProfit;
       const cm = o.normalizedComment;
-      if (!cmtMap.has(cm)) cmtMap.set(cm, { comment: cm, family: "CLIENT", trades: 0, wins: 0, losses: 0, winRate: 0, buyCount: 0, buyNet: 0, sellCount: 0, sellNet: 0, lots: 0, grossProfit: 0, grossLoss: 0, netProfit: 0, avgProfit: 0, profitFactor: 0, maxWin: 0, maxLoss: 0, avgDurationMin: 0, topClosingFn: o.closingFunction });
+      if (!cmtMap.has(cm)) cmtMap.set(cm, { comment: cm, family: "CLIENT", trades: 0, wins: 0, losses: 0, winRate: 0, buyCount: 0, buyNet: 0, sellCount: 0, sellNet: 0, lots: 0, grossProfit: 0, grossLoss: 0, netProfit: 0, avgProfit: 0, profitFactor: 0, maxWin: 0, maxLoss: 0, avgDurationMin: 0, durSum: 0, durWinCount: 0, durWinSum: 0, durLossCount: 0, durLossSum: 0, maxDurationMin: 0, holdLt1Count: 0, holdLt1Net: 0, hold1to6Count: 0, hold1to6Net: 0, hold6to24Count: 0, hold6to24Net: 0, hold24to48Count: 0, hold24to48Net: 0, holdGt48Count: 0, holdGt48Net: 0, topClosingFn: o.closingFunction });
       const cr = cmtMap.get(cm); cr.trades++; if (isWin) cr.wins++; else if (o.netProfit < -0.05) cr.losses++;
       if (o.type === "BUY") { cr.buyCount++; cr.buyNet += o.netProfit; } else { cr.sellCount++; cr.sellNet += o.netProfit; }
       cr.lots += o.lots; if (o.netProfit > 0) cr.grossProfit += o.netProfit; else cr.grossLoss += Math.abs(o.netProfit);
       cr.netProfit += o.netProfit;
+      const oDurC = Number(o.durationMin) || 0;
+      cr.durSum += oDurC; if (oDurC > cr.maxDurationMin) cr.maxDurationMin = oDurC;
+      if (o.netProfit >= 0) { cr.durWinCount++; cr.durWinSum += oDurC; } else { cr.durLossCount++; cr.durLossSum += oDurC; }
+      if (oDurC < 60) { cr.holdLt1Count++; cr.holdLt1Net += o.netProfit; }
+      else if (oDurC < 360) { cr.hold1to6Count++; cr.hold1to6Net += o.netProfit; }
+      else if (oDurC < 1440) { cr.hold6to24Count++; cr.hold6to24Net += o.netProfit; }
+      else if (oDurC < 2880) { cr.hold24to48Count++; cr.hold24to48Net += o.netProfit; }
+      else { cr.holdGt48Count++; cr.holdGt48Net += o.netProfit; }
       if (!fnMap.has(o.closingFunction)) fnMap.set(o.closingFunction, { closingFunction: o.closingFunction, trades: 0, wins: 0, losses: 0, winRate: 0, soloCount: 0, comboCount: 0, grossProfit: 0, grossLoss: 0, netProfit: 0 });
       const fr = fnMap.get(o.closingFunction); fr.trades++; if (isWin) fr.wins++; else fr.losses++; if (o.comboSize === 1) fr.soloCount++; else fr.comboCount++; fr.netProfit += o.netProfit;
       if (!methodMap.has(o.methodName)) methodMap.set(o.methodName, { method: o.methodName, trades: 0, wins: 0, losses: 0, winRate: 0, lots: 0, netProfit: 0, avgProfit: 0, profitFactor: 0 });
@@ -2219,7 +2227,22 @@ body {
       },
       filterOptions: { comments: Array.from(cmtMap.keys()).sort(), methods: Array.from(methodMap.keys()).sort(), closingFunctions: Array.from(fnMap.keys()).sort() },
       equitySeries, dailyStats, hourlyStats, dateHourMatrix: [],
-      commentStats: Array.from(cmtMap.values()).map(c => ({ ...c, winRate: c.trades ? Number(((c.wins / c.trades) * 100).toFixed(1)) : 0, netProfit: Number(c.netProfit.toFixed(2)), avgProfit: c.trades ? Number((c.netProfit / c.trades).toFixed(2)) : 0, profitFactor: c.grossLoss > 0 ? Number((c.grossProfit / c.grossLoss).toFixed(2)) : 0 })).sort((a, b) => b.netProfit - a.netProfit),
+      commentStats: Array.from(cmtMap.values()).map(c => ({
+        ...c,
+        winRate: c.trades ? Number(((c.wins / c.trades) * 100).toFixed(1)) : 0,
+        netProfit: Number(c.netProfit.toFixed(2)),
+        avgProfit: c.trades ? Number((c.netProfit / c.trades).toFixed(2)) : 0,
+        profitFactor: c.grossLoss > 0 ? Number((c.grossProfit / c.grossLoss).toFixed(2)) : 0,
+        avgDurationMin: c.trades ? Number((c.durSum / c.trades).toFixed(1)) : 0,
+        avgWinDurationMin: c.durWinCount ? Number((c.durWinSum / c.durWinCount).toFixed(1)) : 0,
+        avgLossDurationMin: c.durLossCount ? Number((c.durLossSum / c.durLossCount).toFixed(1)) : 0,
+        maxDurationMin: Number(c.maxDurationMin.toFixed(1)),
+        holdLt1Net: Number(c.holdLt1Net.toFixed(2)),
+        hold1to6Net: Number(c.hold1to6Net.toFixed(2)),
+        hold6to24Net: Number(c.hold6to24Net.toFixed(2)),
+        hold24to48Net: Number(c.hold24to48Net.toFixed(2)),
+        holdGt48Net: Number(c.holdGt48Net.toFixed(2))
+      })).sort((a, b) => b.netProfit - a.netProfit),
       methodStats: Array.from(methodMap.values()).map(m => ({ ...m, winRate: m.trades ? Number(((m.wins / m.trades) * 100).toFixed(1)) : 0, netProfit: Number(m.netProfit.toFixed(2)), avgProfit: m.trades ? Number((m.netProfit / m.trades).toFixed(2)) : 0 })),
       closingFunctionStats: Array.from(fnMap.values()).map(f => ({ ...f, winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0, netProfit: Number(f.netProfit.toFixed(2)) })),
       exitReasonStats: [],
@@ -2683,10 +2706,28 @@ body {
       state.equityCatFilter = "ALL";
     }
 
+    const rs = r.retraceFloorSummary || (() => {
+      let targetHits = 0, stepHits = 0, resumedStepHits = 0, retraceStops = 0, resumedRetraceStops = 0, maxLossCuts = 0, eqAboveBalCollects = 0, legacyDailyEqPauses = 0;
+      for (const p of (r.protectionEvents || [])) {
+        const t = p.tag || "", m = p.message || "";
+        if (t === "DAILY_EQUITY_TARGET_HIT") targetHits++;
+        else if (t === "DAILY_EQUITY_STEP_HIT") stepHits++;
+        else if (t === "DAILY_EQUITY_RESUMED_STEP_HIT") resumedStepHits++;
+        else if (t === "DAILY_EQUITY_RETRACE_STOP") retraceStops++;
+        else if (t === "DAILY_EQUITY_RESUMED_RETRACE_STOP") resumedRetraceStops++;
+        else if (t === "DAILY_EQUITY_MAX_LOSS_CUT") maxLossCuts++;
+        else if (t === "EQ_ABOVE_BAL_PROFIT_COLLECT") eqAboveBalCollects++;
+        else if (t === "TRADING_PAUSED" && /DAILY_EQUITY/i.test(m) && !/ADVERSE_LOSS/i.test(m)) legacyDailyEqPauses++;
+      }
+      const ex = retraceStops + resumedRetraceStops;
+      return { targetHits, stepHits, resumedStepHits, retraceStops, resumedRetraceStops, legacyDailyEqPauses, totalRetraceFloorHits: ex > 0 ? ex : legacyDailyEqPauses, source: ex > 0 ? "EXPLICIT" : "LEGACY_PAUSE", maxLossCuts, eqAboveBalCollects };
+    })();
+
     const eqCards = `<div class="kpi-grid">
       <div class="kpi-card"><span class="kpi-label">Logged Equity Trajectory</span><span class="kpi-val ${es.startEq != null && es.endEq != null ? usdCls(es.endEq - es.startEq) : ""}">${es.startEq != null && es.endEq != null ? `$${es.startEq.toFixed(2)} → $${es.endEq.toFixed(2)}` : fmtUSD(r.kpis.netProfit)}</span><span class="kpi-sub">${es.maxEq != null ? `Peak $${es.maxEq.toFixed(2)} · Low $${es.minEq.toFixed(2)}` : "No logged Eq values"}</span></div>
       <div class="kpi-card"><span class="kpi-label">Logged Balance Trajectory</span><span class="kpi-val ${es.startBal != null && es.endBal != null ? usdCls(es.endBal - es.startBal) : usdCls(r.kpis.netProfit)}">${es.startBal != null && es.endBal != null ? `$${es.startBal.toFixed(2)} → $${es.endBal.toFixed(2)}` : fmtUSD(r.kpis.netProfit)}</span><span class="kpi-sub">Total Net Realized ${fmtUSD(r.kpis.netProfit)}</span></div>
       <div class="kpi-card"><span class="kpi-label">Combined Close Steps</span><span class="kpi-val">${es.totalSteps || 0}</span><span class="kpi-sub"><span class="pos">${es.upSteps || 0} ▲ Up</span> · <span class="neg">${es.downSteps || 0} ▼ Down</span> · ${es.flatSteps || 0} Flat</span></div>
+      <div class="kpi-card"><span class="kpi-label">Retrace Floor Hits</span><span class="kpi-val warn">${rs.totalRetraceFloorHits}</span><span class="kpi-sub">${rs.source === "EXPLICIT" ? `${rs.retraceStops} Std · ${rs.resumedRetraceStops} Resumed` : `From DAILY_EQUITY pauses`} · ${rs.targetHits} Tgt · ${rs.stepHits + rs.resumedStepHits} Step · ${rs.maxLossCuts} MaxLossCut · ${rs.eqAboveBalCollects} Eq&gt;Bal</span></div>
       <div class="kpi-card"><span class="kpi-label">Biggest Single Step Up</span><span class="kpi-val pos">${es.biggestStepUp ? fmtUSD(es.biggestStepUp.batchNet) : "-"}</span><span class="kpi-sub">${es.biggestStepUp ? `Step #${es.biggestStepUp.step} · ${esc(es.biggestStepUp.primaryCategory)} (${esc(es.biggestStepUp.time)})` : "-"}</span></div>
       <div class="kpi-card"><span class="kpi-label">Biggest Single Step Down</span><span class="kpi-val neg">${es.biggestStepDown ? fmtUSD(es.biggestStepDown.batchNet) : "-"}</span><span class="kpi-sub">${es.biggestStepDown ? `Step #${es.biggestStepDown.step} · ${esc(es.biggestStepDown.primaryCategory)} (${esc(es.biggestStepDown.time)})` : "-"}</span></div>
     </div>`;
@@ -2805,6 +2846,7 @@ body {
       <div class="kpi-card"><span class="kpi-label">Win Rate</span><span class="kpi-val">${k.winRate}%</span><span class="kpi-sub">${k.directWins} Direct + ${k.rescuedWins} Rescued / ${k.pureLosses} Pure Loss / ${k.breakeven} BE</span></div>
       <div class="kpi-card"><span class="kpi-label">Closed Trades</span><span class="kpi-val">${k.closedTrades}</span><span class="kpi-sub">${k.totalLots} lots · Avg ${k.avgDurationMin} min</span></div>
       <div class="kpi-card"><span class="kpi-label">Multi-Order Combos (2+)</span><span class="kpi-val ${usdCls(k.multiComboNet)}">${fmtUSD(k.multiComboNet)}</span><span class="kpi-sub">${k.multiComboCount} events (${k.multiComboWinCount} profitable)</span></div>
+      <div class="kpi-card"><span class="kpi-label">Retrace Floor Hits</span><span class="kpi-val warn">${(r.retraceFloorSummary?.totalRetraceFloorHits) ?? 0}</span><span class="kpi-sub">${r.retraceFloorSummary?.source === "EXPLICIT" ? `${r.retraceFloorSummary.retraceStops} Std · ${r.retraceFloorSummary.resumedRetraceStops} Resumed` : "Via DAILY_EQUITY pauses"} · ${r.retraceFloorSummary?.maxLossCuts ?? 0} MaxLossCut</span></div>
       <div class="kpi-card"><span class="kpi-label">Blocked / Errors / Events</span><span class="kpi-val">${k.blockedCount} blocked</span><span class="kpi-sub">${k.errorCount} errors · ${k.protectionCount} spike/shield/target events</span></div>
     </div>`;
 
@@ -2925,7 +2967,46 @@ body {
       { key: "profitFactor", label: "PF", type: "number", cls: "num" }
     ], familyRows);
 
-    $("panel-comments").innerHTML = `${familyTable}<div class="two-col">
+    const fmtHoldDur = m => {
+      const v = Number(m) || 0;
+      return v >= 60 ? `${(v / 60).toFixed(1)}h` : `${Math.round(v)}m`;
+    };
+    const fmtHoldBucket = (cnt, net) => {
+      if (!cnt) return "-";
+      const n = Number(net) || 0;
+      return `<span class="${usdCls(n)}">${cnt} / ${n >= 0 ? "+" : "-"}$${Math.abs(n).toFixed(0)}</span>`;
+    };
+
+    const holdBucketRows = r.holdDurationBuckets || [];
+    const holdBucketTable = holdBucketRows.length ? buildSortableTable("tbl-hold-buckets", "Order Hold Duration Summary (All Filtered Orders)", [
+      { key: "label", label: "Hold Duration" },
+      { key: "trades", label: "Trades", type: "number", cls: "num" },
+      { key: "wins", label: "Wins", type: "number", cls: "num" },
+      { key: "losses", label: "Losses", type: "number", cls: "num" },
+      { key: "winRate", label: "Win %", type: "number", cls: "num", render: b => `${b.winRate}%` },
+      { key: "grossLoss", label: "Gross Loss $", type: "number", cls: "num neg", render: b => `-$${Math.abs(b.grossLoss).toFixed(2)}` },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: b => `num ${usdCls(b.netProfit)}`, render: b => fmtUSD(b.netProfit) },
+      { key: "bigLoss10", label: "<= -$10", type: "number", cls: "num" },
+      { key: "bigLoss25", label: "<= -$25", type: "number", cls: "num neg" }
+    ], holdBucketRows) : "";
+
+    const commentHoldTable = buildSortableTable("tbl-comment-hold-duration", "Comment-Wise Order Hold Duration & Bucket P&L (Sorted by Avg Loss Hold)", [
+      { key: "comment", label: "Order Comment", render: c => `<button type="button" class="link-btn" data-filter-comment="${esc(c.comment)}">${esc(c.comment)}</button>` },
+      { key: "family", label: "Family" },
+      { key: "trades", label: "Trades", type: "number", cls: "num" },
+      { key: "avgDurationMin", label: "Avg All", type: "number", cls: "num", render: c => fmtHoldDur(c.avgDurationMin) },
+      { key: "avgWinDurationMin", label: "Avg Win", type: "number", cls: "num pos", render: c => fmtHoldDur(c.avgWinDurationMin) },
+      { key: "avgLossDurationMin", label: "Avg Loss", type: "number", defaultSort: "descending", cls: "num neg", render: c => `<strong>${fmtHoldDur(c.avgLossDurationMin)}</strong>` },
+      { key: "maxDurationMin", label: "Max Hold", type: "number", cls: "num", render: c => fmtHoldDur(c.maxDurationMin) },
+      { key: "holdLt1Net", label: "<1h (N/$)", type: "number", cls: "num", render: c => fmtHoldBucket(c.holdLt1Count, c.holdLt1Net) },
+      { key: "hold1to6Net", label: "1-6h (N/$)", type: "number", cls: "num", render: c => fmtHoldBucket(c.hold1to6Count, c.hold1to6Net) },
+      { key: "hold6to24Net", label: "6-24h (N/$)", type: "number", cls: "num", render: c => fmtHoldBucket(c.hold6to24Count, c.hold6to24Net) },
+      { key: "hold24to48Net", label: "24-48h (N/$)", type: "number", cls: "num", render: c => fmtHoldBucket(c.hold24to48Count, c.hold24to48Net) },
+      { key: "holdGt48Net", label: ">48h (N/$)", type: "number", cls: "num", render: c => fmtHoldBucket(c.holdGt48Count, c.holdGt48Net) },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: c => `num ${usdCls(c.netProfit)}`, render: c => fmtUSD(c.netProfit) }
+    ], r.commentStats);
+
+    $("panel-comments").innerHTML = `${familyTable}${holdBucketTable}${commentHoldTable}<div class="two-col">
       <div class="card"><h2>Top Profitable Order Comments</h2>${renderBars(topWinners, true)}</div>
       <div class="card"><h2>Largest Losing Order Comments</h2>${renderBars(topLosers, false)}</div>
     </div>${commentTable}`;
@@ -3192,7 +3273,7 @@ body {
         const t = String(p.tag || "");
         const cls = /MAX_LOSS|ERROR|FAIL/i.test(t) ? "bad"
           : /TARGET_HIT|STEP_HIT|EQ_ABOVE_BAL/i.test(t) ? "good"
-          : /SHIELD|PAUSED|SEP_PROTECT/i.test(t) ? "warn"
+          : /SHIELD|PAUSED|SEP_PROTECT|RETRACE_STOP/i.test(t) ? "warn"
           : "info";
         return `<span class="pill ${cls}">${esc(t)}</span>`;
       }},
