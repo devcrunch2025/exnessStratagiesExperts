@@ -44,7 +44,7 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6002 WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
+string glbVersion      = "LIVE  6003 $500 to $1000  WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
 string glbVersionShort = "V-SMALL-6002 Testing Profit Floor ";
 
 
@@ -13205,7 +13205,7 @@ int OnInit()
 // 1ST TIME: OnInit method (Calculate balance multiplier on startup)
    double initEquity = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
    int lotMultiplierDiv = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
-   balancelomultipler = (int)MathRound(initEquity / (double)lotMultiplierDiv);
+   balancelomultipler = (int)MathFloor(initEquity / (double)lotMultiplierDiv);
 
    if(balancelomultipler<=0)
       balancelomultipler=1;
@@ -14965,7 +14965,7 @@ void CheckForNewDay()
       g_dubaiDayOpeningEquity = curBal;
       g_dailyEquityFixedTargetEquity = 0.0;
       int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
-      balancelomultipler      = (int)MathRound(curBal / (double)lotMultiplierDivDay);
+      balancelomultipler      = (int)MathFloor(curBal / (double)lotMultiplierDivDay);
       if(balancelomultipler <= 0)
          balancelomultipler = 1;
       PrintFormat(">>> [DAY BASE RECOVERY] Connected to broker: Fresh Day Base initialized to $%.2f (Multiplier=%dX)",
@@ -14995,7 +14995,7 @@ void CheckForNewDay()
 
       double eqAvailable = (AccountEquity() > 0.0) ? AccountEquity() : freshBase;
       int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
-      balancelomultipler = (int)MathRound(eqAvailable / (double)lotMultiplierDivDay);
+      balancelomultipler = (int)MathFloor(eqAvailable / (double)lotMultiplierDivDay);
       if(balancelomultipler <= 0)
          balancelomultipler = 1;
       if(startNewTargetCycle)
