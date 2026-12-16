@@ -46,7 +46,7 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6008 - Disable all STOPLOSS BLOCK SSL oppiste  - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersion      = "LIVE 6008 - Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
 string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
