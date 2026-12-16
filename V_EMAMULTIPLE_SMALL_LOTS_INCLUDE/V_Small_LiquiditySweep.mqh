@@ -1740,6 +1740,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
 
    ResetLastError();
    int finalErr = 0;
+   sellLot = ClampNewOrderMaxLot(sellLot, "EQH-R Short");
    int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, "EQH-R Short", MagicNumber, 0, SellColor);
    if(ticket < 0)
      {
@@ -1912,6 +1913,7 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
 
    ResetLastError();
    int recErr = 0;
+   recLots = ClampNewOrderMaxLot(recLots, recComment);
    int recTicket = OrderSend(Symbol(), orderType, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, 0, arrowColor);
    if(recTicket < 0)
      {
@@ -2550,6 +2552,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
 
    ResetLastError();
    int finalErr = 0;
+   buyLot = ClampNewOrderMaxLot(buyLot, "EQH-G Long");
    int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, "EQH-G Long", MagicNumber, 0, BuyColor);
    if(ticket < 0)
      {
@@ -3280,7 +3283,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice - tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourSellLotBase > 0.0) ? InpHLine1HourSellLotBase : 0.03;
-               double sellLot = NormalizeLots(baseLot * mult);
+               double sellLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-R 1h Pending");
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3389,7 +3392,7 @@ void Check1HourHorizontalLinePendingOrders()
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice + tpDist, Digits) : 0.0;
 
                double baseLot = (InpHLine1HourBuyLotBase > 0.0) ? InpHLine1HourBuyLotBase : 0.03;
-               double buyLot = NormalizeLots(baseLot * mult);
+               double buyLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-G 1h Pending");
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);

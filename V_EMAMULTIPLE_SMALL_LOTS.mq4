@@ -46,13 +46,15 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6008 - Disable all STOPLOSS  - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersion      = "LIVE 6008 - Disable all STOPLOSS BLOCK SSL oppiste  - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
 string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double StopLossRawPriceGap =10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
+double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
+bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
@@ -1057,6 +1059,7 @@ void     UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = fal
 void     UpdateRangeRevisitBlockState();
 bool     IsBlockedByRangeRevisit(int orderType, string comment);
 bool     IsAllowedInOnlySpikeMode(string comment);
+double   ClampNewOrderMaxLot(double lots, string orderComment = "");
 void     ProcessRangeRevisitReversalEntries();
 void     ManageRangeRevisitReversalOrders();
 double   GetTrendExhaustionRunRangeRaw(int signalShift);
@@ -1596,7 +1599,9 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
  bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
  bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false = trade SSL trend flips + SSLS/BSLS sweeps (guarded by steep angle)
- bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction as the requested order
+ bool   InpBlockSslOppositeEmaDirection          = true;  // Block non-spike SSL orders when EMADirection does not match order direction
+ bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction (unless same-side open count > 0)
+ bool   InpAllowWeakSameDirSslWhenOpen          = true;  // Allow same-EMA-direction SSL order during weak EMA if same side already has open market order(s) > 0
  bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
  double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
@@ -9031,6 +9036,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
       DeleteOldestPendingEAOrder("Freeing slot for FLIP support order");
      }
 
+   lots = ClampNewOrderMaxLot(lots, comment);
    for(int attempt = 0; attempt < maxAttempts; attempt++)
      {
       RefreshRates();
@@ -17167,6 +17173,20 @@ bool IsAllowedInOnlySpikeMode(string comment)
    return (IsSpikeFallOrHikeOrderComment(comment) ||
            StringFind(comment, "M7_", 0) == 0);
   }
+
+double ClampNewOrderMaxLot(double lots, string orderComment = "")
+  {
+   if(lots <= 0.0 || InpMaxOrderLotSize <= 0.0)
+      return lots;
+   double mult = (InpMaxOrderLotScaleByMult && balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double maxCap = NormalizeLots(InpMaxOrderLotSize * mult);
+   if(maxCap > 0.0 && lots > (maxCap + 1e-8))
+     {
+      PrintFormat(">>> [MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f", maxCap, orderComment, lots, maxCap);
+      return maxCap;
+     }
+   return lots;
+  }
 //venu
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
@@ -23836,6 +23856,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
+   lots = ClampNewOrderMaxLot(lots, comment);
    if(!isDirectProfitOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
@@ -23884,6 +23905,20 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
        RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | EMA DIRECTION MISMATCH",
                                     reEntryReason, orderType, comment);
        PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reEntryReason);
+       return -1;
+      }
+
+    // Block all non-spike SSL orders when EMADirection does not match the requested order direction.
+    bool isSpikeSslOrder = (StringFind(comment, "SPIKE", 0) >= 0);
+    if(InpBlockSslOppositeEmaDirection && isSslOrder && !isSpikeSslOrder &&
+       reEntryDirection != 0 && EMADirection != reEntryDirection)
+      {
+       string sslOppSide = isBuyOrder ? "BUY" : "SELL";
+       string sslOppReason = StringFormat("SSL %s '%s' requires EMADirection=%+d; current EMADirection=%+d",
+                                          sslOppSide, comment, reEntryDirection, EMADirection);
+       RecordLastOrderCreationBlock("SSL " + sslOppSide + " BLOCKED | EMA DIRECTION MISMATCH",
+                                    sslOppReason, orderType, comment);
+       PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL %s '%s' | %s", sslOppSide, comment, sslOppReason);
        return -1;
       }
 
@@ -24119,22 +24154,28 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    if(!isSpikeOrder && !isTwoWayOrder && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
-      // USER RULE: Block SSL entries whenever the EMA is weak in the same direction.
-      // This SSL-specific gate intentionally does not require an EMA angle threshold.
+      int sameSideOpenCount = (requestedDirection == 1) ? CountOrdersByType(OP_BUY) : CountOrdersByType(OP_SELL);
+      bool allowWeakSameDirSsl = (InpAllowWeakSameDirSslWhenOpen && isSslOrder &&
+                                  EMADirection == requestedDirection && sameSideOpenCount > 0);
+
+      // USER RULE: Block SSL entries whenever the EMA is weak in the same direction,
+      // unless same-side market order count is already > 0.
       if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
          IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
-         EMADirection == requestedDirection)
+         EMADirection == requestedDirection &&
+         !allowWeakSameDirSsl)
         {
          string sslReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sslReq + " BLOCKED | SSL ORDER EMA WEAK SAME DIRECTION",
-                                      StringFormat("EMA=%+d is weak in the requested direction | Blocked '%s'",
-                                                   EMADirection, comment), orderType, comment);
-         PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction",
-                     sslReq);
+                                      StringFormat("EMA=%+d is weak in the requested direction (open=%d) | Blocked '%s'",
+                                                   EMADirection, sameSideOpenCount, comment), orderType, comment);
+         PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction (open=%d)",
+                     sslReq, sameSideOpenCount);
          return -1;
         }
 
-      if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection && MathAbs(GlobalEmaAngle30)>4 )
+      if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection &&
+         MathAbs(GlobalEmaAngle30)>4 && !allowWeakSameDirSsl)
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | EMA DIST WEAK (<50% PEAK)",
@@ -24427,7 +24468,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-   lots = NormalizeLots(lots);
+   lots = ClampNewOrderMaxLot(NormalizeLots(lots), comment);
 
 // ... [Rest of your standard execution logic below remains exactly the same] ...
 
