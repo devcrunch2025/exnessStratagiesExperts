@@ -645,8 +645,8 @@ bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green 
 bool   InpEnableEqhEqlSslOppositeBlock            = false;//true;          // Horizontal gate: active opposing line blocks aligned SSL near that level
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
 bool   InpEnableNewCircleSslOppositeBlock         = true;          // New-circle gate clears on EMA flip, matching MOM signal, or qualifying SSL signal
-bool   InpModifyAllOrdersSLOnNewCirclePause       = true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
-bool   InpEnableCircleLossOppositeClose           = true;          // On a new RED circle close BUY if SELL floating loss exceeds threshold; reverse for GREEN
+bool   InpModifyAllOrdersSLOnNewCirclePause       = false;//true;          // When new RED circle pauses BUY or GREEN circle pauses SELL, modify all open same-side orders SL to Live price
+bool   InpEnableCircleLossOppositeClose           = false;//true;          // On a new RED circle close BUY if SELL floating loss exceeds threshold; reverse for GREEN
 //venu
 double InpCircleOppositeLossCloseThresholdUSD     =100;// 50;//20.0;          // Base aggregate floating-loss threshold, scaled by the balance multiplier
  bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
