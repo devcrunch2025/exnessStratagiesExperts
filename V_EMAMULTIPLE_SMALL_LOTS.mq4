@@ -44,8 +44,9 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersion      = "LIVE 6008 - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
 string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
@@ -391,7 +392,7 @@ double InpTrapFixedLot                           = 0.01;  // Base lot size (0.01
 int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
 double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
 double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if structural breakout extreme risk exceeds $600 raw
-double InpTrapMinSLGapRaw                        = 1000.0; // Minimum actual initial SL gap ($1000 raw = -$10.00/0.01L) for TRAP_* orders
+double InpTrapMinSLGapRaw                        = 5000.0; // Minimum actual initial SL gap ($5000 raw = -$50.00/0.01L) for TRAP_* orders
 double InpTrapMinTpRaw                           = 250.0; // Minimum raw TP distance ($250)
 double InpTrapRiskReward                         = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
 int    InpTrapMaxActivePerSide                   = 2;     // Max concurrent TRAP orders per side
@@ -553,7 +554,7 @@ double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind liv
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
 double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
-double   InpRngRevReversalSLGapRaw     = 1000.0; // Initial SL distance beyond sweep wick ($1000 raw = -$10.00+/0.01L)
+double   InpRngRevReversalSLGapRaw     = 5000.0; // Initial SL distance beyond sweep wick ($5000 raw = -$50.00+/0.01L)
 double   InpRngRevReversalTPGapRaw     = 400.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
 bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
 double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
@@ -1440,7 +1441,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 
-double SpikeFallHikeStopLossRawPriceGap = 1000.0; // Initial raw SL gap ($1000 = -$10.00/0.01L) for Spike/Fall/Hike orders
+double SpikeFallHikeStopLossRawPriceGap = 5000.0; // Initial raw SL gap ($5000 = -$50.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
@@ -1620,7 +1621,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
  double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
- double InpSpikeEndReverseStopLossRaw         = 1000.0; // Initial SL ($1000 raw = -$10.00/0.01L) for SPK_REV_* orders
+ double InpSpikeEndReverseStopLossRaw         = 5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
  double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
  bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
@@ -28246,7 +28247,7 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
       return -1;
      }
 
-   // Enforce minimum $1000 raw actual order SL while keeping structural riskRaw for setup filtering and TP sizing.
+   // Enforce minimum $5000 raw actual order SL while keeping structural riskRaw for setup filtering and TP sizing.
    double actualTrapSlGap = MathMax(minStopDist, MathMax(riskRaw, InpTrapMinSLGapRaw));
    stopLoss = NormalizeDouble((direction == 1) ? (entryPrice - actualTrapSlGap) : (entryPrice + actualTrapSlGap), Digits);
    if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
