@@ -558,6 +558,7 @@ bool     InpRngRevEnableMidpointBETrail = true;  // At 50% midpoint lock SL to B
 double   InpRngRevBELockOffsetRaw      = 50.0;   // Raw profit locked above/below open price at 50% midpoint ($50)
 double   InpRngRevTrailGapRaw          = 200.0;  // Raw trailing SL gap behind live price past 70% of target ($200)
 bool     InpRngRevExemptFromEqAboveBal = true;   // Exempt RNGREV_* runners from Eq>Bal collect & V-signal SL tightening
+bool     InpResumeDayTradingOnRngRev   = true;   // Resume Day Trading (Retrace Floor pause) on RNGREV800+ confirmation
 int      InpRngRevReversalConfirmMin   = 30;     // Minutes after revisit to watch for confirmation
 // Range Revisit active state
 datetime g_rngRevLowBlockUntil         = 0;
@@ -18029,6 +18030,20 @@ void OnTick()
       // Testing time + Trading Paused = Hide Dashboard and icons, chart icons, lines etc.
       // EA moves much faster in testing time without dashboard, lines and icons.
       // ==============================================================
+      // Even when paused (including fast-forward tester), check once per M1 bar
+      // so RNGREV800+ confirmation can resume Day Trading after cooldown.
+      if(InpResumeDayTradingOnRngRev && g_dailyEquityTradingBlocked && !g_dailyEquityAdverseLossHitToday && !g_manualTradingPaused)
+        {
+         static datetime s_lastPausedRngRevBar = 0;
+         if(Time[0] != s_lastPausedRngRevBar)
+           {
+            s_lastPausedRngRevBar = Time[0];
+            UpdateRangeRevisitBlockState();
+            UpdateRangeRevisitIcons(1, false, true);
+            ProcessRangeRevisitReversalEntries();
+           }
+        }
+
       if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting)
         {
          if(!g_testerPausedVisualsCleaned)
@@ -27144,7 +27159,7 @@ void DrawRangeRevisitMarker(bool isLowSide, bool isSweepBeyond, bool isLive,
 
 void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
   {
-   if(!InpEnableRangeRevisitIcons)
+   if(!InpEnableRangeRevisitIcons && !(allowTrading && InpResumeDayTradingOnRngRev))
      {
       if(isLive)
         {
@@ -27154,7 +27169,8 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
       return;
      }
 
-   if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting && g_dailyEquityTradingBlocked)
+   bool suppressRngRevDraw = ((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting && g_dailyEquityTradingBlocked);
+   if(suppressRngRevDraw && !(allowTrading && InpResumeDayTradingOnRngRev))
       return;
 
    int pivLen    = MathMax(2, InpRangeRevisitPivotStrength);
@@ -27226,7 +27242,8 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
         {
          double prevLow = Low[bestPivotIdx];
          bool isSweep   = ((curLow - prevLow) < -eqTol);
-         DrawRangeRevisitMarker(true, isSweep, isLive, shift, Time[bestPivotIdx], prevLow, curLow, bestBounceHi, lowTouches);
+         if(!suppressRngRevDraw)
+            DrawRangeRevisitMarker(true, isSweep, isLive, shift, Time[bestPivotIdx], prevLow, curLow, bestBounceHi, lowTouches);
          if(!isLive)
            {
             g_lastRngRevLowTime = curT;
@@ -27312,7 +27329,8 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
         {
          double prevHigh = High[bestPivotIdx];
          bool isSweep    = ((curHigh - prevHigh) > eqTol);
-         DrawRangeRevisitMarker(false, isSweep, isLive, shift, Time[bestPivotIdx], prevHigh, curHigh, bestBounceLo, highTouches);
+         if(!suppressRngRevDraw)
+            DrawRangeRevisitMarker(false, isSweep, isLive, shift, Time[bestPivotIdx], prevHigh, curHigh, bestBounceLo, highTouches);
          if(!isLive)
            {
             g_lastRngRevHighTime = curT;
@@ -27500,11 +27518,29 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
    return false;
   }
 
+void TryResumeDayTradingOnRngRevConfirm(string reason)
+  {
+   if(!InpResumeDayTradingOnRngRev || !g_dailyEquityTradingBlocked)
+      return;
+   if(g_manualTradingPaused || DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday ||
+      TradingHaltedUntilNextFlip || !EnableTrading || g_deepDrawdownLiveSlClamped ||
+      (g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil))
+      return;
+
+   int reqCdSec = MathMax(0, ResumeDayTradingMinCooldownMin) * 60;
+   if(g_dailyEquityPauseTime > 0 && (TimeCurrent() - g_dailyEquityPauseTime) < reqCdSec)
+     {
+      PrintFormat(">>> [RNGREV RESUME WAIT] %s confirmed, waiting cooldown (%ds / %ds)",
+                  reason, (int)(TimeCurrent() - g_dailyEquityPauseTime), reqCdSec);
+      return;
+     }
+
+   PerformDayTradingResume(reason);
+  }
+
 void ProcessRangeRevisitReversalEntries()
   {
-   if(!InpRngRevEnableReversalOrders || Bars < 5 || !EnableTrading || g_dailyEquityTradingBlocked)
-      return;
-   if(GetTotalEAOrders() >= MaxOpenOrders)
+   if((!InpRngRevEnableReversalOrders && !InpResumeDayTradingOnRngRev) || Bars < 5 || !EnableTrading)
       return;
 
    datetime nowT = TimeCurrent();
@@ -27522,25 +27558,35 @@ void ProcessRangeRevisitReversalEntries()
                                                 : (GetCurrentSSLDirection() == 1 || Close[1] > High[2]));
       if(bullishConfirm)
         {
-         string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
-         if(!HasPrefixSignalOrder(cmt, OP_BUY))
+         string lowTag = g_rngRevLowIsSweep ? "L-LOW" : "E-LOW";
+         TryResumeDayTradingOnRngRevConfirm(StringFormat("RNGREV800+ %s BUY CONFIRMED (Floor=%.2f)", lowTag, g_rngRevLowLevel));
+
+         if(!InpRngRevEnableReversalOrders || g_dailyEquityTradingBlocked || GetTotalEAOrders() >= MaxOpenOrders)
            {
-            double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-            double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-            double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
-            double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-            double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
-            if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
-               tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
-            int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
-                                       "ProcessRangeRevisitReversalEntries",
-                                       StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
-                                                    (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), g_rngRevLowLevel, tpPx));
-            if(ticket > 0)
-               g_rngRevLowRevOrderUsed = true;
+            // Keep unused while blocked by cooldown so a later confirmation bar can still resume/enter
            }
          else
-            g_rngRevLowRevOrderUsed = true;
+           {
+            string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
+            if(!HasPrefixSignalOrder(cmt, OP_BUY))
+              {
+               double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+               double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+               double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
+               double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+               double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
+               if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
+                  tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
+               int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
+                                          "ProcessRangeRevisitReversalEntries",
+                                          StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
+                                                       lowTag, g_rngRevLowLevel, tpPx));
+               if(ticket > 0)
+                  g_rngRevLowRevOrderUsed = true;
+              }
+            else
+               g_rngRevLowRevOrderUsed = true;
+           }
         }
      }
 
@@ -27552,25 +27598,35 @@ void ProcessRangeRevisitReversalEntries()
                                                  : (GetCurrentSSLDirection() == -1 || Close[1] < Low[2]));
       if(bearishConfirm)
         {
-         string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
-         if(!HasPrefixSignalOrder(cmt, OP_SELL))
+         string hiTag = g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH";
+         TryResumeDayTradingOnRngRevConfirm(StringFormat("RNGREV800+ %s SELL CONFIRMED (Ceiling=%.2f)", hiTag, g_rngRevHighLevel));
+
+         if(!InpRngRevEnableReversalOrders || g_dailyEquityTradingBlocked || GetTotalEAOrders() >= MaxOpenOrders)
            {
-            double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-            double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-            double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
-            double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-            double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
-            if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
-               tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
-            int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
-                                       "ProcessRangeRevisitReversalEntries",
-                                       StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
-                                                    (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), g_rngRevHighLevel, tpPx));
-            if(ticket > 0)
-               g_rngRevHighRevOrderUsed = true;
+            // Keep unused while blocked by cooldown so a later confirmation bar can still resume/enter
            }
          else
-            g_rngRevHighRevOrderUsed = true;
+           {
+            string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
+            if(!HasPrefixSignalOrder(cmt, OP_SELL))
+              {
+               double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+               double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+               double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
+               double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+               double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
+               if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
+                  tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
+               int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
+                                          "ProcessRangeRevisitReversalEntries",
+                                          StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
+                                                       hiTag, g_rngRevHighLevel, tpPx));
+               if(ticket > 0)
+                  g_rngRevHighRevOrderUsed = true;
+              }
+            else
+               g_rngRevHighRevOrderUsed = true;
+           }
         }
      }
   }
