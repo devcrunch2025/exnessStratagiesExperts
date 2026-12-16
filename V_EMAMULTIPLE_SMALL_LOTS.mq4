@@ -46,7 +46,7 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6008 - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersion      = "LIVE 6008 - Disable all STOPLOSS  - SPIKE Orders $5000 SL RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
 string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
@@ -60,7 +60,7 @@ double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//2
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
 double DailyEquitySafetyFloor      =300;//100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Ratchets UP: <$20*m->50%, >=$20*m->60%, >=$30*m->70%, >=$40*m->80%; never below baseline)
-double DailyEquityMaxLossUSD       =300;//200;// 1000;//200.0; // Adverse Day Protection ($60 * mult): Close all orders & pause trading till next day Dubai reset (20:00) if day equity drops
+double DailyEquityMaxLossUSD       =0;//300;//200;// 1000;//200.0; // DISABLED (0 = off): Adverse Day Protection
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = true; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
@@ -108,7 +108,7 @@ bool   InpPauseOnFloatingLossExit        = false;  // Obsolete (pure $10 loss cl
 bool   InpHideVisualsWhenPausedInTesting = true;   // Testing Only: Hide Dashboard & icons/lines when trading paused (faster backtest)
 
 //--- Deep Drawdown Recovery Breakeven Shield (Choice B: Live SL Clamping) ---
-bool   InpEnableDeepDrawdownRecoveryShield = true;  // Enable Deep Drawdown Recovery Breakeven Shield (Choice B)
+bool   InpEnableDeepDrawdownRecoveryShield = false; // Disabled: Deep Drawdown Recovery Breakeven Shield (Choice B)
 double InpDeepDrawdownMinGapUSD            = 200;//80.0;  // Minimum equity drawdown gap ($50 * multiplier)
 double InpDeepDrawdownMinGapPct            = 0.0;   // Minimum equity drawdown % (0 = disabled, use InpDeepDrawdownMinGapUSD)
 double InpDeepDrawdownRecoveryBufferUSD    = 2.0;   // Recovery buffer below balance ($2.0 * multiplier) to trigger Live SL clamp
@@ -129,7 +129,7 @@ double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentag
 double InpDeepDrawdownClampOffsetRaw       = 200.0; // Recovery clamp offset from live price (-200 Bearish / +200 Bullish)
 
 //--- Equity-Balance Separation Bounce 50% Protection ---
- bool   InpEnableEqSepBounceProtect        = true;  // Enable Equity-Balance Separation 50% Bounce Protection
+ bool   InpEnableEqSepBounceProtect        = false; // Disabled: Equity-Balance Separation 50% Bounce Protection
  double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
  double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
  double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
