@@ -346,6 +346,7 @@ double VShapeReverseBaseToleranceRaw = 50.0; // Base tolerance for rounded/flat 
 double VShapeReverseMinReboundRaw = 150.0; // Minimum raw-price rebound from V pivot to confirm reversal
 double VShapeReverseMinReboundPct = 20.0; // Minimum rebound percentage of the incoming swing range
 int    VShapeReverseMinSignalCooldownBars = 12; // Minimum bar gap between same-side V-shape icons/orders
+int    VShapeReverseMaxActivePerSide = 2; // Max concurrent open V_BUY / V_SELL orders per side
 bool   InpModifyProfitOrdersSLOnVSignal   = true; // On V / V-R signal: tighten open profit orders SL to -$100 raw from live price
 double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live price (BUY: Bid-100, SELL: Ask+100) for profit orders on V / V-R signal
 bool   InpResumeDayTradingOnAllPatternSignals = true;//false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
@@ -26551,6 +26552,16 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    string orderComment = (direction == 1 ? "V_BUY_" : "V_SELL_") + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
    int activeCount = CountActiveVShapeOrders(direction);
+   if(VShapeReverseMaxActivePerSide > 0 && activeCount >= VShapeReverseMaxActivePerSide)
+     {
+      RecordLastOrderCreationBlock(side + " V-SHAPE BLOCKED | MAX OPEN LIMIT",
+                                   StringFormat("Active V_%s=%d >= Max=%d (skipped '%s')",
+                                                side, activeCount, VShapeReverseMaxActivePerSide, orderComment),
+                                   orderType, orderComment);
+      PrintFormat(">>> [V-SHAPE ORDER SKIPPED] %s active=%d >= Max=%d (%s)",
+                  side, activeCount, VShapeReverseMaxActivePerSide, orderComment);
+      return -1;
+     }
 
    if(HasVShapeSignalOrder(direction, signalTime))
       return -1;
