@@ -1404,10 +1404,10 @@ bool     EnableDubaiTradingPause             = true;
 string   DubaiTradingPauseHours              = "";// "19,20";
 int      ServerToDubaiOffsetHours            = 4;
 bool     InpEnableDubaiHoursCounterTrendBlock= false; // Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai): Block SELL when EMA Bullish (+1) (false = DISABLED)
-bool     InpEnableDubaiNightOneSideCloseAll  = true;  // Close all open orders 1x/day when Dubai time is 11AM-4PM (11-16) and Buy==0 or Sell==0
+bool     InpEnableDubaiNightOneSideCloseAll  = false;//true;  // Close all open orders 1x/day when Dubai time is 11AM-4PM (11-16) and Buy==0 or Sell==0
 int      InpDubaiNightCloseStartHour         = 11;    // Window start hour in Dubai time (11 = 11:00 AM inclusive)
 int      InpDubaiNightCloseEndHour           = 16;    // Window end hour in Dubai time (16 = 4:00 PM exclusive; covers 11:00..15:59:59)
-bool     InpEnableDubaiNightForceCloseAll    = true;  // If not triggered before 11:45 PM Dubai, force close ALL open orders at/after 11:45 PM
+bool     InpEnableDubaiNightForceCloseAll    =false;// true;  // If not triggered before 11:45 PM Dubai, force close ALL open orders at/after 11:45 PM
 int      InpDubaiNightForceCloseHour         = 23;    // Fallback force close-all hour in Dubai time (23 = 11 PM)
 int      InpDubaiNightForceCloseMinute       = 45;    // Fallback force close-all minute in Dubai time (45 = 11:45 PM)
 bool     InpEnableDubaiNightEmaAngleFilter   = true;  // Require MathAbs(EMAangle) between Min & Max (0 to 1 deg) for one-side / 11:45PM triggers
@@ -1646,7 +1646,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump between Spike OrderModify calls (kills Off quotes/Err 130)
  bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
  double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
- bool   InpSpikeEnableMaxHoldClose             = true;  // Close un-locked dead Spike orders after max hold time
+ bool   InpSpikeEnableMaxHoldClose             =false;// true;  // Close un-locked dead Spike orders after max hold time
  int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
  double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
  bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
