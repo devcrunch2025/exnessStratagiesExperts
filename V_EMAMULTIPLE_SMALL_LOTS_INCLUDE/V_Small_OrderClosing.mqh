@@ -3446,10 +3446,16 @@ void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string re
 //+------------------------------------------------------------------+
 double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double mult, double &outUsedPct)
   {
-   double basePct = (InpSpikeLadderProtectPct > 0.0) ? InpSpikeLadderProtectPct : 50.0;
+   double basePct  = (InpSpikeLadderProtectPct > 0.0) ? InpSpikeLadderProtectPct : 50.0;
+   double stepBase = (InpSpikeLadderStepUSD > 0.0) ? (InpSpikeLadderStepUSD * mult) : (5.0 * mult);
    outUsedPct = basePct;
 
-   if(InpEnableSpikeTieredProtectPct)
+   if(peakPL < stepBase)
+     {
+      // Looser 50% breathing room below the first $5*mult step so spikes can reach Lvl 1
+      outUsedPct = 50.0;
+     }
+   else if(InpEnableSpikeTieredProtectPct)
      {
       if(InpSpikeTier4ProfitUSD > 0.0 && peakPL >= (InpSpikeTier4ProfitUSD * mult))
          outUsedPct = InpSpikeTier4ProtectPct;
@@ -3463,7 +3469,7 @@ double GetSpikeBucketProtectFloorPL(double peakPL, double minToProtect, double m
    outUsedPct = MathMax(50.0, MathMin(100.0, outUsedPct));
 
    double floorPL   = peakPL * (outUsedPct / 100.0);
-   double minFloor  = minToProtect * (basePct / 100.0);
+   double minFloor  = minToProtect * 0.50;
    if(floorPL < minFloor)
       floorPL = minFloor;
    return floorPL;
@@ -3499,14 +3505,17 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
    if(isSpikeEnded && InpEnableSpikePostEndCleanup)
      {
       double smallPeakMin = (InpSpikePostEndSmallPeakMinUSD > 0.0) ? (InpSpikePostEndSmallPeakMinUSD * mult) : (1.0 * mult);
-      double maxPostLoss  = (InpSpikePostEndMaxLossUSD > 0.0) ? (InpSpikePostEndMaxLossUSD * mult) : (5.0 * mult);
+      double maxPostLoss  = (InpSpikePostEndMaxLossUSD > 0.0) ? (InpSpikePostEndMaxLossUSD * mult) : (2.5 * mult);
+      bool   deadZeroPeak = (ioPeakPL < (0.50 * mult) && bucketPL <= -(1.0 * mult));
 
-      // 1. Cut dead spike bucket if post-end loss hits -$5*mult OR 30m post-end elapsed without ever hitting $10 Tier 1
-      if(bucketPL <= -maxPostLoss || (isPostEndExpired && ioPeakPL < minToProtect))
+      // 1. Cut dead spike bucket fast if Peak < $0.50*m & PL <= -$1*m, OR post-end loss hits -$2.50*m, OR 30m post-end timeout
+      if(deadZeroPeak || bucketPL <= -maxPostLoss || (isPostEndExpired && ioPeakPL < minToProtect))
         {
-         string cutReason = (bucketPL <= -maxPostLoss)
-                            ? StringFormat("Spike %s Post-End Loss Cut: PL=$%.2f <= -$%.2f (Peak=$%.2f)", dirName, bucketPL, maxPostLoss, ioPeakPL)
-                            : StringFormat("Spike %s Post-End Timeout (%dm): Peak=$%.2f < Min=$%.2f, Closed=$%.2f", dirName, InpSpikeLadderPostEndMinutes, ioPeakPL, minToProtect, bucketPL);
+         string cutReason = deadZeroPeak
+                            ? StringFormat("Spike %s Post-End Dead-Spike Cut: Peak=$%.2f < $%.2f, PL=$%.2f <= -$%.2f", dirName, ioPeakPL, 0.50 * mult, bucketPL, 1.0 * mult)
+                            : ((bucketPL <= -maxPostLoss)
+                               ? StringFormat("Spike %s Post-End Loss Cut: PL=$%.2f <= -$%.2f (Peak=$%.2f)", dirName, bucketPL, maxPostLoss, ioPeakPL)
+                               : StringFormat("Spike %s Post-End Timeout (%dm): Peak=$%.2f < Min=$%.2f, Closed=$%.2f", dirName, InpSpikeLadderPostEndMinutes, ioPeakPL, minToProtect, bucketPL));
          double cutSigPx = isBuy ? Ask : Bid;
          DrawSpikeLifecycleSignal("SPIKE_END", (isBuy ? 1 : -1), cutSigPx, cutReason);
          Print(">>> [SPIKE POST-END CUT - ", dirName, "] ", cutReason);
@@ -3539,6 +3548,36 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
         }
      }
 
+   // Server-first Rule 5: close un-locked dead Spike orders past max hold time (DEMO edge is <5m)
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0)
+     {
+      datetime mhNow = TimeCurrent();
+      int mhMaxSec   = InpSpikeMaxHoldMinutes * 60;
+      bool mhClosedAny = false;
+      for(int mh = 0; mh < count; mh++)
+        {
+         if(!OrderSelect(tickets[mh], SELECT_BY_TICKET, MODE_TRADES))
+            continue;
+         if((mhNow - OrderOpenTime()) < mhMaxSec)
+            continue;
+         double mhOpen = OrderOpenPrice();
+         double mhSL   = OrderStopLoss();
+         double mhPL   = OrderProfit() + OrderSwap() + OrderCommission();
+         bool   mhProfitLocked = isBuy ? (mhSL >= mhOpen) : (mhSL > 0.0 && mhSL <= mhOpen);
+         if(mhProfitLocked || mhPL >= (0.50 * mult))
+            continue;
+         string mhReason = StringFormat("Spike %s MaxHold %dm cut (Age=%dm, PL=$%.2f, SL not BE+)",
+                                        dirName, InpSpikeMaxHoldMinutes, (int)((mhNow - OrderOpenTime()) / 60), mhPL);
+         if(SafeOrderCloseMarket(tickets[mh], OrderLots(), Slippage, (isBuy ? clrRed : clrAqua), "SpikeMaxHoldClose", mhReason))
+           {
+            PrintFormat(">>> [SPIKE MAX HOLD CLOSE] #%d %s | %s", tickets[mh], dirName, mhReason);
+            mhClosedAny = true;
+           }
+        }
+      if(mhClosedAny)
+         return; // Re-collect remaining bucket orders next tick
+     }
+
    if(ioPeakPL < minToProtect)
       return;
 
@@ -3553,6 +3592,38 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
       ioLadderLevel = curLevel;
       PrintFormat(">>> [SPIKE %s LADDER LEVEL %d] Peak=$%.2f >= Step $%.2f | Floor=$%.2f (%.0f%% Tier) | Floating PL=$%.2f (Lots=%.2fL, Orders=%d, Mult=%.0fX)",
                   dirName, curLevel, ioPeakPL, curLevel * stepUSD, protectFloorPL, usedPct, bucketPL, bucketLots, count, mult);
+
+      // Tighten ALL open spike orders on this side to live-price SL (one-way) and continue running
+      if(InpSpikeStepLiveSLOnNewLevel && curLevel >= 1)
+        {
+         RefreshRates();
+         double stepMinStop = GetRequiredStopDistance();
+         double stepBuf     = MathMax(stepMinStop, MathMax(0.0, InpSpikeStepLiveSLBufferRaw));
+         double stepLiveSL  = isBuy ? NormalizeDouble(Bid - stepBuf, Digits)
+                                    : NormalizeDouble(Ask + stepBuf, Digits);
+         double stepEps     = MathMax(Point * 5.0, MathMax(0.0, InpSpikeServerMinSLModifyJumpRaw));
+         int    stepModCnt  = 0;
+         for(int s = 0; s < count; s++)
+           {
+            double sCurSL = curSLs[s];
+            bool sValid   = isBuy ? (stepLiveSL > 0.0 && (Bid - stepLiveSL) >= stepMinStop && (sCurSL <= 0.0 || stepLiveSL > (sCurSL + stepEps)))
+                                  : (stepLiveSL > 0.0 && (stepLiveSL - Ask) >= stepMinStop && (sCurSL <= 0.0 || stepLiveSL < (sCurSL - stepEps)));
+            if(!sValid)
+               continue;
+            string sReason = StringFormat("Spike %s Step #%d ($%.0f) Live-Price SL (Peak=$%.2f Flr=$%.2f %.0f%%)",
+                                          dirName, curLevel, curLevel * stepUSD, ioPeakPL, protectFloorPL, usedPct);
+            if(SafeOrderModify(tickets[s], openPrices[s], stepLiveSL, curTPs[s], 0, slClr, "SpikeLadderStepLiveSL", sReason))
+              {
+               stepModCnt++;
+              }
+           }
+         if(stepModCnt > 0)
+           {
+            PrintFormat(">>> [SPIKE %s LIVE-SL STEP #%d] Modified %d/%d spike order(s) to LiveSL=%s (Buf=$%.2f) | Continuing...",
+                        dirName, curLevel, stepModCnt, count, DoubleToString(stepLiveSL, Digits), stepBuf);
+            return;
+           }
+        }
      }
 
    // Bank a portion of the largest profitable order once per new ladder level.
@@ -3651,7 +3722,7 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
          targetSL = NormalizeDouble(Ask + minStop, Digits);
      }
 
-   double minModGap = GetEffectiveMinSLModifyGap();
+   double minModGap = MathMax(GetEffectiveMinSLModifyGap(), MathMax(0.0, InpSpikeServerMinSLModifyJumpRaw));
    for(int k = 0; k < count; k++)
      {
       double orderOpen = openPrices[k];

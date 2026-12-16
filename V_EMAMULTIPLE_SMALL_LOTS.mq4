@@ -44,8 +44,9 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE 6007 RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
-string glbVersionShort = "V-SMALL-6007 RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
+string glbVersion      = "LIVE 6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -1051,6 +1052,7 @@ void     DrawHistoricalRangeRevisitIcons();
 void     UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false);
 void     UpdateRangeRevisitBlockState();
 bool     IsBlockedByRangeRevisit(int orderType, string comment);
+bool     IsAllowedInOnlySpikeMode(string comment);
 void     ProcessRangeRevisitReversalEntries();
 void     ManageRangeRevisitReversalOrders();
 double   GetTrendExhaustionRunRangeRaw(int signalShift);
@@ -1436,12 +1438,12 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 
-double SpikeFallHikeStopLossRawPriceGap =1000;//500;// 5000;//2000.0; // Initial raw stop-loss gap for Spike, Fall, and Hike/Rise orders
+double SpikeFallHikeStopLossRawPriceGap = 300.0; // Server-first initial raw SL gap ($300 = -$3/0.01L) for Spike/Fall/Hike orders (was 1000)
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
 double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($10000 BTC price points) for regular order TakeProfit
-double InpSpikeOrderTakeProfitRawPriceGap = 1000.0; // Default raw price gap ($1000 in profit direction) for Spike order TakeProfit
+double InpSpikeOrderTakeProfitRawPriceGap = 250.0; // Server-first raw TP gap ($250 = +$2.50/0.01L) for Spike orders (was 1000)
 double StopLossUSD =101;//30;//20;//10;//6;//10;//6;//5;//10;//2;// 10; // Legacy variable retained for compatibility
 
 // ===== MOM ORDER FLAG & OVERRIDE SETTINGS (VMULTI-1232) =====
@@ -1627,9 +1629,16 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Collect from $2+ during live spike (no wait for spike end)
  bool   InpSpikeLadderOnlySpikeOrders          = true;  // True = track & close ONLY SPIKE orders in Spike Ladder bucket
  bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 2.0;   // Spike Ladder: Minimum profit to start protecting ($2.00 * multiplier)
- double InpSpikeLadderStepUSD                  = 10.0;  // Spike Ladder: Step size ($10.00 * multiplier)
- double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak; post-end small peaks retain their separate 50% floor
+ double InpSpikeMinProfitToProtectUSD          = 1.0;   // Spike Ladder: Minimum profit to start protecting ($1.00 * multiplier)
+ double InpSpikeLadderStepUSD                  = 5.0;   // Spike Ladder: Step size ($5.00 * multiplier)
+ bool   InpSpikeStepLiveSLOnNewLevel           = true;  // On each new $5*mult step: tighten ALL spike orders to live-price SL and continue
+ double InpSpikeStepLiveSLBufferRaw            = 60.0;  // Server-safe raw buffer ($60) behind live price on step SL (reduces Off quotes)
+ double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump between Spike OrderModify calls (kills Off quotes/Err 130)
+ bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
+ double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
+ bool   InpSpikeEnableMaxHoldClose             = true;  // Close un-locked dead Spike orders after max hold time
+ int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
+ double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
  bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
  double InpSpikeTier2ProfitUSD                 = 20.0;  // At $20 * multiplier peak, use 70% protection until the $40 tier
  double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
@@ -1640,7 +1649,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
  bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
  double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
- double InpSpikePostEndMaxLossUSD             = 5.0;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$5 * mult
+ double InpSpikePostEndMaxLossUSD             = 2.5;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$2.50 * mult (was $5.00)
  bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
  double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
  bool   InpEnableSpikePartialProfitBooking      = false; // False = keep full spike bucket running until its configured protection floor is reached
@@ -1803,7 +1812,7 @@ int DashboardFontSize = 9;
 double InpMinSafeWorkingCapital = 500.0; // Minimum account capital buffer to retain when calculating safe withdrawal (.00)
 bool ShowLeftLiveOrdersDashboard     = true;
 int  LeftDashboardX                  = 10;
-int  LeftDashboardY                  = 20;
+int  LeftDashboardY                  = 64;
 int  LeftDashboardWidth              = 330;
 int  LeftDashboardMaxRows            = 20;
 bool ShowTopCenterDubaiTime          = true;   // Display Dubai Time centered at chart top between left and right dashboards
@@ -8985,6 +8994,14 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
      {
       PrintFormat("FLIPBasketSupport order blocked: no stop-loss available. Type=%d Entry=%s",
                   pendingType, DoubleToString(price, Digits));
+      return -1;
+     }
+
+   if(InpOnlySpikeOrders)
+     {
+      RecordLastOrderCreationBlock("FLIP BLOCKED | ONLY SPIKE MODE",
+                                   StringFormat("InpOnlySpikeOrders=true -> skipped '%s'", comment),
+                                   pendingType, comment);
       return -1;
      }
 
@@ -17133,6 +17150,15 @@ bool IsSpikeFallOrHikeOrderComment(string comment)
            StringFind(upper, "HIKE", 0)  >= 0 ||
            StringFind(upper, "RISE", 0)  >= 0);
   }
+
+bool IsAllowedInOnlySpikeMode(string comment)
+  {
+   if(!InpOnlySpikeOrders)
+      return true;
+   return (IsSpikeFallOrHikeOrderComment(comment) ||
+           StringFind(comment, "SPK_REV_", 0) == 0 ||
+           StringFind(comment, "M7_", 0) == 0);
+  }
 //venu
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
@@ -23748,6 +23774,41 @@ void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment)
 
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
+   if(!IsAllowedInOnlySpikeMode(comment))
+     {
+      RecordLastOrderCreationBlock("ORDER BLOCKED | ONLY SPIKE MODE",
+                                   StringFormat("InpOnlySpikeOrders=true -> skipped '%s'", comment),
+                                   orderType, comment);
+      return -1;
+     }
+   // Server-first Rule 4: skip late pyramid Spike orders once same-side bucket is already green
+   if(InpSpikeBlockStackWhenBucketGreen &&
+      StringFind(comment, "SPIKE", 0) >= 0 && StringFind(comment, "SPK_REV_", 0) != 0)
+     {
+      int spkSideType = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) ? OP_BUY : OP_SELL;
+      int spkOpenCnt  = 0;
+      double spkOpenPL = 0.0;
+      for(int spkIdx = OrdersTotal() - 1; spkIdx >= 0; spkIdx--)
+        {
+         if(!OrderSelect(spkIdx, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != spkSideType)
+            continue;
+         if(StringFind(OrderComment(), "SPIKE", 0) < 0)
+            continue;
+         spkOpenCnt++;
+         spkOpenPL += (OrderProfit() + OrderSwap() + OrderCommission());
+        }
+      double spkMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      double spkBlkMin = MathMax(0.10, InpSpikeBlockStackMinProfitUSD) * spkMult;
+      if(spkOpenCnt >= 1 && spkOpenPL >= spkBlkMin)
+        {
+         RecordLastOrderCreationBlock((spkSideType == OP_BUY ? "BUY" : "SELL") + " SPIKE BLOCKED | BUCKET GREEN",
+                                      StringFormat("Active Spike bucket (%d ord) PL=+$%.2f >= $%.2f (no late top stacking)", spkOpenCnt, spkOpenPL, spkBlkMin),
+                                      orderType, comment);
+         return -1;
+        }
+     }
    if(IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
@@ -27540,6 +27601,8 @@ void TryResumeDayTradingOnRngRevConfirm(string reason)
 
 void ProcessRangeRevisitReversalEntries()
   {
+   if(InpOnlySpikeOrders)
+      return;
    if((!InpRngRevEnableReversalOrders && !InpResumeDayTradingOnRngRev) || Bars < 5 || !EnableTrading)
       return;
 

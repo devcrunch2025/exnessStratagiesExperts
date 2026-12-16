@@ -1681,6 +1681,8 @@ bool HasMinimumHorizontalOrderGap(int orderType, double proposedPrice, double mi
 //+------------------------------------------------------------------+
 int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
   {
+   if(InpOnlySpikeOrders)
+      return -1;
    if(IsDayResumeFirstOrderBlockedByWeakEma(OP_SELL, "EQH-R Short", true))
       return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-R Short", true))
@@ -1845,6 +1847,8 @@ int GetSmallestLossOrderTicket(int targetType)
 //+------------------------------------------------------------------+
 int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double linePrice)
   {
+   if(InpOnlySpikeOrders)
+      return -1;
    if(!InpEnableHorizontalLineRecovery)
       return -1;
 
@@ -2487,6 +2491,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 //+------------------------------------------------------------------+
 int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
   {
+   if(InpOnlySpikeOrders)
+      return -1;
    if(IsDayResumeFirstOrderBlockedByWeakEma(OP_BUY, "EQH-G Long", true))
       return -1;
    if(!IsOrderCreationAllowedByTypeSwitches("EQH-G Long", true))
@@ -3242,7 +3248,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-             if(!hasExistingRedPending &&
+             if(!InpOnlySpikeOrders && !hasExistingRedPending &&
                !IsDayResumeFirstOrderBlockedByWeakEma(OP_SELL, "EQH-R 1h Pending", true) &&
                IsOrderCreationAllowedByTypeSwitches("EQH-R 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
@@ -3351,7 +3357,7 @@ void Check1HourHorizontalLinePendingOrders()
                  }
               }
 
-             if(!hasExistingGreenPending &&
+             if(!InpOnlySpikeOrders && !hasExistingGreenPending &&
                !IsDayResumeFirstOrderBlockedByWeakEma(OP_BUY, "EQH-G 1h Pending", true) &&
                IsOrderCreationAllowedByTypeSwitches("EQH-G 1h Pending", true) &&
                !IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))

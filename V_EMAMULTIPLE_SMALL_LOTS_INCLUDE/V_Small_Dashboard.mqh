@@ -476,6 +476,68 @@ void RenderSslMomToggleButton(int btnX, int btnY, int btnW, int btnH)
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+void RenderTopOrderModeBadge(int x, int y, int width, int height)
+  {
+   string pnlName = PREFIX + "ORDER_MODE_BADGE_PANEL";
+   string txtName = PREFIX + "ORDER_MODE_BADGE_TEXT";
+   bool   onlySpk = InpOnlySpikeOrders;
+   string txt     = onlySpk ? "ONLY SPIKE ORDERS" : "ALL ORDERS";
+   color  bg      = onlySpk ? C'120,42,5' : C'16,72,38';
+   color  brd     = onlySpk ? clrOrange : clrLimeGreen;
+   color  fg      = onlySpk ? clrGold : clrLime;
+   int    brdW    = onlySpk ? 2 : 1;
+   string tip     = onlySpk
+                    ? "Order Mode: ONLY SPIKE ORDERS (SPIKE, FALL, HIKE, RISE, SPK_REV_*, M7_*). All other entries blocked."
+                    : "Order Mode: ALL ORDERS enabled (standard EA rules).";
+
+   if(ObjectFind(0, pnlName) < 0)
+     {
+      if(ObjectCreate(0, pnlName, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+        {
+         ObjectSetInteger(0, pnlName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, pnlName, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+         ObjectSetInteger(0, pnlName, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, pnlName, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, pnlName, OBJPROP_BACK, false);
+        }
+     }
+   if(ObjectFind(0, pnlName) >= 0)
+     {
+      ObjectSetInteger(0, pnlName, OBJPROP_XDISTANCE, x);
+      ObjectSetInteger(0, pnlName, OBJPROP_YDISTANCE, y);
+      ObjectSetInteger(0, pnlName, OBJPROP_XSIZE, width);
+      ObjectSetInteger(0, pnlName, OBJPROP_YSIZE, height);
+      ObjectSetInteger(0, pnlName, OBJPROP_BGCOLOR, bg);
+      ObjectSetInteger(0, pnlName, OBJPROP_COLOR, brd);
+      ObjectSetInteger(0, pnlName, OBJPROP_WIDTH, brdW);
+      ObjectSetInteger(0, pnlName, OBJPROP_ZORDER, 5100);
+      ObjectSetString(0, pnlName, OBJPROP_TOOLTIP, tip);
+     }
+
+   if(ObjectFind(0, txtName) < 0)
+     {
+      if(ObjectCreate(0, txtName, OBJ_LABEL, 0, 0, 0))
+        {
+         ObjectSetInteger(0, txtName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, ANCHOR_CENTER);
+         ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
+         ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Black");
+        }
+     }
+   if(ObjectFind(0, txtName) >= 0)
+     {
+      ObjectSetString(0, txtName, OBJPROP_TEXT, txt);
+      ObjectSetInteger(0, txtName, OBJPROP_XDISTANCE, x + (width / 2));
+      ObjectSetInteger(0, txtName, OBJPROP_YDISTANCE, y + (height / 2));
+      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, onlySpk ? 9 : 10);
+      ObjectSetInteger(0, txtName, OBJPROP_COLOR, fg);
+      ObjectSetInteger(0, txtName, OBJPROP_ZORDER, 5101);
+      ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tip);
+     }
+  }
+
 void UpdateTopCenterDubaiTimeDisplay(bool force = false)
   {
    int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
@@ -521,11 +583,8 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(!ShowTopCenterDubaiTime)
      {
       DeleteTopCenterDubaiTimeObjects();
-      int fbW = 145, fbH = 32, fbGap = 6, sslW = 132;
-      int rowW = (ShowDashboardToggleButton ? fbW : 0) +
-                 ((ShowDashboardToggleButton && ShowSslMomToggleButton) ? fbGap : 0) +
-                 (ShowSslMomToggleButton ? sslW : 0);
-      int rowX = MathMax(10, (chartWidth - MathMax(1, rowW)) / 2);
+      int fbW = 145, fbH = 32, fbGap = 6, sslW = 132, modeW = 175;
+      int rowX = 10;
       int fbY  = 20;
       if(ShowDashboardToggleButton)
         {
@@ -537,6 +596,10 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
          rowX += fbW + fbGap;
         }
       RenderSslMomToggleButton(rowX, fbY, sslW, fbH);
+      if(ShowSslMomToggleButton)
+         rowX += sslW + fbGap;
+      int modeX = (rowX + modeW <= rightStart - 6) ? rowX : MathMax(10, (chartWidth - modeW) / 2);
+      RenderTopOrderModeBadge(modeX, fbY, modeW, fbH);
       return;
      }
 
@@ -576,34 +639,29 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(!showDubaiTimeInBar)
      {
       DeleteTopCenterDubaiTimeObjects();
-      DeleteTopCenterGapObjects();
-
-      int usableSpace = MathMax(160, availGap - 12);
-      btnWidth = MathMax(85, MathMin(140, (usableSpace - gapSpacing) / 2));
+      int usableSpace = MathMax(160, rightStart - 20);
+      btnWidth = MathMax(95, MathMin(150, (usableSpace - gapSpacing * 2) / 3));
       toggleWidth = btnWidth;
-      int totalBtns = btnWidth + gapSpacing + toggleWidth;
-      int startX = leftEnd + MathMax(2, (availGap - totalBtns) / 2);
-      toggleX = startX;
-      btnX = toggleX + toggleWidth + gapSpacing;
-      btnY = dubaiY;
+      int curLeftX = 10;
+      toggleX = curLeftX;
       toggleY = dubaiY;
-      sslMomWidth  = toggleWidth;
-      sslMomHeight = 28;
-      sslMomX = toggleX;
-      sslMomY = toggleY + toggleHeight + 4;
+      curLeftX += toggleWidth + gapSpacing;
+      btnX = curLeftX;
+      btnY = dubaiY;
+      curLeftX += btnWidth + gapSpacing;
+      sslMomWidth  = MathMax(95, MathMin(132, rightStart - curLeftX - 6));
+      sslMomHeight = btnHeight;
+      sslMomX = curLeftX;
+      sslMomY = dubaiY;
+      int modeW = 175;
+      int modeX = MathMax(10, (chartWidth - modeW) / 2);
+      int modeY = dubaiY + btnHeight + 4;
+      RenderTopOrderModeBadge(modeX, modeY, modeW, 28);
      }
    else
      {
-      int totalWidth = (ShowDashboardToggleButton ? (toggleWidth + gapSpacing) : 0) +
-                       (ShowSslMomToggleButton ? (sslMomWidth + gapSpacing) : 0) +
-                       dubaiWidth + gapSpacing + btnWidth;
-      int startX = 10;
-      if(g_dashboardsUserHidden)
-         startX = MathMax(10, (chartWidth - totalWidth) / 2);
-      else
-         startX = leftEnd + MathMax(2, (availGap - totalWidth) / 2);
-
-      int curBtnX = MathMax(10, startX);
+      // Move ALL top buttons (Hide Dashboard, SSL/MOM, Dubai Time, Trading Status) to the LEFT side
+      int curBtnX = 10;
       if(ShowDashboardToggleButton)
         {
          toggleX = curBtnX;
@@ -626,6 +684,13 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       toggleY  = dubaiY;
       sslMomY  = dubaiY;
       DeleteTopCenterGapObjects();
+
+      int modeW = 175;
+      int afterBtnsX = btnX + btnWidth + gapSpacing;
+      if(afterBtnsX + modeW <= rightStart - 6)
+         RenderTopOrderModeBadge(afterBtnsX, dubaiY, modeW, dubaiHeight);
+      else
+         RenderTopOrderModeBadge(MathMax(10, (chartWidth - modeW) / 2), dubaiY + dubaiHeight + 4, modeW, 28);
 
       int dubaiMidX = dubaiX + (dubaiWidth / 2);
 
