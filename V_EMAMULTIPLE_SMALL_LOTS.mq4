@@ -45,7 +45,7 @@ CheckBasketProfitClose  Total open basket profit
 */
 
 string glbVersion      = "LIVE 6007 RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
-string glbVersionShort = "V-SMALL-6006 $500 to $1000 All LOTS  ";
+string glbVersionShort = "V-SMALL-6007 RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
