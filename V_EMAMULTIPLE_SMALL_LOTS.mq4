@@ -44,8 +44,8 @@ CheckBasketProfitClose  Total open basket profit
 
 */
 
-string glbVersion      = "LIVE  6005 $1 - 50% Equity Protect $500 to $1000 All LOTS   WORKING - $300 Close only Highest loss order OK  Testing Profit Floor ";
-string glbVersionShort = "V-SMALL-6005 $500 to $1000 All LOTS  ";
+string glbVersion      = "LIVE 6007 RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)";
+string glbVersionShort = "V-SMALL-6006 $500 to $1000 All LOTS  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -523,6 +523,57 @@ int    InpEqualPivotCircleWidth        = 2;
 bool   InpUseScaledTextCircleMarker    = true;   // Render RED/GREEN circles via Wingdings OBJ_TEXT
 int    InpEqualPivotCircleFontSize     = 12;     // Small crisp chart circle size in pt (purely visual)
 bool   InpShowBlueYellowPatternCircles = false;  // Show Blue & Yellow structural PATTERN_MARKER circles (false = hidden)
+//--- $800-$1000+ Major Swing Equal/Regular High & Low Revisit Icons (Visual Only) ---
+bool   InpEnableRangeRevisitIcons      = true;   // Visual-only icon when price revisits a major swing High/Low after >= $800 move
+double InpRangeRevisitGapRaw           = 1000.0; // Outer nearby range reference in raw price ($1000)
+double InpRangeRevisitEqualTolRaw      = 150.0;  // Equal/regular match tolerance vs previous major High/Low (<= $150 raw)
+double InpRangeRevisitBreakTolRaw      = 250.0;  // Higher/lower sweep tolerance beyond previous major High/Low (<= $250 raw)
+double InpRangeRevisitMinBounceRaw     = 800.0;  // Minimum move away AND back ($800 raw) - ignores small $100-$500 swings
+int    InpRangeRevisitPivotStrength    = 10;     // Bars lower/higher on both sides to confirm a major swing High/Low
+int    InpRangeRevisitMinBarsApart     = 30;     // Min bars between previous major pivot and current revisit
+int    InpRangeRevisitLookbackBars     = 720;    // Max bars back to search for previous major swing (720 M1 bars = 12h)
+int    InpRangeRevisitCooldownBars     = 45;     // Min bars between repeated revisit icons on the same side
+int    InpRangeRevisitHistoryBars      = 800;    // Historical bars scanned on startup/reload
+color  InpRangeRevisitEqualLowColor    = clrAqua;
+color  InpRangeRevisitLowerLowColor    = clrDodgerBlue;
+color  InpRangeRevisitEqualHighColor   = clrMagenta;
+color  InpRangeRevisitHigherHighColor  = clrGold;
+bool     g_rngRevHistoryScanned        = false;
+datetime g_lastRngRevLowTime           = 0;
+datetime g_lastRngRevHighTime          = 0;
+//--- Range Revisit Stage 1: Block Chasing & Tighten Profit SL (ON) ---
+bool     InpRngRevEnableChasingBlock   = true;   // Stage 1: E-LOW/L-LOW blocks SELLs, E-HIGH/H-HIGH blocks BUYs
+int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
+double   InpRngRevBreakoutUnlockRaw    = 350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
+bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on opposite profitable orders on revisit
+double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind live price for opposite winners ($100)
+//--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
+bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
+double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
+double   InpRngRevReversalSLGapRaw     = 250.0;  // Tight structural SL distance beyond sweep wick ($250 raw)
+double   InpRngRevReversalTPGapRaw     = 400.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
+bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
+double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
+bool     InpRngRevEnableMidpointBETrail = true;  // At 50% midpoint lock SL to BE+$50; past 70% trail by $200 raw
+double   InpRngRevBELockOffsetRaw      = 50.0;   // Raw profit locked above/below open price at 50% midpoint ($50)
+double   InpRngRevTrailGapRaw          = 200.0;  // Raw trailing SL gap behind live price past 70% of target ($200)
+bool     InpRngRevExemptFromEqAboveBal = true;   // Exempt RNGREV_* runners from Eq>Bal collect & V-signal SL tightening
+int      InpRngRevReversalConfirmMin   = 30;     // Minutes after revisit to watch for confirmation
+// Range Revisit active state
+datetime g_rngRevLowBlockUntil         = 0;
+double   g_rngRevLowLevel              = 0.0;
+double   g_rngRevLowWick               = 0.0;
+double   g_rngRevLowBounceHigh         = 0.0;
+bool     g_rngRevLowIsSweep            = false;
+bool     g_rngRevLowRevOrderUsed       = false;
+datetime g_rngRevLowTriggeredAt        = 0;
+datetime g_rngRevHighBlockUntil        = 0;
+double   g_rngRevHighLevel             = 0.0;
+double   g_rngRevHighWick              = 0.0;
+double   g_rngRevHighBounceLow         = 0.0;
+bool     g_rngRevHighIsSweep           = false;
+bool     g_rngRevHighRevOrderUsed      = false;
+datetime g_rngRevHighTriggeredAt       = 0;
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -995,6 +1046,12 @@ void     ProcessSfpAndTrapSignals();
 void     DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw);
 void     ProcessChartPatternSignals(int signalShift, bool allowTrading);
 void     DrawHistoricalChartPatterns();
+void     DrawHistoricalRangeRevisitIcons();
+void     UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false);
+void     UpdateRangeRevisitBlockState();
+bool     IsBlockedByRangeRevisit(int orderType, string comment);
+void     ProcessRangeRevisitReversalEntries();
+void     ManageRangeRevisitReversalOrders();
 double   GetTrendExhaustionRunRangeRaw(int signalShift);
 int      CountActiveNamedPatternOrders(string pattern, int direction);
 bool     HasNamedPatternSignalOrder(string pattern, int direction, datetime signalTime);
@@ -13280,8 +13337,26 @@ int OnInit()
    OriginalStopLossUSD = StopLossUSD;
 
    DeleteOurObjects();
+   g_rngRevHistoryScanned   = false;
+   g_lastRngRevLowTime      = 0;
+   g_lastRngRevHighTime     = 0;
+   g_rngRevLowBlockUntil    = 0;
+   g_rngRevLowLevel         = 0.0;
+   g_rngRevLowWick          = 0.0;
+   g_rngRevLowBounceHigh    = 0.0;
+   g_rngRevLowIsSweep       = false;
+   g_rngRevLowRevOrderUsed  = false;
+   g_rngRevLowTriggeredAt   = 0;
+   g_rngRevHighBlockUntil   = 0;
+   g_rngRevHighLevel        = 0.0;
+   g_rngRevHighWick         = 0.0;
+   g_rngRevHighBounceLow    = 0.0;
+   g_rngRevHighIsSweep      = false;
+   g_rngRevHighRevOrderUsed = false;
+   g_rngRevHighTriggeredAt  = 0;
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
+   DrawHistoricalRangeRevisitIcons();
    g_eqDdLastIconTier          = 0;
    g_eqDdCycleHighestTier      = 0;
    g_eqDdLastLoggedTier        = 0;
@@ -15828,6 +15903,8 @@ void ManageEquityAboveBalanceProfitCollector()
       return;
 
    int openMarketOrders = 0;
+   int rngRevOpenCount  = 0;
+   double nonRngRevFloatPL = 0.0;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -15835,8 +15912,15 @@ void ManageEquityAboveBalanceProfitCollector()
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       int t = OrderType();
-      if(t == OP_BUY || t == OP_SELL)
-         openMarketOrders++;
+      if(t != OP_BUY && t != OP_SELL)
+         continue;
+      if(InpRngRevExemptFromEqAboveBal && StringFind(OrderComment(), "RNGREV_", 0) == 0)
+        {
+         rngRevOpenCount++;
+         continue;
+        }
+      openMarketOrders++;
+      nonRngRevFloatPL += (OrderProfit() + OrderSwap() + OrderCommission());
      }
 
    if(openMarketOrders <= 0)
@@ -15852,7 +15936,7 @@ void ManageEquityAboveBalanceProfitCollector()
 
    double curBal = AccountBalance();
    double curEq  = AccountEquity();
-   double floatingProfit = curEq - curBal;
+   double floatingProfit = (rngRevOpenCount > 0) ? nonRngRevFloatPL : (curEq - curBal);
    int    mult      = (balancelomultipler > 0) ? balancelomultipler : 1;
    double minProfit = InpEqAboveBalMinProfitUSD * mult;
    double retPct    = (InpEqAboveBalRetracePct > 0.0 && InpEqAboveBalRetracePct < 100.0) ? InpEqAboveBalRetracePct : 50.0;
@@ -15896,7 +15980,26 @@ void ManageEquityAboveBalanceProfitCollector()
                  StringFormat("%s | Bal=$%.2f Eq=$%.2f", reason, curBal, curEq));
       g_eqAboveBalArmed   = false;
       g_eqAboveBalPeakUSD = 0.0;
-      CloseAndDeleteAllEAOrdersOnTradingStop(true, "EqAboveBalProfitCollect", reason, reason + " (pending)");
+      if(rngRevOpenCount > 0)
+        {
+         for(int cIdx = OrdersTotal() - 1; cIdx >= 0; cIdx--)
+           {
+            if(!OrderSelect(cIdx, SELECT_BY_POS, MODE_TRADES))
+               continue;
+            if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+               continue;
+            if(StringFind(OrderComment(), "RNGREV_", 0) == 0)
+               continue;
+            int ct = OrderType();
+            int ck = OrderTicket();
+            if(ct == OP_BUY || ct == OP_SELL)
+               SafeOrderCloseMarket(ck, OrderLots(), Slippage, clrGold, "EqAboveBalProfitCollect", reason);
+            else
+               SafeOrderDelete(ck, clrGold, "EqAboveBalProfitCollect", reason + " (pending)");
+           }
+        }
+      else
+         CloseAndDeleteAllEAOrdersOnTradingStop(true, "EqAboveBalProfitCollect", reason, reason + " (pending)");
      }
   }
 //+------------------------------------------------------------------+
@@ -17587,6 +17690,18 @@ void OnTick()
    DrawHistoricalBouncebacks();
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
+   DrawHistoricalRangeRevisitIcons();
+   ManageRangeRevisitReversalOrders();
+   if(!IsOptimization())
+     {
+      static uint lastRngRevLiveMs = 0;
+      uint nowRngMs = GetTickCount();
+      if(lastRngRevLiveMs == 0 || (uint)(nowRngMs - lastRngRevLiveMs) >= 1000)
+        {
+         lastRngRevLiveMs = nowRngMs;
+         UpdateRangeRevisitIcons(0, true);
+        }
+     }
    DrawHistoricalTrendExhaustionMarkers();
    RefreshRates();
    if(VShapeSameOrderVisitCloseAllOrders())
@@ -18227,6 +18342,9 @@ void OnTick()
         }
 
       ProcessChartPatternSignals(1, true);
+      UpdateRangeRevisitBlockState();
+      UpdateRangeRevisitIcons(1, false, true);
+      ProcessRangeRevisitReversalEntries();
       ProcessSfpAndTrapSignals();
 
       // Bounceback markers are visual-only by default. The legacy V-shape trading
@@ -22980,6 +23098,39 @@ void UpdateEmaAlignedSslGateDisplay()
             panelBg       = C'12,62,28';
            }
         }
+      // Priority 2E2: Major $800+ Range Revisit Anti-Chasing Block (E-LOW/L-LOW or E-HIGH/H-HIGH)
+      else if(InpRngRevEnableChasingBlock && (g_rngRevLowBlockUntil > nowT || g_rngRevHighBlockUntil > nowT))
+        {
+         bool lowBlk  = (g_rngRevLowBlockUntil > nowT);
+         bool highBlk = (g_rngRevHighBlockUntil > nowT);
+         if(lowBlk && highBlk)
+           {
+            message       = "SELL & BUY BLOCKED | MAJOR $800+ REVISIT ZONE";
+            detailMessage = StringFormat("LOW %.2f (%dm) | HIGH %.2f (%dm)",
+                                         g_rngRevLowLevel, (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0),
+                                         g_rngRevHighLevel, (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0));
+            accent        = clrGold;
+            panelBg       = C'70,55,5';
+           }
+         else if(lowBlk)
+           {
+            int remM = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
+            message       = StringFormat("SELL BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), remM);
+            detailMessage = StringFormat("Floor=%.2f | Unlock if Close < %.2f | Winning SELL SL tightened",
+                                         g_rngRevLowLevel, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw));
+            accent        = clrAqua;
+            panelBg       = C'10,48,64';
+           }
+         else
+           {
+            int remM = (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0);
+            message       = StringFormat("BUY BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), remM);
+            detailMessage = StringFormat("Ceiling=%.2f | Unlock if Close > %.2f | Winning BUY SL tightened",
+                                         g_rngRevHighLevel, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw));
+            accent        = clrMagenta;
+            panelBg       = C'60,16,58';
+           }
+        }
       // Priority 2F: Max Same-Direction Orders or Post-SL Direction Cooldown
       else if(maxBuyBlocked || maxSellBlocked)
         {
@@ -23593,7 +23744,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0 || StringFind(comment, "T3_REVERSAL_") == 0);
    bool isMomOrder             = (IsMomOrderComment(comment) || StringFind(comment, "MOM", 0) >= 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
-   bool isPatternNoEmaCheck    = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder);
+   bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
+   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder);
    if(!isDirectProfitOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
@@ -23697,6 +23849,9 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    UpdateEmaAlignedSslGateState();
    if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+      return -1;
+   UpdateRangeRevisitBlockState();
+   if(IsBlockedByRangeRevisit(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -26399,6 +26554,8 @@ int ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw)
       int type = OrderType();
       if(type != OP_BUY && type != OP_SELL)
          continue;
+      if(InpRngRevExemptFromEqAboveBal && StringFind(OrderComment(), "RNGREV_", 0) == 0)
+         continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL <= 0.0)
@@ -26894,6 +27051,608 @@ void DrawHistoricalChartPatterns()
 
    historyScanned = true;
    ChartRedraw(0);
+  }
+
+//+------------------------------------------------------------------+
+//| Visual-only $1000-range equal/regular High & Low revisit markers |
+//+------------------------------------------------------------------+
+void DeleteRangeRevisitLiveObjects(bool isLowSide)
+  {
+   string tag = isLowSide ? "RNGREV_LIVE_L_" : "RNGREV_LIVE_H_";
+   ObjectDelete(0, PREFIX + tag + "ICON");
+   ObjectDelete(0, PREFIX + tag + "TXT");
+   ObjectDelete(0, PREFIX + tag + "LINE");
+  }
+
+void DrawRangeRevisitMarker(bool isLowSide, bool isSweepBeyond, bool isLive,
+                            int shift, datetime pivotTime, double pivotPrice,
+                            double curExtreme, double bounceExtreme, int touchCount)
+  {
+   datetime curTime = Time[shift];
+   string baseKey = isLive
+                    ? (PREFIX + (isLowSide ? "RNGREV_LIVE_L_" : "RNGREV_LIVE_H_"))
+                    : (PREFIX + (isLowSide ? "RNGREV_L_" : "RNGREV_H_") + IntegerToString((int)curTime) + "_");
+
+   double atr = iATR(Symbol(), Period(), 14, shift);
+   if(atr <= 0.0)
+      atr = MathMax(Point * 100.0, MathAbs(High[shift] - Low[shift]));
+   double iconPad = MathMax(Point * 60.0, atr * 0.45);
+   double textPad = iconPad + MathMax(Point * 70.0, atr * 0.65);
+
+   color clr = isLowSide
+               ? (isSweepBeyond ? InpRangeRevisitLowerLowColor : InpRangeRevisitEqualLowColor)
+               : (isSweepBeyond ? InpRangeRevisitHigherHighColor : InpRangeRevisitEqualHighColor);
+
+   string label = isLowSide
+                  ? (isSweepBeyond ? StringFormat("L-LOW x%d", touchCount) : StringFormat("E-LOW x%d", touchCount))
+                  : (isSweepBeyond ? StringFormat("H-HIGH x%d", touchCount) : StringFormat("E-HIGH x%d", touchCount));
+   if(isLive)
+      label = "[LIVE] " + label;
+
+   double diff    = curExtreme - pivotPrice;
+   double bounce  = isLowSide ? (bounceExtreme - pivotPrice) : (pivotPrice - bounceExtreme);
+   int    spanBar = iBarShift(Symbol(), Period(), pivotTime, false) - shift;
+   string tooltip = StringFormat("%s | Prev=%.2f (%s) -> Cur=%.2f (diff %+.2f) | Bounce=%.2f ($%.0f) | Span=%d bars | Visual only",
+                                 label, pivotPrice, TimeToString(pivotTime, TIME_DATE|TIME_MINUTES),
+                                 curExtreme, diff, bounceExtreme, bounce, spanBar);
+
+   double iconPrice = isLowSide ? (curExtreme - iconPad) : (curExtreme + iconPad);
+   double textPrice = isLowSide ? (curExtreme - textPad) : (curExtreme + textPad);
+
+   string iconName = baseKey + "ICON";
+   if(ObjectFind(0, iconName) < 0)
+      ObjectCreate(0, iconName, OBJ_TEXT, 0, curTime, iconPrice);
+   ObjectMove(0, iconName, 0, curTime, iconPrice);
+   ObjectSetString(0, iconName, OBJPROP_TEXT, ShortToString(117)); // Wingdings solid diamond
+   ObjectSetString(0, iconName, OBJPROP_FONT, "Wingdings");
+   ObjectSetInteger(0, iconName, OBJPROP_FONTSIZE, isLive ? 14 : 12);
+   ObjectSetInteger(0, iconName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, iconName, OBJPROP_ANCHOR, isLowSide ? ANCHOR_TOP : ANCHOR_BOTTOM);
+   ObjectSetInteger(0, iconName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, iconName, OBJPROP_HIDDEN, true);
+   ObjectSetInteger(0, iconName, OBJPROP_BACK, false);
+   ObjectSetString(0, iconName, OBJPROP_TOOLTIP, tooltip);
+
+   string txtName = baseKey + "TXT";
+   if(ObjectFind(0, txtName) < 0)
+      ObjectCreate(0, txtName, OBJ_TEXT, 0, curTime, textPrice);
+   ObjectMove(0, txtName, 0, curTime, textPrice);
+   ObjectSetString(0, txtName, OBJPROP_TEXT, label);
+   ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Bold");
+   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 8);
+   ObjectSetInteger(0, txtName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, isLowSide ? ANCHOR_TOP : ANCHOR_BOTTOM);
+   ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, true);
+   ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
+   ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tooltip);
+
+   string lineName = baseKey + "LINE";
+   if(ObjectFind(0, lineName) < 0)
+      ObjectCreate(0, lineName, OBJ_TREND, 0, pivotTime, pivotPrice, curTime, pivotPrice);
+   ObjectMove(0, lineName, 0, pivotTime, pivotPrice);
+   ObjectMove(0, lineName, 1, curTime, pivotPrice);
+   ObjectSetInteger(0, lineName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_DOT);
+   ObjectSetInteger(0, lineName, OBJPROP_WIDTH, isLive ? 2 : 1);
+   ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, lineName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, lineName, OBJPROP_HIDDEN, true);
+   ObjectSetInteger(0, lineName, OBJPROP_BACK, true);
+   ObjectSetString(0, lineName, OBJPROP_TOOLTIP, tooltip);
+  }
+
+void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
+  {
+   if(!InpEnableRangeRevisitIcons)
+     {
+      if(isLive)
+        {
+         DeleteRangeRevisitLiveObjects(true);
+         DeleteRangeRevisitLiveObjects(false);
+        }
+      return;
+     }
+
+   if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting && g_dailyEquityTradingBlocked)
+      return;
+
+   int pivLen    = MathMax(2, InpRangeRevisitPivotStrength);
+   int minApart  = MathMax(pivLen + 2, InpRangeRevisitMinBarsApart);
+   int maxLook   = MathMin(MathMax(minApart + 10, InpRangeRevisitLookbackBars), Bars - pivLen - 2);
+   if(shift < 0 || shift + minApart + pivLen >= Bars || maxLook <= shift + minApart)
+      return;
+
+   double maxGap   = MathMax(50.0, InpRangeRevisitGapRaw);
+   double eqTol    = MathMax(10.0, MathMin(maxGap, InpRangeRevisitEqualTolRaw));
+   double brkTol   = MathMax(eqTol, MathMin(maxGap, InpRangeRevisitBreakTolRaw));
+   double minBnc   = MathMax(20.0, InpRangeRevisitMinBounceRaw);
+   int    coolSec  = MathMax(1, InpRangeRevisitCooldownBars) * PeriodSeconds();
+   datetime curT   = Time[shift];
+
+   // --- LOW side: price came down, went up >= minBnc, came back down near/below previous swing low ---
+   bool lowCanCheck = (isLive || g_lastRngRevLowTime == 0 || curT < g_lastRngRevLowTime || (curT - g_lastRngRevLowTime) >= coolSec);
+   if(lowCanCheck && (isLive || Low[shift] <= Low[shift + 1]))
+     {
+      double curLow       = Low[shift];
+      double bestPivotPx  = 1e18;
+      int    bestPivotIdx = -1;
+      double bestBounceHi = 0.0;
+      int    lowTouches   = 1;
+      int    lastCountIdx = -9999;
+      double runningHi    = High[shift + 1];
+
+      int endIdx = MathMin(shift + InpRangeRevisitLookbackBars, Bars - pivLen - 2);
+      for(int p = shift + 1; p <= endIdx; p++)
+        {
+         if(High[p] > runningHi)
+            runningHi = High[p];
+         if(p < shift + minApart)
+            continue;
+
+         double pLow = Low[p];
+         bool isSwingLow = true;
+         for(int k = 1; k <= pivLen; k++)
+           {
+            if(!(pLow < Low[p + k] && pLow <= Low[p - k]))
+              { isSwingLow = false; break; }
+           }
+         if(!isSwingLow)
+            continue;
+
+         double diff = curLow - pLow; // negative = lower sweep, ~0 = equal low
+         if(diff > eqTol || diff < -brkTol || MathAbs(diff) > maxGap)
+            continue;
+
+         // Must have bounced UP >= $800 away from the prior low and come back DOWN >= $800 to curLow
+         if((runningHi - pLow) < minBnc || (runningHi - curLow) < minBnc)
+            continue;
+
+         if(lastCountIdx < 0 || (p - lastCountIdx) >= minApart)
+           {
+            lowTouches++;
+            lastCountIdx = p;
+           }
+         // Prefer the deepest major swing low in the matching zone
+         if(bestPivotIdx < 0 || pLow < bestPivotPx)
+           {
+            bestPivotPx  = pLow;
+            bestPivotIdx = p;
+            bestBounceHi = runningHi;
+           }
+        }
+
+      if(bestPivotIdx > 0)
+        {
+         double prevLow = Low[bestPivotIdx];
+         bool isSweep   = ((curLow - prevLow) < -eqTol);
+         DrawRangeRevisitMarker(true, isSweep, isLive, shift, Time[bestPivotIdx], prevLow, curLow, bestBounceHi, lowTouches);
+         if(!isLive)
+           {
+            g_lastRngRevLowTime = curT;
+            if(allowTrading)
+              {
+               g_rngRevLowLevel        = prevLow;
+               g_rngRevLowWick         = curLow;
+               g_rngRevLowBounceHigh   = bestBounceHi;
+               g_rngRevLowIsSweep      = isSweep;
+               g_rngRevLowTriggeredAt  = curT;
+               g_rngRevLowRevOrderUsed = false;
+               if(InpRngRevEnableChasingBlock && InpRngRevBlockMinutes > 0)
+                  g_rngRevLowBlockUntil = curT + InpRngRevBlockMinutes * 60;
+               string lowTag = isSweep ? "L-LOW" : "E-LOW";
+               LogEAEvent("INFO", "RANGE_REVISIT_DETECTED",
+                          StringFormat("%s x%d | Prev=%.2f Cur=%.2f Bounce=%.2f | SELL blocked %dm | Unlock Close<%.2f",
+                                       lowTag, lowTouches, prevLow, curLow, bestBounceHi,
+                                       InpRngRevBlockMinutes, prevLow - MathMax(50.0, InpRngRevBreakoutUnlockRaw)));
+               if(InpRngRevLockWinningSL && InpRngRevLockProfitSLGapRaw > 0.0)
+                  TightenOppositeProfitOrdersOnRangeRevisit(-1, InpRngRevLockProfitSLGapRaw, lowTag);
+              }
+           }
+        }
+      else if(isLive)
+         DeleteRangeRevisitLiveObjects(true);
+     }
+   else if(isLive)
+      DeleteRangeRevisitLiveObjects(true);
+
+   // --- HIGH side: price went up, came down >= minBnc, came back up near/above previous swing high ---
+   bool highCanCheck = (isLive || g_lastRngRevHighTime == 0 || curT < g_lastRngRevHighTime || (curT - g_lastRngRevHighTime) >= coolSec);
+   if(highCanCheck && (isLive || High[shift] >= High[shift + 1]))
+     {
+      double curHigh      = High[shift];
+      double bestPivotPx  = -1e18;
+      int    bestPivotIdx = -1;
+      double bestBounceLo = 0.0;
+      int    highTouches  = 1;
+      int    lastCountIdx = -9999;
+      double runningLo    = Low[shift + 1];
+
+      int endIdx = MathMin(shift + InpRangeRevisitLookbackBars, Bars - pivLen - 2);
+      for(int p = shift + 1; p <= endIdx; p++)
+        {
+         if(Low[p] < runningLo)
+            runningLo = Low[p];
+         if(p < shift + minApart)
+            continue;
+
+         double pHigh = High[p];
+         bool isSwingHigh = true;
+         for(int k = 1; k <= pivLen; k++)
+           {
+            if(!(pHigh > High[p + k] && pHigh >= High[p - k]))
+              { isSwingHigh = false; break; }
+           }
+         if(!isSwingHigh)
+            continue;
+
+         double diff = curHigh - pHigh; // positive = higher sweep, ~0 = equal high
+         if(diff < -eqTol || diff > brkTol || MathAbs(diff) > maxGap)
+            continue;
+
+         // Must have dropped DOWN >= $800 away from the prior high and rallied back UP >= $800 to curHigh
+         if((pHigh - runningLo) < minBnc || (curHigh - runningLo) < minBnc)
+            continue;
+
+         if(lastCountIdx < 0 || (p - lastCountIdx) >= minApart)
+           {
+            highTouches++;
+            lastCountIdx = p;
+           }
+         // Prefer the highest major swing high in the matching zone
+         if(bestPivotIdx < 0 || pHigh > bestPivotPx)
+           {
+            bestPivotPx  = pHigh;
+            bestPivotIdx = p;
+            bestBounceLo = runningLo;
+           }
+        }
+
+      if(bestPivotIdx > 0)
+        {
+         double prevHigh = High[bestPivotIdx];
+         bool isSweep    = ((curHigh - prevHigh) > eqTol);
+         DrawRangeRevisitMarker(false, isSweep, isLive, shift, Time[bestPivotIdx], prevHigh, curHigh, bestBounceLo, highTouches);
+         if(!isLive)
+           {
+            g_lastRngRevHighTime = curT;
+            if(allowTrading)
+              {
+               g_rngRevHighLevel        = prevHigh;
+               g_rngRevHighWick         = curHigh;
+               g_rngRevHighBounceLow    = bestBounceLo;
+               g_rngRevHighIsSweep      = isSweep;
+               g_rngRevHighTriggeredAt  = curT;
+               g_rngRevHighRevOrderUsed = false;
+               if(InpRngRevEnableChasingBlock && InpRngRevBlockMinutes > 0)
+                  g_rngRevHighBlockUntil = curT + InpRngRevBlockMinutes * 60;
+               string hiTag = isSweep ? "H-HIGH" : "E-HIGH";
+               LogEAEvent("INFO", "RANGE_REVISIT_DETECTED",
+                          StringFormat("%s x%d | Prev=%.2f Cur=%.2f Bounce=%.2f | BUY blocked %dm | Unlock Close>%.2f",
+                                       hiTag, highTouches, prevHigh, curHigh, bestBounceLo,
+                                       InpRngRevBlockMinutes, prevHigh + MathMax(50.0, InpRngRevBreakoutUnlockRaw)));
+               if(InpRngRevLockWinningSL && InpRngRevLockProfitSLGapRaw > 0.0)
+                  TightenOppositeProfitOrdersOnRangeRevisit(1, InpRngRevLockProfitSLGapRaw, hiTag);
+              }
+           }
+        }
+      else if(isLive)
+         DeleteRangeRevisitLiveObjects(false);
+     }
+   else if(isLive)
+      DeleteRangeRevisitLiveObjects(false);
+  }
+
+void DrawHistoricalRangeRevisitIcons()
+  {
+   if(!InpEnableRangeRevisitIcons || g_rngRevHistoryScanned)
+      return;
+
+   int pivLen = MathMax(2, InpRangeRevisitPivotStrength);
+   if(Bars <= pivLen + 30)
+      return;
+
+   int lookback = MathMin(MathMax(50, InpRangeRevisitHistoryBars), Bars - pivLen - 20);
+   g_lastRngRevLowTime  = 0;
+   g_lastRngRevHighTime = 0;
+   for(int shift = lookback; shift >= 1; shift--)
+      UpdateRangeRevisitIcons(shift, false);
+
+   g_rngRevHistoryScanned = true;
+   ChartRedraw(0);
+  }
+
+int TightenOppositeProfitOrdersOnRangeRevisit(int revisitSide, double gapRaw, string tag)
+  {
+   if(!InpRngRevLockWinningSL || gapRaw <= 0.0)
+      return 0;
+
+   RefreshRates();
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double effGap = MathMax(gapRaw, minStopDist);
+   double improveEps = Point * 5.0;
+   int targetType = (revisitSide == -1) ? OP_SELL : OP_BUY;
+   int modifiedCount = 0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderType() != targetType)
+         continue;
+      string oCmt = OrderComment();
+      if(IsSpikeFallOrHikeOrderComment(oCmt) || StringFind(oCmt, "SPK_REV_", 0) == 0 || StringFind(oCmt, "M7_", 0) == 0)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL <= 0.0)
+         continue;
+
+      int    ticket = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double newSL  = 0.0;
+
+      if(targetType == OP_BUY)
+        {
+         newSL = NormalizeDouble(Bid - effGap, Digits);
+         if((Bid - newSL) < minStopDist)
+            continue;
+         if(curSL > 0.0 && newSL <= curSL + improveEps)
+            continue;
+        }
+      else
+        {
+         newSL = NormalizeDouble(Ask + effGap, Digits);
+         if((newSL - Ask) < minStopDist)
+            continue;
+         if(curSL > 0.0 && newSL >= curSL - improveEps)
+            continue;
+        }
+
+      string reason = StringFormat("%s revisit: lock opposite winner SL $%.0f from live price (PL=$%.2f)",
+                                   tag, effGap, netPL);
+      if(SafeOrderModify(ticket, openPx, newSL, curTP, 0,
+                         (targetType == OP_BUY ? clrMagenta : clrAqua),
+                         "RangeRevisitProfitSL", reason))
+        {
+         modifiedCount++;
+         PrintFormat(">>> [RANGE REVISIT PROFIT SL] #%d (%s PL=$%.2f) SL %s -> %s | Trigger=%s",
+                     ticket, (targetType == OP_BUY ? "BUY" : "SELL"), netPL,
+                     DoubleToString(curSL, Digits), DoubleToString(newSL, Digits), tag);
+        }
+     }
+   return modifiedCount;
+  }
+
+void UpdateRangeRevisitBlockState()
+  {
+   datetime nowT = TimeCurrent();
+   double unlockRaw = MathMax(50.0, InpRngRevBreakoutUnlockRaw);
+
+   if(g_rngRevLowBlockUntil > 0)
+     {
+      bool expired  = (nowT >= g_rngRevLowBlockUntil);
+      bool brokeOut = (Bars > 2 && g_rngRevLowLevel > 0.0 && Close[1] < (g_rngRevLowLevel - unlockRaw));
+      if(expired || brokeOut)
+        {
+         PrintFormat(">>> [RANGE REVISIT UNLOCKED] LOW %.2f (%s) | Close[1]=%.2f | SELL allowed again.",
+                     g_rngRevLowLevel, (brokeOut ? "BREAKDOWN > $350" : "TIMEOUT"), (Bars > 2 ? Close[1] : 0.0));
+         g_rngRevLowBlockUntil   = 0;
+         g_rngRevLowRevOrderUsed = true;
+        }
+     }
+
+   if(g_rngRevHighBlockUntil > 0)
+     {
+      bool expired  = (nowT >= g_rngRevHighBlockUntil);
+      bool brokeOut = (Bars > 2 && g_rngRevHighLevel > 0.0 && Close[1] > (g_rngRevHighLevel + unlockRaw));
+      if(expired || brokeOut)
+        {
+         PrintFormat(">>> [RANGE REVISIT UNLOCKED] HIGH %.2f (%s) | Close[1]=%.2f | BUY allowed again.",
+                     g_rngRevHighLevel, (brokeOut ? "BREAKOUT > $350" : "TIMEOUT"), (Bars > 2 ? Close[1] : 0.0));
+         g_rngRevHighBlockUntil   = 0;
+         g_rngRevHighRevOrderUsed = true;
+        }
+     }
+  }
+
+bool IsBlockedByRangeRevisit(int orderType, string comment)
+  {
+   if(!InpRngRevEnableChasingBlock)
+      return false;
+   if(StringFind(comment, "RNGREV_", 0) == 0)
+      return false;
+   if(IsSpikeFallOrHikeOrderComment(comment) || StringFind(comment, "SPK_REV_", 0) == 0 || StringFind(comment, "M7_", 0) == 0)
+      return false;
+
+   datetime nowT = TimeCurrent();
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+
+   if(isSell && g_rngRevLowBlockUntil > nowT)
+     {
+      int remMin = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
+      string tag = g_rngRevLowIsSweep ? "L-LOW" : "E-LOW";
+      RecordLastOrderCreationBlock(StringFormat("SELL BLOCKED | MAJOR %s REVISIT", tag),
+                                   StringFormat("Floor=%.2f (%dm left) | Unlock if Close < %.2f | Blocked '%s'",
+                                                g_rngRevLowLevel, remMin, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
+                                   orderType, comment);
+      return true;
+     }
+
+   if(isBuy && g_rngRevHighBlockUntil > nowT)
+     {
+      int remMin = (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0);
+      string tag = g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH";
+      RecordLastOrderCreationBlock(StringFormat("BUY BLOCKED | MAJOR %s REVISIT", tag),
+                                   StringFormat("Ceiling=%.2f (%dm left) | Unlock if Close > %.2f | Blocked '%s'",
+                                                g_rngRevHighLevel, remMin, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
+                                   orderType, comment);
+      return true;
+     }
+
+   return false;
+  }
+
+void ProcessRangeRevisitReversalEntries()
+  {
+   if(!InpRngRevEnableReversalOrders || Bars < 5 || !EnableTrading || g_dailyEquityTradingBlocked)
+      return;
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+
+   datetime nowT = TimeCurrent();
+   int confSec = MathMax(1, InpRngRevReversalConfirmMin) * 60;
+   int mult    = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = NormalizeLots(InpRngRevReversalBaseLot * mult);
+   double minStopDist = GetRequiredStopDistance();
+   RefreshRates();
+
+   // LOW revisit -> confirmed BUY reversal (reclaim level if sweep, or bullish close + SSL BUY / break prev high)
+   if(!g_rngRevLowRevOrderUsed && g_rngRevLowTriggeredAt > 0 && (nowT - g_rngRevLowTriggeredAt) <= confSec)
+     {
+      bool bullishConfirm = (Close[1] > Open[1]) &&
+                            (g_rngRevLowIsSweep ? (Close[1] >= g_rngRevLowLevel)
+                                                : (GetCurrentSSLDirection() == 1 || Close[1] > High[2]));
+      if(bullishConfirm)
+        {
+         string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
+         if(!HasPrefixSignalOrder(cmt, OP_BUY))
+           {
+            double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+            double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+            double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
+            double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+            double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
+            if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
+               tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
+            int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
+                                       "ProcessRangeRevisitReversalEntries",
+                                       StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
+                                                    (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), g_rngRevLowLevel, tpPx));
+            if(ticket > 0)
+               g_rngRevLowRevOrderUsed = true;
+           }
+         else
+            g_rngRevLowRevOrderUsed = true;
+        }
+     }
+
+   // HIGH revisit -> confirmed SELL reversal (reclaim level if sweep, or bearish close + SSL SELL / break prev low)
+   if(!g_rngRevHighRevOrderUsed && g_rngRevHighTriggeredAt > 0 && (nowT - g_rngRevHighTriggeredAt) <= confSec)
+     {
+      bool bearishConfirm = (Close[1] < Open[1]) &&
+                            (g_rngRevHighIsSweep ? (Close[1] <= g_rngRevHighLevel)
+                                                 : (GetCurrentSSLDirection() == -1 || Close[1] < Low[2]));
+      if(bearishConfirm)
+        {
+         string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
+         if(!HasPrefixSignalOrder(cmt, OP_SELL))
+           {
+            double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+            double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+            double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
+            double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+            double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
+            if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
+               tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
+            int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
+                                       "ProcessRangeRevisitReversalEntries",
+                                       StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
+                                                    (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), g_rngRevHighLevel, tpPx));
+            if(ticket > 0)
+               g_rngRevHighRevOrderUsed = true;
+           }
+         else
+            g_rngRevHighRevOrderUsed = true;
+        }
+     }
+  }
+
+void ManageRangeRevisitReversalOrders()
+  {
+   if(!InpRngRevEnableMidpointBETrail)
+      return;
+
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double improveEps = Point * 5.0;
+   double beOffset   = MathMax(0.0, InpRngRevBELockOffsetRaw);
+   double trailGap   = MathMax(minStopDist, InpRngRevTrailGapRaw);
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      string cmt = OrderComment();
+      if(StringFind(cmt, "RNGREV_", 0) != 0)
+         continue;
+
+      int type = OrderType();
+      if(type != OP_BUY && type != OP_SELL)
+         continue;
+
+      int    ticket = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double newSL  = 0.0;
+      string stage  = "";
+
+      if(type == OP_BUY && curTP > openPx)
+        {
+         double tpDist   = curTP - openPx;
+         double midPx    = openPx + (tpDist * 0.50);
+         double trailArm = openPx + (tpDist * 0.70);
+         if(Bid >= trailArm)
+           {
+            double trSL = NormalizeDouble(Bid - trailGap, Digits);
+            double beSL = NormalizeDouble(openPx + beOffset, Digits);
+            newSL = MathMax(trSL, beSL);
+            stage = "70% Trail";
+           }
+         else if(Bid >= midPx)
+           {
+            newSL = NormalizeDouble(openPx + beOffset, Digits);
+            stage = "50% Midpoint BE";
+           }
+
+         if(newSL > 0.0 && (Bid - newSL) >= minStopDist && (curSL <= 0.0 || newSL > (curSL + improveEps)))
+            SafeOrderModify(ticket, openPx, newSL, curTP, 0, clrAqua, "ManageRangeRevisitReversalOrders",
+                            StringFormat("RNGREV BUY %s (Open=%.2f TP=%.2f Bid=%.2f)", stage, openPx, curTP, Bid));
+        }
+      else if(type == OP_SELL && curTP > 0.0 && curTP < openPx)
+        {
+         double tpDist   = openPx - curTP;
+         double midPx    = openPx - (tpDist * 0.50);
+         double trailArm = openPx - (tpDist * 0.70);
+         if(Ask <= trailArm)
+           {
+            double trSL = NormalizeDouble(Ask + trailGap, Digits);
+            double beSL = NormalizeDouble(openPx - beOffset, Digits);
+            newSL = MathMin(trSL, beSL);
+            stage = "70% Trail";
+           }
+         else if(Ask <= midPx)
+           {
+            newSL = NormalizeDouble(openPx - beOffset, Digits);
+            stage = "50% Midpoint BE";
+           }
+
+         if(newSL > 0.0 && (newSL - Ask) >= minStopDist && (curSL <= 0.0 || newSL < (curSL - improveEps)))
+            SafeOrderModify(ticket, openPx, newSL, curTP, 0, clrMagenta, "ManageRangeRevisitReversalOrders",
+                            StringFormat("RNGREV SELL %s (Open=%.2f TP=%.2f Ask=%.2f)", stage, openPx, curTP, Ask));
+        }
+     }
   }
 
 int CountActiveNamedPatternOrders(string pattern, int direction)
