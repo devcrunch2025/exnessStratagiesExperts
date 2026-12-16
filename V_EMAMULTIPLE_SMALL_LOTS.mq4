@@ -27683,6 +27683,7 @@ void ProcessRangeRevisitReversalEntries()
    int confSec = MathMax(1, InpRngRevReversalConfirmMin) * 60;
    int mult    = (balancelomultipler > 0) ? balancelomultipler : 1;
    double lots = NormalizeLots(InpRngRevReversalBaseLot * mult);
+   double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
    double minStopDist = GetRequiredStopDistance();
    RefreshRates();
 
@@ -27706,19 +27707,35 @@ void ProcessRangeRevisitReversalEntries()
             string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
             if(!HasPrefixSignalOrder(cmt, OP_BUY))
               {
-               double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-               double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-               double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
-               double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-               double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
-               if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
-                  tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
-               int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
-                                          "ProcessRangeRevisitReversalEntries",
-                                          StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
-                                                       lowTag, g_rngRevLowLevel, tpPx));
-               if(ticket > 0)
-                  g_rngRevLowRevOrderUsed = true;
+               if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
+                 {
+                  static datetime s_lastRngBuyGapLog = 0;
+                  if(s_lastRngBuyGapLog == 0 || (nowT - s_lastRngBuyGapLog) >= 30 || nowT < s_lastRngBuyGapLog)
+                    {
+                     s_lastRngBuyGapLog = nowT;
+                     PrintFormat(">>> [RNGREV GAP BLOCKED] BUY '%s' @ %s skipped; within $%.0f raw of existing BUY order.",
+                                 cmt, DoubleToString(Ask, Digits), minGap);
+                    }
+                  RecordLastOrderCreationBlock("BUY BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                               StringFormat("'%s' @ %s within $%.0f raw of existing BUY", cmt, DoubleToString(Ask, Digits), minGap),
+                                               OP_BUY, cmt);
+                 }
+               else
+                 {
+                  double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                  double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                  double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
+                  double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                  double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
+                  if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
+                     tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
+                  int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
+                                             "ProcessRangeRevisitReversalEntries",
+                                             StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
+                                                          lowTag, g_rngRevLowLevel, tpPx));
+                  if(ticket > 0)
+                     g_rngRevLowRevOrderUsed = true;
+                 }
               }
             else
                g_rngRevLowRevOrderUsed = true;
@@ -27746,19 +27763,35 @@ void ProcessRangeRevisitReversalEntries()
             string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
             if(!HasPrefixSignalOrder(cmt, OP_SELL))
               {
-               double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-               double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-               double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
-               double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-               double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
-               if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
-                  tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
-               int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
-                                          "ProcessRangeRevisitReversalEntries",
-                                          StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
-                                                       hiTag, g_rngRevHighLevel, tpPx));
-               if(ticket > 0)
-                  g_rngRevHighRevOrderUsed = true;
+               if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
+                 {
+                  static datetime s_lastRngSellGapLog = 0;
+                  if(s_lastRngSellGapLog == 0 || (nowT - s_lastRngSellGapLog) >= 30 || nowT < s_lastRngSellGapLog)
+                    {
+                     s_lastRngSellGapLog = nowT;
+                     PrintFormat(">>> [RNGREV GAP BLOCKED] SELL '%s' @ %s skipped; within $%.0f raw of existing SELL order.",
+                                 cmt, DoubleToString(Bid, Digits), minGap);
+                    }
+                  RecordLastOrderCreationBlock("SELL BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                               StringFormat("'%s' @ %s within $%.0f raw of existing SELL", cmt, DoubleToString(Bid, Digits), minGap),
+                                               OP_SELL, cmt);
+                 }
+               else
+                 {
+                  double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                  double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                  double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
+                  double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                  double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
+                  if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
+                     tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
+                  int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
+                                             "ProcessRangeRevisitReversalEntries",
+                                             StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
+                                                          hiTag, g_rngRevHighLevel, tpPx));
+                  if(ticket > 0)
+                     g_rngRevHighRevOrderUsed = true;
+                 }
               }
             else
                g_rngRevHighRevOrderUsed = true;
