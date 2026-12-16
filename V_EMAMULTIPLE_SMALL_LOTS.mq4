@@ -390,7 +390,8 @@ bool   InpEnableTrapOrders                       = true;  // Fade failed FLAG/PE
 double InpTrapFixedLot                           = 0.01;  // Base lot size (0.01 × balancelomultipler) for TRAP_* orders
 int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
 double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
-double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if entry-to-SL distance exceeds $600 raw ($6 on 0.01L)
+double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if structural breakout extreme risk exceeds $600 raw
+double InpTrapMinSLGapRaw                        = 1000.0; // Minimum actual initial SL gap ($1000 raw = -$10.00/0.01L) for TRAP_* orders
 double InpTrapMinTpRaw                           = 250.0; // Minimum raw TP distance ($250)
 double InpTrapRiskReward                         = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
 int    InpTrapMaxActivePerSide                   = 2;     // Max concurrent TRAP orders per side
@@ -416,10 +417,10 @@ bool   g_trendExhaustionPatternWasActive = false; // One entry attempt per conti
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
-double FlipBaksetOrderStopLossRaw = 10000;//200.0;   // Alias matching FlipBakset naming
+double FLIPBasketSupportStopLossRaw =1000;//10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
+double FlipBaksetOrderStopLossRaw = 1000;//10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
-bool   InpEnableFLIPBasketSupportOrders = true;//false; // Disabled: Do not create FLIPBasketSupport orders
+bool   InpEnableFLIPBasketSupportOrders =false;// true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
 double FLIPBasketSupportLot = 0.01;//0.02;//0.06/3;//0.06; // FLIP Basket Support base lot size (0.01 × balancelomultipler)
 double FLIPBasketSupportPendingGapRaw = 50.0;       // Raw gap (BTC price points) for FLIPBasketSupport pending stop order placement
@@ -544,6 +545,7 @@ datetime g_lastRngRevLowTime           = 0;
 datetime g_lastRngRevHighTime          = 0;
 //--- Range Revisit Stage 1: Block Chasing & Tighten Profit SL (ON) ---
 bool     InpRngRevEnableChasingBlock   = true;   // Stage 1: E-LOW/L-LOW blocks SELLs, E-HIGH/H-HIGH blocks BUYs
+bool     InpRngRevExemptTrendAlignedSsl = true;  // Allow trend-aligned SSL Long (EMA=+1) / SSL Short (EMA=-1) through E-LOW/E-HIGH block
 int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
 double   InpRngRevBreakoutUnlockRaw    = 350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
 bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on opposite profitable orders on revisit
@@ -551,7 +553,7 @@ double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind liv
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
 double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
-double   InpRngRevReversalSLGapRaw     = 250.0;  // Tight structural SL distance beyond sweep wick ($250 raw)
+double   InpRngRevReversalSLGapRaw     = 1000.0; // Initial SL distance beyond sweep wick ($1000 raw = -$10.00+/0.01L)
 double   InpRngRevReversalTPGapRaw     = 400.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
 bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
 double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
@@ -840,7 +842,7 @@ color  InpHourlyPlanAIconColor            = clrLime;// Plan A: Chart icon & labe
 bool   InpDrawHourlyPlanAIcon             = true;   // Plan A: Draw chart icon & label whenever 1H Hour Target HIT (DayEq >5%) triggers
 bool   InpDrawHourlyPlanAIconWhenFlat     = true;   // Plan A: Also draw Hour Target HIT chart icon when triggered with 0 open orders
 int    InpHourlyPlanAIconCode             = 171;    // Plan A: Chart icon Wingdings code (171=star, 251=check, 238=shield)
-bool   InpEnableHourlyPlanBSideLossCut    = true;//false;  // Plan B: 1H Per-Side Floating Loss >30% Cut 20% LOT
+bool   InpEnableHourlyPlanBSideLossCut    = false;//true;//false;  // Plan B: 1H Per-Side Floating Loss >30% Cut 20% LOT
 double InpHourlySideLossThresholdPct      = 80;//50;//30.0;//20.0;   // Plan B: Floating loss % of Balance trigger (> 30.0%, BUY and SELL evaluated separately)
 double InpHourlySideLossCutPct            = 20.0;   // Plan B: Percentage of each losing order's lots to close (20% LOT)
 double InpHourlySideLossMinLot            = 0.01;   // Plan B: Minimum partial-close lot step & minimum preserved remaining order lot (0.01)
@@ -1438,7 +1440,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 
-double SpikeFallHikeStopLossRawPriceGap = 300.0; // Server-first initial raw SL gap ($300 = -$3/0.01L) for Spike/Fall/Hike orders (was 1000)
+double SpikeFallHikeStopLossRawPriceGap = 1000.0; // Initial raw SL gap ($1000 = -$10.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
@@ -1618,8 +1620,9 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
  double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
- double InpSpikeEndReverseStopLossRaw         = 1000.0; // Widened SL distance ($1000 raw = -$10.00 on 0.01L; raised from 250.0)
- double InpSpikeEndReverseTakeProfitRaw       = 500.0; // TP distance ($500 raw = +$5.00 on 0.01L)
+ double InpSpikeEndReverseStopLossRaw         = 1000.0; // Initial SL ($1000 raw = -$10.00/0.01L) for SPK_REV_* orders
+ double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
+ bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
  double InpSpikeEndReverseMinGapRaw           = 100.0; // Minimum raw price gap between same-side SPK_REV_* orders
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
@@ -2256,7 +2259,9 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    double sameSslTotalLots = GetSameSideSslOpenLots(orderType);
 
    // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
-   if(InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
+   // Exempt RNGREV_ major swing revisit reversal runners (they still respect Max Same-Side Stack cap below).
+   bool isRngRevEntry = (StringFind(comment, "RNGREV_", 0) == 0);
+   if(!isRngRevEntry && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | COUNTER-EMA STACKING",
@@ -17155,8 +17160,9 @@ bool IsAllowedInOnlySpikeMode(string comment)
   {
    if(!InpOnlySpikeOrders)
       return true;
+   if(StringFind(comment, "SPK_REV_", 0) == 0)
+      return InpAllowSpikeReverseInOnlySpike;
    return (IsSpikeFallOrHikeOrderComment(comment) ||
-           StringFind(comment, "SPK_REV_", 0) == 0 ||
            StringFind(comment, "M7_", 0) == 0);
   }
 //venu
@@ -23157,8 +23163,9 @@ void UpdateEmaAlignedSslGateDisplay()
            {
             int remM = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
             message       = StringFormat("SELL BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), remM);
-            detailMessage = StringFormat("Floor=%.2f | Unlock if Close < %.2f | Winning SELL SL tightened",
-                                         g_rngRevLowLevel, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw));
+            detailMessage = StringFormat("Floor=%.2f | Unlock if Close < %.2f | Winning SELL SL tightened%s",
+                                         g_rngRevLowLevel, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw),
+                                         (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
             accent        = clrAqua;
             panelBg       = C'10,48,64';
            }
@@ -23166,8 +23173,9 @@ void UpdateEmaAlignedSslGateDisplay()
            {
             int remM = (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0);
             message       = StringFormat("BUY BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), remM);
-            detailMessage = StringFormat("Ceiling=%.2f | Unlock if Close > %.2f | Winning BUY SL tightened",
-                                         g_rngRevHighLevel, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw));
+            detailMessage = StringFormat("Ceiling=%.2f | Unlock if Close > %.2f | Winning BUY SL tightened%s",
+                                         g_rngRevHighLevel, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw),
+                                         (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
             accent        = clrMagenta;
             panelBg       = C'60,16,58';
            }
@@ -27554,6 +27562,18 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
    bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
 
+   if(InpRngRevExemptTrendAlignedSsl)
+     {
+      bool isCema     = (StringFind(comment, "CEMA", 0) >= 0);
+      bool isSslShort = (StringFind(comment, "SSL Short", 0) == 0 ||
+                         (StringFind(comment, "SSL Profit ReEntry", 0) == 0 && isSell));
+      bool isSslLong  = (StringFind(comment, "SSL Long", 0) == 0 ||
+                         (StringFind(comment, "SSL Profit ReEntry", 0) == 0 && isBuy));
+      if(!isCema && ((isSell && isSslShort && EMADirection == -1) ||
+                     (isBuy  && isSslLong  && EMADirection == 1)))
+         return false;
+     }
+
    if(isSell && g_rngRevLowBlockUntil > nowT)
      {
       int remMin = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
@@ -28225,6 +28245,12 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
                   side, pattern, riskRaw, InpTrapMaxRiskRaw);
       return -1;
      }
+
+   // Enforce minimum $1000 raw actual order SL while keeping structural riskRaw for setup filtering and TP sizing.
+   double actualTrapSlGap = MathMax(minStopDist, MathMax(riskRaw, InpTrapMinSLGapRaw));
+   stopLoss = NormalizeDouble((direction == 1) ? (entryPrice - actualTrapSlGap) : (entryPrice + actualTrapSlGap), Digits);
+   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
+      stopLoss = 0.0;
 
    double tpDist = MathMax(InpTrapMinTpRaw, riskRaw * ((InpTrapRiskReward > 0.0) ? InpTrapRiskReward : 2.0));
    if(tpDist < minStopDist) tpDist = minStopDist;

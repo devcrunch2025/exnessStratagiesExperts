@@ -3778,6 +3778,38 @@ void ManageSpikeProfitLadder()
    RefreshRates();
 
    double mult = (InpSpikeLadderUseMultiplier && balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+
+   // Apply the same 5-minute un-locked max-hold cut to SPK_REV_* orders (stops 10h -$10 drags)
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0)
+     {
+      int revMaxSec = InpSpikeMaxHoldMinutes * 60;
+      for(int rv = OrdersTotal() - 1; rv >= 0; rv--)
+        {
+         if(!OrderSelect(rv, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         int rvType = OrderType();
+         if(rvType != OP_BUY && rvType != OP_SELL)
+            continue;
+         if(StringFind(OrderComment(), "SPK_REV_", 0) != 0)
+            continue;
+         if((now - OrderOpenTime()) < revMaxSec)
+            continue;
+         double rvOpen = OrderOpenPrice();
+         double rvSL   = OrderStopLoss();
+         double rvPL   = OrderProfit() + OrderSwap() + OrderCommission();
+         bool rvIsBuy  = (rvType == OP_BUY);
+         bool rvLocked = rvIsBuy ? (rvSL >= rvOpen) : (rvSL > 0.0 && rvSL <= rvOpen);
+         if(rvLocked || rvPL >= (0.50 * mult))
+            continue;
+         int rvTkt = OrderTicket();
+         string rvReason = StringFormat("SPK_REV MaxHold %dm cut (Age=%dm, PL=$%.2f, SL not BE+)",
+                                        InpSpikeMaxHoldMinutes, (int)((now - OrderOpenTime()) / 60), rvPL);
+         if(SafeOrderCloseMarket(rvTkt, OrderLots(), Slippage, (rvIsBuy ? clrRed : clrAqua), "SpikeMaxHoldClose", rvReason))
+            PrintFormat(">>> [SPK_REV MAX HOLD CLOSE] #%d | %s", rvTkt, rvReason);
+        }
+     }
    double minToProtect = InpSpikeMinProfitToProtectUSD * mult;
    double stepUSD      = InpSpikeLadderStepUSD * mult;
    if(minToProtect <= 0.0)
