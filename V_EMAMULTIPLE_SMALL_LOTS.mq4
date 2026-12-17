@@ -46,11 +46,11 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6009 - V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersion      = "LIVE 6009 - SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
 string glbVersionShort = "V-SMALL-6009 - - V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
-double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawMatched =500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double StopLossRawPriceGap =10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
@@ -1583,7 +1583,7 @@ double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on
  int    InpSpikeOrderCooldownSec               = 5;    // Spike Orders: Cooldown seconds when previous spike order is in PROFIT (default 5s)
  int    InpSpikeOrderLossCooldownSec           = 30;   // Spike Orders: Cooldown seconds when previous spike order is in LOSS (default 30s)
  int    InpMaxSpikePendingOrders               = 1;    // Spike Orders: Max simultaneous pending stop orders (default 1)
- int    InpMaxActiveSpikeOrders                = 5;    // Spike Orders: Max simultaneous active market spike orders per direction (5 for Option B ladder)
+ int    InpMaxActiveSpikeOrders                = 5;//10;//2;//5;    // Spike Orders: Max simultaneous active market spike orders per direction (5 for Option B ladder)
  bool   InpEnableType3ProgressiveSpikeLots     = true; // Type 3 Lot Schedule (0.01, 0.02, 0.03, 0.04, 0.04 x mult)
  double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
  double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
@@ -35198,27 +35198,40 @@ void ManageProfitLadderWithRawPriceGap()
       if(stepLevel < 1)
          continue;
 
-      double desiredSLOffset = stepLevel * 50.0;
-      double trailBackUSD = 0.0;
-      if(MathAbs(curAngle) > 6.0)
-        {
-         trailBackUSD = 500.0;
-         desiredSLOffset = (stepLevel * stepGap) - trailBackUSD;
-        }
-      else if(MathAbs(curAngle) > 3.0)
-        {
-         trailBackUSD = 200.0;
-         desiredSLOffset = (stepLevel * stepGap) - trailBackUSD;
-        }
+      double angle = MathAbs(curAngle);
+double desiredSLOffset = 0.0;
+double trailBackRaw = 0.0;
 
-      string why = (trailBackUSD > 0.0)
-                   ? StringFormat("RawGap step #%d (Move=$%.0f -> SLOffset=+$%.0f, TrailBack=-$%.0f)",
-                                  stepLevel, stepLevel * stepGap, desiredSLOffset, trailBackUSD)
-                   : StringFormat("RawGap Base step #%d (Move=$%.0f -> SLOffset=+$%.0f)",
-                                  stepLevel, stepLevel * stepGap, desiredSLOffset);
+if(angle <= 3.0)
+{
+   // Weak trend: lock 50 per step
+   desiredSLOffset = stepLevel * 50.0;
+}
+else if(angle <= 6.0)
+{
+   // Medium trend: 200 raw pullback
+trailBackRaw = 150.0;
+desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
+}
+else
+{
+   // Strong trend: 100 raw pullback
+   trailBackRaw = 100.0;
+   desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
+}
 
-      if(desiredSLOffset <= 0.0)
-         continue;
+if(desiredSLOffset <= 0.0)
+   continue;
+
+string why = StringFormat(
+   "Profit Ladder | Gap=%.0f | Step=%d | EMA Angle=%.2f | SL Lock=%.0f | Pullback=%.0f",
+   rawProfitGap,
+   stepLevel,
+   angle,
+   desiredSLOffset,
+   trailBackRaw
+);
+         
 
       double newSL = (orderType == OP_BUY)
                      ? NormalizeDouble(openPrice + desiredSLOffset, Digits)
