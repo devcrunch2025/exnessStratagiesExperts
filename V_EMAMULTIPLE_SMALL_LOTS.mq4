@@ -65,6 +65,12 @@ double VShapeMinimumOrderGapRaw = 1000;//500.0;
 // RANGE REVISIT (RNGREV) minimum order gap
 double RngRevMinimumOrderGapRaw = 1000;//500.0;
 
+int PatternMaximumActiveOrdersPerSide = 2;
+double PatternOrderFixedLot = 0.01;
+
+// PAT_* independent minimum order gap
+double InpPatternMinOrderGapRaw =1000;// 500.0;
+
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
 double DailyEquitySafetyFloor      =300;//100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
@@ -360,8 +366,8 @@ bool   InpModifyProfitOrdersSLOnVSignal   = true; // On V / V-R signal: tighten 
 double InpVSignalProfitOrderSLGapRaw      = 100.0; // Raw price SL gap from live price (BUY: Bid-100, SELL: Ask+100) for profit orders on V / V-R signal
 bool   InpResumeDayTradingOnAllPatternSignals = true;//false; // Disabled: do not auto-resume Day Trading on PAT_*, RSB_*, SFP_*, TRAP_* signals (V/V-R and Gold Diamond keep their separate resume hooks)
 int    PatternSwingPivotStrengthBars = 2; // Closed bars on each side used to confirm pattern swing points
-int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
-double PatternOrderFixedLot = 0.01; // Base lot size (0.01 × balancelomultipler) for all PAT_* chart pattern orders
+//int    PatternMaximumActiveOrdersPerSide = 2; // Per-pattern BUY/SELL active order cap
+//double PatternOrderFixedLot = 0.01; // Base lot size (0.01 × balancelomultipler) for all PAT_* chart pattern orders
 
 // --- Widened M / W (Double Top / Double Bottom) Pattern Settings ---
 double DoubleTopBottomMinRangeRaw        = 300.0; // Minimum raw height from peaks/troughs to neckline ($300)
@@ -1638,7 +1644,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
  bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
- double InpSpikeEndReverseMinGapRaw           = 500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
+ double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
@@ -2573,7 +2579,58 @@ int GetM1MomentumBreakoutSignal(
 
    return 0;
 }
+bool HasMinimumNamedPatternOrderGap(
+   string pattern,
+   int direction,
+   double minimumGapRaw,
+   double proposedEntryPrice
+)
+{
+   if(minimumGapRaw <= 0.0)
+      return true;
 
+   string side = (direction == 1) ? "BUY" : "SELL";
+
+   string prefix = "PAT_" +
+                   GetPatternOrderKey(pattern) +
+                   "_" + side + "_";
+
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol() ||
+         OrderMagicNumber() != MagicNumber ||
+         OrderType() != orderType)
+         continue;
+
+      if(StringFind(OrderComment(), prefix, 0) != 0)
+         continue;
+
+      double gap = MathAbs(
+         proposedEntryPrice - OrderOpenPrice()
+      );
+
+      if(gap < minimumGapRaw)
+      {
+         PrintFormat(
+            ">>> [PAT GAP BLOCKED] %s %s | Gap=%.2f | Required=%.2f | Existing #%d",
+            pattern,
+            side,
+            gap,
+            minimumGapRaw,
+            OrderTicket()
+         );
+
+         return false;
+      }
+   }
+
+   return true;
+}
 void DrawM1MomentumBreakoutIcon(
    int direction,
    datetime signalTime,
@@ -27999,6 +28056,16 @@ int CreateNamedPatternOrder(string pattern, int direction, int signalShift, doub
 
    RefreshRates();
    double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
+
+   // PAT_* independent minimum order gap
+if(!HasMinimumNamedPatternOrderGap(
+      pattern,
+      direction,
+      InpPatternMinOrderGapRaw,
+      entryPrice))
+{
+   return -1;
+}
    double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
    double stopLoss = (stopLossDistance > 0.0)
