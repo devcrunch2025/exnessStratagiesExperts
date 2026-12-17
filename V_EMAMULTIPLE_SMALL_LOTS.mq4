@@ -60,10 +60,13 @@ double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum req
 
 int InpRngRevMaxActivePerSide = 2;
 // V-SHAPE minimum order gap
-double VShapeMinimumOrderGapRaw = 1000;//500.0;
+//double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
+
+double VShapeMinimumOrderGapRaw = 2000;//1000.0;
+double VShapeMinimumOrderGapRawIconDisplay = 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
-double RngRevMinimumOrderGapRaw = 1000;//500.0;
+double RngRevMinimumOrderGapRaw =2000;// 1000;//500.0;
 
 int PatternMaximumActiveOrdersPerSide = 2;
 double PatternOrderFixedLot = 0.01;
@@ -18482,12 +18485,31 @@ void OnTick()
             bool bullIconOk = (cooldownSec <= 0 || g_lastVShapeBuyIconTime == 0 ||
                                (pivotTime - g_lastVShapeBuyIconTime) >= cooldownSec ||
                                ObjectFind(0, "VSHAPE_REVERSE_BUY_" + IntegerToString((int)pivotTime)) >= 0);
-            if(InpShowVShapeReverseIcons && bullIconOk)
+                               
+                               double vBuySignalPrice = Low[pivotShift];
+
+bool vBuyGapOK =
+  HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
+
+if(InpShowVShapeReverseIcons &&
+   bullIconOk &&
+   vBuyGapOK)
+{
+   DrawVShapeReverseIcon(
+      pivotShift,
+      1,
+      bullishVGapRaw
+   );
+
+   if(pivotTime > g_lastVShapeBuyIconTime)
+      g_lastVShapeBuyIconTime = pivotTime;
+}
+       /*     if(InpShowVShapeReverseIcons && bullIconOk)
               {
                DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
                if(pivotTime > g_lastVShapeBuyIconTime)
                   g_lastVShapeBuyIconTime = pivotTime;
-              }
+              }*/
             bool bullOrderOk = (cooldownSec <= 0 || g_lastVShapeBuySignalTime == 0 ||
                                 (pivotTime - g_lastVShapeBuySignalTime) >= cooldownSec);
             if(bullOrderOk && !HasVShapeSignalOrder(1, pivotTime))
@@ -18505,12 +18527,24 @@ void OnTick()
             bool bearIconOk = (cooldownSec <= 0 || g_lastVShapeSellIconTime == 0 ||
                                (pivotTime - g_lastVShapeSellIconTime) >= cooldownSec ||
                                ObjectFind(0, "VSHAPE_REVERSE_SELL_" + IntegerToString((int)pivotTime)) >= 0);
-            if(InpShowVShapeReverseIcons && bearIconOk)
-              {
-               DrawVShapeReverseIcon(pivotShift, -1, bearishVGapRaw);
-               if(pivotTime > g_lastVShapeSellIconTime)
-                  g_lastVShapeSellIconTime = pivotTime;
-              }
+            double vSellSignalPrice = High[pivotShift];
+
+bool vSellGapOK =
+   HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
+
+if(InpShowVShapeReverseIcons &&
+   bearIconOk &&
+   vSellGapOK)
+{
+   DrawVShapeReverseIcon(
+      pivotShift,
+      -1,
+      bearishVGapRaw
+   );
+
+   if(pivotTime > g_lastVShapeSellIconTime)
+      g_lastVShapeSellIconTime = pivotTime;
+}
             bool bearOrderOk = (cooldownSec <= 0 || g_lastVShapeSellSignalTime == 0 ||
                                 (pivotTime - g_lastVShapeSellSignalTime) >= cooldownSec);
             if(bearOrderOk && !HasVShapeSignalOrder(-1, pivotTime))
@@ -26572,7 +26606,14 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
    double atr = iATR(Symbol(), Period(), 14, shift);
    double markerGap = MathMax(50 * Point, (atr > 0.0 ? atr * 0.20 : 0.0));
    double markerPrice = (direction == 1) ? Low[shift] - markerGap : High[shift] + markerGap;
-   string iconText = (direction == 1) ? "V" : "V-R";
+  // string iconText = (direction == 1) ? "V" : "V-R";
+   
+   int vSize = (int)MathRound(gapRaw);
+
+string iconText = (direction == 1)
+                  ? "V-" + IntegerToString(vSize)
+                  : "V-R-" + IntegerToString(vSize);
+   
    color iconColor = (direction == 1) ? clrLimeGreen : clrRed;
 
    if(ObjectFind(0, objName) >= 0 && ObjectType(objName) != OBJ_TEXT)
@@ -26581,7 +26622,14 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
       return;
 
    ObjectMove(0, objName, 0, Time[shift], markerPrice);
-   ObjectSetText(objName, iconText, 24, "Arial", iconColor);
+   ObjectSetText(
+   objName,
+   iconText,
+   12,
+   "Arial Bold",
+   iconColor
+);
+   //ObjectSetText(objName, iconText, 24, "Arial", iconColor);
    ObjectSetInteger(0, objName, OBJPROP_ANCHOR, (direction == 1) ? ANCHOR_UPPER : ANCHOR_LOWER);
    ObjectSetInteger(0, objName, OBJPROP_BACK, true);
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
@@ -26595,38 +26643,132 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
   }
 
 void DrawHistoricalVShapeReversePoints()
-  {
+{
    static bool historyScanned = false;
+
    if(historyScanned || !InpShowVShapeReverseIcons ||
       Bars <= MathMax(VShapeReverseConfirmBars, 14) + 8)
       return;
 
    int lookback = MathMin(1000, Bars - 16);
+
    if(lookback < VShapeReverseConfirmBars + 1)
       return;
 
-   int cooldownSec = MathMax(0, VShapeReverseMinSignalCooldownBars) * Period() * 60;
+   int cooldownSec =
+      MathMax(0, VShapeReverseMinSignalCooldownBars) * Period() * 60;
+
    for(int i = lookback; i >= VShapeReverseConfirmBars + 1; i--)
-     {
+   {
       datetime barTime = Time[i];
       double gapRaw = 0.0;
+
+      // Historical BUY
       if(DetectVShapeReversePoint(1, i, gapRaw) &&
-         (cooldownSec <= 0 || g_lastVShapeBuyIconTime == 0 || (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
-        {
-         DrawVShapeReverseIcon(i, 1, gapRaw);
-         g_lastVShapeBuyIconTime = barTime;
-        }
+         (cooldownSec <= 0 ||
+          g_lastVShapeBuyIconTime == 0 ||
+          (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
+      {
+         if(HasVShapeMinimumOrderGapIcon(1, Low[i]))
+         {
+            DrawVShapeReverseIcon(i, 1, gapRaw);
+            g_lastVShapeBuyIconTime = barTime;
+         }
+      }
+
+      // Historical SELL
       if(DetectVShapeReversePoint(-1, i, gapRaw) &&
-         (cooldownSec <= 0 || g_lastVShapeSellIconTime == 0 || (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
-        {
-         DrawVShapeReverseIcon(i, -1, gapRaw);
-         g_lastVShapeSellIconTime = barTime;
-        }
-     }
+         (cooldownSec <= 0 ||
+          g_lastVShapeSellIconTime == 0 ||
+          (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
+      {
+         if(HasVShapeMinimumOrderGapIcon(-1, High[i]))
+         {
+            DrawVShapeReverseIcon(i, -1, gapRaw);
+            g_lastVShapeSellIconTime = barTime;
+         }
+      }
+   }
 
    historyScanned = true;
    ChartRedraw(0);
-  }
+}
+  bool HasVShapeMinimumOrderGapIcon(int direction, double proposedPrice)
+{
+   if(VShapeMinimumOrderGapRawIconDisplay <= 0.0)
+      return true;
+
+   string prefix = (direction == 1) ? "V_BUY_" : "V_SELL_";
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol() ||
+         OrderMagicNumber() != MagicNumber ||
+         OrderType() != orderType)
+         continue;
+
+      if(StringFind(OrderComment(), prefix, 0) != 0)
+         continue;
+
+      double gap = MathAbs(proposedPrice - OrderOpenPrice());
+
+      if(gap <= VShapeMinimumOrderGapRawIconDisplay)
+         return false;
+   }
+
+   return true;
+}
+  bool HasVShapeMinimumOrderGap(
+   int direction,
+   double proposedPrice
+)
+{
+   if(VShapeMinimumOrderGapRaw <= 0.0)
+      return true;
+
+   string prefix = (direction == 1)
+                   ? "V_BUY_"
+                   : "V_SELL_";
+
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol() ||
+         OrderMagicNumber() != MagicNumber ||
+         OrderType() != orderType)
+         continue;
+
+      if(StringFind(OrderComment(), prefix, 0) != 0)
+         continue;
+
+      double gap = MathAbs(
+         proposedPrice - OrderOpenPrice()
+      );
+
+      if(gap <= VShapeMinimumOrderGapRaw)
+      {
+         PrintFormat(
+            ">>> [V-SHAPE GAP BLOCKED] %s | Existing Ticket=%d | Gap=%.2f | Required > %.2f",
+            direction == 1 ? "BUY" : "SELL",
+            OrderTicket(),
+            gap,
+            VShapeMinimumOrderGapRaw
+         );
+
+         return false;
+      }
+   }
+
+   return true;
+}
 
 int CountActiveVShapeOrders(int direction)
   {
@@ -26731,12 +26873,15 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    //double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
 
    double minGap = VShapeMinimumOrderGapRaw;
-   if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
+   
+   if(!HasVShapeMinimumOrderGap(direction, entryPrice))
+   return -1;
+  /* if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
      {
       PrintFormat(">>> [V-SHAPE GAP BLOCKED] %s signal @ %s skipped; within $%.0f raw of existing same-side order.",
                   side, DoubleToString(entryPrice, Digits), minGap);
       return -1;
-     }
+     }*/
 
    double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
    if(lots <= 0.0)
