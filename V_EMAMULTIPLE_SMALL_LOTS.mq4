@@ -62,11 +62,11 @@ int InpRngRevMaxActivePerSide = 2;
 // V-SHAPE minimum order gap
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
-double VShapeMinimumOrderGapRaw =1000;// 2000;//1000.0;
+double VShapeMinimumOrderGapRaw =500;//1000;// 2000;//1000.0;
 double VShapeMinimumOrderGapRawIconDisplay =200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
-double RngRevMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
+double RngRevMinimumOrderGapRaw =500;//1000;//2000;// 1000;//500.0;
 
 int PatternMaximumActiveOrdersPerSide = 2;
 double PatternOrderFixedLot = 0.01;
@@ -572,9 +572,9 @@ bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on oppos
 double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind live price for opposite winners ($100)
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
-double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
+double   InpRngRevReversalBaseLot      = 0.02;   // Base lot (multiplied by balancelomultipler)
 double   InpRngRevReversalSLGapRaw     = 5000.0; // Initial SL distance beyond sweep wick ($5000 raw = -$50.00+/0.01L)
-double   InpRngRevReversalTPGapRaw     = 400.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
+double   InpRngRevReversalTPGapRaw     = 2000.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
 bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
 double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
 bool     InpRngRevEnableMidpointBETrail = true;  // At 50% midpoint lock SL to BE+$50; past 70% trail by $200 raw
@@ -26874,15 +26874,20 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    //double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
 
    double minGap = VShapeMinimumOrderGapRaw;
-   
-   if(!HasVShapeMinimumOrderGap(direction, entryPrice))
+
+// Check against ALL same-direction EA market orders:
+// V-Shape, SSL, PAT, Spike, RNGREV and other strategies.
+if(!HasMinimumSameOrderGap(orderType, minGap, entryPrice))
+{
+   PrintFormat(
+      ">>> [V-SHAPE GLOBAL GAP BLOCKED] %s | Entry=%s | Required Gap=%.2f",
+      side,
+      DoubleToString(entryPrice, Digits),
+      minGap
+   );
+
    return -1;
-  /* if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
-     {
-      PrintFormat(">>> [V-SHAPE GAP BLOCKED] %s signal @ %s skipped; within $%.0f raw of existing same-side order.",
-                  side, DoubleToString(entryPrice, Digits), minGap);
-      return -1;
-     }*/
+}
 
    double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
    if(lots <= 0.0)
