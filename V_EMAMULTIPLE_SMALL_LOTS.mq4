@@ -46,8 +46,8 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6008 - Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-6008 - SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 6009 - V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-6009 - - V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -57,6 +57,13 @@ double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order a
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
+
+int InpRngRevMaxActivePerSide = 2;
+// V-SHAPE minimum order gap
+double VShapeMinimumOrderGapRaw = 1000;//500.0;
+
+// RANGE REVISIT (RNGREV) minimum order gap
+double RngRevMinimumOrderGapRaw = 1000;//500.0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
@@ -1631,7 +1638,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
  bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
- double InpSpikeEndReverseMinGapRaw           = 100.0; // Minimum raw price gap between same-side SPK_REV_* orders
+ double InpSpikeEndReverseMinGapRaw           = 500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
@@ -26615,7 +26622,9 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
 
    RefreshRates();
    double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
-   double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+   //double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+
+   double minGap = VShapeMinimumOrderGapRaw;
    if(minGap > 0.0 && !HasMinimumSameOrderGap(orderType, minGap, entryPrice))
      {
       PrintFormat(">>> [V-SHAPE GAP BLOCKED] %s signal @ %s skipped; within $%.0f raw of existing same-side order.",
@@ -27684,6 +27693,8 @@ void ProcessRangeRevisitReversalEntries()
    int mult    = (balancelomultipler > 0) ? balancelomultipler : 1;
    double lots = NormalizeLots(InpRngRevReversalBaseLot * mult);
    double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+
+     minGap = RngRevMinimumOrderGapRaw;
    double minStopDist = GetRequiredStopDistance();
    RefreshRates();
 
@@ -27705,6 +27716,16 @@ void ProcessRangeRevisitReversalEntries()
          else
            {
             string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
+            int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
+
+if(InpRngRevMaxActivePerSide > 0 &&
+   activeRngBuy >= InpRngRevMaxActivePerSide)
+{
+   PrintFormat(">>> [RNGREV BUY BLOCKED] Active=%d Max=%d",
+               activeRngBuy, InpRngRevMaxActivePerSide);
+   g_rngRevLowRevOrderUsed = true;
+}
+else  
             if(!HasPrefixSignalOrder(cmt, OP_BUY))
               {
                if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
@@ -27761,7 +27782,16 @@ void ProcessRangeRevisitReversalEntries()
          else
            {
             string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
-            if(!HasPrefixSignalOrder(cmt, OP_SELL))
+           int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
+
+if(InpRngRevMaxActivePerSide > 0 &&
+   activeRngSell >= InpRngRevMaxActivePerSide)
+{
+   PrintFormat(">>> [RNGREV SELL BLOCKED] Active=%d Max=%d",
+               activeRngSell, InpRngRevMaxActivePerSide);
+   g_rngRevHighRevOrderUsed = true;
+}
+else if(!HasPrefixSignalOrder(cmt, OP_SELL))
               {
                if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
                  {
