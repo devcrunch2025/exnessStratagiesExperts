@@ -46,13 +46,13 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6009 - SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-6009 - - V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 6010 - FInally SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-6010 - - V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
-double MinimumSameOrderGapRawMatched =500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
-double StopLossRawPriceGap =10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
-int AccountMultiplierLOT = 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
+double MinimumSameOrderGapRawMatched =100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 //balance multiplier
@@ -62,17 +62,17 @@ int InpRngRevMaxActivePerSide = 2;
 // V-SHAPE minimum order gap
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
-double VShapeMinimumOrderGapRaw = 2000;//1000.0;
-double VShapeMinimumOrderGapRawIconDisplay = 500.0;
+double VShapeMinimumOrderGapRaw =1000;// 2000;//1000.0;
+double VShapeMinimumOrderGapRawIconDisplay =200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
-double RngRevMinimumOrderGapRaw =2000;// 1000;//500.0;
+double RngRevMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
 int PatternMaximumActiveOrdersPerSide = 2;
 double PatternOrderFixedLot = 0.01;
 
 // PAT_* independent minimum order gap
-double InpPatternMinOrderGapRaw =2000;//1000;// 500.0;
+double InpPatternMinOrderGapRaw =1000;//2000;//1000;// 500.0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
