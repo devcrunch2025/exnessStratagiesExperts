@@ -2716,7 +2716,56 @@ void DrawM1MomentumBreakoutIcon(
          " | Momentum: ", momentumCount,
          " | Consolidation: ", consolidationCount);
 }
+bool AcquirePATOrderLock(
+   string pattern,
+   int direction,
+   string &lockName,
+   double &lockToken
+)
+{
+   string side = (direction == 1) ? "B" : "S";
 
+   lockName = "PATL_" +
+              IntegerToString(AccountNumber()) + "_" +
+              IntegerToString(MagicNumber) + "_" +
+              Symbol() + "_" +
+              GetPatternOrderKey(pattern) + "_" + side;
+
+   if(!GlobalVariableCheck(lockName))
+      GlobalVariableTemp(lockName);
+
+   if(!GlobalVariableCheck(lockName))
+      return false;
+
+   double oldValue = GlobalVariableGet(lockName);
+   double nowValue = (double)TimeLocal();
+
+   // Another EA instance currently owns the lock
+   if(oldValue > nowValue)
+      return false;
+
+   lockToken = nowValue + 10.0 +
+               (GetTickCount() % 1000) / 1000.0;
+
+   return GlobalVariableSetOnCondition(
+      lockName,
+      lockToken,
+      oldValue
+   );
+}
+
+void ReleasePATOrderLock(
+   string lockName,
+   double lockToken
+)
+{
+   if(GlobalVariableCheck(lockName))
+      GlobalVariableSetOnCondition(
+         lockName,
+         0.0,
+         lockToken
+      );
+}
 //+------------------------------------------------------------------+
 //| Chart-only diagnostic: 50% pullback from the prior peak/trough,  |
 //| followed by a close back through the midpoint in trend direction.|
@@ -28019,88 +28068,342 @@ string GetPatternOrderKey(string pattern)
    return pattern;
   }
 
-int CreateNamedPatternOrder(string pattern, int direction, int signalShift, double rangeRaw)
-  {
-   if((direction != 1 && direction != -1) || signalShift < 1 || signalShift >= Bars)
+
+int CreateNamedPatternOrder(
+   string pattern,
+   int direction,
+   int signalShift,
+   double rangeRaw
+)
+{
+   // ==========================================
+   // 1. BASIC VALIDATION
+   // ==========================================
+
+   if((direction != 1 && direction != -1) ||
+      signalShift < 1 ||
+      signalShift >= Bars)
       return -1;
+
    if(InpResumeDayTradingOnAllPatternSignals)
-      ResumeDayTradingOnSignal("PATTERN " + pattern + " " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
-   if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
+   {
+      ResumeDayTradingOnSignal(
+         "PATTERN " + pattern + " " +
+         (direction == 1 ? "BUY" : "SELL") +
+         " SIGNAL"
+      );
+   }
+
+   if(!EnableTrading ||
+      !EAStartupComplete ||
+      g_dailyEquityTradingBlocked)
       return -1;
+
+   // ==========================================
+   // 2. SIGNAL INFORMATION
+   // ==========================================
 
    datetime signalTime = Time[signalShift];
-   string side = (direction == 1) ? "BUY" : "SELL";
-   string orderComment = "PAT_" + GetPatternOrderKey(pattern) + "_" + side + "_" + IntegerToString((int)signalTime);
-   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
-   bool isBreakoutPattern = (pattern == "FLAG" || pattern == "PENNANT" || pattern == "TRIANGLE" || pattern == "DIAMOND");
-   if(InpEnableSqueezeFilterForPatternBreakouts && isBreakoutPattern &&
-      IsBlockedBySqueezeMomentumFilter(direction, "PAT_" + GetPatternOrderKey(pattern), orderType, true))
-      return -1;
-   int activeCount = CountActiveNamedPatternOrders(pattern, direction);
-   if(activeCount >= PatternMaximumActiveOrdersPerSide)
-     {
-      PrintFormat(">>> [PATTERN ORDER LIMIT] %s %s skipped; %d active %s orders already open (maximum %d).",
-                  pattern, side, activeCount, pattern, PatternMaximumActiveOrdersPerSide);
-      return -1;
-     }
-   if(HasNamedPatternSignalOrder(pattern, direction, signalTime))
-      return -1;
 
-   int patMult = (balancelomultipler > 0) ? balancelomultipler : 1;
-   double lots = NormalizeLots(((PatternOrderFixedLot > 0.0) ? PatternOrderFixedLot : 0.01) * patMult);
-   if(!IsConnected() || !IsTradeAllowed() || lots <= 0.0)
-     {
-      PrintFormat(">>> [PATTERN ORDER NOT SENT] %s %s; terminal/account trading unavailable or lot size invalid.", pattern, side);
+   string side = (direction == 1) ? "BUY" : "SELL";
+
+   int orderType = (direction == 1) ? OP_BUY : OP_SELL;
+
+   string patternKey = GetPatternOrderKey(pattern);
+
+   string orderComment =
+      "PAT_" + patternKey + "_" + side + "_" +
+      IntegerToString((int)signalTime);
+
+   bool isBreakoutPattern =
+      (pattern == "FLAG" ||
+       pattern == "PENNANT" ||
+       pattern == "TRIANGLE" ||
+       pattern == "DIAMOND");
+
+   // ==========================================
+   // 3. SQUEEZE MOMENTUM FILTER
+   // ==========================================
+
+   if(InpEnableSqueezeFilterForPatternBreakouts &&
+      isBreakoutPattern &&
+      IsBlockedBySqueezeMomentumFilter(
+         direction,
+         "PAT_" + patternKey,
+         orderType,
+         true
+      ))
+   {
       return -1;
-     }
+   }
+
+   // ==========================================
+   // 4. TRADING AND LOT VALIDATION
+   // ==========================================
+
+   int patMult =
+      (balancelomultipler > 0) ?
+      balancelomultipler : 1;
+
+   double lots = NormalizeLots(
+      ((PatternOrderFixedLot > 0.0) ?
+       PatternOrderFixedLot : 0.01) * patMult
+   );
+
+   if(!IsConnected() ||
+      !IsTradeAllowed() ||
+      lots <= 0.0)
+   {
+      PrintFormat(
+         ">>> [PATTERN ORDER NOT SENT] %s %s; trading unavailable or invalid lots.",
+         pattern,
+         side
+      );
+
+      return -1;
+   }
+
+   // ==========================================
+   // 5. REFRESH LIVE PRICE
+   // ==========================================
 
    RefreshRates();
-   double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
 
-   // PAT_* independent minimum order gap
-if(!HasMinimumNamedPatternOrderGap(
-      pattern,
-      direction,
-      InpPatternMinOrderGapRaw,
-      entryPrice))
-{
+   double entryPrice = NormalizeDouble(
+      (direction == 1) ? Ask : Bid,
+      Digits
+   );
+
+   if(entryPrice <= 0.0)
+      return -1;
+
+   // ==========================================
+   // 6. ACQUIRE PATTERN LOCK ONCE
+   // ==========================================
+
+   string patLockName = "";
+
+   double patLockToken = 0.0;
+
+   if(!AcquirePATOrderLock(
+         pattern,
+         direction,
+         patLockName,
+         patLockToken
+      ))
+   {
+      Print(
+         ">>> [PAT LOCKED] Simultaneous entry blocked: ",
+         orderComment
+      );
+
+      return -1;
+   }
+
+   // ==========================================
+   // 7. RECHECK ACTIVE ORDER LIMIT
+   // AFTER ACQUIRING LOCK
+   // ==========================================
+
+   int activeCount =
+      CountActiveNamedPatternOrders(
+         pattern,
+         direction
+      );
+
+   if(PatternMaximumActiveOrdersPerSide > 0 &&
+      activeCount >= PatternMaximumActiveOrdersPerSide)
+   {
+      PrintFormat(
+         ">>> [PAT MAX BLOCKED] %s %s | Active=%d | Max=%d",
+         pattern,
+         side,
+         activeCount,
+         PatternMaximumActiveOrdersPerSide
+      );
+
+      ReleasePATOrderLock(
+         patLockName,
+         patLockToken
+      );
+
+      return -1;
+   }
+
+   // ==========================================
+   // 8. DUPLICATE SIGNAL CHECK
+   // ==========================================
+
+   if(HasNamedPatternSignalOrder(
+         pattern,
+         direction,
+         signalTime
+      ))
+   {
+      Print(
+         ">>> [PAT DUPLICATE BLOCKED] ",
+         orderComment
+      );
+
+      ReleasePATOrderLock(
+         patLockName,
+         patLockToken
+      );
+
+      return -1;
+   }
+
+   // ==========================================
+   // 9. PATTERN-SPECIFIC MINIMUM GAP
+   // ==========================================
+
+   if(!HasMinimumNamedPatternOrderGap(
+         pattern,
+         direction,
+         InpPatternMinOrderGapRaw,
+         entryPrice
+      ))
+   {
+      Print(
+         ">>> [PAT GAP BLOCKED] ",
+         orderComment
+      );
+
+      ReleasePATOrderLock(
+         patLockName,
+         patLockToken
+      );
+
+      return -1;
+   }
+
+   // ==========================================
+   // 10. STOP LOSS AND TAKE PROFIT
+   // ==========================================
+
+   double stopLossDistance =
+      GetDynamicStopLossRawPriceGap(orderComment);
+
+   double takeProfitDistance =
+      GetDynamicTakeProfitRawPriceGap(orderComment);
+
+   double stopLoss =
+      (stopLossDistance > 0.0)
+      ? NormalizeDouble(
+           entryPrice +
+           (direction == 1 ?
+            -stopLossDistance : stopLossDistance),
+           Digits
+        )
+      : 0.0;
+
+   double takeProfit =
+      (takeProfitDistance > 0.0)
+      ? NormalizeDouble(
+           entryPrice +
+           (direction == 1 ?
+            takeProfitDistance : -takeProfitDistance),
+           Digits
+        )
+      : 0.0;
+
+   if(stopLoss > 0.0 &&
+      !PrepareStopLossForOrder(
+         orderType,
+         entryPrice,
+         stopLoss
+      ))
+   {
+      stopLoss = 0.0;
+   }
+
+   if(takeProfit > 0.0)
+   {
+      double minimumStopDistance =
+         GetRequiredStopDistance();
+
+      if(direction == 1 &&
+         takeProfit < entryPrice + minimumStopDistance)
+      {
+         takeProfit = NormalizeDouble(
+            entryPrice + minimumStopDistance,
+            Digits
+         );
+      }
+      else if(direction == -1 &&
+              takeProfit > entryPrice - minimumStopDistance)
+      {
+         takeProfit = NormalizeDouble(
+            entryPrice - minimumStopDistance,
+            Digits
+         );
+      }
+   }
+
+   // ==========================================
+   // 11. SUBMIT ORDER
+   // ==========================================
+
+   color orderColor =
+      (direction == 1) ? clrLimeGreen : clrTomato;
+
+   int ticket = SafeOrderSend(
+      Symbol(),
+      orderType,
+      lots,
+      entryPrice,
+      Slippage,
+      stopLoss,
+      takeProfit,
+      orderComment,
+      MagicNumber,
+      orderColor,
+      "CreateNamedPatternOrder",
+      StringFormat(
+         "Confirmed %s %s; raw pattern/impulse range=%.2f",
+         pattern,
+         side,
+         rangeRaw
+      )
+   );
+
+   // ==========================================
+   // 12. ALWAYS RELEASE LOCK AFTER SEND
+   // ==========================================
+
+   ReleasePATOrderLock(
+      patLockName,
+      patLockToken
+   );
+
+   // ==========================================
+   // 13. ORDER RESULT
+   // ==========================================
+
+   if(ticket > 0)
+   {
+      PrintFormat(
+         ">>> [PATTERN %s %s CREATED] Ticket=%d | Lots=%.2f | Entry=%s | GapRequired=%.2f",
+         pattern,
+         side,
+         ticket,
+         lots,
+         DoubleToString(entryPrice, Digits),
+         InpPatternMinOrderGapRaw
+      );
+
+      return ticket;
+   }
+
+   PrintFormat(
+      ">>> [PATTERN ORDER FAILED] %s | Error=%d",
+      orderComment,
+      GetLastError()
+   );
+
    return -1;
 }
-   double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
-   double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
-   double stopLoss = (stopLossDistance > 0.0)
-                     ? NormalizeDouble(entryPrice + (direction == 1 ? -stopLossDistance : stopLossDistance), Digits)
-                     : 0.0;
-   double takeProfit = (takeProfitDistance > 0.0)
-                       ? NormalizeDouble(entryPrice + (direction == 1 ? takeProfitDistance : -takeProfitDistance), Digits)
-                       : 0.0;
-   if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
-      stopLoss = 0.0;
-   if(takeProfit > 0.0)
-     {
-      double minimumStopDistance = GetRequiredStopDistance();
-      if(direction == 1 && takeProfit < entryPrice + minimumStopDistance)
-         takeProfit = NormalizeDouble(entryPrice + minimumStopDistance, Digits);
-      else if(direction == -1 && takeProfit > entryPrice - minimumStopDistance)
-         takeProfit = NormalizeDouble(entryPrice - minimumStopDistance, Digits);
-     }
 
-   color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
-   int ticket = SafeOrderSend(Symbol(), orderType, lots, entryPrice, Slippage, stopLoss, takeProfit,
-                              orderComment, MagicNumber, orderColor,
-                              "CreateNamedPatternOrder",
-                              StringFormat("Confirmed %s %s; raw pattern/impulse range=%.2f",
-                                           pattern, side, rangeRaw));
-   if(ticket > 0)
-     {
-      PrintFormat(">>> [PATTERN %s %s CREATED] Ticket=%d lots=%.2f entry=%s SL=%s TP=%s range=%.2f raw active=%d/%d",
-                  pattern, side, ticket, lots, DoubleToString(entryPrice, Digits),
-                  DoubleToString(stopLoss, Digits), DoubleToString(takeProfit, Digits),
-                  rangeRaw, activeCount + 1, PatternMaximumActiveOrdersPerSide);
-      return ticket;
-     }
-   return -1;
-  }
 
 //+------------------------------------------------------------------+
 //| #4: Squeeze Momentum Filter (LazyBear TTM Squeeze)               |
