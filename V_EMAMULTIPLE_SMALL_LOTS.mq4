@@ -72,7 +72,7 @@ int PatternMaximumActiveOrdersPerSide = 2;
 double PatternOrderFixedLot = 0.01;
 
 // PAT_* independent minimum order gap
-double InpPatternMinOrderGapRaw =1000;// 500.0;
+double InpPatternMinOrderGapRaw =2000;//1000;// 500.0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
@@ -2582,6 +2582,7 @@ int GetM1MomentumBreakoutSignal(
 
    return 0;
 }
+
 bool HasMinimumNamedPatternOrderGap(
    string pattern,
    int direction,
@@ -2593,11 +2594,6 @@ bool HasMinimumNamedPatternOrderGap(
       return true;
 
    string side = (direction == 1) ? "BUY" : "SELL";
-
-   string prefix = "PAT_" +
-                   GetPatternOrderKey(pattern) +
-                   "_" + side + "_";
-
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -2610,22 +2606,26 @@ bool HasMinimumNamedPatternOrderGap(
          OrderType() != orderType)
          continue;
 
-      if(StringFind(OrderComment(), prefix, 0) != 0)
+      // Compare against ALL PAT orders of the same direction
+      if(StringFind(OrderComment(), "PAT_", 0) != 0)
          continue;
 
       double gap = MathAbs(
          proposedEntryPrice - OrderOpenPrice()
       );
 
-      if(gap < minimumGapRaw)
+      // Block gap equal to or below the threshold
+      if(gap <= minimumGapRaw)
       {
          PrintFormat(
-            ">>> [PAT GAP BLOCKED] %s %s | Gap=%.2f | Required=%.2f | Existing #%d",
-            pattern,
+            ">>> [PAT GLOBAL GAP BLOCKED] %s %s | NewPattern=%s | Gap=%.2f | Required > %.2f | ExistingTicket=%d | ExistingComment=%s",
             side,
+            Symbol(),
+            pattern,
             gap,
             minimumGapRaw,
-            OrderTicket()
+            OrderTicket(),
+            OrderComment()
          );
 
          return false;
@@ -2634,6 +2634,7 @@ bool HasMinimumNamedPatternOrderGap(
 
    return true;
 }
+
 void DrawM1MomentumBreakoutIcon(
    int direction,
    datetime signalTime,
