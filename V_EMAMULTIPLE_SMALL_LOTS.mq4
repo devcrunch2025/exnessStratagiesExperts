@@ -46,8 +46,8 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 6010 - FInally SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-6010 - - V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7001 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7001 - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -12384,6 +12384,8 @@ void CheckFlipProfitTargetOldprice()
       TradingHaltedUntilNextFlip = true;
       // CloseAndDeleteAllEAOrdersOnTradingStop(); // Reuses your existing function
       ModifyOpenOrdersToSecureProfit();
+      
+      
 
      }
   }
@@ -15929,6 +15931,9 @@ bool IsDailyEquityStopReached()
                     StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                  profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
+         
+         // Reuse existing daily resume function //venu
+   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 3");
 
          return true;
         }
@@ -16031,6 +16036,9 @@ bool IsDailyEquityStopReached()
                        StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                     totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(false);
+            
+            // Reuse existing daily resume function //venu
+   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 1");
 
             return true;
            }
@@ -16174,6 +16182,8 @@ bool IsDailyEquityStopReachedAlldays()
 
       CloseAndDeleteAllEAOrdersOnTradingStop();
 
+// Reuse existing daily resume function //venu
+   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT");
       return true;
      }
 
@@ -18161,6 +18171,9 @@ void OnTick()
          PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> Pausing trading until next Type 3 Spike (NeedFreshSpike=%s).",
                      (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
+         
+               // Reuse existing daily resume function //venu
+   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 2 ");
         }
      }
 
