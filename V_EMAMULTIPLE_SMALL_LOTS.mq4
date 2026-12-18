@@ -46,8 +46,8 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7001 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7001 - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7002 V-0.03 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7002 V-0.03 - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -55,6 +55,10 @@ double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//1
 int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
+
+
+  double InpMaxVOrderLotSize        = 0.03;  // Maximum lot for V-Shape orders only
+  bool   InpMaxVOrderLotScaleByMult = false; // false = strict 0.03 maximum
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
@@ -411,7 +415,7 @@ double InpTrapFixedLot                           = 0.01;  // Base lot size (0.01
 int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
 double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
 double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if structural breakout extreme risk exceeds $600 raw
-double InpTrapMinSLGapRaw                        = 5000.0; // Minimum actual initial SL gap ($5000 raw = -$50.00/0.01L) for TRAP_* orders
+double InpTrapMinSLGapRaw                        = 5000.0*2;//5000.0; // Minimum actual initial SL gap ($5000 raw = -$50.00/0.01L) for TRAP_* orders
 double InpTrapMinTpRaw                           = 250.0; // Minimum raw TP distance ($250)
 double InpTrapRiskReward                         = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
 int    InpTrapMaxActivePerSide                   = 2;     // Max concurrent TRAP orders per side
@@ -573,7 +577,7 @@ double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind liv
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
 double   InpRngRevReversalBaseLot      = 0.02;   // Base lot (multiplied by balancelomultipler)
-double   InpRngRevReversalSLGapRaw     = 5000.0; // Initial SL distance beyond sweep wick ($5000 raw = -$50.00+/0.01L)
+double   InpRngRevReversalSLGapRaw     = 5000.0*2;//5000.0; // Initial SL distance beyond sweep wick ($5000 raw = -$50.00+/0.01L)
 double   InpRngRevReversalTPGapRaw     = 2000.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
 bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
 double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
@@ -1461,7 +1465,7 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 
-double SpikeFallHikeStopLossRawPriceGap = 5000.0; // Initial raw SL gap ($5000 = -$50.00/0.01L) for Spike/Fall/Hike orders
+double SpikeFallHikeStopLossRawPriceGap = 5000.0*2;//5000.0; // Initial raw SL gap ($5000 = -$50.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
@@ -1643,7 +1647,7 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
  bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
  double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
- double InpSpikeEndReverseStopLossRaw         = 5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
+ double InpSpikeEndReverseStopLossRaw         = 5000.0*2;//5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
  double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
  bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
  int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
@@ -17302,18 +17306,57 @@ bool IsAllowedInOnlySpikeMode(string comment)
   }
 
 double ClampNewOrderMaxLot(double lots, string orderComment = "")
-  {
-   if(lots <= 0.0 || InpMaxOrderLotSize <= 0.0)
+{
+   if(lots <= 0.0)
       return lots;
-   double mult = (InpMaxOrderLotScaleByMult && balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
-   double maxCap = NormalizeLots(InpMaxOrderLotSize * mult);
+
+   // Identify V-Shape orders
+   bool isVShapeOrder =
+      (StringFind(orderComment, "V_BUY_") == 0 ||
+       StringFind(orderComment, "V_SELL_") == 0);
+
+   double configuredMax = 0.0;
+   bool scaleByMult = false;
+
+   if(isVShapeOrder)
+   {
+      // V-Shape specific maximum
+      configuredMax = InpMaxVOrderLotSize;
+      scaleByMult   = InpMaxVOrderLotScaleByMult;
+   }
+   else
+   {
+      // Global maximum for all other order types
+      configuredMax = InpMaxOrderLotSize;
+      scaleByMult   = InpMaxOrderLotScaleByMult;
+   }
+
+   // Zero = disabled
+   if(configuredMax <= 0.0)
+      return lots;
+
+   double mult = (scaleByMult && balancelomultipler > 0)
+                 ? (double)balancelomultipler
+                 : 1.0;
+
+   double maxCap = NormalizeLots(configuredMax * mult);
+
    if(maxCap > 0.0 && lots > (maxCap + 1e-8))
-     {
-      PrintFormat(">>> [MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f", maxCap, orderComment, lots, maxCap);
+   {
+      PrintFormat(
+         ">>> [%s MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f",
+         isVShapeOrder ? "V-SHAPE" : "GLOBAL",
+         maxCap,
+         orderComment,
+         lots,
+         maxCap
+      );
+
       return maxCap;
-     }
+   }
+
    return lots;
-  }
+}
 //venu
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
@@ -26902,13 +26945,19 @@ if(!HasMinimumSameOrderGap(orderType, minGap, entryPrice))
    return -1;
 }
 
-   double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
-   if(lots <= 0.0)
-     {
-      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s signal at %s; computed lot size is invalid.",
-                  side, TimeToString(signalTime, TIME_DATE|TIME_MINUTES));
-      return -1;
-     }
+  // double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+   // FIXED LOT SIZE FOR ALL V-SHAPE ORDERS
+double lots = NormalizeLots(InpMaxVOrderLotSize);
+
+if(lots <= 0.0)
+{
+   PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s | Invalid fixed lot size: %.2f",
+               side, InpMaxVOrderLotSize);
+   return -1;
+}
+
+PrintFormat(">>> [V-SHAPE FIXED LOT] %s | Lot=%.2f",
+            side, lots);
 
    double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
