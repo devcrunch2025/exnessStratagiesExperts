@@ -46,7 +46,7 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7005 SSL gap 30  Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersion      = "LIVE 7005 Close 50% loss equity  SSL gap 30  Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
 string glbVersionShort = "V-SMALL-7005 SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
@@ -15868,7 +15868,8 @@ bool IsDailyEquityStopReached()
 // ==============================================================
 // RESUMED LEG: STEP-BY-STEP TRAILING PROFIT MODE
 // ==============================================================
-   if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+   //if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+   if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       double profitInResumedLeg = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
       double resumedFloorEquity = 0.0;
@@ -22387,7 +22388,8 @@ void UpdateMiddleCriticalEquityWarning()
       double deqTrig  = 50.0;
       string deqTag   = "";
 
-      if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+      //if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+      if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
          g_dailyEquityResumedStepHit && g_dailyEquityResumeEquity > 0.0)
         {
          deqBase  = g_dailyEquityResumeEquity;
