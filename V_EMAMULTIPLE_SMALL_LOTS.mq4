@@ -46,8 +46,8 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7002 V-0.03 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7002 V-0.03 - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7003 V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7003  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -57,8 +57,11 @@ double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order a
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 
 
-  double InpMaxVOrderLotSize        = 0.03;  // Maximum lot for V-Shape orders only
-  bool   InpMaxVOrderLotScaleByMult = false; // false = strict 0.03 maximum
+double InpSSLOrderLotSize = 0.02; // Fixed lot size for regular SSL orders only
+
+
+  double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
+  bool   InpMaxVOrderLotScaleByMult = true;//false; // false = strict 0.03 maximum
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
@@ -66,11 +69,11 @@ int InpRngRevMaxActivePerSide = 2;
 // V-SHAPE minimum order gap
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
-double VShapeMinimumOrderGapRaw =500;//1000;// 2000;//1000.0;
-double VShapeMinimumOrderGapRawIconDisplay =200;// 500.0;
+double VShapeMinimumOrderGapRaw =2000;//500;//1000;// 2000;//1000.0;
+double VShapeMinimumOrderGapRawIconDisplay =1000;//200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
-double RngRevMinimumOrderGapRaw =500;//1000;//2000;// 1000;//500.0;
+double RngRevMinimumOrderGapRaw =2000;//500;//1000;//2000;// 1000;//500.0;
 
 int PatternMaximumActiveOrdersPerSide = 2;
 double PatternOrderFixedLot = 0.01;
@@ -33915,6 +33918,11 @@ void OpenBuy(string MOMorder="")
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
    
+   //ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
+
+if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+   Lots = NormalizeLots(InpSSLOrderLotSize);
+   
    // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(buyComment);
    double tpDistance = GetDynamicTakeProfitRawPriceGap(buyComment);
@@ -34065,7 +34073,12 @@ void OpenSell(string MOMorder="")
      }
    reEntryCounter=0;
    SaveReEntryCounter();
+   //ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
+   
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
+
+if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+   Lots = NormalizeLots(InpSSLOrderLotSize);
    
    // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(sellComment);
