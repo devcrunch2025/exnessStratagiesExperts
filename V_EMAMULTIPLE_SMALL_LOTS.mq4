@@ -70,7 +70,7 @@ int InpRngRevMaxActivePerSide = 2;
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
 double VShapeMinimumOrderGapRaw =2000;//500;//1000;// 2000;//1000.0;
-double VShapeMinimumOrderGapRawIconDisplay =1000;//200;// 500.0;
+double VShapeMinimumOrderGapRawIconDisplay =500;//1000;//200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
 double RngRevMinimumOrderGapRaw =2000;//500;//1000;//2000;// 1000;//500.0;
