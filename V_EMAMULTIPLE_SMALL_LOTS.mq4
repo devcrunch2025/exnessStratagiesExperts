@@ -46,8 +46,8 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7003 V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7003  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7004 SSL Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7004 SSL Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -24117,7 +24117,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
     // Block all non-spike SSL orders when EMADirection does not match the requested order direction.
     bool isSpikeSslOrder = (StringFind(comment, "SPIKE", 0) >= 0);
-    if(InpBlockSslOppositeEmaDirection && isSslOrder && !isSpikeSslOrder &&
+ /*   if(InpBlockSslOppositeEmaDirection && isSslOrder && !isSpikeSslOrder &&
        reEntryDirection != 0 && EMADirection != reEntryDirection)
       {
        string sslOppSide = isBuyOrder ? "BUY" : "SELL";
@@ -24128,7 +24128,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
        PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL %s '%s' | %s", sslOppSide, comment, sslOppReason);
        return -1;
       }
-
+*/
     // Near EMA200, require the matching MOM signal to confirm a trend-aligned SSL entry.
    bool isBullishSslBuy = (isSslOrder && isBuyOrder && EMADirection == 1);
    bool isBearishSslSell = (isSslOrder && isSellOrder && EMADirection == -1);
@@ -24158,7 +24158,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isSpikeComment = (StringFind(comment, "SPIKE", 0) >= 0);
    bool blockBuyOnBullishMismatch = (isSslOrder && !isMomOrder && !isSpikeComment && isBuyOrder && EMADirection == 1 && GlobalEmaAngle30 < 0.0);
    bool blockSellOnBearishMismatch = (isSslOrder && !isMomOrder && !isSpikeComment && isSellOrder && EMADirection == -1 && GlobalEmaAngle30 > 0.0);
-   if(blockBuyOnBullishMismatch || blockSellOnBearishMismatch)
+   /*if(blockBuyOnBullishMismatch || blockSellOnBearishMismatch)
      {
       string side = isBuyOrder ? "BUY" : "SELL";
       string reason = blockBuyOnBullishMismatch
@@ -24167,7 +24167,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       RecordLastOrderCreationBlock(side + " BLOCKED | EMA DIRECTION/ANGLE MISMATCH", reason, orderType, comment);
       PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s order '%s' | %s", side, comment, reason);
       return -1;
-     }
+     }*/
 
    bool isFlipBasketSupport = IsFLIPBasketSupportOrder(-1, comment);
    bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
@@ -24367,7 +24367,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction,
       // unless same-side market order count is already > 0.
-      if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
+     /* if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
          IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
          EMADirection == requestedDirection &&
          !allowWeakSameDirSsl)
@@ -24379,7 +24379,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction (open=%d)",
                      sslReq, sameSideOpenCount);
          return -1;
-        }
+        }*/
 
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection &&
          MathAbs(GlobalEmaAngle30)>4 && !allowWeakSameDirSsl)
@@ -24397,14 +24397,14 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
                                      IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
                                      EMADirection != requestedDirection);
 
-      if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 &&
+      /*if(EMADirection!=requestedDirection && MathAbs(GlobalEmaAngle30)>4 &&
          !allowCounterEmaExhaustion && !allowType1WeakOpposite)
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | STRONG OPPOSITE EMA (>4 DEG)",
                                       StringFormat("EMA=%+d Angle=%.1f deg blocks '%s'", EMADirection, GlobalEmaAngle30, comment), orderType, comment);
          return -1;
-        }
+        }*/
      }
      
      
@@ -24658,7 +24658,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!isDirectHLineStart && !isPatternNoEmaCheck && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
-   if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
+ /*  if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
      {
       if(!PassesDeferredMomentum(orderType))
         {
@@ -24666,7 +24666,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          RecordLastOrderCreationBlock(sReq + " DEFERRED | WAITING 30-MIN MOMENTUM", StringFormat("Order '%s' queued pending 30m momentum", comment), orderType, comment);
          return QueueDeferredOrder(symbol,orderType,lots,price,slippage,stopLoss,takeProfit,comment,magic,arrowColor);
         }
-     }
+     }*/
 
    string key=MakeTradeErrorKey("SEND",-1,IntegerToString(orderType)+"|"+DoubleToString(lots,8)+"|"+comment);
    if(IsTradeErrorBlockedThisTick(key))
