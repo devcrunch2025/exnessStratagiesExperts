@@ -46,11 +46,11 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7005 Close 50% loss equity  SSL gap 30  Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7005 SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7006 Perfect LOT M6 logic updated Close 50% loss equity  SSL gap 30  Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7006  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
-double MinimumSameOrderGapRawMatched =30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
@@ -15868,8 +15868,8 @@ bool IsDailyEquityStopReached()
 // ==============================================================
 // RESUMED LEG: STEP-BY-STEP TRAILING PROFIT MODE
 // ==============================================================
-   //if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
-   if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+   if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+   //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       double profitInResumedLeg = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
       double resumedFloorEquity = 0.0;
@@ -22388,8 +22388,8 @@ void UpdateMiddleCriticalEquityWarning()
       double deqTrig  = 50.0;
       string deqTag   = "";
 
-      //if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
-      if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+      if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+      //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
          g_dailyEquityResumedStepHit && g_dailyEquityResumeEquity > 0.0)
         {
          deqBase  = g_dailyEquityResumeEquity;
@@ -33923,7 +33923,21 @@ void OpenBuy(string MOMorder="")
    //ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
 
 if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+{
    Lots = NormalizeLots(InpSSLOrderLotSize);
+   
+   if(GetOpenPL(OP_BUY)==0  && GetOpenPL(OP_SELL)>=0)
+   Lots=0.01;
+   
+   if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_BUY)<0 )
+    {
+    Lots = NormalizeLots(InpSSLOrderLotSize);
+    }
+    else
+    Lots=0.01;
+    
+    }
+   
    
    // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(buyComment);
@@ -34080,7 +34094,20 @@ void OpenSell(string MOMorder="")
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
 
 if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+{
    Lots = NormalizeLots(InpSSLOrderLotSize);
+   
+   if(GetOpenPL(OP_SELL)==0 && GetOpenPL(OP_BUY)>=0)
+   Lots=0.01;
+   
+    if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_SELL)<0 )
+    {
+    Lots = NormalizeLots(InpSSLOrderLotSize);
+    }
+    else
+    Lots=0.01;
+    
+    }
    
    // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(sellComment);

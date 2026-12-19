@@ -1335,9 +1335,22 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
                continue;
 
             // Same-direction winners use the configured same-type threshold tier.
-            bool isSameTypeBothProfit = (candTypes[i] == candTypes[j] && candProfits[i] >= 0.0 && candProfits[j] >= 0.0);
-            bool isAligned = isSameTypeBothProfit && ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
-            double reqThreshold = isSameTypeBothProfit ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
+            //bool isSameTypeBothProfit = (candTypes[i] == candTypes[j] && candProfits[i] >= 0.0 && candProfits[j] >= 0.0);
+           
+           
+           // Same direction is determined by order type, NOT profit/loss.
+bool isSameTypeBoth = (candTypes[i] == candTypes[j]);
+
+bool isAligned = isSameTypeBoth &&
+   ((candTypes[i] == OP_BUY && EMADirection == 1) ||
+    (candTypes[i] == OP_SELL && EMADirection == -1));
+
+double reqThreshold = isSameTypeBoth
+   ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold)
+   : threshold;
+
+           // bool isAligned = isSameTypeBothProfit && ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
+            //double reqThreshold = isSameTypeBothProfit ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
 
             double sum2 = candProfits[i] + candProfits[j];
             if(sum2 >= reqThreshold)
@@ -1368,11 +1381,23 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
                continue;
 
             // Same-direction winners use the configured same-type threshold tier.
-            bool isSameTypeAllProfit = (candTypes[i] == candTypes[j] && candTypes[j] == candTypes[k] &&
+          /*  bool isSameTypeAllProfit = (candTypes[i] == candTypes[j] && candTypes[j] == candTypes[k] &&
                                         candProfits[i] >= 0.0 && candProfits[j] >= 0.0 && candProfits[k] >= 0.0);
             bool isAligned = isSameTypeAllProfit && ((candTypes[i] == OP_BUY && EMADirection == 1) || (candTypes[i] == OP_SELL && EMADirection == -1));
             double reqThreshold = isSameTypeAllProfit ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
+*/
+// Same direction regardless of individual order profit/loss.
+bool isSameTypeAll =
+   (candTypes[i] == candTypes[j] &&
+    candTypes[j] == candTypes[k]);
 
+bool isAligned = isSameTypeAll &&
+   ((candTypes[i] == OP_BUY && EMADirection == 1) ||
+    (candTypes[i] == OP_SELL && EMADirection == -1));
+
+double reqThreshold = isSameTypeAll
+   ? (isAligned ? thresholdSameTypeEmaAligned : fullThreshold)
+   : threshold;
             double sum3 = candProfits[i] + candProfits[j] + candProfits[k];
             if(sum3 >= reqThreshold)
               {
@@ -1391,9 +1416,54 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
      }
 
 // 7. TOTAL BASKET CHECK (All remaining un-processed open orders)
+  // int remainingCount = 0;
+  // double totalBasketPL = 0.0;
+  // int basketIndices[MAX_M6_ORDERS];
+   
    int remainingCount = 0;
    double totalBasketPL = 0.0;
    int basketIndices[MAX_M6_ORDERS];
+
+   // Check order direction ONLY, regardless of individual profit/loss.
+   bool basketAllSameType = true;
+   int firstType = -1;
+
+   for(int b = 0; b < candCount; b++)
+     {
+      if(!isProcessed[b])
+        {
+         basketIndices[remainingCount] = b;
+         totalBasketPL += candProfits[b];
+
+         if(firstType < 0)
+            firstType = candTypes[b];
+         else if(candTypes[b] != firstType)
+            basketAllSameType = false;
+
+         remainingCount++;
+        }
+     }
+
+// Select threshold based on actual BUY/SELL combination.
+   bool isAlignedBasket = basketAllSameType &&
+      ((firstType == OP_BUY && EMADirection == 1) ||
+       (firstType == OP_SELL && EMADirection == -1));
+
+   double reqBasketThreshold =
+      (remainingCount >= 2 && basketAllSameType)
+      ? (isAlignedBasket ? thresholdSameTypeEmaAligned : fullThreshold)
+      : threshold;
+
+   if(remainingCount >= minOrders && totalBasketPL >= reqBasketThreshold)
+     {
+      ExecuteMethod6CombinationAction(basketIndices, remainingCount,
+                                       totalBasketPL, candTickets, candTypes,
+                                       candLots, candOpenPrices,
+                                       candTakeProfits, candProfits,
+                                       isProcessed);
+     }
+
+   /*
    bool basketAllSameTypeProfit = true;
    int firstType = -1;
    for(int b = 0; b < candCount; b++)
@@ -1415,12 +1485,15 @@ void ModifyMethod6MultiOrderCombinationsOver5USD()
 
 // Same-direction remaining baskets use the configured same-type threshold tier.
    bool isAlignedBasket = basketAllSameTypeProfit && ((firstType == OP_BUY && EMADirection == 1) || (firstType == OP_SELL && EMADirection == -1));
-   double reqBasketThreshold = (remainingCount >= 2 && basketAllSameTypeProfit) ? (isAlignedBasket ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
+  
+  
+  */
+  /* double reqBasketThreshold = (remainingCount >= 2 && basketAllSameTypeProfit) ? (isAlignedBasket ? thresholdSameTypeEmaAligned : fullThreshold) : threshold;
    if(remainingCount >= minOrders && totalBasketPL >= reqBasketThreshold)
      {
       ExecuteMethod6CombinationAction(basketIndices, remainingCount, totalBasketPL, candTickets, candTypes, candLots,
                                       candOpenPrices, candTakeProfits, candProfits, isProcessed);
-     }
+     }*/
   }
 
 //+------------------------------------------------------------------+
