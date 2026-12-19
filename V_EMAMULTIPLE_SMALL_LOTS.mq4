@@ -58,7 +58,7 @@ bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balance
 
 
 double InpSSLOrderLotSize = 0.02; // Fixed lot size for regular SSL orders only
-
+double InpSpikeEndReverseMinGapRaw = 1000.0;
 
   double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
   bool   InpMaxVOrderLotScaleByMult = true;//false; // false = strict 0.03 maximum
@@ -1653,8 +1653,8 @@ bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close
  double InpSpikeEndReverseStopLossRaw         = 5000.0*2;//5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
  double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
  bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
- int    InpSpikeEndReverseMaxActivePerSide    = 2;     // Max active SPK_REV_* orders per side
- double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
+ int    InpSpikeEndReverseMaxActivePerSide    = 1;//2;     // Max active SPK_REV_* orders per side
+ //double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
  bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
  bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
@@ -3368,7 +3368,7 @@ double GetDailyEquityBasketTypeMultiplier()
          hasSell = true;
      }
 
-   double basketMultiplier = ((hasBuy && hasSell) || (!hasBuy && !hasSell)) ? 1.0 : 2.0;
+   double basketMultiplier = ((hasBuy && hasSell) || (!hasBuy && !hasSell)) ? 1.0 : 2.0*2;
    static double lastReportedMultiplier = 0.0;
    if(basketMultiplier != lastReportedMultiplier)
      {
