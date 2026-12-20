@@ -49,8 +49,8 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7008 30MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7008 30MIN order Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7008 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7008 60MIN order Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -89,9 +89,9 @@ double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
 
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
 bool   InpEnableSSL30MinBothSides = true;
-int    InpSSL30MinIntervalMinutes = 30;
-double InpSSL30MinRawGapUSD       = 200.0;
-double InpSSL30MinLots            = 0.02;
+int    InpSSL30MinIntervalMinutes = 60;
+double InpSSL30MinRawGapUSD       = 500.0;
+double InpSSL30MinLots            = 0.01;
 
 // Track last processed 30-minute interval
 datetime g_lastSSL30MinInterval = 0;
@@ -3294,7 +3294,7 @@ int CountActiveRecoveringStrengthOrders(int direction)
 //+------------------------------------------------------------------+
 bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
   {
-   string signalComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
+   string signalComment = (direction == 1 ? "RSB_BUY_1" : "RSB_SELL_1");// + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -3328,7 +3328,7 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
       return -1;
 
    string side = (direction == 1) ? "BUY" : "SELL";
-   string orderComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
+   string orderComment = (direction == 1 ? "RSB_BUY_2" : "RSB_SELL_2");// + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    int maxOrders = (InpRecoveringStrengthMaxActivePerSide > 0) ? InpRecoveringStrengthMaxActivePerSide : 2;
