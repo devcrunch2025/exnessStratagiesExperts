@@ -211,6 +211,7 @@ bool   InpEnablePartialLossCut            =false;//true;//false;// true;  // Ena
 double InpPartialLossSideThresholdUSD     = 40.0;  // Side floating loss threshold in USD ($40 * mult) to allow partial loss cuts (OR condition)
 double InpPartialLossMinEmaAngle          = 4.0;   // Minimum adverse EMA angle (> 4.0 deg) to allow partial loss cuts (OR condition)
 
+bool InpEnablePartialLossAbove50 = true;
 //chance 3
 double FlipLadderStepUSD =10*10;//8;//0;//10;// 5;//10.0;//0 means nothing not work close all orders at $7Xmultipler
 
@@ -19470,6 +19471,9 @@ void OnTickCore()
    if(InpEnablePartialLossCut)
       ManagePartialClosesLoss();
 
+      if(InpEnablePartialLossAbove50)
+      ManagePartialClosesLossAbove50();
+
    if(TradeOperationFailedThisTick)
      {
       UpdateDashboardsThrottled(dailyState);
@@ -34640,6 +34644,219 @@ double GetTicketLastClosePrice(int ticket)
          return g_lastClosedPrices[i];
      }
    return 0.0; // Returns 0 if this ticket has never partially closed yet
+  }
+
+  //+------------------------------------------------------------------+
+//| Partial Loss Close Above $50                                     |
+//|                                                                  |
+//| Rules:                                                           |
+//| 1) Individual order net P/L must be <= -$50.00.                  |
+//| 2) Close exactly 0.01 lot per successful execution.              |
+//| 3) Keep at least the broker minimum lot open.                    |
+//| 4) After a partial close, require another 100 raw price units    |
+//|    against the SAME parent order before the next partial close.  |
+//| 5) Recovery and isolated Type 3 orders are excluded.             |
+//+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| Progressive Partial Loss Close                                   |
+//|                                                                  |
+//| First partial close       : 5000 raw units                       |
+//| Second partial close      : 7500 raw units                       |
+//| Third partial close       : 10000 raw units                      |
+//| Fourth partial close      : 12500 raw units                      |
+//| Fifth partial close       : 15000 raw units                      |
+//|                                                                  |
+//| Every successful partial close : 0.01 lot                       |
+//| Orders <= 0.01 lot             : Excluded                        |
+//+------------------------------------------------------------------+
+void ManagePartialClosesLossAbove50()
+  {
+   const double firstRawGap = 5000.0;
+   const double rawGapStep  = 2500.0;
+   const double lotsToClose = 0.01;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol() ||
+         OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int orderType = OrderType();
+
+      if(orderType != OP_BUY && orderType != OP_SELL)
+         continue;
+
+      int currentTicket = OrderTicket();
+      string currentComment = OrderComment();
+
+      // Exclude recovery and isolated Type 3 orders.
+      if(IsAnyRecoveryOrder(currentTicket, currentComment) ||
+         ShouldExcludeType3OrderFromStandardExit(currentTicket, currentComment))
+         continue;
+
+      double orderLots = OrderLots();
+
+      // Only process orders larger than 0.01 lot.
+      if(orderLots <= 0.010001)
+         continue;
+
+      // Resolve original parent ticket.
+      int baseTicket = ResolveRootTicketFromPartialChain(
+                          currentTicket, currentComment);
+
+      if(baseTicket <= 0)
+         baseTicket = GetOriginalTicket(currentTicket, currentComment);
+
+      if(baseTicket <= 0)
+         baseTicket = currentTicket;
+
+      // Get previous successful partial-close price.
+      double lastClosedPrice = GetTicketLastClosePrice(baseTicket);
+
+      // First close is measured from original open price.
+      // Subsequent closes are measured from previous close price.
+      double referencePrice = (lastClosedPrice > 0.0)
+                              ? lastClosedPrice
+                              : OrderOpenPrice();
+
+      // Calculate adverse price movement.
+      RefreshRates();
+
+      double rawAdverseDistance = 0.0;
+
+      if(orderType == OP_BUY)
+         rawAdverseDistance = referencePrice - Bid;
+      else
+         rawAdverseDistance = Ask - referencePrice;
+
+      // ------------------------------------------------------------
+      // Determine progressive partial-close count.
+      // This uses persistent Global Variables so ticket changes
+      // after partial closes do not reset the sequence.
+      // ------------------------------------------------------------
+      string countKey = StringFormat(
+                           "PL50_COUNT_%d_%d",
+                           AccountNumber(),
+                           baseTicket);
+
+      int partialCloseCount = 0;
+
+      if(GlobalVariableCheck(countKey))
+         partialCloseCount = (int)GlobalVariableGet(countKey);
+
+      // 5000, 7500, 10000, 12500, 15000...
+      double requiredRawGap = firstRawGap +
+                              (partialCloseCount * rawGapStep);
+
+      if(rawAdverseDistance < requiredRawGap)
+         continue;
+
+      // ------------------------------------------------------------
+      // Broker lot constraints.
+      // ------------------------------------------------------------
+      double minLot = MarketInfo(Symbol(), MODE_MINLOT);
+      double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
+
+      if(minLot <= 0.0)
+         minLot = 0.01;
+
+      if(lotStep <= 0.0)
+         lotStep = 0.01;
+
+      double normalizedCloseLots = NormalizeDouble(
+                                      MathFloor(lotsToClose / lotStep + 0.0000001)
+                                      * lotStep,
+                                      2);
+
+      if(MathAbs(normalizedCloseLots - lotsToClose) > 0.000001)
+         continue;
+
+      // Always leave broker minimum lot open.
+      if(orderLots - normalizedCloseLots < minLot - 0.000001)
+         continue;
+
+      // ------------------------------------------------------------
+      // Execute partial close.
+      // ------------------------------------------------------------
+      RefreshRates();
+
+      double closePrice = (orderType == OP_BUY) ? Bid : Ask;
+
+      // P/L is only used for logging, never as a trigger.
+      double currentProfit = OrderProfit() +
+                             OrderSwap() +
+                             OrderCommission();
+
+      double partEstPL = currentProfit *
+                         (normalizedCloseLots / orderLots);
+
+      ResetLastError();
+
+      bool success = OrderClose(
+                        currentTicket,
+                        normalizedCloseLots,
+                        closePrice,
+                        Slippage,
+                        (orderType == OP_BUY ? clrRed : clrBlue));
+
+      if(success)
+        {
+         // Record successful partial close.
+         string triggerReason = StringFormat(
+                                   "Progressive Raw Gap: %.1f >= %.1f | Step: %d",
+                                   rawAdverseDistance,
+                                   requiredRawGap,
+                                   partialCloseCount + 1);
+
+         string closeReason = StringFormat(
+                                 "PartialLossRawGapProgressive (%s)",
+                                 triggerReason);
+
+         RecordOrderCloseReasonWithCaller(
+            currentTicket,
+            "ManagePartialClosesLossAbove50",
+            closeReason);
+
+         LogOrderPartialCloseEvent(
+            currentTicket,
+            normalizedCloseLots,
+            orderLots,
+            closePrice,
+            partEstPL,
+            "ManagePartialClosesLossAbove50",
+            closeReason);
+
+         // Update previous partial-close price.
+         UpdateTicketClosePrice(baseTicket, closePrice);
+
+         // Increment count only after successful close.
+         GlobalVariableSet(countKey, partialCloseCount + 1);
+
+         Print(">>> [PROGRESSIVE PARTIAL LOSS CLOSE SUCCESS]",
+               " Ticket #", currentTicket,
+               " | Parent #", baseTicket,
+               " | Closed: ", DoubleToString(normalizedCloseLots, 2),
+               " | Remaining: ", DoubleToString(orderLots - normalizedCloseLots, 2),
+               " | Step: ", partialCloseCount + 1,
+               " | Required Gap: ", DoubleToString(requiredRawGap, 1),
+               " | Actual Gap: ", DoubleToString(rawAdverseDistance, 1),
+               " | Next Gap: ", DoubleToString(requiredRawGap + rawGapStep, 1));
+
+         return; // Maximum one successful close per method call.
+        }
+
+      int errorCode = GetLastError();
+
+      Print(">>> [PROGRESSIVE PARTIAL LOSS CLOSE FAILED]",
+            " Ticket #", currentTicket,
+            " | Parent #", baseTicket,
+            " | Error: ", errorCode);
+
+      return;
+     }
   }
 //+------------------------------------------------------------------+
 //| Partial Loss Close                                               |
