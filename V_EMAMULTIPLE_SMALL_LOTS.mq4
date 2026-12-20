@@ -46,40 +46,40 @@ CheckBasketProfitClose  Total open basket profit
 
 
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7006 Perfect LOT M6 logic updated Close 50% loss equity  SSL gap 30  Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7006  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7007 Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7007 Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
-double InpMaxOrderLotSize        = 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
+double InpMaxOrderLotSize        =0.04;// 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 
 
 double InpSSLOrderLotSize = 0.02; // Fixed lot size for regular SSL orders only
-double InpSpikeEndReverseMinGapRaw = 1000.0;
+double InpSpikeEndReverseMinGapRaw =500;// 1000.0;
 
   double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
   bool   InpMaxVOrderLotScaleByMult = true;//false; // false = strict 0.03 maximum
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
-int InpRngRevMaxActivePerSide = 2;
+int InpRngRevMaxActivePerSide =1;// 2;
 // V-SHAPE minimum order gap
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
-double VShapeMinimumOrderGapRaw =2000;//500;//1000;// 2000;//1000.0;
+double VShapeMinimumOrderGapRaw =2000*2;//500;//1000;// 2000;//1000.0;
 double VShapeMinimumOrderGapRawIconDisplay =500;//1000;//200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
-double RngRevMinimumOrderGapRaw =2000;//500;//1000;//2000;// 1000;//500.0;
+double RngRevMinimumOrderGapRaw =2000*2;//500;//1000;//2000;// 1000;//500.0;
 
-int PatternMaximumActiveOrdersPerSide = 2;
+int PatternMaximumActiveOrdersPerSide = 1;//2;
 double PatternOrderFixedLot = 0.01;
 
 // PAT_* independent minimum order gap
-double InpPatternMinOrderGapRaw =1000;//2000;//1000;// 500.0;
+double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
@@ -28039,7 +28039,7 @@ void ProcessRangeRevisitReversalEntries()
            }
          else
            {
-            string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
+            string cmt = "RNGREV_BUY_2";// + IntegerToString((int)g_rngRevLowTriggeredAt);
             int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
 
 if(InpRngRevMaxActivePerSide > 0 &&
@@ -28105,7 +28105,7 @@ else
            }
          else
            {
-            string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
+            string cmt = "RNGREV_SELL_1";// + IntegerToString((int)g_rngRevHighTriggeredAt);
            int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
 
 if(InpRngRevMaxActivePerSide > 0 &&
@@ -33452,13 +33452,17 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    if(!HasMinimumSameOrderGap(orderType, GetDynamicOrderGap(orderType), entryPrice))
       return false;
    if(orderType == OP_BUY)
-      ChangeLots(GlobalSellPL, "SSL Long", OP_BUY, 0);
+      ChangeLots(GlobalSellPL, "SSL Long Circle", OP_BUY, 0);
    else
-      ChangeLots(GlobalBuyPL, "SSL Short", OP_SELL, 0);
+      ChangeLots(GlobalBuyPL, "SSL Short Circle", OP_SELL, 0);
 
    Lots = NormalizeLots(Lots);
    if(Lots <= 0.0)
       return false;
+      
+      
+      
+      
    string orderComment = (orderType == OP_BUY) ? "CircleOrder BUY" : "CircleOrder SELL";
    color orderColor = (orderType == OP_BUY) ? BuyColor : SellColor;
    double slDistance = GetDynamicStopLossRawPriceGap(orderComment);
@@ -33936,6 +33940,11 @@ if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
     else
     Lots=0.01;
     
+    Lots=Lots*2;
+    
+    
+    Lots=Lots*balancelomultipler;
+    
     }
    
    
@@ -34106,6 +34115,10 @@ if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
     }
     else
     Lots=0.01;
+    
+    Lots=Lots*2;
+    
+    Lots=Lots*balancelomultipler;
     
     }
    
