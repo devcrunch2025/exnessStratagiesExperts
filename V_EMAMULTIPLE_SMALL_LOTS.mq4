@@ -45,9 +45,12 @@ CheckBasketProfitClose  Total open basket profit
 */
 
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7007 Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7007 Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7008 30MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7008 30MIN order Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -57,11 +60,14 @@ double InpMaxOrderLotSize        =0.04;// 0.02;  // Strict max lot size per NEW 
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 
 
+double firstRawGap = 10000;//5000;//2500.0;//5000;// partial close lot 0.01 raw gap starting 
+double rawGapStep  = 2500.0;
+
 double InpSSLOrderLotSize = 0.02; // Fixed lot size for regular SSL orders only
 double InpSpikeEndReverseMinGapRaw =500;// 1000.0;
 
-  double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
-  bool   InpMaxVOrderLotScaleByMult = true;//false; // false = strict 0.03 maximum
+double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
+bool   InpMaxVOrderLotScaleByMult = true;//false; // false = strict 0.03 maximum
 //balance multiplier
 double MinimumOpeningBalanceUSD = 60;//90;//500/5;//100;// 500.0; // Minimum required account opening balance (.00)
 
@@ -80,6 +86,15 @@ double PatternOrderFixedLot = 0.01;
 
 // PAT_* independent minimum order gap
 double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
+
+// ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
+bool   InpEnableSSL30MinBothSides = true;
+int    InpSSL30MinIntervalMinutes = 30;
+double InpSSL30MinRawGapUSD       = 200.0;
+double InpSSL30MinLots            = 0.02;
+
+// Track last processed 30-minute interval
+datetime g_lastSSL30MinInterval = 0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
@@ -111,9 +126,9 @@ enum ENUM_RESUME_DAY_MODE
 ENUM_RESUME_DAY_MODE InpResumeDayTradingTargetMode = RESUME_MODE_TRAIL_STEP; // Resume Target Mode [0=Trail Step Mode, 1=Full Target]
 int    InpTradingResumeIconCode             = 241;  // Chart icon Wingdings code for Trading Resume (241=Play, 251=Check, 159=Circle)
 bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trading: false = delete pending only & keep open market orders; true = close all market orders
- bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
- bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
- bool   InpRequireStrongEmaForDayResumeFirstOrder = true; // Day Equity resume / Day Target / Day Step: wait for EMA: STRONG before opening the first order
+bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
+bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
+bool   InpRequireStrongEmaForDayResumeFirstOrder = true; // Day Equity resume / Day Target / Day Step: wait for EMA: STRONG before opening the first order
 
 //--- Equity Above Balance Profit Collector (Trail Peak & Collect on 50% Retrace) ---
 bool   InpEnableEqAboveBalProfitCollector = true;  // Collect floating profit when Equity > Balance
@@ -147,21 +162,24 @@ enum ENUM_ARM_SHIELD_TARGET_SIDE
    ARM_SHIELD_ONLY_BUY     = 2, // Modify BUY orders only
    ARM_SHIELD_ALL_ORDERS   = 3  // Modify ALL open orders (both Buy & Sell)
   };
- ENUM_ARM_SHIELD_TARGET_SIDE InpArmShieldTargetSide = ARM_SHIELD_AUTO_DETECT; // ARM SHIELD Side: Auto Detect (Bearish=SELL / Bullish=BUY)
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+ENUM_ARM_SHIELD_TARGET_SIDE InpArmShieldTargetSide = ARM_SHIELD_AUTO_DETECT; // ARM SHIELD Side: Auto Detect (Bearish=SELL / Bullish=BUY)
 int    InpDeepDrawdownCooldownMinutes      = 30;    // Cooldown pause minutes after clamped basket exits completely
 double InpDeepDrawdownSteepAngleDeg        = 6.0;   // Minimum MathAbs(EMAangle) to allow 90% early recovery trigger (> 6.0 deg)
 double InpDeepDrawdownSteepAngleTargetPct  = 90.0;  // Recovery target percentage (90% of armed target) when MathAbs(EMAangle) > threshold
 double InpDeepDrawdownClampOffsetRaw       = 200.0; // Recovery clamp offset from live price (-200 Bearish / +200 Bullish)
 
 //--- Equity-Balance Separation Bounce 50% Protection ---
- bool   InpEnableEqSepBounceProtect        = false; // Disabled: Equity-Balance Separation 50% Bounce Protection
- double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
- double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
- double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
- double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
- bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
- bool   InpSepProtectDeletePendings        = false; // Delete pending EA orders when 50% separation protection triggers
- bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
+bool   InpEnableEqSepBounceProtect        = false; // Disabled: Equity-Balance Separation 50% Bounce Protection
+double InpSepProtectMatchGapUSD           = 5.0;   // Balance-Equity gap (<= $5 * mult) considered aligned before separation
+double InpSepProtectDivergenceUSD         = 50.0;  // Min Balance-Equity gap ($50 * balancelomultipler) to start observation & lock Separation Point
+double InpSepProtectMinGainAboveSepUSD    = 30.0;  // Min Peak gain above Separation Point ($30 * mult -> 50% = $15 * mult) to arm 50% floor
+double InpSepProtectRetainPct             = 50.0;  // Protect percentage (50%) of (PeakEquity - SeparationPoint) gain
+bool   InpSepProtectUseMultiplier         = true;  // Scale Separation USD thresholds by balancelomultipler
+bool   InpSepProtectDeletePendings        = false; // Delete pending EA orders when 50% separation protection triggers
+bool   InpSepProtectForceAllOrders        = true;  // Include all EA orders when closing losers & securing winners to Live SL
 
 //--- Basket Loss De-Risk & Breakeven Protection ---
 bool   InpEnableBasketDeRiskOnLoss         = false;//true;  // Enable basket de-risking when basket loss >= $10 * mult
@@ -196,7 +214,7 @@ int partialLossMultipler=5;//5; //10 values 0.05 means $50 close 0.01 partial lo
 //50/5=10
 //48/4=12
 // 45/3=15
- 
+
 // ===== PARTIAL CLOSE & RUNNER PROTECTION SETTINGS =====
 bool   InpEnablePartialProfitClose        =false;// true;  // Bank a small portion of profitable individual orders
 bool   InpEnableRunnerBreakevenProtection = true;  // Immediately lock remaining runner SL to Breakeven (+20 pts) on partial close
@@ -526,15 +544,15 @@ double InpRecoveringStrengthBufferATR            = 0.10;  // Noise buffer as a f
 bool EnableTrading = true;
 
 // ===== VISUAL-ONLY RANGE BLOCK PREVIEW (DOES NOT CONTROL TRADING) =====
-  bool   InpShowRangeBlockPreviewOnly          = false;//true;  // Draw preview zones only; no orders are blocked or closed
-  int    InpRangeBlockPreviewLookbackBars      = 240;   // Rolling range bars (240 bars = 4 hours on M1)
-  double InpRangeBlockPreviewSellFloorPercent  = 35.0;  // Lower range zone labelled BLOCKED SELL orders
-  double InpRangeBlockPreviewBuyCeilingPercent = 65.0;  // Upper range zone labelled BLOCKED BUY orders
-  double InpRangeBlockPreviewMinRangeRaw       = 0.0;   // Hide boxes below this raw price range; 0 = always show
-  double InpRangeBlockPreviewMaxZoneDepthRaw   = 150.0; // Cap each preview zone's depth in raw price units; 0 = no cap
-  int    InpRangeBlockPreviewForwardBars       = 20;    // Project preview boxes this many bars to the right
-  color  InpRangeBlockPreviewSellColor         = clrRed;
-  color  InpRangeBlockPreviewBuyColor          = clrDodgerBlue;
+bool   InpShowRangeBlockPreviewOnly          = false;//true;  // Draw preview zones only; no orders are blocked or closed
+int    InpRangeBlockPreviewLookbackBars      = 240;   // Rolling range bars (240 bars = 4 hours on M1)
+double InpRangeBlockPreviewSellFloorPercent  = 35.0;  // Lower range zone labelled BLOCKED SELL orders
+double InpRangeBlockPreviewBuyCeilingPercent = 65.0;  // Upper range zone labelled BLOCKED BUY orders
+double InpRangeBlockPreviewMinRangeRaw       = 0.0;   // Hide boxes below this raw price range; 0 = always show
+double InpRangeBlockPreviewMaxZoneDepthRaw   = 150.0; // Cap each preview zone's depth in raw price units; 0 = no cap
+int    InpRangeBlockPreviewForwardBars       = 20;    // Project preview boxes this many bars to the right
+color  InpRangeBlockPreviewSellColor         = clrRed;
+color  InpRangeBlockPreviewBuyColor          = clrDodgerBlue;
 
 // ===== LIQUIDITY SWEEP DETECTOR PRO SETTINGS (SMC ANALYTICAL MARKERS) =====
 bool   InpShowLiquiditySweeps          = true;   // Show Liquidity Sweep Markers on Chart (BSL / SSL)
@@ -649,7 +667,7 @@ double InpLsdBoosterMinLot                        = 0.02;          // Method 1: 
 double InpLsdMethod2MinLotBase                    = 0.02;          // Method 2: Base min lot (0.02, scales with multiplier)
 bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: Apply multiplier to BUY lot (true=0.02Xmultiplier)
 bool   InpEnableV1020EmaTrendSupport              = true;//false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
- bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
+bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
 
 // ===== NEW RED RECTANGLES BUY-CLOSE & REVERSE SELL SETTINGS =====
 bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
@@ -673,10 +691,10 @@ bool   InpModifyAllOrdersSLOnNewCirclePause       = false;//true;          // Wh
 bool   InpEnableCircleLossOppositeClose           = false;//true;          // On a new RED circle close BUY if SELL floating loss exceeds threshold; reverse for GREEN
 //venu
 double InpCircleOppositeLossCloseThresholdUSD     =100;// 50;//20.0;          // Base aggregate floating-loss threshold, scaled by the balance multiplier
- bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
- bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
- bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
- int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
+bool InpHoldProfitLadderUntilEmaCircle      = true;          // Hold aligned individual profit ladder until opposite circle (Bullish BUY->RED, Bearish SELL->GREEN) or EMA flip (when EMADir & Angle align & |Angle|>4)
+bool InpHoldLadderAlsoUnlockOnWeakEma      = true;          // Also enable held profit ladder when EMA turns weak (ignores horizontal lines)
+bool InpShowTopOrderBlockBanner             = true;          // Top Chart Banner: Display clear reason when new order creation is blocked
+int  InpOrderBlockBannerHoldSeconds         = 20;            // Keep attempt-level block reason on top banner (seconds)
 double InpHorizontalOrderMaxEmaAngle             = 8.0;           // Horizontal Orders: Max MathAbs(EMA Angle) to create orders (if >= 4.0: do not create horizontal orders; only create when < 4.0)
 bool   InpEnableHorizontalOrderSameTypeMinGap = false;         // Enable Same-Type Minimum Gap for horizontal orders (false = DISABLED)
 double InpHorizontalOrderSameTypeMinGapUSD    = 0.0;//100;// 200.0; // Minimum price gap in USD ($100) between 2 horizontal EQH orders of same type (0 = disabled)
@@ -1194,41 +1212,41 @@ ENUM_DAY_START_SESSION_MODE InpDayStartSessionMode = DAY_START_AUTO; // Day Star
 // ==================================================================
 void GetAccountDubaiResetHours(int acct, int &resetHr1, int &resetHr2, string &sessionDesc)
   {
-   // --- DEFAULT FOR ALL ACCOUNTS: Dubai 8:00 AM & 8:00 PM Dual Reset ---
+// --- DEFAULT FOR ALL ACCOUNTS: Dubai 8:00 AM & 8:00 PM Dual Reset ---
    resetHr1    = 8;   // Morning reset hour (08:00 Dubai)
    resetHr2    = 20;  // Night reset hour (20:00 Dubai)
    sessionDesc = "Both Sessions (Dubai 8:00 AM & 8:00 PM)";
 
-   // ===============================================================
-   // FUTURE ACCOUNT CUSTOMIZATIONS: Add Account Numbers Below
-   // ===============================================================
-   //
-   // Example 1: Account 12345678 -> Dual Reset at 10:00 AM and 16:00 PM (4:00 PM)
-   // if(acct == 12345678)
-   //   {
-   //    resetHr1    = 10;
-   //    resetHr2    = 16;
-   //    sessionDesc = "Account 12345678 (Dubai 10:00 AM & 4:00 PM)";
-   //    return;
-   //   }
-   //
-   // Example 2: Account 23456789 -> Single Reset at 20:00 PM (8:00 PM Clean Trend)
-   // if(acct == 23456789)
-   //   {
-   //    resetHr1    = 20;
-   //    resetHr2    = -1; // -1 means single reset per day
-   //    sessionDesc = "Account 23456789 (Dubai 8:00 PM Only)";
-   //    return;
-   //   }
-   //
-   // Example 3: Account 34567890 -> Single Reset at 16:00 PM (4:00 PM US Session)
-   // if(acct == 34567890)
-   //   {
-   //    resetHr1    = 16;
-   //    resetHr2    = -1;
-   //    sessionDesc = "Account 34567890 (Dubai 4:00 PM Only)";
-   //    return;
-   //   }
+// ===============================================================
+// FUTURE ACCOUNT CUSTOMIZATIONS: Add Account Numbers Below
+// ===============================================================
+//
+// Example 1: Account 12345678 -> Dual Reset at 10:00 AM and 16:00 PM (4:00 PM)
+// if(acct == 12345678)
+//   {
+//    resetHr1    = 10;
+//    resetHr2    = 16;
+//    sessionDesc = "Account 12345678 (Dubai 10:00 AM & 4:00 PM)";
+//    return;
+//   }
+//
+// Example 2: Account 23456789 -> Single Reset at 20:00 PM (8:00 PM Clean Trend)
+// if(acct == 23456789)
+//   {
+//    resetHr1    = 20;
+//    resetHr2    = -1; // -1 means single reset per day
+//    sessionDesc = "Account 23456789 (Dubai 8:00 PM Only)";
+//    return;
+//   }
+//
+// Example 3: Account 34567890 -> Single Reset at 16:00 PM (4:00 PM US Session)
+// if(acct == 34567890)
+//   {
+//    resetHr1    = 16;
+//    resetHr2    = -1;
+//    sessionDesc = "Account 34567890 (Dubai 4:00 PM Only)";
+//    return;
+//   }
   }
 
 //+------------------------------------------------------------------+
@@ -1245,16 +1263,22 @@ int GetEffectiveDayStartSessionMode()
 
    if(hr2 >= 0)
      {
-      if(hr1 == 8 && hr2 == 20)  return (int)DAY_START_BOTH_0800_2000;
-      if(hr1 == 10 && hr2 == 20) return (int)DAY_START_BOTH_1000_2000;
-      if(hr1 == 10 && hr2 == 16) return (int)DAY_START_BOTH_1000_1600;
+      if(hr1 == 8 && hr2 == 20)
+         return (int)DAY_START_BOTH_0800_2000;
+      if(hr1 == 10 && hr2 == 20)
+         return (int)DAY_START_BOTH_1000_2000;
+      if(hr1 == 10 && hr2 == 16)
+         return (int)DAY_START_BOTH_1000_1600;
       return (int)DAY_START_BOTH_0800_2000;
      }
    else
      {
-      if(hr1 == 20) return (int)DAY_START_DUBAI_2000;
-      if(hr1 == 16) return (int)DAY_START_DUBAI_1600;
-      if(hr1 == 10) return (int)DAY_START_DUBAI_1000;
+      if(hr1 == 20)
+         return (int)DAY_START_DUBAI_2000;
+      if(hr1 == 16)
+         return (int)DAY_START_DUBAI_1600;
+      if(hr1 == 10)
+         return (int)DAY_START_DUBAI_1000;
       return (int)DAY_START_DUBAI_2000;
      }
   }
@@ -1271,12 +1295,18 @@ string GetDayStartSessionModeName()
    int mode = (int)InpDayStartSessionMode;
    if(mode != DAY_START_AUTO)
      {
-      if(mode == DAY_START_BOTH_0800_2000) return "Both Sessions (Dubai 8:00 AM & 8:00 PM)";
-      if(mode == DAY_START_DUBAI_2000)     return "Dubai 20:00 (8:00 PM Clean Trend)";
-      if(mode == DAY_START_DUBAI_1600)     return "Dubai 16:00 (4:00 PM)";
-      if(mode == DAY_START_DUBAI_1000)     return "Dubai 10:00 (10:00 AM London)";
-      if(mode == DAY_START_BOTH_1000_2000) return "Both Sessions (10:00 & 20:00)";
-      if(mode == DAY_START_BOTH_1000_1600) return "Both Sessions (10:00 & 16:00)";
+      if(mode == DAY_START_BOTH_0800_2000)
+         return "Both Sessions (Dubai 8:00 AM & 8:00 PM)";
+      if(mode == DAY_START_DUBAI_2000)
+         return "Dubai 20:00 (8:00 PM Clean Trend)";
+      if(mode == DAY_START_DUBAI_1600)
+         return "Dubai 16:00 (4:00 PM)";
+      if(mode == DAY_START_DUBAI_1000)
+         return "Dubai 10:00 (10:00 AM London)";
+      if(mode == DAY_START_BOTH_1000_2000)
+         return "Both Sessions (10:00 & 20:00)";
+      if(mode == DAY_START_BOTH_1000_1600)
+         return "Both Sessions (10:00 & 16:00)";
      }
 
    return desc;
@@ -1294,12 +1324,18 @@ string GetDayStartSessionShortTag()
    int mode = (int)InpDayStartSessionMode;
    if(mode != DAY_START_AUTO)
      {
-      if(mode == DAY_START_BOTH_0800_2000) return "8AM/8PM";
-      if(mode == DAY_START_DUBAI_2000)     return "8PM";
-      if(mode == DAY_START_DUBAI_1600)     return "4PM";
-      if(mode == DAY_START_DUBAI_1000)     return "10AM";
-      if(mode == DAY_START_BOTH_1000_2000) return "10AM/8PM";
-      if(mode == DAY_START_BOTH_1000_1600) return "10AM/4PM";
+      if(mode == DAY_START_BOTH_0800_2000)
+         return "8AM/8PM";
+      if(mode == DAY_START_DUBAI_2000)
+         return "8PM";
+      if(mode == DAY_START_DUBAI_1600)
+         return "4PM";
+      if(mode == DAY_START_DUBAI_1000)
+         return "10AM";
+      if(mode == DAY_START_BOTH_1000_2000)
+         return "10AM/8PM";
+      if(mode == DAY_START_BOTH_1000_1600)
+         return "10AM/4PM";
      }
 
    if(hr2 >= 0)
@@ -1322,22 +1358,28 @@ string GetActiveSessionResumeReason(datetime dubaiTime)
       if(mode == DAY_START_BOTH_0800_2000)
         {
          int h = TimeHour(dubaiTime);
-         if(h >= 8 && h < 20) return "DUBAI 08:00 MORNING SESSION START";
+         if(h >= 8 && h < 20)
+            return "DUBAI 08:00 MORNING SESSION START";
          return "DUBAI 20:00 NIGHT SESSION START";
         }
-      if(mode == DAY_START_DUBAI_2000) return "DUBAI 20:00 CLEAN TREND DAY START";
-      if(mode == DAY_START_DUBAI_1600) return "DUBAI 16:00 FRESH DAY START";
-      if(mode == DAY_START_DUBAI_1000) return "DUBAI 10:00 LONDON FRESH DAY START";
+      if(mode == DAY_START_DUBAI_2000)
+         return "DUBAI 20:00 CLEAN TREND DAY START";
+      if(mode == DAY_START_DUBAI_1600)
+         return "DUBAI 16:00 FRESH DAY START";
+      if(mode == DAY_START_DUBAI_1000)
+         return "DUBAI 10:00 LONDON FRESH DAY START";
       if(mode == DAY_START_BOTH_1000_2000)
         {
          int h = TimeHour(dubaiTime);
-         if(h >= 10 && h < 20) return "DUBAI 10:00 LONDON SESSION START";
+         if(h >= 10 && h < 20)
+            return "DUBAI 10:00 LONDON SESSION START";
          return "DUBAI 20:00 US CLEAN TREND SESSION START";
         }
       if(mode == DAY_START_BOTH_1000_1600)
         {
          int h = TimeHour(dubaiTime);
-         if(h >= 10 && h < 16) return "DUBAI 10:00 LONDON SESSION START";
+         if(h >= 10 && h < 16)
+            return "DUBAI 10:00 LONDON SESSION START";
          return "DUBAI 16:00 US SESSION START";
         }
      }
@@ -1370,12 +1412,18 @@ string GetNextSessionWaitHourStr(datetime dubaiTime = 0)
    int mode = (int)InpDayStartSessionMode;
    if(mode != DAY_START_AUTO)
      {
-      if(mode == DAY_START_BOTH_0800_2000) return (hr >= 8 && hr < 20) ? "20:00" : "08:00";
-      if(mode == DAY_START_DUBAI_2000)     return "20:00";
-      if(mode == DAY_START_DUBAI_1600)     return "16:00";
-      if(mode == DAY_START_DUBAI_1000)     return "10:00";
-      if(mode == DAY_START_BOTH_1000_2000) return (hr >= 10 && hr < 20) ? "20:00" : "10:00";
-      if(mode == DAY_START_BOTH_1000_1600) return (hr >= 10 && hr < 16) ? "16:00" : "10:00";
+      if(mode == DAY_START_BOTH_0800_2000)
+         return (hr >= 8 && hr < 20) ? "20:00" : "08:00";
+      if(mode == DAY_START_DUBAI_2000)
+         return "20:00";
+      if(mode == DAY_START_DUBAI_1600)
+         return "16:00";
+      if(mode == DAY_START_DUBAI_1000)
+         return "10:00";
+      if(mode == DAY_START_BOTH_1000_2000)
+         return (hr >= 10 && hr < 20) ? "20:00" : "10:00";
+      if(mode == DAY_START_BOTH_1000_1600)
+         return (hr >= 10 && hr < 16) ? "16:00" : "10:00";
      }
 
    if(hr2 >= 0)
@@ -1465,10 +1513,13 @@ int      InpDubaiNightIconFontSize           = 10;    // Chart icon text font si
 
 
 // ===== SPREAD & RISK SETTINGS =====
- bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
+bool InpEnableSpreadFilter = false; // Spread Spike Filter: Block trades when current spread > MaxAllowedSpreadUSD (false = DISABLED)
 double MaxAllowedSpreadUSD = 35.0;
 double OriginalStopLossUSD = 30;//0;//6;//4;
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double SpikeFallHikeStopLossRawPriceGap = 5000.0*2;//5000.0; // Initial raw SL gap ($5000 = -$50.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
 double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
@@ -1561,134 +1612,134 @@ bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap 
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
 double InpPendingGapLossMultiplier         = 2.0;   // Pending gap multiplier on basket loss threshold (2.0 = double)
 // double MinimumSameOrderGapRawSSLLongShort =50;// 50;
- double InpDynamicGapAngleThreshold        = 4.0;   // Dynamic Order Gap: EMA angle boundary (if MathAbs(EMA Angle) < 4.0: Required Gap = Base Gap; if >= 4.0: Base Gap * Drawdown Mult * Sweep Mult)
- bool   InpDisableDDAndSweepGapWhenEmaUnmatched = true; // Dynamic Order Gap: Disable DD Scaling & Sweep Guard when MathAbs(EMA Angle) >= 4.0 and OrderType != EMADirection
- // ===== 3-TYPE ORDER CREATION MASTER TOGGLES (ENABLE / DISABLE INDEPENDENTLY) =====
- bool   InpEnableType1Orders                   =true;// false;//true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
- bool   InpEnableType2Orders                   = true;//false;//true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
- bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
- bool   InpEnableEmaMismatchReversalOrders     = true; // Enable EMA-angle mismatch reversals with M5 structure and MOM confirmation
- double InpEmaMismatchReversalMinAngleDeg      = 10.0; // Minimum opposing EMA angle for reversal setup
- double InpEmaMismatchReversalMinMoveRaw       = 1000.0; // Minimum gradual M5 move before reversal confirmation
- int    InpEmaMismatchReversalLookbackBarsM5   = 12; // M5 bars used to measure the preceding move
- int    InpEmaMismatchReversalStructureBarsM5  = 3; // Consecutive lower highs/lows or higher highs/lows
- int    InpEmaMismatchReversalBreakoutBars     = 3; // Closed chart bars used for breakout confirmation
- bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
- double InpType1FlatGapMultiplier              = 0.5;  // Type 1 Flat (|Angle| <= 3.0): Same-order gap multiplier (0.5x)
- double InpType1FlatGapMinFloorRaw             = 100;//40.0; // Type 1 Flat (|Angle| <= 3.0): Hard safe minimum gap floor ($40 raw)
- // ===== TYPE 1 SIDEWAY PEAK-STALL PROFIT COLLECTOR (|Angle| <= 3.0) =====
- bool   InpEnableType1SidewayStallCollect      = true; // Type 1 Flat: Collect profit / tighten SL when sideways move stalls at ceiling/floor
- double InpType1StallMinFavMoveRaw             = 60.0; // Min favorable price move ($60 raw) before sideways stall detector arms
- double InpType1StallMinProfitUSD              = 0.50; // Min floating profit ($0.50 * mult) required to collect on stall
- double InpType1StallNewPeakPushStepRaw        = 10.0; // Min extra push ($10 raw) past plateau to reset stall timer
- int    InpType1StallTimeoutSeconds            = 600;  // Stall duration without new $10 push (600s = 10 min)
- double InpType1StallTrailOrRetraceRaw         = 15.0; // Retrace >= $15 from peak closes now; otherwise pulls SL $15 behind live price
- bool   InpType1StallDirectMarketClose         = false;// true = immediate market close on stall; false = tight $15 SL (or close if retraced >= $15)
- bool   InpType1StallCreatePendingOnClose      = true; // When Type 1 stall close leaves 0 open same-dir orders: place breakout pending stop
- double InpType1StallPendingBreakoutGapRaw     = 30.0; // Breakout pending distance ($30 raw beyond Ask/Bid)
- int    InpType1StallPendingExpireSec          = 900;  // Auto-cancel unfilled T1_STALL_PENDING after 15 min (or on EMA direction flip)
- bool   InpEnableSpikeOrderCreation            = true; // Spike Orders: When EMADirection is 1 but angle < 0 create BUY; when -1 and angle > 0 create SELL
- int    InpSpikeOrderCooldownSec               = 5;    // Spike Orders: Cooldown seconds when previous spike order is in PROFIT (default 5s)
- int    InpSpikeOrderLossCooldownSec           = 30;   // Spike Orders: Cooldown seconds when previous spike order is in LOSS (default 30s)
- int    InpMaxSpikePendingOrders               = 1;    // Spike Orders: Max simultaneous pending stop orders (default 1)
- int    InpMaxActiveSpikeOrders                = 5;//10;//2;//5;    // Spike Orders: Max simultaneous active market spike orders per direction (5 for Option B ladder)
- bool   InpEnableType3ProgressiveSpikeLots     = true; // Type 3 Lot Schedule (0.01, 0.02, 0.03, 0.04, 0.04 x mult)
- double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
- double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
- double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
- double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
- double InpType3SpikeLotOrder5                 = 0.04; // Type 3 Order #5+ Lot (Max pyramid when Strong EMA & speed >= Start)
- double InpType3SpikeLotMinSpeedRatio          = 1.10; // Scale-up confirmation: current speed must be >= 110% of start speed
- double InpType3ScaleMinPrevProfitUSD          = 0.10; // Minimum previous spike profit required before scaling above scout lot
- bool   InpEnableType3HouseMoneyBoost          = true; // Momentum Boost: Early step-up to 0.03/0.04 when speed >= 1.25x Start & bucket PL >= $2*mult
- double InpType3BoostSpeedMultiplier           = 1.25; // Required speed / Start speed ratio (1.25x) to unlock House-Money boost
- double InpType3BoostMinBucketProfitUSD        =0.50;// 2.0;  // Min active Spike bucket profit ($2 * mult) before unlocking House-Money boost
- double InpType3SpikeLotMaxBoostCap            = 0.04; // Hard max lot cap (pre-multiplier) during House-Money boost
- bool   InpType3RequirePrevProfitForScaleUp    = true; // Scale above 0.01 only if previous Spike order is in profit (>= $0)
- bool   InpType3CapLotOnDailyTargetHit         = false;// Decoupled from $2-$4 daily scalp target so confirmed Type 3 acceleration scales freely
- bool   InpProtectProfitableSpikeOnRetraceStop = true; // Shield profitable Type 3 buckets (SPIKE/M7/T3) from normal Daily Equity Retrace Stop close
- bool   InpIsolateSpikeFromStandardExits       = false;// false = Restore #1090 Method 1/4/6, HLine $0.50 SL, Common Ladder & Daily SL lock on SPIKE (M7_ stays isolated)
- bool   InpShieldActiveSpikeFromComboClose     = true; // Shield open SPIKE orders from Method 6/4 & premature standard closes during active wave or <120s age
- int    InpSpikeComboCloseShieldSec            = 120;  // Minimum SPIKE order age (sec) before Method 6/4 or HLine $0.50 SL may exit it
- bool   InpSpikeOrderBypassSameTypeGap         = true; // Spike Orders: Bypass wide same-type minimum gap during sudden spike momentum
- double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
- double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
- double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
- double InpSpikeOrderStopLossRawPriceGap       = 2000.0;// Fixed StopLoss raw gap ($2000) for Spike/Fall/Hike orders
- bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
- int    InpSpikeAtrPeriod                      = 14;
- double InpSpikeAtrMultiplier                  = 1.75;
- double InpSpikeAtrMinRaw                      = 100.0;
- double InpSpikeAtrMaxRaw                      = 400.0;
- bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
- bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
- bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false = trade SSL trend flips + SSLS/BSLS sweeps (guarded by steep angle)
- bool   InpBlockSslOppositeEmaDirection          = true;  // Block non-spike SSL orders when EMADirection does not match order direction
- bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction (unless same-side open count > 0)
- bool   InpAllowWeakSameDirSslWhenOpen          = true;  // Allow same-EMA-direction SSL order during weak EMA if same side already has open market order(s) > 0
- bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
- double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
+double InpDynamicGapAngleThreshold        = 4.0;   // Dynamic Order Gap: EMA angle boundary (if MathAbs(EMA Angle) < 4.0: Required Gap = Base Gap; if >= 4.0: Base Gap * Drawdown Mult * Sweep Mult)
+bool   InpDisableDDAndSweepGapWhenEmaUnmatched = true; // Dynamic Order Gap: Disable DD Scaling & Sweep Guard when MathAbs(EMA Angle) >= 4.0 and OrderType != EMADirection
+// ===== 3-TYPE ORDER CREATION MASTER TOGGLES (ENABLE / DISABLE INDEPENDENTLY) =====
+bool   InpEnableType1Orders                   =true;// false;//true;//false;; // TYPE 1: Enable Oscillation/Range & Steep orders (|Angle| <= 3.0 or > 8.0 + T1_STALL_PENDING)
+bool   InpEnableType2Orders                   = true;//false;//true; // TYPE 2: Enable Gradual Trend orders (3.0 < |EMA Angle| <= 8.0)
+bool   InpEnableType3Orders                   = true; // TYPE 3: Enable Spike & Climax orders (SPIKE_BUY/SELL + M7_ Two-Way Engine)
+bool   InpEnableEmaMismatchReversalOrders     = true; // Enable EMA-angle mismatch reversals with M5 structure and MOM confirmation
+double InpEmaMismatchReversalMinAngleDeg      = 10.0; // Minimum opposing EMA angle for reversal setup
+double InpEmaMismatchReversalMinMoveRaw       = 1000.0; // Minimum gradual M5 move before reversal confirmation
+int    InpEmaMismatchReversalLookbackBarsM5   = 12; // M5 bars used to measure the preceding move
+int    InpEmaMismatchReversalStructureBarsM5  = 3; // Consecutive lower highs/lows or higher highs/lows
+int    InpEmaMismatchReversalBreakoutBars     = 3; // Closed chart bars used for breakout confirmation
+bool   InpEnableType1FlatGapReduction         = true; // Type 1 Flat (|Angle| <= 3.0): apply 0.5x reduction to Base Gap with $40 safe floor
+double InpType1FlatGapMultiplier              = 0.5;  // Type 1 Flat (|Angle| <= 3.0): Same-order gap multiplier (0.5x)
+double InpType1FlatGapMinFloorRaw             = 100;//40.0; // Type 1 Flat (|Angle| <= 3.0): Hard safe minimum gap floor ($40 raw)
+// ===== TYPE 1 SIDEWAY PEAK-STALL PROFIT COLLECTOR (|Angle| <= 3.0) =====
+bool   InpEnableType1SidewayStallCollect      = true; // Type 1 Flat: Collect profit / tighten SL when sideways move stalls at ceiling/floor
+double InpType1StallMinFavMoveRaw             = 60.0; // Min favorable price move ($60 raw) before sideways stall detector arms
+double InpType1StallMinProfitUSD              = 0.50; // Min floating profit ($0.50 * mult) required to collect on stall
+double InpType1StallNewPeakPushStepRaw        = 10.0; // Min extra push ($10 raw) past plateau to reset stall timer
+int    InpType1StallTimeoutSeconds            = 600;  // Stall duration without new $10 push (600s = 10 min)
+double InpType1StallTrailOrRetraceRaw         = 15.0; // Retrace >= $15 from peak closes now; otherwise pulls SL $15 behind live price
+bool   InpType1StallDirectMarketClose         = false;// true = immediate market close on stall; false = tight $15 SL (or close if retraced >= $15)
+bool   InpType1StallCreatePendingOnClose      = true; // When Type 1 stall close leaves 0 open same-dir orders: place breakout pending stop
+double InpType1StallPendingBreakoutGapRaw     = 30.0; // Breakout pending distance ($30 raw beyond Ask/Bid)
+int    InpType1StallPendingExpireSec          = 900;  // Auto-cancel unfilled T1_STALL_PENDING after 15 min (or on EMA direction flip)
+bool   InpEnableSpikeOrderCreation            = true; // Spike Orders: When EMADirection is 1 but angle < 0 create BUY; when -1 and angle > 0 create SELL
+int    InpSpikeOrderCooldownSec               = 5;    // Spike Orders: Cooldown seconds when previous spike order is in PROFIT (default 5s)
+int    InpSpikeOrderLossCooldownSec           = 30;   // Spike Orders: Cooldown seconds when previous spike order is in LOSS (default 30s)
+int    InpMaxSpikePendingOrders               = 1;    // Spike Orders: Max simultaneous pending stop orders (default 1)
+int    InpMaxActiveSpikeOrders                = 5;//10;//2;//5;    // Spike Orders: Max simultaneous active market spike orders per direction (5 for Option B ladder)
+bool   InpEnableType3ProgressiveSpikeLots     = true; // Type 3 Lot Schedule (0.01, 0.02, 0.03, 0.04, 0.04 x mult)
+double InpType3SpikeLotOrder1                 = 0.02; // Type 3 Order #1 Lot (Scout entry)
+double InpType3SpikeLotOrder2                 = 0.02; // Type 3 Order #2 Lot (Confirm when Strong EMA & speed >= Start)
+double InpType3SpikeLotOrder3                 = 0.03; // Type 3 Order #3 Lot (Accelerate when Strong EMA & speed >= Start)
+double InpType3SpikeLotOrder4                 = 0.04; // Type 3 Order #4 Lot (Sustained spike when Strong EMA & speed >= Start)
+double InpType3SpikeLotOrder5                 = 0.04; // Type 3 Order #5+ Lot (Max pyramid when Strong EMA & speed >= Start)
+double InpType3SpikeLotMinSpeedRatio          = 1.10; // Scale-up confirmation: current speed must be >= 110% of start speed
+double InpType3ScaleMinPrevProfitUSD          = 0.10; // Minimum previous spike profit required before scaling above scout lot
+bool   InpEnableType3HouseMoneyBoost          = true; // Momentum Boost: Early step-up to 0.03/0.04 when speed >= 1.25x Start & bucket PL >= $2*mult
+double InpType3BoostSpeedMultiplier           = 1.25; // Required speed / Start speed ratio (1.25x) to unlock House-Money boost
+double InpType3BoostMinBucketProfitUSD        =0.50;// 2.0;  // Min active Spike bucket profit ($2 * mult) before unlocking House-Money boost
+double InpType3SpikeLotMaxBoostCap            = 0.04; // Hard max lot cap (pre-multiplier) during House-Money boost
+bool   InpType3RequirePrevProfitForScaleUp    = true; // Scale above 0.01 only if previous Spike order is in profit (>= $0)
+bool   InpType3CapLotOnDailyTargetHit         = false;// Decoupled from $2-$4 daily scalp target so confirmed Type 3 acceleration scales freely
+bool   InpProtectProfitableSpikeOnRetraceStop = true; // Shield profitable Type 3 buckets (SPIKE/M7/T3) from normal Daily Equity Retrace Stop close
+bool   InpIsolateSpikeFromStandardExits       = false;// false = Restore #1090 Method 1/4/6, HLine $0.50 SL, Common Ladder & Daily SL lock on SPIKE (M7_ stays isolated)
+bool   InpShieldActiveSpikeFromComboClose     = true; // Shield open SPIKE orders from Method 6/4 & premature standard closes during active wave or <120s age
+int    InpSpikeComboCloseShieldSec            = 120;  // Minimum SPIKE order age (sec) before Method 6/4 or HLine $0.50 SL may exit it
+bool   InpSpikeOrderBypassSameTypeGap         = true; // Spike Orders: Bypass wide same-type minimum gap during sudden spike momentum
+double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
+double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
+double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
+double InpSpikeOrderStopLossRawPriceGap       = 2000.0;// Fixed StopLoss raw gap ($2000) for Spike/Fall/Hike orders
+bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
+int    InpSpikeAtrPeriod                      = 14;
+double InpSpikeAtrMultiplier                  = 1.75;
+double InpSpikeAtrMinRaw                      = 100.0;
+double InpSpikeAtrMaxRaw                      = 400.0;
+bool   InpSpikeBypassHorizontalLineBlock      = true;  // Legacy bypass setting; SPIKE orders now pass all horizontal-line entry gates
+bool   InpSpikeBypassSweepBlock               = true;  // Spike Orders: Bypass active liquidity sweep block (SSLS/BSLS)
+bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false = trade SSL trend flips + SSLS/BSLS sweeps (guarded by steep angle)
+bool   InpBlockSslOppositeEmaDirection          = true;  // Block non-spike SSL orders when EMADirection does not match order direction
+bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction (unless same-side open count > 0)
+bool   InpAllowWeakSameDirSslWhenOpen          = true;  // Allow same-EMA-direction SSL order during weak EMA if same side already has open market order(s) > 0
+bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
+double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
- // ===== FAST MOVING AWAY FROM EMA SPIKE DETECTION & OPPOSITE CLOSE =====
- bool   InpEnableFastMovingEmaSpike            = true;  // Fast Spike: Detect violent moves away from EMA line using 5-min step gap velocity (no angle)
- double InpFastSpikeMinDistance                = 100.0; // Fast Spike: Reference EMA distance threshold ($100)
- double InpFastSpikeMinAngle                   = 1.5;   // [Legacy Unused for Spike] EMA angle parameter kept for compatibility
- int    InpFastSpikeLookbackBars               = 5;     // Fast Spike: Lookback bars for slope telemetry (default 5 bars)
- bool   InpFastSpikeCloseOppositeOrders        = false; // Disabled (#1090): Do not force-close opposite orders at market loss on spike detect
+// ===== FAST MOVING AWAY FROM EMA SPIKE DETECTION & OPPOSITE CLOSE =====
+bool   InpEnableFastMovingEmaSpike            = true;  // Fast Spike: Detect violent moves away from EMA line using 5-min step gap velocity (no angle)
+double InpFastSpikeMinDistance                = 100.0; // Fast Spike: Reference EMA distance threshold ($100)
+double InpFastSpikeMinAngle                   = 1.5;   // [Legacy Unused for Spike] EMA angle parameter kept for compatibility
+int    InpFastSpikeLookbackBars               = 5;     // Fast Spike: Lookback bars for slope telemetry (default 5 bars)
+bool   InpFastSpikeCloseOppositeOrders        = false; // Disabled (#1090): Do not force-close opposite orders at market loss on spike detect
 bool   InpCloseOppositeLossOnSpikeOrM7        = false; // Disabled: Do not close losing opposite SSL market orders while Spike/M7 is active
- bool   InpFastSpikeMarketOrder                = true;  // Fast Spike: Open direct market order without waiting for pending fill
- bool   InpEnableType3SpikeVelocityFilter      = true;  // Type 3 Spike Velocity: Confirm Spike on true 5-min distance expansion or 1-bar flash burst
- double InpType3Spike5MinDistanceChange        = 500.0; // Type 3 Spike Velocity: Min net 5-min EMA distance expansion ($500 in 5m beats normal $300 waves)
- int    InpType3SpikeVelocityLookbackM1        = 5;     // Type 3 Spike Velocity: Lookback step minutes (5 min)
- double InpType3SpikeMinEmaDistUSD             = 400.0; // Type 3 Spike: Min live EMA distance ($400) for 5-min velocity spike (prevents EMA-cross noise)
- bool   InpEnableType3Spike1BarShock           = true;  // Type 3 Spike: Also trigger immediately on violent 1-bar M1 flash candle
- double InpType3Spike1BarShockUSD              = 300.0; // Type 3 1-Bar Flash: Min single M1 candle directional surge ($300)
- double InpType3Spike1BarAtrMult               = 3.0;   // Type 3 1-Bar Flash: Must exceed 3.0x M1 ATR(14) to confirm abnormal shock
- bool   InpEnableSpikeLifecycleVisuals         = true;  // Spike Lifecycle Signals: Display icons & labels for START, END, REV START, REV END
- bool   InpType3CheckEvery5MinStepGap          = true;  // Check 5-min EMA distance step gap on every 5-min interval (start/continue/end)
- double InpType3Spike5MinEndMinStepGap         = 50.0;  // 5-Min Step End: If completed 5-min step expands < $50 (or reverses), mark SPIKE END
- bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary Mode: true = only trigger at 5-min clock boundaries; false = rolling + step check
- bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
- bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
- double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
- double InpSpikeEndReverseStopLossRaw         = 5000.0*2;//5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
- double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
- bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
- int    InpSpikeEndReverseMaxActivePerSide    = 1;//2;     // Max active SPK_REV_* orders per side
- //double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
- bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
- bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
+bool   InpFastSpikeMarketOrder                = true;  // Fast Spike: Open direct market order without waiting for pending fill
+bool   InpEnableType3SpikeVelocityFilter      = true;  // Type 3 Spike Velocity: Confirm Spike on true 5-min distance expansion or 1-bar flash burst
+double InpType3Spike5MinDistanceChange        = 500.0; // Type 3 Spike Velocity: Min net 5-min EMA distance expansion ($500 in 5m beats normal $300 waves)
+int    InpType3SpikeVelocityLookbackM1        = 5;     // Type 3 Spike Velocity: Lookback step minutes (5 min)
+double InpType3SpikeMinEmaDistUSD             = 400.0; // Type 3 Spike: Min live EMA distance ($400) for 5-min velocity spike (prevents EMA-cross noise)
+bool   InpEnableType3Spike1BarShock           = true;  // Type 3 Spike: Also trigger immediately on violent 1-bar M1 flash candle
+double InpType3Spike1BarShockUSD              = 300.0; // Type 3 1-Bar Flash: Min single M1 candle directional surge ($300)
+double InpType3Spike1BarAtrMult               = 3.0;   // Type 3 1-Bar Flash: Must exceed 3.0x M1 ATR(14) to confirm abnormal shock
+bool   InpEnableSpikeLifecycleVisuals         = true;  // Spike Lifecycle Signals: Display icons & labels for START, END, REV START, REV END
+bool   InpType3CheckEvery5MinStepGap          = true;  // Check 5-min EMA distance step gap on every 5-min interval (start/continue/end)
+double InpType3Spike5MinEndMinStepGap         = 50.0;  // 5-Min Step End: If completed 5-min step expands < $50 (or reverses), mark SPIKE END
+bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary Mode: true = only trigger at 5-min clock boundaries; false = rolling + step check
+bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
+bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
+double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
+double InpSpikeEndReverseStopLossRaw         = 5000.0*2;//5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
+double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
+bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
+int    InpSpikeEndReverseMaxActivePerSide    = 1;//2;     // Max active SPK_REV_* orders per side
+//double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
+bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
+bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
 //venu
- // ===== SPIKE PROFIT LADDER & TIERED RETRACE CLOSE =====
- bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Collect from $2+ during live spike (no wait for spike end)
- bool   InpSpikeLadderOnlySpikeOrders          = true;  // True = track & close ONLY SPIKE orders in Spike Ladder bucket
- bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
- double InpSpikeMinProfitToProtectUSD          = 1.0;   // Spike Ladder: Minimum profit to start protecting ($1.00 * multiplier)
- double InpSpikeLadderStepUSD                  = 5.0;   // Spike Ladder: Step size ($5.00 * multiplier)
- bool   InpSpikeStepLiveSLOnNewLevel           = true;  // On each new $5*mult step: tighten ALL spike orders to live-price SL and continue
- double InpSpikeStepLiveSLBufferRaw            = 60.0;  // Server-safe raw buffer ($60) behind live price on step SL (reduces Off quotes)
- double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump between Spike OrderModify calls (kills Off quotes/Err 130)
- bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
- double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
- bool   InpSpikeEnableMaxHoldClose             =false;// true;  // Close un-locked dead Spike orders after max hold time
- int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
- double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
- bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
- double InpSpikeTier2ProfitUSD                 = 20.0;  // At $20 * multiplier peak, use 70% protection until the $40 tier
- double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
- double InpSpikeTier3ProfitUSD                 = 40.0;  // At $40 * multiplier peak and above, use 90% protection
- double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 protected profit % (90%)
- double InpSpikeTier4ProfitUSD                 = 0.0;   // Disabled; Tier 3 covers $40 * multiplier and above
- double InpSpikeTier4ProtectPct                = 90.0;  // Unused while Tier 4 threshold is 0
- int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
- bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
- double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
- double InpSpikePostEndMaxLossUSD             = 2.5;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$2.50 * mult (was $5.00)
- bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
- double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
- bool   InpEnableSpikePartialProfitBooking      = false; // False = keep full spike bucket running until its configured protection floor is reached
- double InpSpikePartialClosePct                = 25.0;   // Percentage of the largest profitable spike order to close per level
- int    InpSpikePartialCloseStartLevel         = 1;
+// ===== SPIKE PROFIT LADDER & TIERED RETRACE CLOSE =====
+bool   InpEnableSpikeProfitLadder             = true;  // Spike Ladder: Collect from $2+ during live spike (no wait for spike end)
+bool   InpSpikeLadderOnlySpikeOrders          = true;  // True = track & close ONLY SPIKE orders in Spike Ladder bucket
+bool   InpSpikeLadderUseMultiplier            = true;  // Spike Ladder: Use Balance Multiplier (1Xmul for min profit & step)
+double InpSpikeMinProfitToProtectUSD          = 1.0;   // Spike Ladder: Minimum profit to start protecting ($1.00 * multiplier)
+double InpSpikeLadderStepUSD                  = 5.0;   // Spike Ladder: Step size ($5.00 * multiplier)
+bool   InpSpikeStepLiveSLOnNewLevel           = true;  // On each new $5*mult step: tighten ALL spike orders to live-price SL and continue
+double InpSpikeStepLiveSLBufferRaw            = 60.0;  // Server-safe raw buffer ($60) behind live price on step SL (reduces Off quotes)
+double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump between Spike OrderModify calls (kills Off quotes/Err 130)
+bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
+double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
+bool   InpSpikeEnableMaxHoldClose             =false;// true;  // Close un-locked dead Spike orders after max hold time
+int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
+double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
+bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
+double InpSpikeTier2ProfitUSD                 = 20.0;  // At $20 * multiplier peak, use 70% protection until the $40 tier
+double InpSpikeTier2ProtectPct                = 70.0;  // Spike Ladder Tier 2 protected profit % (70%)
+double InpSpikeTier3ProfitUSD                 = 40.0;  // At $40 * multiplier peak and above, use 90% protection
+double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 protected profit % (90%)
+double InpSpikeTier4ProfitUSD                 = 0.0;   // Disabled; Tier 3 covers $40 * multiplier and above
+double InpSpikeTier4ProtectPct                = 90.0;  // Unused while Tier 4 threshold is 0
+int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
+bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
+double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
+double InpSpikePostEndMaxLossUSD             = 2.5;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$2.50 * mult (was $5.00)
+bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
+double InpSpikeClimaxHLineCloseMinUSD         = 20.0;  // Spike Ladder: Min bucket profit ($20 * mult) for immediate opposite-HLine market close ($0.50 uses HLine SL)
+bool   InpEnableSpikePartialProfitBooking      = false; // False = keep full spike bucket running until its configured protection floor is reached
+double InpSpikePartialClosePct                = 25.0;   // Percentage of the largest profitable spike order to close per level
+int    InpSpikePartialCloseStartLevel         = 1;
 
 double g_spikeBuyBucketPeakPL                  = 0.0;   // Peak floating profit reached by open BUY spike bucket
 double g_spikeSellBucketPeakPL                 = 0.0;   // Peak floating profit reached by open SELL spike bucket
@@ -2182,8 +2233,8 @@ bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1,
                      : "SELL BLOCKED | BULLISH EMA & |ANGLE|>3";
       RecordLastOrderCreationBlock(title,
                                    StringFormat("Counter-EMA blocked (EMA=%+d, Angle=%.2f deg, Limit=%.1f)",
-                                                EMADirection, curAngle, maxAngle),
-                                  orderType, methodName);
+                                         EMADirection, curAngle, maxAngle),
+                                   orderType, methodName);
      }
    return blocked;
   }
@@ -2222,6 +2273,9 @@ bool IsSameSideLotCapSslOrder(int orderType, string comment)
            StringFind(normalizedComment, "HORIZONTAL", 0) < 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetSameSideSslOpenLots(int orderType)
   {
    bool isBuySide  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
@@ -2289,31 +2343,31 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
    int totalSameOrders = sameMarketCount + samePendingCount;
    double sameSslTotalLots = GetSameSideSslOpenLots(orderType);
 
-   // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
-   // Exempt RNGREV_ major swing revisit reversal runners (they still respect Max Same-Side Stack cap below).
+// 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
+// Exempt RNGREV_ major swing revisit reversal runners (they still respect Max Same-Side Stack cap below).
    bool isRngRevEntry = (StringFind(comment, "RNGREV_", 0) == 0);
    if(!isRngRevEntry && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | COUNTER-EMA STACKING",
                                       StringFormat("Blocked %s (%s): EMADir=%+d opposite while %d %s order(s) (%.2fL) already open",
-                                                   sideStr, comment, EMADirection, totalSameOrders, sideStr, sameTotalLots),
+                                            sideStr, comment, EMADirection, totalSameOrders, sideStr, sameTotalLots),
                                       orderType, comment);
       return true;
      }
 
-   // 2. Cap total concurrent market + pending orders on the same side.
+// 2. Cap total concurrent market + pending orders on the same side.
    if(InpMaxSameSideOrdersTotal > 0 && totalSameOrders >= InpMaxSameSideOrdersTotal)
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | MAX SAME-SIDE STACK",
                                       StringFormat("%s open+pending=%d (%d mkt + %d pend) >= Max=%d",
-                                                   sideStr, totalSameOrders, sameMarketCount, samePendingCount, InpMaxSameSideOrdersTotal),
+                                            sideStr, totalSameOrders, sameMarketCount, samePendingCount, InpMaxSameSideOrdersTotal),
                                       orderType, comment);
       return true;
      }
 
-   // 3. Cap total same-side lot exposure scaled by balance multiplier.
+// 3. Cap total same-side lot exposure scaled by balance multiplier.
    int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double maxSideLots = (InpMaxSameSideOpenLotsBase > 0.0) ? (InpMaxSameSideOpenLotsBase * mult) : 0.0;
    double minLot = MarketInfo(Symbol(), MODE_MINLOT);
@@ -2327,7 +2381,7 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | MAX SAME-SIDE LOTS",
                                       StringFormat("%s SSL lots %.2f + %.2f = %.2f > Max=%.2f (%dX)",
-                                                   sideStr, sameSslTotalLots, addLot, sameSslTotalLots + addLot, maxSideLots, mult),
+                                            sideStr, sameSslTotalLots, addLot, sameSslTotalLots + addLot, maxSideLots, mult),
                                       orderType, comment);
       return true;
      }
@@ -2354,7 +2408,7 @@ bool IsCounterEmaExhaustionSetup(int orderType)
    if(IsBlockedByCounterEmaSteepAngle(requestedDirection))
       return false;
 
-   // Require an actual opposite SSL crossover on the live bar, not just a countertrend bias.
+// Require an actual opposite SSL crossover on the live bar, not just a countertrend bias.
    if(GlobalSSLDirection != requestedDirection)
       return false;
    if(isBuySide && !IsBuySignal(0))
@@ -2427,6 +2481,182 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
    PrintFormat("[REVERSE TRADE LABEL] Displayed once for EMA direction %s: SSL %s setup qualified.",
                emaText, sideText);
   }
+  
+  //+------------------------------------------------------------------+
+//| SSL 30 MINUTE TWO-SIDED PENDING ORDER SYSTEM                     |
+//+------------------------------------------------------------------+
+bool IsSSL30MinOrderExists(string orderComment, datetime intervalStart)
+{
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol())
+         continue;
+
+      if(OrderMagicNumber() != MagicNumber)
+         continue;
+
+      if(OrderComment() != orderComment)
+         continue;
+
+      if(OrderOpenTime() >= intervalStart)
+         return true;
+   }
+
+   return false;
+}
+
+//+------------------------------------------------------------------+
+//| Create SSL Long and Short pending orders every 30 minutes        |
+//+------------------------------------------------------------------+
+void ProcessSSL30MinBothSides()
+{
+   if(!InpEnableSSL30MinBothSides)
+      return;
+
+   int intervalSeconds = InpSSL30MinIntervalMinutes * 60;
+
+   if(intervalSeconds <= 0)
+      return;
+
+   datetime nowTime = TimeCurrent();
+
+   // Current 30-minute server-time interval
+   datetime intervalStart =
+      (datetime)((long)nowTime / intervalSeconds * intervalSeconds);
+
+   RefreshRates();
+
+   double lots = ClampNewOrderMaxLot(
+                    InpSSL30MinLots,
+                    "SSL LONG 30MIN"
+                 );
+
+   double minLot  = MarketInfo(Symbol(), MODE_MINLOT);
+   double maxLot  = MarketInfo(Symbol(), MODE_MAXLOT);
+   double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
+
+   if(lots < minLot)
+      lots = minLot;
+
+   if(lots > maxLot)
+      lots = maxLot;
+
+   if(lotStep > 0)
+      lots = MathFloor(lots / lotStep) * lotStep;
+
+   lots = NormalizeDouble(lots, 2);
+
+   // ================================================================
+   // SSL LONG 30MIN - BUY STOP
+   // ================================================================
+   string buyComment = "SSL LONG 30MIN";
+
+   if(!IsSSL30MinOrderExists(buyComment, intervalStart))
+   {
+      RefreshRates();
+
+      double buyPrice = NormalizeDouble(
+                           Ask + InpSSL30MinRawGapUSD,
+                           Digits
+                        );
+
+      double minDistance =
+         MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+
+      if(buyPrice - Ask >= minDistance)
+      {
+         ResetLastError();
+
+         int buyTicket = OrderSend(
+                            Symbol(),
+                            OP_BUYSTOP,
+                            lots,
+                            buyPrice,
+                            Slippage,
+                            0,
+                            0,
+                            buyComment,
+                            MagicNumber,
+                            0,
+                            clrLime
+                         );
+
+         if(buyTicket > 0)
+         {
+            PrintFormat(
+               "[SSL LONG 30MIN] BUY STOP CREATED | Ticket=%d | Price=%s | Lots=%.2f",
+               buyTicket,
+               DoubleToString(buyPrice, Digits),
+               lots
+            );
+         }
+         else
+         {
+            PrintFormat(
+               "[SSL LONG 30MIN] BUY STOP FAILED | Error=%d",
+               GetLastError()
+            );
+         }
+      }
+   }
+
+   // ================================================================
+   // SSL SHORT 30MIN - SELL STOP
+   // ================================================================
+   string sellComment = "SSL SHORT 30MIN";
+
+   if(!IsSSL30MinOrderExists(sellComment, intervalStart))
+   {
+      RefreshRates();
+
+      double sellPrice = NormalizeDouble(
+                            Bid - InpSSL30MinRawGapUSD,
+                            Digits
+                         );
+
+      double minDistance =
+         MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+
+      if(Bid - sellPrice >= minDistance)
+      {
+         ResetLastError();
+
+         int sellTicket = OrderSend(
+                             Symbol(),
+                             OP_SELLSTOP,
+                             lots,
+                             sellPrice,
+                             Slippage,
+                             0,
+                             0,
+                             sellComment,
+                             MagicNumber,
+                             0,
+                             clrRed
+                          );
+
+         if(sellTicket > 0)
+         {
+            PrintFormat(
+               "[SSL SHORT 30MIN] SELL STOP CREATED | Ticket=%d | Price=%s | Lots=%.2f",
+               sellTicket,
+               DoubleToString(sellPrice, Digits),
+               lots
+            );
+         }
+         else
+         {
+            PrintFormat(
+               "[SSL SHORT 30MIN] SELL STOP FAILED | Error=%d",
+               GetLastError()
+            );
+         }
+      }
+   }
+}
 // Returns: 1 = BUY, -1 = SELL, 0 = NO SIGNAL
 // 1 = BUY, -1 = SELL, 0 = NO SIGNAL
 int GetM1MomentumBreakoutSignal(
@@ -2436,7 +2666,7 @@ int GetM1MomentumBreakoutSignal(
    int &consolidationCount,
    string &patternName
 )
-{
+  {
    rangeHigh = 0;
    rangeLow = 0;
    momentumCount = 0;
@@ -2456,11 +2686,11 @@ int GetM1MomentumBreakoutSignal(
    if(atr <= 0)
       return 0;
 
-   // Check both momentum directions independently
+// Check both momentum directions independently
    for(int dir = 1; dir >= -1; dir -= 2)
-   {
+     {
       for(int cons = 2; cons <= 6; cons++)
-      {
+        {
          double high = -1.0e10;
          double low  =  1.0e10;
 
@@ -2472,7 +2702,7 @@ int GetM1MomentumBreakoutSignal(
 
          // Consolidation candles: shifts 2 onwards
          for(int j = 0; j < cons; j++)
-         {
+           {
             int shift = 2 + j;
 
             double o = iOpen(Symbol(), PERIOD_M1, shift);
@@ -2481,21 +2711,23 @@ int GetM1MomentumBreakoutSignal(
             double l = iLow(Symbol(), PERIOD_M1, shift);
 
             if(o <= 0 || c <= 0 || h <= 0 || l <= 0)
-            {
+              {
                valid = false;
                break;
-            }
+              }
 
             int candleDir = 0;
 
-            if(c > o) candleDir = 1;
-            if(c < o) candleDir = -1;
+            if(c > o)
+               candleDir = 1;
+            if(c < o)
+               candleDir = -1;
 
             if(candleDir == 0)
-            {
+              {
                valid = false;
                break;
-            }
+              }
 
             if(previousDirection == candleDir)
                alternating = false;
@@ -2507,7 +2739,7 @@ int GetM1MomentumBreakoutSignal(
 
             high = MathMax(high, h);
             low  = MathMin(low, l);
-         }
+           }
 
          if(!valid)
             continue;
@@ -2527,7 +2759,7 @@ int GetM1MomentumBreakoutSignal(
          int firstShift = 2 + cons;
 
          for(int k = 0; k < 30; k++)
-         {
+           {
             int shift = firstShift + k;
 
             double o = iOpen(Symbol(), PERIOD_M1, shift);
@@ -2538,29 +2770,32 @@ int GetM1MomentumBreakoutSignal(
 
             int candleDir = 0;
 
-            if(c > o) candleDir = 1;
-            if(c < o) candleDir = -1;
+            if(c > o)
+               candleDir = 1;
+            if(c < o)
+               candleDir = -1;
 
             if(candleDir != dir)
                break;
 
             momentum++;
-         }
+           }
 
          if(momentum < 5)
             continue;
 
-          // Require a decisive close beyond the consolidation boundary.
-          // Measure the gap from the range edge, not from the EMA or candle open.
-          double minBreakGap = (M1BreakoutMinGapRaw > 0.0) ? M1BreakoutMinGapRaw : 500.0;
-          double breakoutGap = 0.0;
-          if(dir == 1 && breakoutClose > high)
-             breakoutGap = breakoutClose - high;
-          else if(dir == -1 && breakoutClose < low)
-             breakoutGap = low - breakoutClose;
+         // Require a decisive close beyond the consolidation boundary.
+         // Measure the gap from the range edge, not from the EMA or candle open.
+         double minBreakGap = (M1BreakoutMinGapRaw > 0.0) ? M1BreakoutMinGapRaw : 500.0;
+         double breakoutGap = 0.0;
+         if(dir == 1 && breakoutClose > high)
+            breakoutGap = breakoutClose - high;
+         else
+            if(dir == -1 && breakoutClose < low)
+               breakoutGap = low - breakoutClose;
 
-          if(breakoutGap < minBreakGap)
-             continue;
+         if(breakoutGap < minBreakGap)
+            continue;
 
          rangeHigh = high;
          rangeLow = low;
@@ -2573,31 +2808,34 @@ int GetM1MomentumBreakoutSignal(
                        "TIGHT_PULLBACK";
 
          PrintFormat(
-             "[M1 BREAKOUT CONFIRMED] %s | Pattern=%s | Momentum=%d | Consolidation=%d | High=%.5f | Low=%.5f | Gap=%.2f (Min=%.2f)",
+            "[M1 BREAKOUT CONFIRMED] %s | Pattern=%s | Momentum=%d | Consolidation=%d | High=%.5f | Low=%.5f | Gap=%.2f (Min=%.2f)",
             dir == 1 ? "BUY" : "SELL",
             patternName,
             momentum,
             cons,
             high,
-             low,
-             breakoutGap,
-             minBreakGap
+            low,
+            breakoutGap,
+            minBreakGap
          );
 
          return dir;
-      }
-   }
+        }
+     }
 
    return 0;
-}
+  }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HasMinimumNamedPatternOrderGap(
    string pattern,
    int direction,
    double minimumGapRaw,
    double proposedEntryPrice
 )
-{
+  {
    if(minimumGapRaw <= 0.0)
       return true;
 
@@ -2605,7 +2843,7 @@ bool HasMinimumNamedPatternOrderGap(
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
+     {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
 
@@ -2619,12 +2857,12 @@ bool HasMinimumNamedPatternOrderGap(
          continue;
 
       double gap = MathAbs(
-         proposedEntryPrice - OrderOpenPrice()
-      );
+                      proposedEntryPrice - OrderOpenPrice()
+                   );
 
       // Block gap equal to or below the threshold
       if(gap <= minimumGapRaw)
-      {
+        {
          PrintFormat(
             ">>> [PAT GLOBAL GAP BLOCKED] %s %s | NewPattern=%s | Gap=%.2f | Required > %.2f | ExistingTicket=%d | ExistingComment=%s",
             side,
@@ -2637,12 +2875,15 @@ bool HasMinimumNamedPatternOrderGap(
          );
 
          return false;
-      }
-   }
+        }
+     }
 
    return true;
-}
+  }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawM1MomentumBreakoutIcon(
    int direction,
    datetime signalTime,
@@ -2651,7 +2892,7 @@ void DrawM1MomentumBreakoutIcon(
    int momentumCount,
    int consolidationCount
 )
-{
+  {
    if(direction == 0)
       return;
 
@@ -2671,7 +2912,7 @@ void DrawM1MomentumBreakoutIcon(
                    MathMax(atr * 0.15, Point * 10) :
                    Point * 20;
 
-   // Arrow position on breakout candle
+// Arrow position on breakout candle
    double arrowPrice;
 
    if(direction == 1)
@@ -2693,7 +2934,7 @@ void DrawM1MomentumBreakoutIcon(
 
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
 
-   // BREAKOUT TEXT
+// BREAKOUT TEXT
    string labelName = name + "_LABEL";
 
    double labelPrice = direction == 1 ?
@@ -2702,7 +2943,7 @@ void DrawM1MomentumBreakoutIcon(
 
    if(ObjectCreate(0, labelName, OBJ_TEXT, 0,
                    signalTime, labelPrice))
-   {
+     {
       string label = direction == 1 ?
                      "BREAKOUT UP" :
                      "BREAKOUT DOWN";
@@ -2718,7 +2959,7 @@ void DrawM1MomentumBreakoutIcon(
 
       ObjectSetInteger(0, labelName, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, labelName, OBJPROP_BACK, false);
-   }
+     }
 
    ChartRedraw(0);
 
@@ -2727,14 +2968,17 @@ void DrawM1MomentumBreakoutIcon(
          " | ", patternName,
          " | Momentum: ", momentumCount,
          " | Consolidation: ", consolidationCount);
-}
+  }
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool AcquirePATOrderLock(
    string pattern,
    int direction,
    string &lockName,
    double &lockToken
 )
-{
+  {
    string side = (direction == 1) ? "B" : "S";
 
    lockName = "PATL_" +
@@ -2752,7 +2996,7 @@ bool AcquirePATOrderLock(
    double oldValue = GlobalVariableGet(lockName);
    double nowValue = (double)TimeLocal();
 
-   // Another EA instance currently owns the lock
+// Another EA instance currently owns the lock
    if(oldValue > nowValue)
       return false;
 
@@ -2760,24 +3004,27 @@ bool AcquirePATOrderLock(
                (GetTickCount() % 1000) / 1000.0;
 
    return GlobalVariableSetOnCondition(
-      lockName,
-      lockToken,
-      oldValue
-   );
-}
+             lockName,
+             lockToken,
+             oldValue
+          );
+  }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ReleasePATOrderLock(
    string lockName,
    double lockToken
 )
-{
+  {
    if(GlobalVariableCheck(lockName))
       GlobalVariableSetOnCondition(
          lockName,
          0.0,
          lockToken
       );
-}
+  }
 //+------------------------------------------------------------------+
 //| Chart-only diagnostic: 50% pullback from the prior peak/trough,  |
 //| followed by a close back through the midpoint in trend direction.|
@@ -2811,7 +3058,7 @@ void UpdateRecoveringStrengthChartLabel()
    lastEvaluatedBar = Time[0];
    ObjectDelete(0, g_recoveringStrengthLabelObjectName); // Remove the old screen-fixed label.
 
-   // Keep already-drawn recovery markers, but update their abbreviated text/color.
+// Keep already-drawn recovery markers, but update their abbreviated text/color.
    int recoveryMarkerCount = ObjectsTotal(0, -1, -1);
    for(int recoveryMarkerIndex = recoveryMarkerCount - 1; recoveryMarkerIndex >= 0; recoveryMarkerIndex--)
      {
@@ -2831,10 +3078,10 @@ void UpdateRecoveringStrengthChartLabel()
                       : ((EMADirection == -1)
                          ? "RECOVERING STRENGTH | BEARISH WATCH | WAITING FOR TROUGH/BOUNCE"
                          : "RECOVERING STRENGTH | WAITING FOR EMA DIRECTION");
-                         
-                         
-                        
-                         
+
+
+
+
    color labelColor = clrSilver;
    bool recoveryConfirmed = false;
    bool recoveryBullish = false;
@@ -2900,53 +3147,58 @@ void UpdateRecoveringStrengthChartLabel()
 
       if(ema1 <= 0.0)
          labelText = "RECOVERING STRENGTH | WAITING FOR EMA200 HISTORY";
-      else if(pullbackShift < 0)
-         labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR PULLBACK", sideText);
-      else if(peakShift < 0 || peakExtension < minPeakExtension)
-         labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR QUALIFYING PEAK", sideText);
       else
-        {
-         // Halfway price between the prior extreme and EMA200 at the extreme.
-         double halfLevel = bullish
-                            ? (emaAtPeak + peakExtension * 0.50)
-                            : (emaAtPeak - peakExtension * 0.50);
-         bool reachedHalf = (bullish ? (pullbackExtreme <= halfLevel + buffer)
-                                     : (pullbackExtreme >= halfLevel - buffer));
-         bool holdsEmaSide = (bullish ? (Close[1] > ema1 + buffer)
-                                      : (Close[1] < ema1 - buffer));
-         bool reclaimedHalf = (bullish ? (Close[1] > halfLevel + buffer && Close[1] > Close[2])
-                                       : (Close[1] < halfLevel - buffer && Close[1] < Close[2]));
-
-         if(pullbackShift > maxPullbackAge)
-            labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | PULLBACK NOT RECENT", sideText);
-         else if(!reachedHalf)
-            labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR 50%% RETRACE", sideText);
-         else if(!holdsEmaSide)
-            labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | WAITING FOR EMA RECLAIM", sideText);
-         else if(!reclaimedHalf)
-            labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | HALF HIT, WAITING FOR REBOUND", sideText);
+         if(pullbackShift < 0)
+            labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR PULLBACK", sideText);
          else
-           {
-            labelText = StringFormat("RECOVERING STRENGTH | %s | peak=%s half=%s pb=%s now=%s",
-                                     sideText,
-                                     DoubleToString(peakPrice, Digits),
-                                     DoubleToString(halfLevel, Digits),
-                                     DoubleToString(pullbackExtreme, Digits),
-                                     DoubleToString(Close[1], Digits));
-            labelColor = bullish ? clrLimeGreen : clrTomato;
-            recoveryConfirmed = true;
-            recoveryBullish = bullish;
-            recoveryPeakTime = Time[peakShift];
-            recoveryPullbackTime = Time[pullbackShift];
-            recoveryPeakPrice = peakPrice;
-            recoveryHalfLevel = halfLevel;
-            recoveryPullbackExtreme = pullbackExtreme;
-            recoveryPeakExtension = peakExtension;
-            
-            
-            
-           }
-        }
+            if(peakShift < 0 || peakExtension < minPeakExtension)
+               labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR QUALIFYING PEAK", sideText);
+            else
+              {
+               // Halfway price between the prior extreme and EMA200 at the extreme.
+               double halfLevel = bullish
+                                  ? (emaAtPeak + peakExtension * 0.50)
+                                  : (emaAtPeak - peakExtension * 0.50);
+               bool reachedHalf = (bullish ? (pullbackExtreme <= halfLevel + buffer)
+                                   : (pullbackExtreme >= halfLevel - buffer));
+               bool holdsEmaSide = (bullish ? (Close[1] > ema1 + buffer)
+                                    : (Close[1] < ema1 - buffer));
+               bool reclaimedHalf = (bullish ? (Close[1] > halfLevel + buffer && Close[1] > Close[2])
+                                     : (Close[1] < halfLevel - buffer && Close[1] < Close[2]));
+
+               if(pullbackShift > maxPullbackAge)
+                  labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | PULLBACK NOT RECENT", sideText);
+               else
+                  if(!reachedHalf)
+                     labelText = StringFormat("RECOVERING STRENGTH | %s WATCH | WAITING FOR 50%% RETRACE", sideText);
+                  else
+                     if(!holdsEmaSide)
+                        labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | WAITING FOR EMA RECLAIM", sideText);
+                     else
+                        if(!reclaimedHalf)
+                           labelText = StringFormat("RECOVERING STRENGTH | %s PULLBACK | HALF HIT, WAITING FOR REBOUND", sideText);
+                        else
+                          {
+                           labelText = StringFormat("RECOVERING STRENGTH | %s | peak=%s half=%s pb=%s now=%s",
+                                                    sideText,
+                                                    DoubleToString(peakPrice, Digits),
+                                                    DoubleToString(halfLevel, Digits),
+                                                    DoubleToString(pullbackExtreme, Digits),
+                                                    DoubleToString(Close[1], Digits));
+                           labelColor = bullish ? clrLimeGreen : clrTomato;
+                           recoveryConfirmed = true;
+                           recoveryBullish = bullish;
+                           recoveryPeakTime = Time[peakShift];
+                           recoveryPullbackTime = Time[pullbackShift];
+                           recoveryPeakPrice = peakPrice;
+                           recoveryHalfLevel = halfLevel;
+                           recoveryPullbackExtreme = pullbackExtreme;
+                           recoveryPeakExtension = peakExtension;
+
+
+
+                          }
+              }
      }
 
    if(!recoveryConfirmed || Time[1] <= 0)
@@ -2994,8 +3246,8 @@ void UpdateRecoveringStrengthChartLabel()
       PrintFormat("[RECOVERING STRENGTH MARKER] Could not create chart-time marker. Error=%d", GetLastError());
       return;
      }
-    string markerText = "RSB";
-    
+   string markerText = "RSB";
+
    string markerTooltip = StringFormat("RECOVERING STRENGTH %s (Ext=$%.1f, Min=$%.0f) | Started: %s | Peak/Trough: %s | Half level: %s | Pullback: %s | Confirmation close: %s",
                                        sideText,
                                        recoveryPeakExtension,
@@ -3007,7 +3259,7 @@ void UpdateRecoveringStrengthChartLabel()
                                        DoubleToString(Close[1], Digits));
    ObjectSetInteger(0, markerName, OBJPROP_ANCHOR, recoveryBullish ? ANCHOR_UPPER : ANCHOR_LOWER);
    ObjectSetInteger(0, markerName, OBJPROP_BACK, true);
-    ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrRed);
+   ObjectSetInteger(0, markerName, OBJPROP_COLOR, recoveryBullish ? clrLimeGreen : clrRed);
    ObjectSetInteger(0, markerName, OBJPROP_FONTSIZE, 9);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, markerName, OBJPROP_SELECTED, false);
@@ -3018,6 +3270,9 @@ void UpdateRecoveringStrengthChartLabel()
    ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountActiveRecoveringStrengthOrders(int direction)
   {
    string prefix = (direction == 1) ? "RSB_BUY_" : "RSB_SELL_";
@@ -3034,6 +3289,9 @@ int CountActiveRecoveringStrengthOrders(int direction)
    return count;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
   {
    string signalComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
@@ -3057,6 +3315,9 @@ bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double peakExt, double halfLevel)
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
@@ -3110,8 +3371,9 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
       double minDist = GetRequiredStopDistance();
       if(direction == 1 && takeProfit < entryPrice + minDist)
          takeProfit = NormalizeDouble(entryPrice + minDist, Digits);
-      else if(direction == -1 && takeProfit > entryPrice - minDist)
-         takeProfit = NormalizeDouble(entryPrice - minDist, Digits);
+      else
+         if(direction == -1 && takeProfit > entryPrice - minDist)
+            takeProfit = NormalizeDouble(entryPrice - minDist, Digits);
      }
 
    color orderColor = (direction == 1) ? clrLimeGreen : clrRed;
@@ -3132,6 +3394,9 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
    return -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ProcessRecoveringStrengthEntry()
   {
    if(!g_pendingRecoveringStrengthEntry || !InpEnableRecoveringStrengthEntries || !EnableTrading || !EAStartupComplete)
@@ -3212,7 +3477,7 @@ bool PassesUserRules(int orderType)
    int baseMarketType     = (requestedDirection == 1) ? OP_BUY : OP_SELL;
    double currentPL       = (baseMarketType == OP_BUY) ? GlobalBuyPL : GlobalSellPL;
 
-   // USER RULE: Spike Order Exception (EMADirection == 1 with angle < 0 is Bullish Spike; EMADirection == -1 with angle > 0 is Bearish Spike)
+// USER RULE: Spike Order Exception (EMADirection == 1 with angle < 0 is Bullish Spike; EMADirection == -1 with angle > 0 is Bearish Spike)
    bool isBullishSpikeOrder = (InpEnableSpikeOrderCreation && requestedDirection == 1 && EMADirection == 1 && emaAngle < 0.0);
    bool isBearishSpikeOrder = (InpEnableSpikeOrderCreation && requestedDirection == -1 && EMADirection == -1 && emaAngle > 0.0);
 
@@ -3230,29 +3495,30 @@ bool PassesUserRules(int orderType)
            }
          // Bullish EMA: Buy order allowed, SSL signal is completely IGNORED
         }
-      else if(EMADirection == -1)
-        {
-         if(requestedDirection != -1)
-           {
-            RecordLastOrderCreationBlock("BUY BLOCKED | EMA IS BEARISH (-1)",
-                                         StringFormat("Counter-EMA BUY rejected (EMADirection=-1, Angle=%.1f deg)", emaAngle), orderType);
-            Print("TRADE BLOCKED | EMADirection is Bearish (-1) -> Counter-EMA Buy order blocked");
-            return false;
-           }
-         // Bearish EMA: Sell order allowed, SSL signal is completely IGNORED
-        }
       else
-        {
-         // Flat EMA (0): Fall back to standard SSL matching
-         if(!isBullishSpikeOrder && !isBearishSpikeOrder && currentSSL != requestedDirection)
+         if(EMADirection == -1)
            {
-            string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
-            RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
-                                         StringFormat("SSL Dir (%+d) != %s Dir (%+d)", currentSSL, sDir, requestedDirection), orderType);
-            Print("TRADE BLOCKED | SSL does not match requested direction  "+currentSSL+" :  "+requestedDirection);
-            return false;
+            if(requestedDirection != -1)
+              {
+               RecordLastOrderCreationBlock("BUY BLOCKED | EMA IS BEARISH (-1)",
+                                            StringFormat("Counter-EMA BUY rejected (EMADirection=-1, Angle=%.1f deg)", emaAngle), orderType);
+               Print("TRADE BLOCKED | EMADirection is Bearish (-1) -> Counter-EMA Buy order blocked");
+               return false;
+              }
+            // Bearish EMA: Sell order allowed, SSL signal is completely IGNORED
            }
-        }
+         else
+           {
+            // Flat EMA (0): Fall back to standard SSL matching
+            if(!isBullishSpikeOrder && !isBearishSpikeOrder && currentSSL != requestedDirection)
+              {
+               string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
+               RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
+                                            StringFormat("SSL Dir (%+d) != %s Dir (%+d)", currentSSL, sDir, requestedDirection), orderType);
+               Print("TRADE BLOCKED | SSL does not match requested direction  "+currentSSL+" :  "+requestedDirection);
+               return false;
+              }
+           }
      }
    else
      {
@@ -3365,8 +3631,9 @@ double GetDailyEquityBasketTypeMultiplier()
 
       if(OrderType() == OP_BUY)
          hasBuy = true;
-      else if(OrderType() == OP_SELL)
-         hasSell = true;
+      else
+         if(OrderType() == OP_SELL)
+            hasSell = true;
      }
 
    double basketMultiplier = ((hasBuy && hasSell) || (!hasBuy && !hasSell)) ? 1.0 : 2.0*2;
@@ -3382,6 +3649,9 @@ double GetDailyEquityBasketTypeMultiplier()
    return basketMultiplier;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetDailyEquityAmountMultiplier()
   {
    double lotMultiplier = (balancelomultipler > 0) ? balancelomultipler : 1.0;
@@ -3461,49 +3731,55 @@ void AdjustOrderSendParamsForMarket(int orderType, double &sendPrice, double &sa
 
    if(orderType == OP_BUY)
       sendPrice = NormalizeDouble(Ask, Digits);
-   else if(orderType == OP_SELL)
-      sendPrice = NormalizeDouble(Bid, Digits);
-   else if(orderType == OP_BUYSTOP)
-     {
-      double minPx = NormalizeDouble(Ask + reqStopDist, Digits);
-      if(Point > 0.0 && (minPx - Ask) < (reqStopDist - eps))
-         minPx = NormalizeDouble(minPx + Point, Digits);
-      if(sendPrice < minPx)
-         sendPrice = minPx;
-     }
-   else if(orderType == OP_SELLSTOP)
-     {
-      double maxPx = NormalizeDouble(Bid - reqStopDist, Digits);
-      if(Point > 0.0 && (Bid - maxPx) < (reqStopDist - eps))
-         maxPx = NormalizeDouble(maxPx - Point, Digits);
-      if(sendPrice > maxPx)
-         sendPrice = maxPx;
-     }
-   else if(orderType == OP_BUYLIMIT)
-     {
-      double maxLimitPx = NormalizeDouble(Ask - reqStopDist, Digits);
-      if(Point > 0.0 && (Ask - maxLimitPx) < (reqStopDist - eps))
-         maxLimitPx = NormalizeDouble(maxLimitPx - Point, Digits);
-      if(sendPrice > maxLimitPx)
-         sendPrice = maxLimitPx;
-     }
-   else if(orderType == OP_SELLLIMIT)
-     {
-      double minLimitPx = NormalizeDouble(Bid + reqStopDist, Digits);
-      if(Point > 0.0 && (minLimitPx - Bid) < (reqStopDist - eps))
-         minLimitPx = NormalizeDouble(minLimitPx + Point, Digits);
-      if(sendPrice < minLimitPx)
-         sendPrice = minLimitPx;
-     }
+   else
+      if(orderType == OP_SELL)
+         sendPrice = NormalizeDouble(Bid, Digits);
+      else
+         if(orderType == OP_BUYSTOP)
+           {
+            double minPx = NormalizeDouble(Ask + reqStopDist, Digits);
+            if(Point > 0.0 && (minPx - Ask) < (reqStopDist - eps))
+               minPx = NormalizeDouble(minPx + Point, Digits);
+            if(sendPrice < minPx)
+               sendPrice = minPx;
+           }
+         else
+            if(orderType == OP_SELLSTOP)
+              {
+               double maxPx = NormalizeDouble(Bid - reqStopDist, Digits);
+               if(Point > 0.0 && (Bid - maxPx) < (reqStopDist - eps))
+                  maxPx = NormalizeDouble(maxPx - Point, Digits);
+               if(sendPrice > maxPx)
+                  sendPrice = maxPx;
+              }
+            else
+               if(orderType == OP_BUYLIMIT)
+                 {
+                  double maxLimitPx = NormalizeDouble(Ask - reqStopDist, Digits);
+                  if(Point > 0.0 && (Ask - maxLimitPx) < (reqStopDist - eps))
+                     maxLimitPx = NormalizeDouble(maxLimitPx - Point, Digits);
+                  if(sendPrice > maxLimitPx)
+                     sendPrice = maxLimitPx;
+                 }
+               else
+                  if(orderType == OP_SELLLIMIT)
+                    {
+                     double minLimitPx = NormalizeDouble(Bid + reqStopDist, Digits);
+                     if(Point > 0.0 && (minLimitPx - Bid) < (reqStopDist - eps))
+                        minLimitPx = NormalizeDouble(minLimitPx + Point, Digits);
+                     if(sendPrice < minLimitPx)
+                        sendPrice = minLimitPx;
+                    }
 
    if(takeProfit > 0.0)
      {
       if((orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT) &&
          takeProfit < NormalizeDouble(sendPrice + reqStopDist, Digits))
          takeProfit = NormalizeDouble(sendPrice + reqStopDist, Digits);
-      else if((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) &&
-              takeProfit > NormalizeDouble(sendPrice - reqStopDist, Digits))
-         takeProfit = NormalizeDouble(sendPrice - reqStopDist, Digits);
+      else
+         if((orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT) &&
+            takeProfit > NormalizeDouble(sendPrice - reqStopDist, Digits))
+            takeProfit = NormalizeDouble(sendPrice - reqStopDist, Digits);
      }
 
    if(safeSL > 0.0)
@@ -4246,7 +4522,7 @@ void CheckMaxLossCap001Lots()
 
    RefreshRates();
 
-   // Ensure stranded 0.02L orders opened during 2X are still covered even if balancelomultipler drops 2 -> 1
+// Ensure stranded 0.02L orders opened during 2X are still covered even if balancelomultipler drops 2 -> 1
    double maxTargetLot = MathMax(0.025, 0.015 * curMult);
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -5117,17 +5393,46 @@ int GetDubai16TradingDayKey(datetime dubaiTime)
    int mode = (int)InpDayStartSessionMode;
    if(mode != DAY_START_AUTO)
      {
-      if(mode == DAY_START_BOTH_0800_2000)    { hr1 = 8;  hr2 = 20; }
-      else if(mode == DAY_START_DUBAI_2000)   { hr1 = 20; hr2 = -1; }
-      else if(mode == DAY_START_DUBAI_1600)   { hr1 = 16; hr2 = -1; }
-      else if(mode == DAY_START_DUBAI_1000)   { hr1 = 10; hr2 = -1; }
-      else if(mode == DAY_START_BOTH_1000_2000){ hr1 = 10; hr2 = 20; }
-      else if(mode == DAY_START_BOTH_1000_1600){ hr1 = 10; hr2 = 16; }
+      if(mode == DAY_START_BOTH_0800_2000)
+        {
+         hr1 = 8;
+         hr2 = 20;
+        }
+      else
+         if(mode == DAY_START_DUBAI_2000)
+           {
+            hr1 = 20;
+            hr2 = -1;
+           }
+         else
+            if(mode == DAY_START_DUBAI_1600)
+              {
+               hr1 = 16;
+               hr2 = -1;
+              }
+            else
+               if(mode == DAY_START_DUBAI_1000)
+                 {
+                  hr1 = 10;
+                  hr2 = -1;
+                 }
+               else
+                  if(mode == DAY_START_BOTH_1000_2000)
+                    {
+                     hr1 = 10;
+                     hr2 = 20;
+                    }
+                  else
+                     if(mode == DAY_START_BOTH_1000_1600)
+                       {
+                        hr1 = 10;
+                        hr2 = 16;
+                       }
      }
 
    int hr = TimeHour(dubaiTime);
 
-   // Dual session reset (hr1 and hr2)
+// Dual session reset (hr1 and hr2)
    if(hr2 >= 0)
      {
       int startHr = MathMin(hr1, hr2);
@@ -9092,6 +9397,9 @@ double GetFLIPBasketSupportStopLossDistanceRaw()
    return GetDynamicStopLossRawPriceGap("FLIPBasketSupport");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, double stopLoss, double takeProfit, string comment, color arrowColor)
   {
    if(!InpEnableFLIPBasketSupportOrders)
@@ -9106,15 +9414,16 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
    lots       = NormalizeLots(lots);
    price      = NormalizeDouble(price, Digits);
 
-   // Always attach an initial stop-loss. Use the regular default order SL
-   // distance when this caller did not provide one.
+// Always attach an initial stop-loss. Use the regular default order SL
+// distance when this caller did not provide one.
    if(stopLoss <= 0.0)
      {
       double defaultSLDistance = GetFLIPBasketSupportStopLossDistanceRaw();
       if(pendingType == OP_BUY || pendingType == OP_BUYSTOP || pendingType == OP_BUYLIMIT)
          stopLoss = price - defaultSLDistance;
-      else if(pendingType == OP_SELL || pendingType == OP_SELLSTOP || pendingType == OP_SELLLIMIT)
-         stopLoss = price + defaultSLDistance;
+      else
+         if(pendingType == OP_SELL || pendingType == OP_SELLSTOP || pendingType == OP_SELLLIMIT)
+            stopLoss = price + defaultSLDistance;
      }
 
    if(stopLoss > 0.0 && !PrepareStopLossForOrder(pendingType, price, stopLoss))
@@ -9256,7 +9565,7 @@ int CreateFLIPBasketSupportOrder(int flipDirection, bool ignoreEmaDistanceGate =
          int flipBlockType = (flipDirection == 1) ? OP_BUY : OP_SELL;
          RecordLastOrderCreationBlock("FLIP SUPPORT BLOCKED | EMA ANGLE >= 2",
                                       StringFormat("|Angle|=%.2f deg >= %.2f deg ('FLIPBasketSupport%s')",
-                                                   MathAbs(curFlipEmaAngle), FLIPBasketSupportMaxEmaAngle, commentSuffix),
+                                            MathAbs(curFlipEmaAngle), FLIPBasketSupportMaxEmaAngle, commentSuffix),
                                       flipBlockType, "FLIPBasketSupport" + commentSuffix);
          return -1;
         }
@@ -10246,6 +10555,9 @@ void     ResetTrackedPendingOrdersSnapshot();
 void     RefreshTrackedPendingOrdersSnapshot();
 void     CheckAndDeleteRemainingSamePendingOnOpen();
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int      GetWeakStateCountPerEmaFlip();
 double   GetHighestPriceSinceEmaFlip();
 double   GetLowestPriceSinceEmaFlip();
@@ -10316,7 +10628,7 @@ bool   PassesOscillationBoundaryFilter(int orderType);
 void   UpdateRangeBlockPreviewOnly();
 void   DeleteRangeBlockPreviewOnlyObjects();
 void   SetRangeBlockPreviewOnlyRectangle(string objectName, datetime leftTime, double topPrice,
-                                         datetime rightTime, double bottomPrice, color zoneColor);
+      datetime rightTime, double bottomPrice, color zoneColor);
 void   SetRangeBlockPreviewOnlyLabel(string objectName, string labelText, datetime labelTime,
                                      double labelPrice, color textColor);
 
@@ -10365,14 +10677,14 @@ string ExplainLossReasonWithinTick(int ticket, double netProfit, string exitReas
 #define MAX_ORDER_COMMENT_REPORT_GROUPS 1000
 struct SOrderCommentPerformanceGroup
   {
-   string groupName;
-   string familyName;
-   int    closedOrders;
-   int    closedWins;
-   int    closedLosses;
-   int    openOrders;
-   double closedNetPL;
-   double openNetPL;
+   string            groupName;
+   string            familyName;
+   int               closedOrders;
+   int               closedWins;
+   int               closedLosses;
+   int               openOrders;
+   double            closedNetPL;
+   double            openNetPL;
   };
 SOrderCommentPerformanceGroup g_orderCommentPerformanceGroups[MAX_ORDER_COMMENT_REPORT_GROUPS];
 int g_orderCommentPerformanceGroupCount = 0;
@@ -11389,6 +11701,9 @@ int FindOrderCommentPerformanceGroup(string commentGroup)
    return -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string ClassifyOrderCommentFamily(string groupName)
   {
    string u = groupName;
@@ -11434,6 +11749,9 @@ string ClassifyOrderCommentFamily(string groupName)
    return "OTHER";
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool isClosed)
   {
    if(commentGroup == "")
@@ -11461,8 +11779,9 @@ void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool
       g_orderCommentPerformanceGroups[groupIndex].closedNetPL += netProfit;
       if(netProfit > 0.005)
          g_orderCommentPerformanceGroups[groupIndex].closedWins++;
-      else if(netProfit < -0.005)
-         g_orderCommentPerformanceGroups[groupIndex].closedLosses++;
+      else
+         if(netProfit < -0.005)
+            g_orderCommentPerformanceGroups[groupIndex].closedLosses++;
      }
    else
      {
@@ -11471,6 +11790,9 @@ void AddOrderCommentPerformanceValue(string commentGroup, double netProfit, bool
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string StripOrderCommentExecutionSuffix(string comment)
   {
    string s = comment;
@@ -11491,6 +11813,9 @@ string StripOrderCommentExecutionSuffix(string comment)
    return s;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string NormalizeOrderCommentPerformanceGroup(string orderComment)
   {
    string groupName = StripOrderCommentExecutionSuffix(orderComment);
@@ -11528,6 +11853,9 @@ string NormalizeOrderCommentPerformanceGroup(string orderComment)
    return groupName;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string EscapeOrderCommentHtml(string value)
   {
    StringReplace(value, "&", "&amp;");
@@ -11536,6 +11864,9 @@ string EscapeOrderCommentHtml(string value)
    return value;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void WriteOrderCommentFamilySummaryTable(int fileHandle)
   {
    string famNames[32];
@@ -11559,7 +11890,11 @@ void WriteOrderCommentFamilySummaryTable(int fileHandle)
       int idx = -1;
       for(int k = 0; k < famCount; k++)
         {
-         if(famNames[k] == fName) { idx = k; break; }
+         if(famNames[k] == fName)
+           {
+            idx = k;
+            break;
+           }
         }
       if(idx < 0 && famCount < 32)
         {
@@ -11596,11 +11931,13 @@ void WriteOrderCommentFamilySummaryTable(int fileHandle)
       int bestIdx = -1;
       for(int c = 0; c < famCount; c++)
         {
-         if(used[c]) continue;
+         if(used[c])
+            continue;
          if(bestIdx < 0 || famClosedPL[c] > famClosedPL[bestIdx])
             bestIdx = c;
         }
-      if(bestIdx < 0) break;
+      if(bestIdx < 0)
+         break;
       used[bestIdx] = true;
       int cl = famClosed[bestIdx];
       double wr = (cl > 0) ? (100.0 * famWins[bestIdx] / (double)cl) : 0.0;
@@ -11618,6 +11955,9 @@ void WriteOrderCommentFamilySummaryTable(int fileHandle)
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
   {
    bool alreadyWritten[MAX_ORDER_COMMENT_REPORT_GROUPS];
@@ -11666,6 +12006,9 @@ void WriteOrderCommentPerformanceTable(int fileHandle, int direction)
       FileWriteString(fileHandle, "<tr><td colspan=\"7\" class=\"empty\">No matching closed order results in the loaded MT4 history.</td></tr>\r\n");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
   {
    static int lastHistoryCount = -1;
@@ -11698,7 +12041,8 @@ void GenerateOrderCommentPerformanceHtmlReport(bool forceUpdate)
       string comment = GetEffectiveOrderComment(ticket, OrderComment());
       AddOrderCommentPerformanceValue(NormalizeOrderCommentPerformanceGroup(comment), netPL, true);
       totalClosedTrades++;
-      if(netPL > 0.005) totalClosedWins++;
+      if(netPL > 0.005)
+         totalClosedWins++;
       totalClosedNet += netPL;
      }
 
@@ -12392,8 +12736,8 @@ void CheckFlipProfitTargetOldprice()
       TradingHaltedUntilNextFlip = true;
       // CloseAndDeleteAllEAOrdersOnTradingStop(); // Reuses your existing function
       ModifyOpenOrdersToSecureProfit();
-      
-      
+
+
 
      }
   }
@@ -12473,7 +12817,7 @@ int DeleteOppositePendingOrdersOnEmaFlip(int newDirection)
          deleted++;
          string pendingTypeText = (orderType == OP_BUYSTOP) ? "BUY STOP" :
                                   ((orderType == OP_BUYLIMIT) ? "BUY LIMIT" :
-                                  ((orderType == OP_SELLSTOP) ? "SELL STOP" : "SELL LIMIT"));
+                                   ((orderType == OP_SELLSTOP) ? "SELL STOP" : "SELL LIMIT"));
          PrintFormat(">>> [EMA FLIP PENDING DELETE] %s EMA: deleted opposite %s ticket #%d (%s)",
                      newDirText, pendingTypeText, ticket, comment);
         }
@@ -12861,6 +13205,9 @@ string DailyEquityTargetStateKey(string field)
 
 void ClearDailyEquityTargetState();
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool LoadDailyEquityTargetState()
   {
    if(IsTesting() || IsOptimization())
@@ -12872,8 +13219,8 @@ bool LoadDailyEquityTargetState()
    if(!GlobalVariableCheck(baseKey) || !GlobalVariableCheck(targetKey))
       return false;
 
-   // A saved target from an earlier Dubai session must never carry its old
-   // opening balance into a new session after an EA/terminal restart.
+// A saved target from an earlier Dubai session must never carry its old
+// opening balance into a new session after an EA/terminal restart.
    if(!GlobalVariableCheck(dayKeyState))
      {
       Print(">>> [DAILY TARGET STATE] Saved state has no session key; starting a fresh session base.");
@@ -12913,6 +13260,9 @@ bool LoadDailyEquityTargetState()
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SaveDailyEquityTargetState()
   {
    if(IsTesting() || IsOptimization() ||
@@ -12967,6 +13317,9 @@ void SaveDailyEquityTargetState()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ClearDailyEquityTargetState()
   {
    if(IsTesting() || IsOptimization())
@@ -13381,7 +13734,7 @@ int OnInit()
   {
    ClearLegacyTrendExhaustionPause();
    g_trendExhaustionPatternWasActive = false;
-  
+
    InpProfitReEntryStopLossRaw = GetDynamicStopLossRawPriceGap("SSL Profit ReEntry");
    PrintFormat(">>> [EA ONINIT] Version=%s | Fresh Start Initializing | Resetting all runtime variables & cleaning chart objects...", glbVersion);
    DeleteEmaAlignedSslGateDisplay();
@@ -13775,7 +14128,7 @@ int OnInit()
    CheckAndDrawMultiOrderClosedIcons(); // Scan history on load and display past multi-order closed icons (+2, +3...)
    GenerateOrderCommentPerformanceHtmlReport(true);
    RefreshTrackedPendingOrdersSnapshot();
-    UpdateRangeBlockPreviewOnly();
+   UpdateRangeBlockPreviewOnly();
 
    return INIT_SUCCEEDED;
   }
@@ -13811,9 +14164,9 @@ bool IsOneCandleOrderAllowed()
 void OnDeinit(const int reason)
   {
    PrintFormat(">>> [EA ONDEINIT] Version=%s | Shutdown/Reload (Reason=%d) | Resetting all runtime variables & cleaning chart...", glbVersion, reason);
-    DeleteRangeBlockPreviewOnlyObjects();
+   DeleteRangeBlockPreviewOnlyObjects();
    DeleteEmaAlignedSslGateDisplay();
-   // Keep this diagnostic visible after a Visual Strategy Tester run so the final chart can be reviewed.
+// Keep this diagnostic visible after a Visual Strategy Tester run so the final chart can be reviewed.
    if(!IsTesting() && !IsOptimization())
       ObjectDelete(0, g_recoveringStrengthLabelObjectName);
    LogLoggerDeinit(reason);
@@ -13877,6 +14230,9 @@ void OnDeinit(const int reason)
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeleteSslAndMomChartIcons()
   {
    int total = ObjectsTotal(0, -1, -1);
@@ -13892,6 +14248,9 @@ void DeleteSslAndMomChartIcons()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ToggleSslMomIconsVisibility()
   {
    g_sslMomIconsUserHidden = !g_sslMomIconsUserHidden;
@@ -13909,8 +14268,9 @@ void ToggleSslMomIconsVisibility()
         {
          if(IsLiveBuySignal())
             DrawLiveSignal(0, true);
-         else if(IsLiveSellSignal())
-            DrawLiveSignal(0, false);
+         else
+            if(IsLiveSellSignal())
+               DrawLiveSignal(0, false);
         }
       DrawMomentumMarkers(true);
      }
@@ -13920,6 +14280,9 @@ void ToggleSslMomIconsVisibility()
    ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void PollTesterChartButtonClicks()
   {
    if(!IsTesting() && !IsOptimization())
@@ -13946,10 +14309,12 @@ void PollTesterChartButtonClicks()
    string clickedPauseBtn = "";
    if(ObjectFind(0, BTN_TOP_RESUME_DAY) >= 0 && ObjectGetInteger(0, BTN_TOP_RESUME_DAY, OBJPROP_STATE))
       clickedPauseBtn = BTN_TOP_RESUME_DAY;
-   else if(ObjectFind(0, BTN_TOP_PAUSE_DAY) >= 0 && ObjectGetInteger(0, BTN_TOP_PAUSE_DAY, OBJPROP_STATE))
-      clickedPauseBtn = BTN_TOP_PAUSE_DAY;
-   else if(ObjectFind(0, DASH_PREFIX + "BTN_RESUME_DAY") >= 0 && ObjectGetInteger(0, DASH_PREFIX + "BTN_RESUME_DAY", OBJPROP_STATE))
-      clickedPauseBtn = DASH_PREFIX + "BTN_RESUME_DAY";
+   else
+      if(ObjectFind(0, BTN_TOP_PAUSE_DAY) >= 0 && ObjectGetInteger(0, BTN_TOP_PAUSE_DAY, OBJPROP_STATE))
+         clickedPauseBtn = BTN_TOP_PAUSE_DAY;
+      else
+         if(ObjectFind(0, DASH_PREFIX + "BTN_RESUME_DAY") >= 0 && ObjectGetInteger(0, DASH_PREFIX + "BTN_RESUME_DAY", OBJPROP_STATE))
+            clickedPauseBtn = DASH_PREFIX + "BTN_RESUME_DAY";
 
    if(clickedPauseBtn != "")
      {
@@ -14927,12 +15292,15 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
       ResumeDailyEquityTradingOnEmaChange(refDir, liveEmaDir);
      }
   }
-  
-  void CloseOppositeOrdersOnEmaDirectionChange()
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+void CloseOppositeOrdersOnEmaDirectionChange()
   {
    if(!InpEnableCloseOppositeOnEmaDirectionChange)
       return;
-  
+
 
    double ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
    if(ema <= 0.0)
@@ -14951,13 +15319,13 @@ void CheckAndResumeDayTradingOnEmaDirectionChange()
    int refDir = (LastTrackedEmaDirection != 0) ? LastTrackedEmaDirection : EMADirection;
    if(refDir != 0 && liveEmaDir != refDir)
      {
-     
-      if(liveEmaDir==1 && !IsEmaWEAKDistanceReduced50PercentFromPeak() )
-             CloseOppositeOrders(OP_BUY);
-             
-             if(liveEmaDir==-1 && !IsEmaWEAKDistanceReduced50PercentFromPeak() )
-             CloseOppositeOrders(OP_SELL);
-     
+
+      if(liveEmaDir==1 && !IsEmaWEAKDistanceReduced50PercentFromPeak())
+         CloseOppositeOrders(OP_BUY);
+
+      if(liveEmaDir==-1 && !IsEmaWEAKDistanceReduced50PercentFromPeak())
+         CloseOppositeOrders(OP_SELL);
+
       //ResumeDailyEquityTradingOnEmaChange(refDir, liveEmaDir);
      }
   }
@@ -15003,8 +15371,9 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
    int liveEmaDir = 0;
    if(Close[0] > ema)
       liveEmaDir = 1;
-   else if(Close[0] < ema)
-      liveEmaDir = -1;
+   else
+      if(Close[0] < ema)
+         liveEmaDir = -1;
 
    if(liveEmaDir == 0)
       return;
@@ -15012,7 +15381,7 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
    double curEmaAng = GetEmaAngleDegrees(30);
    double absAngle  = MathAbs(curEmaAng);
 
-   // Condition 3: Spike Detected (USER RULE: NO EMAangle condition. Spike is all about 5-min distance moving away faster from EMA)
+// Condition 3: Spike Detected (USER RULE: NO EMAangle condition. Spike is all about 5-min distance moving away faster from EMA)
    bool isCond3Spike = (ResumeDayTradingOnSpikeMismatch && IsType3SpikeActive(false));
    bool isBullSpike = (liveEmaDir == 1);
    bool isBearSpike = (liveEmaDir == -1);
@@ -15039,22 +15408,23 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
    bool isCond1HighAngle = false;
    bool isCond2LowAngleHLine = false;
 
-   // Condition 1: MathAbs(EMA Angle) is more than 4 (>= 4.0 deg) with slope confirming trend direction
+// Condition 1: MathAbs(EMA Angle) is more than 4 (>= 4.0 deg) with slope confirming trend direction
    if(absAngle >= ResumeDayTradingHighEmaAngle)
      {
       if(liveEmaDir == 1 && curEmaAng >= ResumeDayTradingHighEmaAngle)
          isCond1HighAngle = true;
-      else if(liveEmaDir == -1 && curEmaAng <= -ResumeDayTradingHighEmaAngle)
-         isCond1HighAngle = true;
+      else
+         if(liveEmaDir == -1 && curEmaAng <= -ResumeDayTradingHighEmaAngle)
+            isCond1HighAngle = true;
      }
 
-   // Condition 2: MathAbs(EMA Angle) is less than 2 (<= 2.0 deg) AND Horizontal lines are started
+// Condition 2: MathAbs(EMA Angle) is less than 2 (<= 2.0 deg) AND Horizontal lines are started
    if(absAngle <= ResumeDayTradingLowEmaAngle && hasActiveHLine)
      {
       isCond2LowAngleHLine = true;
      }
 
-   // None of the 3 conditions satisfied -> do not resume!
+// None of the 3 conditions satisfied -> do not resume!
    if(!isCond1HighAngle && !isCond2LowAngleHLine && !isCond3Spike)
       return;
 
@@ -15067,20 +15437,22 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
       if(curSslDir == 0 || curSslDir != liveEmaDir)
          return;
      }
-   else if(isCond2LowAngleHLine)
-     {
-      if(curSslDir == 0)
-         return;
-      bool hLineSslAligned = (curSslDir == liveEmaDir) ||
-                             (hasActiveGreenLine && curSslDir == 1) ||
-                             (hasActiveRedLine && curSslDir == -1);
-      if(!hLineSslAligned)
-         return;
-     }
-   else if(isCond3Spike)
-     {
-      // Spike Mismatch confirmed!
-     }
+   else
+      if(isCond2LowAngleHLine)
+        {
+         if(curSslDir == 0)
+            return;
+         bool hLineSslAligned = (curSslDir == liveEmaDir) ||
+                                (hasActiveGreenLine && curSslDir == 1) ||
+                                (hasActiveRedLine && curSslDir == -1);
+         if(!hLineSslAligned)
+            return;
+        }
+      else
+         if(isCond3Spike)
+           {
+            // Spike Mismatch confirmed!
+           }
 
 // 4. Choice A Freshness Check:
 // - If pause happened in same direction, require that SSL flipped during pullback OR a fresh cross occurred
@@ -15091,36 +15463,42 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
      {
       isFreshSignal = true;
      }
-   else if(isCond3Spike)
-     {
-      // A Spike Mismatch is a sudden fresh momentum breakout!
-      isFreshSignal = true;
-     }
-   else if(liveEmaDir != g_dailyEquityPauseSSLDirection)
-     {
-      // Complete trend reversal! (e.g. paused on BUY, now strong BEARISH wave with Angle <= -4 and SSL == -1)
-      isFreshSignal = true;
-     }
-   else if(g_dailyEquityPauseSslFlipped)
-     {
-      // Continuation wave after pullback! (SSL dipped during pullback and freshly flipped back to align)
-      isFreshSignal = true;
-     }
-   else if(IsBuySignal(0) || IsSellSignal(0) || IsBuySignal(1) || IsSellSignal(1))
-     {
-      // Fresh SSL cross confirmed on current or previous bar
-      isFreshSignal = true;
-     }
-   else if(isCond2LowAngleHLine && hasActiveHLine)
-     {
-      // Fresh Horizontal Line active/started in low angle range
-      isFreshSignal = true;
-     }
-   else if(g_dailyEquityPauseTime > 0 && (TimeCurrent() - g_dailyEquityPauseTime) >= (MathMax(ResumeDayTradingMinCooldownMin, 15) * 60))
-     {
-      // Cooldown buffer (at least 15m) fully elapsed and strong momentum maintained
-      isFreshSignal = true;
-     }
+   else
+      if(isCond3Spike)
+        {
+         // A Spike Mismatch is a sudden fresh momentum breakout!
+         isFreshSignal = true;
+        }
+      else
+         if(liveEmaDir != g_dailyEquityPauseSSLDirection)
+           {
+            // Complete trend reversal! (e.g. paused on BUY, now strong BEARISH wave with Angle <= -4 and SSL == -1)
+            isFreshSignal = true;
+           }
+         else
+            if(g_dailyEquityPauseSslFlipped)
+              {
+               // Continuation wave after pullback! (SSL dipped during pullback and freshly flipped back to align)
+               isFreshSignal = true;
+              }
+            else
+               if(IsBuySignal(0) || IsSellSignal(0) || IsBuySignal(1) || IsSellSignal(1))
+                 {
+                  // Fresh SSL cross confirmed on current or previous bar
+                  isFreshSignal = true;
+                 }
+               else
+                  if(isCond2LowAngleHLine && hasActiveHLine)
+                    {
+                     // Fresh Horizontal Line active/started in low angle range
+                     isFreshSignal = true;
+                    }
+                  else
+                     if(g_dailyEquityPauseTime > 0 && (TimeCurrent() - g_dailyEquityPauseTime) >= (MathMax(ResumeDayTradingMinCooldownMin, 15) * 60))
+                       {
+                        // Cooldown buffer (at least 15m) fully elapsed and strong momentum maintained
+                        isFreshSignal = true;
+                       }
 
    if(!isFreshSignal)
       return;
@@ -15132,17 +15510,19 @@ void CheckAndResumeDayTradingOnStrongAngleAndSSL()
       reason = StringFormat("STRONG TREND RESUME (Cond 1: EMA Angle=%+.1f deg >= %.1f | SSL=%s)",
                             curEmaAng, ResumeDayTradingHighEmaAngle, dirStr);
      }
-   else if(isCond2LowAngleHLine)
-     {
-      string hLineTag = (hasActiveRedLine && hasActiveGreenLine) ? "BOTH(R+G)" : (hasActiveRedLine ? "EQH-R(Red)" : "EQH-G(Green)");
-      reason = StringFormat("STRONG TREND RESUME (Cond 2: Low Angle=%+.1f deg <= %.1f | H-Line=%s | SSL=%s)",
-                            curEmaAng, ResumeDayTradingLowEmaAngle, hLineTag, dirStr);
-     }
-   else if(isCond3Spike)
-     {
-      reason = StringFormat("SPIKE RESUME (Cond 3: Spike Mismatch EMA=%+d Angle=%+.1f deg | %s)",
-                            liveEmaDir, curEmaAng, (isBullSpike ? "BULL SPIKE" : "BEAR SPIKE"));
-     }
+   else
+      if(isCond2LowAngleHLine)
+        {
+         string hLineTag = (hasActiveRedLine && hasActiveGreenLine) ? "BOTH(R+G)" : (hasActiveRedLine ? "EQH-R(Red)" : "EQH-G(Green)");
+         reason = StringFormat("STRONG TREND RESUME (Cond 2: Low Angle=%+.1f deg <= %.1f | H-Line=%s | SSL=%s)",
+                               curEmaAng, ResumeDayTradingLowEmaAngle, hLineTag, dirStr);
+        }
+      else
+         if(isCond3Spike)
+           {
+            reason = StringFormat("SPIKE RESUME (Cond 3: Spike Mismatch EMA=%+d Angle=%+.1f deg | %s)",
+                                  liveEmaDir, curEmaAng, (isBullSpike ? "BULL SPIKE" : "BEAR SPIKE"));
+           }
 
    PerformDayTradingResume(reason);
   }
@@ -15160,7 +15540,7 @@ void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
    if(!(g_dailyEquityTradingBlocked || TradingHaltedUntilNextFlip))
       return;
 
-   // EMADirection is refreshed immediately before this check on every tick.
+// EMADirection is refreshed immediately before this check on every tick.
    int liveEmaDir = EMADirection;
    if(liveEmaDir != 1 && liveEmaDir != -1)
       return;
@@ -15412,18 +15792,24 @@ double GetDailyEquityRetraceFloorPct(double peakProfit)
 
    if(peakProfit >= (200.0 / 5.0) * mult)   // $40 * multiplier
       floorPct = 80.0;
-   else if(peakProfit >= (150.0 / 5.0) * mult)   // $30 * multiplier
-      floorPct = 70.0;
-   else if(peakProfit >= (100.0 / 5.0) * mult)   // $20 * multiplier
-      floorPct = 60.0;
-   else if(peakProfit >= (50.0 / 5.0) * mult)    // $10 * multiplier
-      floorPct = 50.0;
+   else
+      if(peakProfit >= (150.0 / 5.0) * mult)   // $30 * multiplier
+         floorPct = 70.0;
+      else
+         if(peakProfit >= (100.0 / 5.0) * mult)   // $20 * multiplier
+            floorPct = 60.0;
+         else
+            if(peakProfit >= (50.0 / 5.0) * mult)    // $10 * multiplier
+               floorPct = 50.0;
 
    if(floorPct < basePct)
       floorPct = basePct;
    return floorPct;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetDailyEquityFloorBaseEquity()
   {
    if(g_dailyEquityIsResumedLeg && g_dailyEquityResumeEquity > 0.0)
@@ -15449,7 +15835,7 @@ double GetEffectiveDailyTargetEquity(int &outHoursDecay, double &outDecayUSD)
       dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
 
    int dayOfWeek = TimeDayOfWeek(dubaiTime);
-   // Full DailyEquityStopUSD on Sat/Sun (no weekend halving)
+// Full DailyEquityStopUSD on Sat/Sun (no weekend halving)
 
    double mult = GetDailyEquityAmountMultiplier();
    double openBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
@@ -15651,44 +16037,45 @@ bool SyncDayProfitSpikePauseState()
       LogEAEvent("INFO", "DAY_PROFIT_SPIKE_PAUSE",
                  StringFormat("Paused DayProfit at Eq=$%.2f (SpikeState=%d)", curEquity, s_spikeLifecycleState));
      }
-   else if(!spikeActive && g_dayProfitPausedBySpike)
-     {
-      double spikeDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (curEquity - g_dayProfitSpikePauseStartEquity) : 0.0;
-
-      if(MathAbs(spikeDelta) > 0.0001)
+   else
+      if(!spikeActive && g_dayProfitPausedBySpike)
         {
-         if(g_dayOpeningBalance > 0.0)
-            g_dayOpeningBalance += spikeDelta;
-         if(g_dubaiDayOpeningEquity > 0.0)
-            g_dubaiDayOpeningEquity += spikeDelta;
-         if(g_dailyEquityPeakEquity > 0.0)
-            g_dailyEquityPeakEquity += spikeDelta;
-         if(g_dailyEquityFloorBaseEquity > 0.0)
-            g_dailyEquityFloorBaseEquity += spikeDelta;
-         if(g_dailyEquityNextStepTarget > 0.0)
-            g_dailyEquityNextStepTarget += spikeDelta;
-         if(g_dailyEquityNextStepBaseEquity > 0.0)
-            g_dailyEquityNextStepBaseEquity += spikeDelta;
-         if(g_dailyEquityResumeEquity > 0.0)
-            g_dailyEquityResumeEquity += spikeDelta;
-         if(g_dailyEquityResumeSafetyFloor > 0.0)
-            g_dailyEquityResumeSafetyFloor += spikeDelta;
+         double spikeDelta = (g_dayProfitSpikePauseStartEquity > 0.0) ? (curEquity - g_dayProfitSpikePauseStartEquity) : 0.0;
+
+         if(MathAbs(spikeDelta) > 0.0001)
+           {
+            if(g_dayOpeningBalance > 0.0)
+               g_dayOpeningBalance += spikeDelta;
+            if(g_dubaiDayOpeningEquity > 0.0)
+               g_dubaiDayOpeningEquity += spikeDelta;
+            if(g_dailyEquityPeakEquity > 0.0)
+               g_dailyEquityPeakEquity += spikeDelta;
+            if(g_dailyEquityFloorBaseEquity > 0.0)
+               g_dailyEquityFloorBaseEquity += spikeDelta;
+            if(g_dailyEquityNextStepTarget > 0.0)
+               g_dailyEquityNextStepTarget += spikeDelta;
+            if(g_dailyEquityNextStepBaseEquity > 0.0)
+               g_dailyEquityNextStepBaseEquity += spikeDelta;
+            if(g_dailyEquityResumeEquity > 0.0)
+               g_dailyEquityResumeEquity += spikeDelta;
+            if(g_dailyEquityResumeSafetyFloor > 0.0)
+               g_dailyEquityResumeSafetyFloor += spikeDelta;
+           }
+
+         if(g_dayTargetStartTime > 0 && g_dayProfitSpikePauseStartTime > 0 && nowTime > g_dayProfitSpikePauseStartTime)
+            g_dayTargetStartTime += (nowTime - g_dayProfitSpikePauseStartTime);
+
+         g_dayProfitPausedBySpike         = false;
+         g_dayProfitSpikePauseStartEquity = 0.0;
+         g_dayProfitSpikePauseStartTime   = 0;
+
+         PrintFormat(">>> [DAY PROFIT RESUMED AFTER SPIKE] %s | SpikeDelta=%s$%.2f | ResumeEq=$%.2f | Adjusted DayBase=$%.2f | NextStep=$%.2f",
+                     (oppInLoss ? "Opposite losing order opened (closing loss first)" : "Spike stopped!"),
+                     (spikeDelta >= 0.0 ? "+" : ""), spikeDelta, curEquity, g_dayOpeningBalance, g_dailyEquityNextStepTarget);
+         LogEAEvent("INFO", "DAY_PROFIT_SPIKE_RESUME",
+                    StringFormat("Resumed DayProfit (%s) | SpikeDelta=%+.2f CurEq=$%.2f DayBase=$%.2f",
+                                 (oppInLoss ? "OppLoss" : "SpikeEnd"), spikeDelta, curEquity, g_dayOpeningBalance));
         }
-
-      if(g_dayTargetStartTime > 0 && g_dayProfitSpikePauseStartTime > 0 && nowTime > g_dayProfitSpikePauseStartTime)
-         g_dayTargetStartTime += (nowTime - g_dayProfitSpikePauseStartTime);
-
-      g_dayProfitPausedBySpike         = false;
-      g_dayProfitSpikePauseStartEquity = 0.0;
-      g_dayProfitSpikePauseStartTime   = 0;
-
-      PrintFormat(">>> [DAY PROFIT RESUMED AFTER SPIKE] %s | SpikeDelta=%s$%.2f | ResumeEq=$%.2f | Adjusted DayBase=$%.2f | NextStep=$%.2f",
-                  (oppInLoss ? "Opposite losing order opened (closing loss first)" : "Spike stopped!"),
-                  (spikeDelta >= 0.0 ? "+" : ""), spikeDelta, curEquity, g_dayOpeningBalance, g_dailyEquityNextStepTarget);
-      LogEAEvent("INFO", "DAY_PROFIT_SPIKE_RESUME",
-                 StringFormat("Resumed DayProfit (%s) | SpikeDelta=%+.2f CurEq=$%.2f DayBase=$%.2f",
-                              (oppInLoss ? "OppLoss" : "SpikeEnd"), spikeDelta, curEquity, g_dayOpeningBalance));
-     }
 
    return g_dayProfitPausedBySpike;
   }
@@ -15842,7 +16229,7 @@ bool IsDailyEquityStopReached()
         }
      }
 
-   // Pause Day Profit calculation (Target, Steps, Retrace/Safety Floor) while Spike is active
+// Pause Day Profit calculation (Target, Steps, Retrace/Safety Floor) while Spike is active
    if(IsDayProfitPausedBySpike())
       return g_dailyEquityTradingBlocked;
 
@@ -15870,7 +16257,7 @@ bool IsDailyEquityStopReached()
 // RESUMED LEG: STEP-BY-STEP TRAILING PROFIT MODE
 // ==============================================================
    if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
-   //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+      //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
      {
       double profitInResumedLeg = (g_dailyEquityPeakEquity > g_dailyEquityResumeEquity) ? (g_dailyEquityPeakEquity - g_dailyEquityResumeEquity) : 0.0;
       double resumedFloorEquity = 0.0;
@@ -15940,9 +16327,9 @@ bool IsDailyEquityStopReached()
                     StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                  profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
-         
+
          // Reuse existing daily resume function //venu
-   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 3");
+         PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 3");
 
          return true;
         }
@@ -16045,9 +16432,9 @@ bool IsDailyEquityStopReached()
                        StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                     totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(false);
-            
+
             // Reuse existing daily resume function //venu
-   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 1");
+            PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 1");
 
             return true;
            }
@@ -16191,8 +16578,8 @@ bool IsDailyEquityStopReachedAlldays()
 
       CloseAndDeleteAllEAOrdersOnTradingStop();
 
-// Reuse existing daily resume function //venu
-   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT");
+      // Reuse existing daily resume function //venu
+      PerformDayTradingResume("RESUMED SAFETY FLOOR HIT");
       return true;
      }
 
@@ -16213,27 +16600,27 @@ int GetDeepDrawdownRegimeOrderType()
    if(InpArmShieldTargetSide == ARM_SHIELD_ALL_ORDERS)
       return -1;
 
-   // ARM_SHIELD_AUTO_DETECT:
-   // 1. Check bounce-back signals if active
+// ARM_SHIELD_AUTO_DETECT:
+// 1. Check bounce-back signals if active
    if(GlobalVShapeSell)
       return OP_SELL;
    if(GlobalVShapeBuy)
       return OP_BUY;
 
-   // 2. Check 200 EMA direction (1 = Bullish, -1 = Bearish)
+// 2. Check 200 EMA direction (1 = Bullish, -1 = Bearish)
    if(EMADirection == -1)
       return OP_SELL;
    if(EMADirection == 1)
       return OP_BUY;
 
-   // 3. Fallback to SSL Direction (1 = Bullish/Buy, -1 = Bearish/Sell)
+// 3. Fallback to SSL Direction (1 = Bullish/Buy, -1 = Bearish/Sell)
    int sslDir = GetCurrentSSLDirection();
    if(sslDir == -1)
       return OP_SELL;
    if(sslDir == 1)
       return OP_BUY;
 
-   // 4. Fallback to EMA Angle
+// 4. Fallback to EMA Angle
    double angle = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
    if(angle < 0.0)
       return OP_SELL;
@@ -16291,7 +16678,7 @@ void CheckDeepDrawdownRecoveryShield()
          // Display V-END chart icon and connect recovery path
          CreateDeepDrawdownEndChartIcon(curBal);
         }
-        //2026.12.06 23:00:00.560	2026.11.01 08:58:12  V_EMAMULTIPLE_SMALL_LOTS BTCUSDm,M1: >>> [DRAWDOWN RELIEF RESET TO REPEAT] Equity >= Balance (drawdown cleared) | Peak DD was $0.01. Cycle reset! Ready to repeat on next >= $200.00 drawdown (Total Hit Successes: 0, Total Executions: 0
+      //2026.12.06 23:00:00.560   2026.11.01 08:58:12  V_EMAMULTIPLE_SMALL_LOTS BTCUSDm,M1: >>> [DRAWDOWN RELIEF RESET TO REPEAT] Equity >= Balance (drawdown cleared) | Peak DD was $0.01. Cycle reset! Ready to repeat on next >= $200.00 drawdown (Total Hit Successes: 0, Total Executions: 0
 
 
       // Reset cycle state
@@ -16665,7 +17052,7 @@ void CheckEquitySeparationBounceProtection()
    int    openMarketOrders = CountOrdersByType(OP_BUY) + CountOrdersByType(OP_SELL);
    double curGap           = curBal - curEq;
 
-   // 1. Flat (no open market orders): keep pre-separation point synced with live Equity
+// 1. Flat (no open market orders): keep pre-separation point synced with live Equity
    if(openMarketOrders == 0)
      {
       g_eqSepLastAlignedEquity  = curEq;
@@ -16679,7 +17066,7 @@ void CheckEquitySeparationBounceProtection()
       return;
      }
 
-   // 2. Not yet separated: snapshot last aligned level & detect divergence >= threshold
+// 2. Not yet separated: snapshot last aligned level & detect divergence >= threshold
    if(!g_eqSepActive)
      {
       if(g_eqSepLastAlignedEquity <= 0.0)
@@ -16710,11 +17097,11 @@ void CheckEquitySeparationBounceProtection()
       return;
      }
 
-   // 3. Separation active: track lowest equity during drawdown
+// 3. Separation active: track lowest equity during drawdown
    if(curEq < g_eqSepLowestEquity || g_eqSepLowestEquity <= 0.0)
       g_eqSepLowestEquity = curEq;
 
-   // If drawdown fully resolved before arming (Equity recovered all the way to Balance), reset cleanly
+// If drawdown fully resolved before arming (Equity recovered all the way to Balance), reset cleanly
    if(!g_eqSepArmed && curEq >= (curBal - matchGap))
      {
       g_eqSepActive             = false;
@@ -16727,7 +17114,7 @@ void CheckEquitySeparationBounceProtection()
       return;
      }
 
-   // 4. Track highest Equity above locked Separation Point & ratchet 50% trigger floor
+// 4. Track highest Equity above locked Separation Point & ratchet 50% trigger floor
    if(curEq > g_eqSepPointEquity)
      {
       if(!g_eqSepCrossedAbove)
@@ -16737,10 +17124,11 @@ void CheckEquitySeparationBounceProtection()
          PrintFormat(">>> [EQ-SEP BOUNCE ABOVE SEP] Eq=$%.2f crossed above SepPoint=$%.2f (Low=$%.2f, Bal=$%.2f) | Tracking highest Equity...",
                      curEq, g_eqSepPointEquity, g_eqSepLowestEquity, curBal);
         }
-      else if(curEq > g_eqSepPeakEquity)
-        {
-         g_eqSepPeakEquity = curEq;
-        }
+      else
+         if(curEq > g_eqSepPeakEquity)
+           {
+            g_eqSepPeakEquity = curEq;
+           }
 
       double gainAboveSep = g_eqSepPeakEquity - g_eqSepPointEquity;
       if(gainAboveSep >= minGainReq)
@@ -16756,10 +17144,11 @@ void CheckEquitySeparationBounceProtection()
                        StringFormat("ARMED! Sep=$%.2f Peak=$%.2f (+$%.2f) Floor=$%.2f",
                                     g_eqSepPointEquity, g_eqSepPeakEquity, gainAboveSep, g_eqSepProtectFloorEquity));
            }
-         else if(newFloor > g_eqSepProtectFloorEquity)
-           {
-            g_eqSepProtectFloorEquity = newFloor;
-           }
+         else
+            if(newFloor > g_eqSepProtectFloorEquity)
+              {
+               g_eqSepProtectFloorEquity = newFloor;
+              }
         }
      }
    else
@@ -16772,7 +17161,7 @@ void CheckEquitySeparationBounceProtection()
         }
      }
 
-   // 5. Pullback trigger: close ALL losing orders & clamp profitable orders to Live SL
+// 5. Pullback trigger: close ALL losing orders & clamp profitable orders to Live SL
    if(g_eqSepArmed && g_eqSepProtectFloorEquity > g_eqSepPointEquity && curEq <= g_eqSepProtectFloorEquity)
      {
       double gainAboveSep = g_eqSepPeakEquity - g_eqSepPointEquity;
@@ -17055,8 +17444,8 @@ void SyncProfitFundedClosedProfit()
    datetime newestTime = g_profitFundedLastCloseTime;
    int newestTicket = g_profitFundedLastCloseTicket;
 
-   // Establish a history baseline on the first run. This prevents old
-   // closed trades from funding a new order after the feature is enabled.
+// Establish a history baseline on the first run. This prevents old
+// closed trades from funding a new order after the feature is enabled.
    if(!g_profitFundedHistoryInitialized)
      {
       for(int i = 0; i < OrdersHistoryTotal(); i++)
@@ -17112,6 +17501,9 @@ void SyncProfitFundedClosedProfit()
    g_profitFundedLastCloseTicket = newestTicket;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HarvestProfitFundedBasket(double basketProfit)
   {
    if(basketProfit < InpProfitFundedHarvestTargetUSD || g_profitFundedHarvestedThisCycle)
@@ -17119,8 +17511,10 @@ bool HarvestProfitFundedBasket(double basketProfit)
 
    double minLot = MarketInfo(Symbol(), MODE_MINLOT);
    double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
-   if(minLot <= 0.0) minLot = 0.01;
-   if(lotStep <= 0.0) lotStep = minLot;
+   if(minLot <= 0.0)
+      minLot = 0.01;
+   if(lotStep <= 0.0)
+      lotStep = minLot;
 
    double profitableLots = 0.0;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -17172,7 +17566,7 @@ bool HarvestProfitFundedBasket(double basketProfit)
          closedLots += closeLots;
      }
 
-   // Protect the remaining profitable runner at open price plus a small buffer.
+// Protect the remaining profitable runner at open price plus a small buffer.
    double runnerRaw = MathMax(0.0, InpProfitFundedRunnerLockUSD) * 100.0;
    if(runnerRaw > 0.0)
      {
@@ -17194,7 +17588,7 @@ bool HarvestProfitFundedBasket(double basketProfit)
                              : NormalizeDouble(OrderOpenPrice() - runnerRaw, Digits);
          double stopDistance = GetRequiredStopDistance();
          bool valid = (OrderType() == OP_BUY) ? (proposedSL < Bid - stopDistance)
-                                              : (proposedSL > Ask + stopDistance);
+                      : (proposedSL > Ask + stopDistance);
          bool improves = (OrderStopLoss() <= 0.0) ||
                          (OrderType() == OP_BUY && proposedSL > OrderStopLoss()) ||
                          (OrderType() == OP_SELL && proposedSL < OrderStopLoss());
@@ -17210,6 +17604,9 @@ bool HarvestProfitFundedBasket(double basketProfit)
    return (closedLots > 0.0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool CreateProfitFundedOrderIfEligible()
   {
    if(!InpEnableProfitFundedNewOrder ||
@@ -17251,6 +17648,9 @@ bool CreateProfitFundedOrderIfEligible()
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ManageProfitFundedCycle()
   {
    if(!InpEnableProfitFundedCycle)
@@ -17300,6 +17700,9 @@ bool IsSpikeFallOrHikeOrderComment(string comment)
            StringFind(upper, "RISE", 0)  >= 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsAllowedInOnlySpikeMode(string comment)
   {
    if(!InpOnlySpikeOrders)
@@ -17310,12 +17713,15 @@ bool IsAllowedInOnlySpikeMode(string comment)
            StringFind(comment, "M7_", 0) == 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double ClampNewOrderMaxLot(double lots, string orderComment = "")
-{
+  {
    if(lots <= 0.0)
       return lots;
 
-   // Identify V-Shape orders
+// Identify V-Shape orders
    bool isVShapeOrder =
       (StringFind(orderComment, "V_BUY_") == 0 ||
        StringFind(orderComment, "V_SELL_") == 0);
@@ -17324,19 +17730,19 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "")
    bool scaleByMult = false;
 
    if(isVShapeOrder)
-   {
+     {
       // V-Shape specific maximum
       configuredMax = InpMaxVOrderLotSize;
       scaleByMult   = InpMaxVOrderLotScaleByMult;
-   }
+     }
    else
-   {
+     {
       // Global maximum for all other order types
       configuredMax = InpMaxOrderLotSize;
       scaleByMult   = InpMaxOrderLotScaleByMult;
-   }
+     }
 
-   // Zero = disabled
+// Zero = disabled
    if(configuredMax <= 0.0)
       return lots;
 
@@ -17347,7 +17753,7 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "")
    double maxCap = NormalizeLots(configuredMax * mult);
 
    if(maxCap > 0.0 && lots > (maxCap + 1e-8))
-   {
+     {
       PrintFormat(
          ">>> [%s MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f",
          isVShapeOrder ? "V-SHAPE" : "GLOBAL",
@@ -17358,10 +17764,10 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "")
       );
 
       return maxCap;
-   }
+     }
 
    return lots;
-}
+  }
 //venu
 //+------------------------------------------------------------------+
 //| GetDynamicStopLossRawPriceGap                                    |
@@ -17376,10 +17782,10 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 
    double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000.0;
    InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
-   
-   
+
+
    /*
-   
+
    // Identify requested direction from comment
    string upperComment = orderComment;
    StringToUpper(upperComment);
@@ -17399,28 +17805,31 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
    // SELL requested + existing SELL basket in floating loss
    if(EMADirection==-1 && GetOpenPL(OP_SELL) < 0.0)
       return 500;
-      
+
        //GetH1Direction
 
    // Normal EMA angle conditions
    if(MathAbs(GlobalEmaAngle30) < 3)
-      return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
+      return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540
 
- 
-if(MathAbs(GlobalEmaAngle30)>=3)
-{
+
+   if(MathAbs(GlobalEmaAngle30)>=3)
+   {
    return 500;
-}
+   }
 
-return 500;
-*/
+   return 500;
+   */
 
 //if(MathAbs(GlobalEmaAngle30) > 6)
-  //    return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540 
+//    return 3000;//1000;//500;//1000;//2000;// 1000;//3000; //2000 3 13 480//1000 1 13 500 14 540
 
    return regularStopLossRawPriceGap;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetSpikeStopLossRawDistance()
   {
    double fixedGap = (SpikeFallHikeStopLossRawPriceGap > 0.0) ? SpikeFallHikeStopLossRawPriceGap : ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 1000.0);
@@ -17443,6 +17852,9 @@ double GetSpikeStopLossRawDistance()
    return distance;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsMomOrderComment(string comment)
   {
    return (StringFind(comment, "SSL Long MOM", 0) >= 0 ||
@@ -17451,6 +17863,9 @@ bool IsMomOrderComment(string comment)
            StringFind(comment, "MOM_SELL", 0) >= 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetOrderStopLossRawDistance(string comment)
   {
    return GetDynamicStopLossRawPriceGap(comment);
@@ -17544,6 +17959,9 @@ bool HasSeenHLineStart(datetime lineStart, bool isRedLine)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void RecordSeenHLineStart(datetime lineStart, bool isRedLine)
   {
    if(lineStart <= 0 || HasSeenHLineStart(lineStart, isRedLine))
@@ -17583,7 +18001,7 @@ void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLi
 
    RecordSeenHLineStart(lineStart, isRedLine);
 
-   // Seed pre-existing historical lines during the initial startup scan without firing orders
+// Seed pre-existing historical lines during the initial startup scan without firing orders
    if(!g_directHLineOrdersInitialized || !EAStartupComplete)
       return;
 
@@ -17775,8 +18193,8 @@ void ProcessActiveHLineLossRecoveryEntries()
    if(Bars < SSLPeriod + 20 || !IsConnected() || Bid <= 0.0 || Ask <= 0.0 || !IsTradeAllowed())
       return;
 
-   // This is deliberately a quiet/no-cross entry: never compete with a
-   // live SSL crossover signal on either side.
+// This is deliberately a quiet/no-cross entry: never compete with a
+// live SSL crossover signal on either side.
    if(IsLiveBuySignal() || IsLiveSellSignal())
       return;
 
@@ -17861,19 +18279,23 @@ void ProcessActiveHLineLossRecoveryEntries()
         }
      }
   }
-  
-   void ManageType2OneOrder()
-{
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+void ManageType2OneOrder()
+  {
    if(!EnableTrading || !EAStartupComplete)
       return;
 
    int emaOrderType = -1;
 
-   // Determine EMA direction
+// Determine EMA direction
    if(EMADirection == 1)
       emaOrderType = OP_BUY;
-   else if(EMADirection == -1)
-      emaOrderType = OP_SELL;
+   else
+      if(EMADirection == -1)
+         emaOrderType = OP_SELL;
 
    if(emaOrderType == -1)
       return;
@@ -17881,9 +18303,9 @@ void ProcessActiveHLineLossRecoveryEntries()
    int pendingSameType = (emaOrderType == OP_BUY) ? OP_BUYSTOP : OP_SELLSTOP;
    int openOrderCount = 0;
 
-   // Count TYPE 2 market or pending orders in EMA direction
+// Count TYPE 2 market or pending orders in EMA direction
    for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
+     {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
 
@@ -17893,30 +18315,34 @@ void ProcessActiveHLineLossRecoveryEntries()
       int ordType = OrderType();
       if(ordType == emaOrderType || ordType == pendingSameType)
          openOrderCount++;
-   }
+     }
 
-   // Maintain only one order in EMA direction
+// Maintain only one order in EMA direction
    if(openOrderCount == 0 && MathAbs(GlobalEmaAngle30)>3 && !IsEmaWEAKDistanceReduced50PercentFromPeak())
-   {
+     {
       if(emaOrderType == OP_BUY && !g_blockBuySpikeUntilNewSpike)
-      {
+        {
          // CALL YOUR EXISTING TYPE 2 BUY FUNCTION
          OpenBuy("SSL");
          //MarkSslPendingOrderCreated(OP_BUY, "");
-      }
-      else if(emaOrderType == OP_SELL && !g_blockSellSpikeUntilNewSpike)
-      {
-         // CALL YOUR EXISTING TYPE 2 SELL FUNCTION
-           OpenSell("SSL");
-         
-         // MarkSslPendingOrderCreated(OP_SELL, "");
-      }
-   }
-}
+        }
+      else
+         if(emaOrderType == OP_SELL && !g_blockSellSpikeUntilNewSpike)
+           {
+            // CALL YOUR EXISTING TYPE 2 SELL FUNCTION
+            OpenSell("SSL");
 
+            // MarkSslPendingOrderCreated(OP_SELL, "");
+           }
+     }
+  }
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnTick()
   {
-   // Retry the historical scan after startup if the chart history was still loading.
+// Retry the historical scan after startup if the chart history was still loading.
    DrawHistoricalBouncebacks();
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
@@ -17934,6 +18360,7 @@ void OnTick()
      }
    DrawHistoricalTrendExhaustionMarkers();
    RefreshRates();
+   ProcessSSL30MinBothSides();
    if(VShapeSameOrderVisitCloseAllOrders())
      {
       ProcessOrderLoggerTick();
@@ -17954,12 +18381,12 @@ void OnTick()
       string patternName;
 
       int signal = GetM1MomentumBreakoutSignal(
-         rangeHigh,
-         rangeLow,
-         momentumCount,
-         consolidationCount,
-         patternName
-      );
+                      rangeHigh,
+                      rangeLow,
+                      momentumCount,
+                      consolidationCount,
+                      patternName
+                   );
 
       if(signal != 0)
         {
@@ -17986,9 +18413,9 @@ void OnTick()
         }
      }
 
-    UpdateRangeBlockPreviewOnly();
+   UpdateRangeBlockPreviewOnly();
    PollTesterChartButtonClicks();
-   
+
    if(InpEnableCloseOppositeOnEmaDirectionChange)
       CloseOppositeOrdersOnEmaDirectionChange();
 
@@ -18010,13 +18437,13 @@ void OnTick()
    UpdateReverseTradeAllowedChartLabel(false, -1);
    UpdateRecoveringStrengthChartLabel();
 
-   // Enforce live EMA direction before any new-order processing on this tick.
+// Enforce live EMA direction before any new-order processing on this tick.
    MonitorOppositeEmaOrders();
 
    ResetTradeErrorRetryGuards();
    TradeOperationFailedThisTick = false;
    ResetTradeRequestBudget();
-    CancelPendingProfitReEntryOnEmaMismatch();
+   CancelPendingProfitReEntryOnEmaMismatch();
    CheckAndDeleteRemainingSamePendingOnOpen();
 
    CheckForNewDay();
@@ -18030,21 +18457,21 @@ void OnTick()
    CheckBasketLossDeRiskAndBreakevenProtection(); // Basket Loss >= $10: Below order BE SL at +$50 raw & Older order BE exit
    IsDailyEquityStopReached(); // Check target every tick; sets g_dailyEquityTradingBlocked and closes all orders if hit
 
-   // Record every tick highest spike bucket profit and protect 50% of profit (runs on every incoming tick)
+// Record every tick highest spike bucket profit and protect 50% of profit (runs on every incoming tick)
    ManageSpikeProfitLadder();
 
-   // Collect floating profit when Equity > Balance ($2 * mult start, close ALL on 50% retrace; paused during Spike)
+// Collect floating profit when Equity > Balance ($2 * mult start, close ALL on 50% retrace; paused during Spike)
    ManageEquityAboveBalanceProfitCollector();
 
-   // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
+// USER RULE: On opposite horizontal line start: modify profitable order SL to live price
    ManageHorizontalLineProfitLiveStopLoss();
 
-   // USER RULE: When ANY horizontal line ends: modify open orders (profit > $0.50) SL to live price
+// USER RULE: When ANY horizontal line ends: modify open orders (profit > $0.50) SL to live price
    ManageHorizontalLineEndedProfitLiveStopLoss();
 
    bool isTradingPausedOrBlocked = (g_dailyEquityTradingBlocked || g_manualTradingPaused || DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip);
 
-   // Keep horizontal line state & circle detection live while paused (M1 bar-throttled during Tester Speedup)
+// Keep horizontal line state & circle detection live while paused (M1 bar-throttled during Tester Speedup)
    if(isTradingPausedOrBlocked && (InpResumeOnHLineEmaDist || ResumeDayTradingOnCircleSignal) &&
       !g_manualTradingPaused && !g_dailyEquityAdverseLossHitToday && !DayProfitLadderTradingStopped)
      {
@@ -18065,7 +18492,7 @@ void OnTick()
          SyncHorizontalLineActivationTimers();
      }
 
-   // Track pause transition to prevent immediate same-tick ping-pong if pause started mid-spike or with an existing circle
+// Track pause transition to prevent immediate same-tick ping-pong if pause started mid-spike or with an existing circle
    bool curType3SpikeActive = IsType3SpikeActive(false);
    if(isTradingPausedOrBlocked)
      {
@@ -18094,10 +18521,11 @@ void OnTick()
          if(g_dailyEquityPauseTime <= 0)
             g_dailyEquityPauseTime = TimeCurrent();
         }
-      else if(g_dailyEquityPauseNeedsFreshSpike && !curType3SpikeActive)
-        {
-         g_dailyEquityPauseNeedsFreshSpike = false;
-        }
+      else
+         if(g_dailyEquityPauseNeedsFreshSpike && !curType3SpikeActive)
+           {
+            g_dailyEquityPauseNeedsFreshSpike = false;
+           }
      }
    else
      {
@@ -18112,7 +18540,7 @@ void OnTick()
      }
    g_wasTradingPausedLastTick = isTradingPausedOrBlocked;
 
-   // Auto-resume when TYPE 3 Spike, H-Line >$500 EMA Dist, or a new Circle Signal is created
+// Auto-resume when TYPE 3 Spike, H-Line >$500 EMA Dist, or a new Circle Signal is created
    bool cooldownElapsed = (g_dailyEquityPauseTime <= 0 ||
                            (TimeCurrent() - g_dailyEquityPauseTime) >= (ResumeDayTradingMinCooldownMin * 60));
    bool spikeCooldownElapsed = cooldownElapsed ||
@@ -18134,31 +18562,32 @@ void OnTick()
       g_type3SpikeResumeBaselineEndTime = s_lastSpikeEndTime;
       isTradingPausedOrBlocked          = false;
      }
-   else if(InpResumeOnHLineEmaDist &&
-           !g_manualTradingPaused &&
-           !g_dailyEquityAdverseLossHitToday &&
-           !DayProfitLadderTradingStopped &&
-           isTradingPausedOrBlocked)
-     {
-      int hResumeDir = 0;
-      datetime hResumeStart = 0;
-      double hResumePrice = 0.0, hResumeDist = 0.0;
-      if(CheckHLineEmaDistAutoResume(hResumeDir, hResumeStart, hResumePrice, hResumeDist))
+   else
+      if(InpResumeOnHLineEmaDist &&
+         !g_manualTradingPaused &&
+         !g_dailyEquityAdverseLossHitToday &&
+         !DayProfitLadderTradingStopped &&
+         isTradingPausedOrBlocked)
         {
-         double reqHLineDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
-         PrintFormat(">>> [H-LINE >$%.0f EMA DIST - RESUMING TRADING] %s Line started (%s | Px=%.2f) | EMADir=%+d | Dist=$%.1f > $%.0f (EMAangle=%.1f deg ignored) -> Resuming & creating horizontal order...",
-                     reqHLineDist,
-                     (hResumeDir == -1 ? "RED (EQH-R SELL)" : "GREEN (EQH-G BUY)"),
-                     TimeToString(hResumeStart, TIME_DATE|TIME_MINUTES),
-                     hResumePrice, EMADirection, hResumeDist, reqHLineDist, GlobalEmaAngle30);
-         PerformDayTradingResume(StringFormat("H-LINE >$%.0f EMA DIST (%s | Dist=$%.1f)",
-                                 reqHLineDist, (hResumeDir == -1 ? "RED SELL" : "GREEN BUY"), hResumeDist));
-         g_resumedByType3SpikeOnly         = false;
-         g_type3SpikeResumeEndDetected     = false;
-         g_type3SpikeResumeBaselineEndTime = 0;
-         isTradingPausedOrBlocked          = false;
+         int hResumeDir = 0;
+         datetime hResumeStart = 0;
+         double hResumePrice = 0.0, hResumeDist = 0.0;
+         if(CheckHLineEmaDistAutoResume(hResumeDir, hResumeStart, hResumePrice, hResumeDist))
+           {
+            double reqHLineDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
+            PrintFormat(">>> [H-LINE >$%.0f EMA DIST - RESUMING TRADING] %s Line started (%s | Px=%.2f) | EMADir=%+d | Dist=$%.1f > $%.0f (EMAangle=%.1f deg ignored) -> Resuming & creating horizontal order...",
+                        reqHLineDist,
+                        (hResumeDir == -1 ? "RED (EQH-R SELL)" : "GREEN (EQH-G BUY)"),
+                        TimeToString(hResumeStart, TIME_DATE|TIME_MINUTES),
+                        hResumePrice, EMADirection, hResumeDist, reqHLineDist, GlobalEmaAngle30);
+            PerformDayTradingResume(StringFormat("H-LINE >$%.0f EMA DIST (%s | Dist=$%.1f)",
+                                                 reqHLineDist, (hResumeDir == -1 ? "RED SELL" : "GREEN BUY"), hResumeDist));
+            g_resumedByType3SpikeOnly         = false;
+            g_type3SpikeResumeEndDetected     = false;
+            g_type3SpikeResumeBaselineEndTime = 0;
+            isTradingPausedOrBlocked          = false;
+           }
         }
-     }
 
    if(ResumeDayTradingOnCircleSignal &&
       !g_manualTradingPaused &&
@@ -18182,12 +18611,12 @@ void OnTick()
          isTradingPausedOrBlocked          = false;
         }
      }
-     
-     
-  
 
-   // USER RULE (V-SMALL-1150): After a Type 3 Spike auto-resume ends (live spike ended OR SPIKE_END fired),
-   // block new entries during wind-down and re-pause trading once open Type 3 orders (excl. EMA rebound) close.
+
+
+
+// USER RULE (V-SMALL-1150): After a Type 3 Spike auto-resume ends (live spike ended OR SPIKE_END fired),
+// block new entries during wind-down and re-pause trading once open Type 3 orders (excl. EMA rebound) close.
    if(InpPauseAfterType3SpikeEnd && !isTradingPausedOrBlocked && g_resumedByType3SpikeOnly)
      {
       bool postSpikeEndSignal = (s_lastSpikeEndTime > g_type3SpikeResumeBaselineEndTime && s_spikeLifecycleState >= 2);
@@ -18219,9 +18648,9 @@ void OnTick()
          PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> Pausing trading until next Type 3 Spike (NeedFreshSpike=%s).",
                      (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
          CloseAndDeleteAllEAOrdersOnTradingStop(false);
-         
-               // Reuse existing daily resume function //venu
-   PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 2 ");
+
+         // Reuse existing daily resume function //venu
+         PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 2 ");
         }
      }
 
@@ -18387,7 +18816,7 @@ void OnTick()
    if(InpEnableBasketProfitClose)
       CheckBasketProfitClose();
 
-   // USER RULE: Spike Profit Ladder ($5 step ladder, live SL trail & 50% profit protection)
+// USER RULE: Spike Profit Ladder ($5 step ladder, live SL trail & 50% profit protection)
    ManageSpikeProfitLadder();
 
    if(InpCancelPendingReEntryOnLoss)
@@ -18436,7 +18865,7 @@ void OnTick()
    ProcessEmaAlignedEqhEqlSslEntries();
    MonitorCirclePausedOrdersLiveSL();
    ProcessDirectHLineStartOrders();
-    ProcessActiveHLineLossRecoveryEntries();
+   ProcessActiveHLineLossRecoveryEntries();
    UpdateEmaAlignedSslGateDisplay();
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
@@ -18468,7 +18897,7 @@ void OnTick()
    ProcessRecoveringStrengthEntry();
    ManageType2OneOrder();
 
-   // ===== 3-TYPE MODULAR SYSTEM DISPATCHER =====
+// ===== 3-TYPE MODULAR SYSTEM DISPATCHER =====
    if(IsType3SpikeActive())
      {
       // TYPE 3: SPIKE & CLIMAX ACTIVE
@@ -18504,17 +18933,18 @@ void OnTick()
          // TYPE 2: GRADUAL TREND ACTIVE (3.0 < |Angle| <= 8.0 -> Individual Orders Table B)
          ManageType2ProfitBooking();
         }
-      else if(IsType1OscillationActive())
-        {
-         // TYPE 1: OSCILLATION / STEEP RANGE ACTIVE (|Angle| <= 3.0 or > 8.0 -> Individual Orders Table A)
-         ManageType1ProfitBooking();
-        }
+      else
+         if(IsType1OscillationActive())
+           {
+            // TYPE 1: OSCILLATION / STEEP RANGE ACTIVE (|Angle| <= 3.0 or > 8.0 -> Individual Orders Table A)
+            ManageType1ProfitBooking();
+           }
 
       // Process standard multi-order pair combinations only when not in Type 3 spike
       ModifyPairProfitWithStopLoss();
      }
 
-   // Periodic 3-Type Telemetry Diagnostics
+// Periodic 3-Type Telemetry Diagnostics
    PrintThreeTypeTelemetrySummary();
 
    OnTickCore();
@@ -18547,31 +18977,31 @@ void OnTick()
             bool bullIconOk = (cooldownSec <= 0 || g_lastVShapeBuyIconTime == 0 ||
                                (pivotTime - g_lastVShapeBuyIconTime) >= cooldownSec ||
                                ObjectFind(0, "VSHAPE_REVERSE_BUY_" + IntegerToString((int)pivotTime)) >= 0);
-                               
-                               double vBuySignalPrice = Low[pivotShift];
 
-bool vBuyGapOK =
-  HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
+            double vBuySignalPrice = Low[pivotShift];
 
-if(InpShowVShapeReverseIcons &&
-   bullIconOk &&
-   vBuyGapOK)
-{
-   DrawVShapeReverseIcon(
-      pivotShift,
-      1,
-      bullishVGapRaw
-   );
+            bool vBuyGapOK =
+               HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
 
-   if(pivotTime > g_lastVShapeBuyIconTime)
-      g_lastVShapeBuyIconTime = pivotTime;
-}
-       /*     if(InpShowVShapeReverseIcons && bullIconOk)
+            if(InpShowVShapeReverseIcons &&
+               bullIconOk &&
+               vBuyGapOK)
               {
-               DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
+               DrawVShapeReverseIcon(
+                  pivotShift,
+                  1,
+                  bullishVGapRaw
+               );
+
                if(pivotTime > g_lastVShapeBuyIconTime)
                   g_lastVShapeBuyIconTime = pivotTime;
-              }*/
+              }
+            /*     if(InpShowVShapeReverseIcons && bullIconOk)
+                   {
+                    DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
+                    if(pivotTime > g_lastVShapeBuyIconTime)
+                       g_lastVShapeBuyIconTime = pivotTime;
+                   }*/
             bool bullOrderOk = (cooldownSec <= 0 || g_lastVShapeBuySignalTime == 0 ||
                                 (pivotTime - g_lastVShapeBuySignalTime) >= cooldownSec);
             if(bullOrderOk && !HasVShapeSignalOrder(1, pivotTime))
@@ -18591,22 +19021,22 @@ if(InpShowVShapeReverseIcons &&
                                ObjectFind(0, "VSHAPE_REVERSE_SELL_" + IntegerToString((int)pivotTime)) >= 0);
             double vSellSignalPrice = High[pivotShift];
 
-bool vSellGapOK =
-   HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
+            bool vSellGapOK =
+               HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
 
-if(InpShowVShapeReverseIcons &&
-   bearIconOk &&
-   vSellGapOK)
-{
-   DrawVShapeReverseIcon(
-      pivotShift,
-      -1,
-      bearishVGapRaw
-   );
+            if(InpShowVShapeReverseIcons &&
+               bearIconOk &&
+               vSellGapOK)
+              {
+               DrawVShapeReverseIcon(
+                  pivotShift,
+                  -1,
+                  bearishVGapRaw
+               );
 
-   if(pivotTime > g_lastVShapeSellIconTime)
-      g_lastVShapeSellIconTime = pivotTime;
-}
+               if(pivotTime > g_lastVShapeSellIconTime)
+                  g_lastVShapeSellIconTime = pivotTime;
+              }
             bool bearOrderOk = (cooldownSec <= 0 || g_lastVShapeSellSignalTime == 0 ||
                                 (pivotTime - g_lastVShapeSellSignalTime) >= cooldownSec);
             if(bearOrderOk && !HasVShapeSignalOrder(-1, pivotTime))
@@ -18658,17 +19088,17 @@ if(InpShowVShapeReverseIcons &&
             GlobalVShapeBuy = true;
             Print("GLOBAL EVENT: Bullish Bounce Detected! Closing Sells & waiting 5 mins.");
 
-         // for(int i = OrdersTotal() - 1; i >= 0; i--)
-         //   {
-         //    if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES) && OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber)
-         //      {
-         //       if(OrderType() == OP_SELL)
-         //          SafeOrderClose(OrderTicket(), OrderLots(), OP_SELL, Slippage, clrBlue);
-         //       else
-         //          if(OrderType() == OP_SELLSTOP || OrderType() == OP_SELLLIMIT)
-         //             SafeOrderDelete(OrderTicket(), clrBlue);
-         //      }
-         //   }
+            // for(int i = OrdersTotal() - 1; i >= 0; i--)
+            //   {
+            //    if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES) && OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber)
+            //      {
+            //       if(OrderType() == OP_SELL)
+            //          SafeOrderClose(OrderTicket(), OrderLots(), OP_SELL, Slippage, clrBlue);
+            //       else
+            //          if(OrderType() == OP_SELLSTOP || OrderType() == OP_SELLLIMIT)
+            //             SafeOrderDelete(OrderTicket(), clrBlue);
+            //      }
+            //   }
 
             PendingVShapeBuyTime = TimeCurrent();
             PendingVShapeBuyPrice = Close[1];
@@ -18685,17 +19115,17 @@ if(InpShowVShapeReverseIcons &&
             GlobalVShapeSell = true;
             Print("GLOBAL EVENT: Bearish Bounce Detected! Closing Buys & waiting 5 mins.");
 
-         // for(int i = OrdersTotal() - 1; i >= 0; i--)
-         //   {
-         //    if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES) && OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber)
-         //      {
-         //       if(OrderType() == OP_BUY)
-         //          SafeOrderClose(OrderTicket(), OrderLots(), OP_BUY, Slippage, clrRed);
-         //       else
-         //          if(OrderType() == OP_BUYSTOP || OrderType() == OP_BUYLIMIT)
-         //             SafeOrderDelete(OrderTicket(), clrRed);
-         //      }
-         //   }
+            // for(int i = OrdersTotal() - 1; i >= 0; i--)
+            //   {
+            //    if(OrderSelect(i, SELECT_BY_POS, MODE_TRADES) && OrderSymbol() == Symbol() && OrderMagicNumber() == MagicNumber)
+            //      {
+            //       if(OrderType() == OP_BUY)
+            //          SafeOrderClose(OrderTicket(), OrderLots(), OP_BUY, Slippage, clrRed);
+            //       else
+            //          if(OrderType() == OP_BUYSTOP || OrderType() == OP_BUYLIMIT)
+            //             SafeOrderDelete(OrderTicket(), clrRed);
+            //      }
+            //   }
 
             PendingVShapeSellTime = TimeCurrent();
             PendingVShapeSellPrice = Close[1];
@@ -18774,6 +19204,9 @@ void ResetSslPendingSignalLock()
    g_lastSslSellPendingCandleTime = 0;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int GetClosedSSLDirection()
   {
    if(Bars < SSLPeriod + 20)
@@ -18812,9 +19245,12 @@ void UpdateSslPendingSignalLockOnNewBar()
    g_sslClosedBarConfirmDir = closedDir;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsSslPendingOrderCreationAllowed(int orderType, string momOrder)
   {
-   // Only enforce on standard SSL signal entries (never block SPIKE, MOM, or SWEEP)
+// Only enforce on standard SSL signal entries (never block SPIKE, MOM, or SWEEP)
    if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" ||
       momOrder == "MOM_BUY"   || momOrder == "MOM_SELL"   || isMOMOrder ||
       momOrder == "SWEEP_BUY" || momOrder == "SWEEP_SELL" || g_isSweepSignalOrder)
@@ -18855,6 +19291,9 @@ bool IsSslPendingOrderCreationAllowed(int orderType, string momOrder)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void MarkSslPendingOrderCreated(int orderType, string momOrder)
   {
    if(momOrder == "SPIKE_BUY" || momOrder == "SPIKE_SELL" || momOrder == "MOM_BUY" || momOrder == "MOM_SELL" || isMOMOrder)
@@ -18866,11 +19305,12 @@ void MarkSslPendingOrderCreated(int orderType, string momOrder)
       g_sslBuyPendingConsumed       = true;
       g_lastSslBuyPendingCandleTime = Time[0];
      }
-   else if(orderType == OP_SELL)
-     {
-      g_sslSellPendingConsumed       = true;
-      g_lastSslSellPendingCandleTime = Time[0];
-     }
+   else
+      if(orderType == OP_SELL)
+        {
+         g_sslSellPendingConsumed       = true;
+         g_lastSslSellPendingCandleTime = Time[0];
+        }
   }
 
 //+------------------------------------------------------------------+
@@ -19056,8 +19496,8 @@ void CheckAndDeleteRemainingSamePendingOnOpen()
 
          int triggerTkt = triggeredTickets[targetPendingType];
          string typeName = (targetPendingType == OP_BUYSTOP ? "BUY STOP" :
-                           (targetPendingType == OP_SELLSTOP ? "SELL STOP" :
-                           (targetPendingType == OP_BUYLIMIT ? "BUY LIMIT" : "SELL LIMIT")));
+                            (targetPendingType == OP_SELLSTOP ? "SELL STOP" :
+                             (targetPendingType == OP_BUYLIMIT ? "BUY LIMIT" : "SELL LIMIT")));
          string marketName = (targetPendingType == OP_BUYSTOP || targetPendingType == OP_BUYLIMIT) ? "BUY" : "SELL";
 
          for(int j = OrdersTotal() - 1; j >= 0; j--)
@@ -19381,8 +19821,8 @@ void OnTickCore()
       return;
      }
 
-   // Optional isolated profit-funded basket harvest / re-entry module.
-   // Disabled by default; it runs before normal signal creation when enabled.
+// Optional isolated profit-funded basket harvest / re-entry module.
+// Disabled by default; it runs before normal signal creation when enabled.
    ManageProfitFundedCycle();
    if(TradeOperationFailedThisTick)
      {
@@ -19471,7 +19911,7 @@ void OnTickCore()
    if(InpEnablePartialLossCut)
       ManagePartialClosesLoss();
 
-      if(InpEnablePartialLossAbove50)
+   if(InpEnablePartialLossAbove50)
       ManagePartialClosesLossAbove50();
 
    if(TradeOperationFailedThisTick)
@@ -19497,8 +19937,8 @@ void OnTickCore()
    if(counterEmaBuySignal || counterEmaSellSignal)
       UpdateReverseTradeAllowedChartLabel(true, counterEmaBuySignal ? OP_BUY : OP_SELL);
 
-   // Regular SSL entries are triggered by a crossover event only. Do not
-   // synthesize another entry just because an earlier pending order is gone.
+// Regular SSL entries are triggered by a crossover event only. Do not
+// synthesize another entry just because an earlier pending order is gone.
    if(InpFollowEmaIgnoreSsl)
      {
       if(EMADirection == 1)
@@ -19506,16 +19946,17 @@ void OnTickCore()
          if(!counterEmaSellSignal)
             sellSignal = false;
         }
-      else if(EMADirection == -1)
-        {
-         if(!counterEmaBuySignal)
-            buySignal = false;
-        }
+      else
+         if(EMADirection == -1)
+           {
+            if(!counterEmaBuySignal)
+               buySignal = false;
+           }
      }
 
-   // USER RULE: Spike Order Creation Engine (only when InpEnableType3Orders is enabled)
-   // USER SPECIFICATION: SPIKE has NO condition on EMAangle.
-   // Pure 5-Min Step Gap Velocity: checks rolling 5-min M1 window + every 5-min step boundary!
+// USER RULE: Spike Order Creation Engine (only when InpEnableType3Orders is enabled)
+// USER SPECIFICATION: SPIKE has NO condition on EMAangle.
+// Pure 5-Min Step Gap Velocity: checks rolling 5-min M1 window + every 5-min step boundary!
    bool isBullishSpike = false;
    bool isBearishSpike = false;
    double spkDistAbove = 0.0, spkDistBelow = 0.0;
@@ -19595,61 +20036,62 @@ void OnTickCore()
            }
         }
      }
-   else if(isBearishSpike)
-     {
-      buySignal = false;
-
-      // USER RULE: Close opposite open BUY orders immediately when bearish spike is detected
-      if(isFastBearSpike && InpFastSpikeCloseOppositeOrders)
+   else
+      if(isBearishSpike)
         {
-         static datetime s_lastFastBearOppClose = 0;
-         if(TimeCurrent() - s_lastFastBearOppClose >= 10)
+         buySignal = false;
+
+         // USER RULE: Close opposite open BUY orders immediately when bearish spike is detected
+         if(isFastBearSpike && InpFastSpikeCloseOppositeOrders)
            {
-            s_lastFastBearOppClose = TimeCurrent();
-            CloseAllOpenBuyOrders("FAST_BEARISH_SPIKE_OPPOSITE_CLOSE");
+            static datetime s_lastFastBearOppClose = 0;
+            if(TimeCurrent() - s_lastFastBearOppClose >= 10)
+              {
+               s_lastFastBearOppClose = TimeCurrent();
+               CloseAllOpenBuyOrders("FAST_BEARISH_SPIKE_OPPOSITE_CLOSE");
+              }
+           }
+
+         // Clean up stale pending spike orders if price drifted away
+         CleanupStaleSpikePendingOrders(OP_SELLSTOP, ((InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0) ? 0.0 : InpSpikeOrderStaleCleanupDistUSD));
+
+         // Count active market Spike SELL orders & determine dynamic cooldown (5s profit / 30s loss)
+         int activeSpikeSellCount = CountActiveSpikeMarketOrders(OP_SELL);
+
+         static datetime s_lastSpikeSellTime    = 0;
+         static datetime s_lastSpikeSellAttempt = 0;
+         bool canCreateSpikeSell = false;
+         int  reqSellCooldown    = InpSpikeOrderCooldownSec;
+         double prevSellSpikePL  = 0.0;
+
+         if(InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)
+           {
+            datetime lastSellEvt = 0;
+            bool     hasPrevSell = false;
+            reqSellCooldown = GetEffectiveSpikeOrderCooldownSec(OP_SELL, prevSellSpikePL, lastSellEvt, hasPrevSell);
+            datetime refSellTime = MathMax(s_lastSpikeSellTime, lastSellEvt);
+            bool cooldownOk = (!hasPrevSell || (TimeCurrent() - refSellTime) >= reqSellCooldown);
+            canCreateSpikeSell = (activeSpikeSellCount < InpMaxActiveSpikeOrders &&
+                                  cooldownOk &&
+                                  (TimeCurrent() - s_lastSpikeSellAttempt >= 1));
+           }
+         else
+            canCreateSpikeSell = (CountSpikePendingOrders(OP_SELLSTOP) == 0 && (TimeCurrent() - s_lastSpikeSellTime >= 1));
+
+         if(canCreateSpikeSell && !g_blockSellSpikeUntilNewSpike)
+           {
+            s_lastSpikeSellAttempt = TimeCurrent();
+            OpenSell("SPIKE_SELL");
+            int afterSpikeSellCount = CountActiveSpikeMarketOrders(OP_SELL);
+            if(afterSpikeSellCount > activeSpikeSellCount || !InpFastSpikeMarketOrder)
+              {
+               s_lastSpikeSellTime = TimeCurrent();
+               DrawSpikeLifecycleSignal("SPIKE_START", -1, Bid, StringFormat("Bearish Spike SELL | 5m Step Gap=+$%.2f (Dist=$%.2f)", spkDeltaBelow, spkDistBelow));
+               PrintFormat(">>> [FAST SPIKE ENGINE] Created Spike SELL | Mode=%s | ActiveSpikes=%d/%d | Cooldown=%ds (PrevPL=$%.2f) | 5m StepGap=+$%.2f",
+                           (InpFastSpikeMarketOrder ? "MARKET" : "PENDING"), afterSpikeSellCount, InpMaxActiveSpikeOrders, reqSellCooldown, prevSellSpikePL, spkDeltaBelow);
+              }
            }
         }
-
-      // Clean up stale pending spike orders if price drifted away
-      CleanupStaleSpikePendingOrders(OP_SELLSTOP, ((InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0) ? 0.0 : InpSpikeOrderStaleCleanupDistUSD));
-
-      // Count active market Spike SELL orders & determine dynamic cooldown (5s profit / 30s loss)
-      int activeSpikeSellCount = CountActiveSpikeMarketOrders(OP_SELL);
-
-      static datetime s_lastSpikeSellTime    = 0;
-      static datetime s_lastSpikeSellAttempt = 0;
-      bool canCreateSpikeSell = false;
-      int  reqSellCooldown    = InpSpikeOrderCooldownSec;
-      double prevSellSpikePL  = 0.0;
-
-      if(InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)
-        {
-         datetime lastSellEvt = 0;
-         bool     hasPrevSell = false;
-         reqSellCooldown = GetEffectiveSpikeOrderCooldownSec(OP_SELL, prevSellSpikePL, lastSellEvt, hasPrevSell);
-         datetime refSellTime = MathMax(s_lastSpikeSellTime, lastSellEvt);
-         bool cooldownOk = (!hasPrevSell || (TimeCurrent() - refSellTime) >= reqSellCooldown);
-         canCreateSpikeSell = (activeSpikeSellCount < InpMaxActiveSpikeOrders &&
-                               cooldownOk &&
-                               (TimeCurrent() - s_lastSpikeSellAttempt >= 1));
-        }
-      else
-         canCreateSpikeSell = (CountSpikePendingOrders(OP_SELLSTOP) == 0 && (TimeCurrent() - s_lastSpikeSellTime >= 1));
-
-      if(canCreateSpikeSell && !g_blockSellSpikeUntilNewSpike)
-        {
-         s_lastSpikeSellAttempt = TimeCurrent();
-         OpenSell("SPIKE_SELL");
-         int afterSpikeSellCount = CountActiveSpikeMarketOrders(OP_SELL);
-         if(afterSpikeSellCount > activeSpikeSellCount || !InpFastSpikeMarketOrder)
-           {
-            s_lastSpikeSellTime = TimeCurrent();
-            DrawSpikeLifecycleSignal("SPIKE_START", -1, Bid, StringFormat("Bearish Spike SELL | 5m Step Gap=+$%.2f (Dist=$%.2f)", spkDeltaBelow, spkDistBelow));
-            PrintFormat(">>> [FAST SPIKE ENGINE] Created Spike SELL | Mode=%s | ActiveSpikes=%d/%d | Cooldown=%ds (PrevPL=$%.2f) | 5m StepGap=+$%.2f",
-                        (InpFastSpikeMarketOrder ? "MARKET" : "PENDING"), afterSpikeSellCount, InpMaxActiveSpikeOrders, reqSellCooldown, prevSellSpikePL, spkDeltaBelow);
-           }
-        }
-     }
 
    if(buySignal)
      {
@@ -19692,8 +20134,8 @@ void OnTickCore()
 
             if(EnableTrading && !IsDailyTradingStopped(dailyState))
               {
-                //if(CloseOppositeOrdersOnSignal && MathAbs(GlobalEmaAngle30)>4 )
-                 //CloseOppositeOrders(OP_SELL);
+               //if(CloseOppositeOrdersOnSignal && MathAbs(GlobalEmaAngle30)>4 )
+               //CloseOppositeOrders(OP_SELL);
 
                // CloseOppositeProfitableOrdersIndependent(OP_SELL);
 
@@ -19767,18 +20209,19 @@ void ProcessLiquiditySweepSignalEntries(DailyProtectionState &dailyState)
       OpenBuy("SWEEP_BUY");
       g_isSweepSignalOrder = false;
      }
-   else if(g_lastSweepType == "BSLS")
-     {
-      if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
-         return;
-      if(!PassesEMAFilter(OP_SELL))
-         return;
-      g_isSweepSignalOrder = true;
-      PrintFormat(">>> [SWEEP SIGNAL ENTRY] Fresh BSLS bearish sweep @ %s -> Opening SSL Short SWEEP SELL",
-                  TimeToString(g_lastSweepBarTime, TIME_DATE|TIME_MINUTES));
-      OpenSell("SWEEP_SELL");
-      g_isSweepSignalOrder = false;
-     }
+   else
+      if(g_lastSweepType == "BSLS")
+        {
+         if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
+            return;
+         if(!PassesEMAFilter(OP_SELL))
+            return;
+         g_isSweepSignalOrder = true;
+         PrintFormat(">>> [SWEEP SIGNAL ENTRY] Fresh BSLS bearish sweep @ %s -> Opening SSL Short SWEEP SELL",
+                     TimeToString(g_lastSweepBarTime, TIME_DATE|TIME_MINUTES));
+         OpenSell("SWEEP_SELL");
+         g_isSweepSignalOrder = false;
+        }
   }
 //+------------------------------------------------------------------+
 //| Evaluate Stored Missed Signals for Market Follow-Through         |
@@ -19936,7 +20379,7 @@ bool HasMinimumSameOrderGap(int orderType, double minimumGapRaw, double proposed
          string sideStr = isBuy ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | MIN SAME-ORDER GAP",
                                       StringFormat("Gap=$%.1f < Req=$%.1f vs #%d @ %.2f (Proposed=%.2f)",
-                                                   curDist, minimumGapRaw, OrderTicket(), OrderOpenPrice(), checkPrice), orderType);
+                                            curDist, minimumGapRaw, OrderTicket(), OrderOpenPrice(), checkPrice), orderType);
          return false;
         }
      }
@@ -20247,8 +20690,8 @@ double GetRequiredStopDistance(double extraSafetyMultiplier = 1.0)
    double liveSpreadPts = (Ask > Bid) ? ((Ask - Bid) / Point) : 0.0;
    double effectiveSpreadPts = MathMax(spreadPts, liveSpreadPts);
 
-   // Keep at least 1.25x live spread + safety buffer above market so sub-second
-   // BTCUSDm ticks in flight do not cross SL/TP and trigger Invalid S/L or T/P (130).
+// Keep at least 1.25x live spread + safety buffer above market so sub-second
+// BTCUSDm ticks in flight do not cross SL/TP and trigger Invalid S/L or T/P (130).
    double brokerPts = MathMax(stopPts, freezePts);
    double spreadFloorPts = effectiveSpreadPts * 1.25;
    double requiredPts = MathMax(brokerPts, spreadFloorPts) + MathMax(0.0, (double)SLProtectionSafetyBufferPoints);
@@ -22094,6 +22537,9 @@ double GetActiveHLineSslBlockDistanceRaw()
    return (InpActiveHLineSslBlockDistanceRaw > 0.0) ? InpActiveHLineSslBlockDistanceRaw : 100.0;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsLiveSignalWithinActiveHLineDistance(int orderType, double linePrice, double fallbackPrice = 0.0)
   {
    if(linePrice <= 0.0)
@@ -22114,6 +22560,9 @@ bool IsLiveSignalWithinActiveHLineDistance(int orderType, double linePrice, doub
    return (MathAbs(livePrice - linePrice) <= GetActiveHLineSslBlockDistanceRaw());
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateEmaAlignedSslGateState()
   {
    bool wasBuyLineBlocked    = g_sslBuyBlockedByActiveRedLine;
@@ -22125,22 +22574,23 @@ void UpdateEmaAlignedSslGateState()
      {
       if(g_sslCircleGateEmaDirection == 0)
          g_sslCircleGateEmaDirection = EMADirection;
-      else if(g_sslCircleGateEmaDirection != EMADirection)
-        {
-         int previousDirection = g_sslCircleGateEmaDirection;
-         g_sslBuyBlockedUntilEmaFlip       = false;
-         g_sslSellBlockedUntilEmaFlip      = false;
-         g_profitLadderRedCircleSeenInBullish   = false;
-         g_profitLadderGreenCircleSeenInBearish = false;
-         g_sslBuyCircleGateRedLineStart    = 0;
-         g_sslSellCircleGateGreenLineStart = 0;
-         g_sslBuyCircleGateRedPrice        = 0.0;
-         g_sslSellCircleGateGreenPrice     = 0.0;
-         g_sslCircleGateEmaDirection       = EMADirection;
-         PrintFormat(">>> [SSL NEW-CIRCLE GATE RESET] EMA direction flipped %s -> %s; circle latches cleared.",
-                     (previousDirection > 0 ? "BULLISH" : "BEARISH"),
-                     (EMADirection > 0 ? "BULLISH" : "BEARISH"));
-        }
+      else
+         if(g_sslCircleGateEmaDirection != EMADirection)
+           {
+            int previousDirection = g_sslCircleGateEmaDirection;
+            g_sslBuyBlockedUntilEmaFlip       = false;
+            g_sslSellBlockedUntilEmaFlip      = false;
+            g_profitLadderRedCircleSeenInBullish   = false;
+            g_profitLadderGreenCircleSeenInBearish = false;
+            g_sslBuyCircleGateRedLineStart    = 0;
+            g_sslSellCircleGateGreenLineStart = 0;
+            g_sslBuyCircleGateRedPrice        = 0.0;
+            g_sslSellCircleGateGreenPrice     = 0.0;
+            g_sslCircleGateEmaDirection       = EMADirection;
+            PrintFormat(">>> [SSL NEW-CIRCLE GATE RESET] EMA direction flipped %s -> %s; circle latches cleared.",
+                        (previousDirection > 0 ? "BULLISH" : "BEARISH"),
+                        (EMADirection > 0 ? "BULLISH" : "BEARISH"));
+           }
      }
 
    if(!InpEnableNewCircleSslOppositeBlock)
@@ -22152,10 +22602,10 @@ void UpdateEmaAlignedSslGateState()
       g_sslBuyCircleGateRedPrice        = 0.0;
       g_sslSellCircleGateGreenPrice     = 0.0;
      }
-    if(wasBuyCircleBlocked && !g_sslBuyBlockedUntilEmaFlip)
-       Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL BUY orders allowed: EMA flipped, RED line ended with SSL BUY and |EMA angle| > 4, or new-circle gate was disabled.");
-    if(wasSellCircleBlocked && !g_sslSellBlockedUntilEmaFlip)
-       Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL SELL orders allowed: EMA flipped or GREEN line ended with SSL SELL, or new-circle gate was disabled.");
+   if(wasBuyCircleBlocked && !g_sslBuyBlockedUntilEmaFlip)
+      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL BUY orders allowed: EMA flipped, RED line ended with SSL BUY and |EMA angle| > 4, or new-circle gate was disabled.");
+   if(wasSellCircleBlocked && !g_sslSellBlockedUntilEmaFlip)
+      Print(">>> [SSL NEW-CIRCLE GATE CLEARED] Regular SSL SELL orders allowed: EMA flipped or GREEN line ended with SSL SELL, or new-circle gate was disabled.");
 
    bool hasActiveRedLine = (g_lastEqHighPrice > 0.0 &&
                             g_lastEqHighLineStart > 0 &&
@@ -22164,55 +22614,55 @@ void UpdateEmaAlignedSslGateState()
                               g_lastEqLowLineStart > 0 &&
                               g_endedEqLowStart != g_lastEqLowLineStart);
 
-    bool pausedGreenLineInactive = (!hasActiveGreenLine ||
-                                    (g_sslSellCircleGateGreenLineStart > 0 &&
-                                     g_lastEqLowLineStart != g_sslSellCircleGateGreenLineStart));
-    bool pausedRedLineInactive = (!hasActiveRedLine ||
-                                  (g_sslBuyCircleGateRedLineStart > 0 &&
-                                   g_lastEqHighLineStart != g_sslBuyCircleGateRedLineStart));
+   bool pausedGreenLineInactive = (!hasActiveGreenLine ||
+                                   (g_sslSellCircleGateGreenLineStart > 0 &&
+                                    g_lastEqLowLineStart != g_sslSellCircleGateGreenLineStart));
+   bool pausedRedLineInactive = (!hasActiveRedLine ||
+                                 (g_sslBuyCircleGateRedLineStart > 0 &&
+                                  g_lastEqHighLineStart != g_sslBuyCircleGateRedLineStart));
 
-    if(g_sslBuyBlockedUntilEmaFlip && isMOMOrder &&
-       g_momOverrideDirection == 1 && g_momOverrideBarTime == Time[0] && EMADirection == 1)
-      {
-       g_sslBuyBlockedUntilEmaFlip = false;
-       g_sslBuyCircleGateRedLineStart = 0;
-       g_sslBuyCircleGateRedPrice = 0.0;
-       Print(">>> [SSL BUY RESUMED] Matching MOM BUY signal cleared the RED EQH circle pause.");
-      }
+   if(g_sslBuyBlockedUntilEmaFlip && isMOMOrder &&
+      g_momOverrideDirection == 1 && g_momOverrideBarTime == Time[0] && EMADirection == 1)
+     {
+      g_sslBuyBlockedUntilEmaFlip = false;
+      g_sslBuyCircleGateRedLineStart = 0;
+      g_sslBuyCircleGateRedPrice = 0.0;
+      Print(">>> [SSL BUY RESUMED] Matching MOM BUY signal cleared the RED EQH circle pause.");
+     }
 
-    if(g_sslSellBlockedUntilEmaFlip && isMOMOrder &&
-       g_momOverrideDirection == -1 && g_momOverrideBarTime == Time[0] && EMADirection == -1)
-      {
-       g_sslSellBlockedUntilEmaFlip = false;
-       g_sslSellCircleGateGreenLineStart = 0;
-       g_sslSellCircleGateGreenPrice = 0.0;
-       Print(">>> [SSL SELL RESUMED] Matching MOM SELL signal cleared the GREEN EQL circle pause.");
-      }
+   if(g_sslSellBlockedUntilEmaFlip && isMOMOrder &&
+      g_momOverrideDirection == -1 && g_momOverrideBarTime == Time[0] && EMADirection == -1)
+     {
+      g_sslSellBlockedUntilEmaFlip = false;
+      g_sslSellCircleGateGreenLineStart = 0;
+      g_sslSellCircleGateGreenPrice = 0.0;
+      Print(">>> [SSL SELL RESUMED] Matching MOM SELL signal cleared the GREEN EQL circle pause.");
+     }
 
-    // A SELL circle latch may resume only after its GREEN line is inactive
-    // and a live SSL SELL crossover is present.
-    if(g_sslSellBlockedUntilEmaFlip && pausedGreenLineInactive && IsLiveSellSignal())
-      {
-       g_sslSellBlockedUntilEmaFlip = false;
-       g_sslSellCircleGateGreenLineStart = 0;
-       g_sslSellCircleGateGreenPrice = 0.0;
-       Print(">>> [SSL SELL RESUMED] GREEN EQL line ended/inactive and a live SSL SELL signal is present.");
-      }
+// A SELL circle latch may resume only after its GREEN line is inactive
+// and a live SSL SELL crossover is present.
+   if(g_sslSellBlockedUntilEmaFlip && pausedGreenLineInactive && IsLiveSellSignal())
+     {
+      g_sslSellBlockedUntilEmaFlip = false;
+      g_sslSellCircleGateGreenLineStart = 0;
+      g_sslSellCircleGateGreenPrice = 0.0;
+      Print(">>> [SSL SELL RESUMED] GREEN EQL line ended/inactive and a live SSL SELL signal is present.");
+     }
 
-    // BUY resume has the additional strong-angle condition requested.
-    if(g_sslBuyBlockedUntilEmaFlip && pausedRedLineInactive && IsLiveBuySignal() &&
-       MathAbs(GlobalEmaAngle30) > 4.0)
-      {
-       g_sslBuyBlockedUntilEmaFlip = false;
-       g_sslBuyCircleGateRedLineStart = 0;
-       g_sslBuyCircleGateRedPrice = 0.0;
-       PrintFormat(">>> [SSL BUY RESUMED] RED EQH line ended/inactive, live SSL BUY signal present, |EMA angle|=%.2f > 4.00 deg.",
-                   MathAbs(GlobalEmaAngle30));
-      }
+// BUY resume has the additional strong-angle condition requested.
+   if(g_sslBuyBlockedUntilEmaFlip && pausedRedLineInactive && IsLiveBuySignal() &&
+      MathAbs(GlobalEmaAngle30) > 4.0)
+     {
+      g_sslBuyBlockedUntilEmaFlip = false;
+      g_sslBuyCircleGateRedLineStart = 0;
+      g_sslBuyCircleGateRedPrice = 0.0;
+      PrintFormat(">>> [SSL BUY RESUMED] RED EQH line ended/inactive, live SSL BUY signal present, |EMA angle|=%.2f > 4.00 deg.",
+                  MathAbs(GlobalEmaAngle30));
+     }
 
-   // A newer aligned horizontal line is a fresh directional signal.  It clears
-   // the opposite-circle latch so a later RED line can resume SELL SSL orders
-   // after a GREEN-circle SELL pause (and vice versa for BUY orders).
+// A newer aligned horizontal line is a fresh directional signal.  It clears
+// the opposite-circle latch so a later RED line can resume SELL SSL orders
+// after a GREEN-circle SELL pause (and vice versa for BUY orders).
    if(EMADirection == -1 && hasActiveRedLine && g_sslSellBlockedUntilEmaFlip &&
       g_sslSellCircleGateGreenLineStart > 0 &&
       g_lastEqHighLineStart > g_sslSellCircleGateGreenLineStart)
@@ -22223,16 +22673,17 @@ void UpdateEmaAlignedSslGateState()
       PrintFormat(">>> [SSL CIRCLE GATE CLEARED] New RED EQH line started at %s while EMA is bearish; SELL SSL orders resumed.",
                   TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES));
      }
-   else if(EMADirection == 1 && hasActiveGreenLine && g_sslBuyBlockedUntilEmaFlip &&
-           g_sslBuyCircleGateRedLineStart > 0 &&
-           g_lastEqLowLineStart > g_sslBuyCircleGateRedLineStart)
-     {
-      g_sslBuyBlockedUntilEmaFlip = false;
-      g_sslBuyCircleGateRedLineStart = 0;
-      g_sslBuyCircleGateRedPrice = 0.0;
-      PrintFormat(">>> [SSL CIRCLE GATE CLEARED] New GREEN EQL line started at %s while EMA is bullish; BUY SSL orders resumed.",
-                  TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
-     }
+   else
+      if(EMADirection == 1 && hasActiveGreenLine && g_sslBuyBlockedUntilEmaFlip &&
+         g_sslBuyCircleGateRedLineStart > 0 &&
+         g_lastEqLowLineStart > g_sslBuyCircleGateRedLineStart)
+        {
+         g_sslBuyBlockedUntilEmaFlip = false;
+         g_sslBuyCircleGateRedLineStart = 0;
+         g_sslBuyCircleGateRedPrice = 0.0;
+         PrintFormat(">>> [SSL CIRCLE GATE CLEARED] New GREEN EQL line started at %s while EMA is bullish; BUY SSL orders resumed.",
+                     TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
+        }
 
    bool buyNearActiveRedLine = (hasActiveRedLine &&
                                 IsLiveSignalWithinActiveHLineDistance(OP_BUY, g_lastEqHighPrice, Ask));
@@ -22243,15 +22694,15 @@ void UpdateEmaAlignedSslGateState()
    g_sslSellBlockedByActiveGreenLine = (InpEnableEqhEqlSslOppositeBlock &&
                                         EMADirection == -1 && sellNearActiveGreenLine);
 
-    bool buySslGateJustResumed = (wasBuyCircleBlocked || wasBuyLineBlocked) &&
-                                 !g_sslBuyBlockedUntilEmaFlip && !g_sslBuyBlockedByActiveRedLine &&
-                                 pausedRedLineInactive && IsLiveBuySignal() &&
-                                 MathAbs(GlobalEmaAngle30) > 4.0;
-    bool sellSslGateJustResumed = (wasSellCircleBlocked || wasSellLineBlocked) &&
-                                  !g_sslSellBlockedUntilEmaFlip && !g_sslSellBlockedByActiveGreenLine &&
-                                  pausedGreenLineInactive && IsLiveSellSignal();
-    if(buySslGateJustResumed || sellSslGateJustResumed)
-       LastLiveSignalCandle = 0; // Re-run the normal SSL handler for the qualifying crossover.
+   bool buySslGateJustResumed = (wasBuyCircleBlocked || wasBuyLineBlocked) &&
+                                !g_sslBuyBlockedUntilEmaFlip && !g_sslBuyBlockedByActiveRedLine &&
+                                pausedRedLineInactive && IsLiveBuySignal() &&
+                                MathAbs(GlobalEmaAngle30) > 4.0;
+   bool sellSslGateJustResumed = (wasSellCircleBlocked || wasSellLineBlocked) &&
+                                 !g_sslSellBlockedUntilEmaFlip && !g_sslSellBlockedByActiveGreenLine &&
+                                 pausedGreenLineInactive && IsLiveSellSignal();
+   if(buySslGateJustResumed || sellSslGateJustResumed)
+      LastLiveSignalCandle = 0; // Re-run the normal SSL handler for the qualifying crossover.
 
    if(g_sslBuyBlockedByActiveRedLine != wasBuyLineBlocked)
      {
@@ -22292,8 +22743,8 @@ bool IsIndividualProfitLadderPausedForOrder(int orderType)
       return false;
 
    bool circleOrLineActive = (orderType == OP_BUY)
-      ? (IsLsdSweepRedLineActive() || (g_lastEqHighLineStart > 0 && g_lastEqHighLineStart == Time[0]))
-      : (IsLsdSweepGreenLineActive() || (g_lastEqLowLineStart > 0 && g_lastEqLowLineStart == Time[0]));
+                             ? (IsLsdSweepRedLineActive() || (g_lastEqHighLineStart > 0 && g_lastEqHighLineStart == Time[0]))
+                             : (IsLsdSweepGreenLineActive() || (g_lastEqLowLineStart > 0 && g_lastEqLowLineStart == Time[0]));
    if(circleOrLineActive)
       return false;
 
@@ -22328,17 +22779,43 @@ bool DeleteMaxSameSideLotBanner()
    return hadObjects;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DeleteMiddleCriticalEquityWarning()
   {
    bool hadObjects = false;
-   if(ObjectFind(0, g_midCritWarnTitleName) >= 0) { ObjectDelete(0, g_midCritWarnTitleName); hadObjects = true; }
-   if(ObjectFind(0, g_midCritWarnLine1Name) >= 0) { ObjectDelete(0, g_midCritWarnLine1Name); hadObjects = true; }
-   if(ObjectFind(0, g_midCritWarnLine2Name) >= 0) { ObjectDelete(0, g_midCritWarnLine2Name); hadObjects = true; }
-   if(ObjectFind(0, g_midCritWarnBarName)   >= 0) { ObjectDelete(0, g_midCritWarnBarName);   hadObjects = true; }
-   if(ObjectFind(0, g_midCritWarnPanelName) >= 0) { ObjectDelete(0, g_midCritWarnPanelName); hadObjects = true; }
+   if(ObjectFind(0, g_midCritWarnTitleName) >= 0)
+     {
+      ObjectDelete(0, g_midCritWarnTitleName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_midCritWarnLine1Name) >= 0)
+     {
+      ObjectDelete(0, g_midCritWarnLine1Name);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_midCritWarnLine2Name) >= 0)
+     {
+      ObjectDelete(0, g_midCritWarnLine2Name);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_midCritWarnBarName)   >= 0)
+     {
+      ObjectDelete(0, g_midCritWarnBarName);
+      hadObjects = true;
+     }
+   if(ObjectFind(0, g_midCritWarnPanelName) >= 0)
+     {
+      ObjectDelete(0, g_midCritWarnPanelName);
+      hadObjects = true;
+     }
    return hadObjects;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateMiddleCriticalEquityWarning()
   {
    double curEq = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
@@ -22349,7 +22826,7 @@ void UpdateMiddleCriticalEquityWarning()
       return;
      }
 
-   // Candidate A: EQ-SEP Bounce Protection (warning band: TriggerPct+10% down to TriggerPct, default 60% -> 50%)
+// Candidate A: EQ-SEP Bounce Protection (warning band: TriggerPct+10% down to TriggerPct, default 60% -> 50%)
    bool   eqSepWarn     = false;
    double eqSepGapPct   = 999.0;
    string eqSepTitle    = "";
@@ -22378,7 +22855,7 @@ void UpdateMiddleCriticalEquityWarning()
         }
      }
 
-   // Candidate B: Daily Equity Retrace Floor (warning band: FloorPct+10% down to FloorPct, default 60% -> 50%)
+// Candidate B: Daily Equity Retrace Floor (warning band: FloorPct+10% down to FloorPct, default 60% -> 50%)
    bool   deqWarn     = false;
    double deqGapPct   = 999.0;
    string deqTitle    = "";
@@ -22393,7 +22870,7 @@ void UpdateMiddleCriticalEquityWarning()
       string deqTag   = "";
 
       if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
-      //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
+         //if(false && g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP &&
          g_dailyEquityResumedStepHit && g_dailyEquityResumeEquity > 0.0)
         {
          deqBase  = g_dailyEquityResumeEquity;
@@ -22402,14 +22879,15 @@ void UpdateMiddleCriticalEquityWarning()
          deqFloor = MathMax(deqBase, deqBase + (deqGain * (deqTrig / 100.0)));
          deqTag   = "RESUMED FLOOR";
         }
-      else if(!g_dailyEquityIsResumedLeg && g_dailyEquityTargetHitToday && g_dayOpeningBalance > 0.0)
-        {
-         deqBase  = g_dayOpeningBalance;
-         deqGain  = (g_dailyEquityPeakEquity > deqBase) ? (g_dailyEquityPeakEquity - deqBase) : 0.0;
-         deqTrig  = GetDailyEquityRetraceFloorPct(deqGain);
-         deqFloor = deqBase + (deqGain * (deqTrig / 100.0));
-         deqTag   = "DAY EQUITY FLOOR";
-        }
+      else
+         if(!g_dailyEquityIsResumedLeg && g_dailyEquityTargetHitToday && g_dayOpeningBalance > 0.0)
+           {
+            deqBase  = g_dayOpeningBalance;
+            deqGain  = (g_dailyEquityPeakEquity > deqBase) ? (g_dailyEquityPeakEquity - deqBase) : 0.0;
+            deqTrig  = GetDailyEquityRetraceFloorPct(deqGain);
+            deqFloor = deqBase + (deqGain * (deqTrig / 100.0));
+            deqTag   = "DAY EQUITY FLOOR";
+           }
 
       if(deqBase > 0.0 && deqGain > 0.0 && deqFloor > deqBase)
         {
@@ -22436,7 +22914,7 @@ void UpdateMiddleCriticalEquityWarning()
       return;
      }
 
-   // Pick whichever protection is closer to firing
+// Pick whichever protection is closer to firing
    bool   useEqSep = (eqSepWarn && (!deqWarn || eqSepGapPct <= deqGapPct));
    double gapPct   = useEqSep ? eqSepGapPct : deqGapPct;
    string title    = useEqSep ? eqSepTitle  : deqTitle;
@@ -22455,8 +22933,10 @@ void UpdateMiddleCriticalEquityWarning()
 
    int chartWidth  = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
    int chartHeight = (int)ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS, 0);
-   if(chartWidth  <= 0) chartWidth  = 1400;
-   if(chartHeight <= 0) chartHeight = 800;
+   if(chartWidth  <= 0)
+      chartWidth  = 1400;
+   if(chartHeight <= 0)
+      chartHeight = 800;
 
    int maxLen      = MathMax(StringLen(title), MathMax(StringLen(line1), StringLen(line2)));
    int panelWidth  = MathMin(MathMax(340, chartWidth - 40), MathMax(580, maxLen * 7 + 52));
@@ -22467,11 +22947,12 @@ void UpdateMiddleCriticalEquityWarning()
    int titleFont   = (panelWidth < maxLen * 7 + 40) ? 10 : 12;
    int detailFont  = (panelWidth < maxLen * 7 + 40) ? 8 : 9;
 
-   // Shrinking bar from 100% width (at 60%) down to 0% (at 50%)
+// Shrinking bar from 100% width (at 60%) down to 0% (at 50%)
    double barRatio = MathMax(0.0, MathMin(1.0, gapPct / 10.0));
    int    barMaxW  = MathMax(20, panelWidth - 16);
    int    barW     = (int)MathRound(barMaxW * barRatio);
-   if(barW < 2 && barRatio > 0.0) barW = 2;
+   if(barW < 2 && barRatio > 0.0)
+      barW = 2;
    int    barX     = panelX + 8;
    int    barY     = panelY + panelHeight - 10;
    bool   changed  = false;
@@ -22537,8 +23018,9 @@ void UpdateMiddleCriticalEquityWarning()
            { ObjectSetInteger(0, g_midCritWarnBarName, OBJPROP_ZORDER, 9501); changed = true; }
         }
      }
-   else if(ObjectFind(0, g_midCritWarnBarName) >= 0)
-     { ObjectDelete(0, g_midCritWarnBarName); changed = true; }
+   else
+      if(ObjectFind(0, g_midCritWarnBarName) >= 0)
+        { ObjectDelete(0, g_midCritWarnBarName); changed = true; }
 
    string lblNames[3];
    string lblTexts[3];
@@ -22546,9 +23028,24 @@ void UpdateMiddleCriticalEquityWarning()
    int    lblFonts[3];
    color  lblClrs[3];
    string lblFaces[3];
-   lblNames[0] = g_midCritWarnTitleName; lblTexts[0] = title; lblYs[0] = panelY + 8;  lblFonts[0] = titleFont;  lblClrs[0] = titleClr;        lblFaces[0] = "Arial Black";
-   lblNames[1] = g_midCritWarnLine1Name; lblTexts[1] = line1; lblYs[1] = panelY + 32; lblFonts[1] = detailFont; lblClrs[1] = clrWhite;        lblFaces[1] = "Arial Bold";
-   lblNames[2] = g_midCritWarnLine2Name; lblTexts[2] = line2; lblYs[2] = panelY + 50; lblFonts[2] = detailFont; lblClrs[2] = C'255,220,180';  lblFaces[2] = "Arial";
+   lblNames[0] = g_midCritWarnTitleName;
+   lblTexts[0] = title;
+   lblYs[0] = panelY + 8;
+   lblFonts[0] = titleFont;
+   lblClrs[0] = titleClr;
+   lblFaces[0] = "Arial Black";
+   lblNames[1] = g_midCritWarnLine1Name;
+   lblTexts[1] = line1;
+   lblYs[1] = panelY + 32;
+   lblFonts[1] = detailFont;
+   lblClrs[1] = clrWhite;
+   lblFaces[1] = "Arial Bold";
+   lblNames[2] = g_midCritWarnLine2Name;
+   lblTexts[2] = line2;
+   lblYs[2] = panelY + 50;
+   lblFonts[2] = detailFont;
+   lblClrs[2] = C'255,220,180';
+   lblFaces[2] = "Arial";
 
    for(int k = 0; k < 3; k++)
      {
@@ -22583,6 +23080,9 @@ void UpdateMiddleCriticalEquityWarning()
       ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeleteEmaAlignedSslGateDisplay()
   {
    bool hadObjects = DeleteMaxSameSideLotBanner();
@@ -22607,6 +23107,9 @@ void DeleteEmaAlignedSslGateDisplay()
       ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
   {
    outVisible = false;
@@ -22646,7 +23149,7 @@ void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
       return;
      }
 
-   // Sum all open+pending lots per side for clear comparison against SSL-only cap
+// Sum all open+pending lots per side for clear comparison against SSL-only cap
    double buyAllLots = 0.0, sellAllLots = 0.0;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -22657,8 +23160,9 @@ void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
       int t = OrderType();
       if(t == OP_BUY || t == OP_BUYSTOP || t == OP_BUYLIMIT)
          buyAllLots += OrderLots();
-      else if(t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT)
-         sellAllLots += OrderLots();
+      else
+         if(t == OP_SELL || t == OP_SELLSTOP || t == OP_SELLLIMIT)
+            sellAllLots += OrderLots();
      }
 
    string headline = "";
@@ -22671,18 +23175,19 @@ void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
       borderClr = clrGold;
       panelBg   = C'95,48,5';
      }
-   else if(buyReached)
-     {
-      headline  = "MAX SAME-SIDE SSL LOT REACHED | BUY BLOCKED";
-      borderClr = clrTomato;
-      panelBg   = C'96,16,16';
-     }
    else
-     {
-      headline  = "MAX SAME-SIDE SSL LOT REACHED | SELL BLOCKED";
-      borderClr = clrLime;
-      panelBg   = C'10,68,30';
-     }
+      if(buyReached)
+        {
+         headline  = "MAX SAME-SIDE SSL LOT REACHED | BUY BLOCKED";
+         borderClr = clrTomato;
+         panelBg   = C'96,16,16';
+        }
+      else
+        {
+         headline  = "MAX SAME-SIDE SSL LOT REACHED | SELL BLOCKED";
+         borderClr = clrLime;
+         panelBg   = C'10,68,30';
+        }
 
    detail = StringFormat("BUY SSL: %.2f/%.2fL (All:%.2fL) | SELL SSL: %.2f/%.2fL (All:%.2fL) | %dX MinAdd:%.2fL",
                          buySslLots, maxSameSideSslLots, buyAllLots,
@@ -22795,6 +23300,9 @@ void UpdateMaxSameSideLotBanner(bool &outVisible, int &outBottomY)
       ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void RecordLastOrderCreationBlock(string headline, string detail = "", int orderType = -1, string methodName = "")
   {
    if(headline == "")
@@ -22812,12 +23320,23 @@ void RecordLastOrderCreationBlock(string headline, string detail = "", int order
          side = "SELL";
 
    string typeName = "UNKNOWN";
-   if(orderType == OP_BUY)          typeName = "BUY";
-   else if(orderType == OP_SELL)    typeName = "SELL";
-   else if(orderType == OP_BUYSTOP) typeName = "BUY STOP";
-   else if(orderType == OP_SELLSTOP)typeName = "SELL STOP";
-   else if(orderType == OP_BUYLIMIT)typeName = "BUY LIMIT";
-   else if(orderType == OP_SELLLIMIT)typeName = "SELL LIMIT";
+   if(orderType == OP_BUY)
+      typeName = "BUY";
+   else
+      if(orderType == OP_SELL)
+         typeName = "SELL";
+      else
+         if(orderType == OP_BUYSTOP)
+            typeName = "BUY STOP";
+         else
+            if(orderType == OP_SELLSTOP)
+               typeName = "SELL STOP";
+            else
+               if(orderType == OP_BUYLIMIT)
+                  typeName = "BUY LIMIT";
+               else
+                  if(orderType == OP_SELLLIMIT)
+                     typeName = "SELL LIMIT";
 
    string method = (methodName == "") ? "NOT_CAPTURED" : methodName;
    string reason = (detail == "") ? headline : detail;
@@ -22829,11 +23348,12 @@ void RecordLastOrderCreationBlock(string headline, string detail = "", int order
       eventCode = "ORDER_DEFERRED";
       status = "DEFERRED";
      }
-   else if(StringFind(headline, "SEND FAILED") >= 0)
-     {
-      eventCode = "ORDER_SEND_FAILED";
-      status = "SEND FAILED";
-     }
+   else
+      if(StringFind(headline, "SEND FAILED") >= 0)
+        {
+         eventCode = "ORDER_SEND_FAILED";
+         status = "SEND FAILED";
+        }
    bool shouldLog = true;
    static string diagnosticKeys[64];
    static datetime diagnosticTimes[64];
@@ -22873,11 +23393,14 @@ void RecordLastOrderCreationBlock(string headline, string detail = "", int order
                  StringFormat("%s %s | Type=%s | Method=%s | Gate=%s | Reason=%s",
                               side, status, typeName, method, headline, reason));
 
-   // Refresh the chart banner immediately when an entry gate rejects an
-   // order, rather than waiting for a later display/update pass.
+// Refresh the chart banner immediately when an entry gate rejects an
+// order, rather than waiting for a later display/update pass.
    UpdateEmaAlignedSslGateDisplay();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ClearLastOrderCreationBlock()
   {
    g_lastOrderBlockHeadline = "";
@@ -22886,60 +23409,98 @@ void ClearLastOrderCreationBlock()
    g_lastOrderBlockType     = -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string FormatBrokerErrorShortDesc(int err)
   {
    switch(err)
      {
-      case 0:    return "No Error";
-      case 2:    return "Common Error (Err 2)";
-      case 3:    return "Invalid Trade Parameters (Err 3)";
-      case 4:    return "Trade Server Busy (Err 4)";
-      case 6:    return "No Connection to Server (Err 6)";
-      case 128:  return "Trade Timeout (Err 128)";
-      case 129:  return "Invalid Price (Err 129)";
-      case 130:  return "Invalid Stops / Distance Too Close (Err 130)";
-      case 131:  return "Invalid Lot Volume (Err 131)";
-      case 132:  return "Market Closed (Err 132)";
-      case 133:  return "Trade Disabled by Broker (Err 133)";
-      case 134:  return "Not Enough Money / Margin Low (Err 134)";
-      case 135:  return "Price Changed (Err 135)";
-      case 136:  return "Off Quotes (Err 136)";
-      case 137:  return "Broker Busy (Err 137)";
-      case 138:  return "Requote (Err 138)";
-      case 145:  return "Freeze Level Modification Blocked (Err 145)";
-      case 146:  return "Trade Context Busy (Err 146)";
-      case 148:  return "Too Many Open Orders (Err 148)";
-      case 4109: return "AutoTrading Disabled in Terminal (Err 4109)";
+      case 0:
+         return "No Error";
+      case 2:
+         return "Common Error (Err 2)";
+      case 3:
+         return "Invalid Trade Parameters (Err 3)";
+      case 4:
+         return "Trade Server Busy (Err 4)";
+      case 6:
+         return "No Connection to Server (Err 6)";
+      case 128:
+         return "Trade Timeout (Err 128)";
+      case 129:
+         return "Invalid Price (Err 129)";
+      case 130:
+         return "Invalid Stops / Distance Too Close (Err 130)";
+      case 131:
+         return "Invalid Lot Volume (Err 131)";
+      case 132:
+         return "Market Closed (Err 132)";
+      case 133:
+         return "Trade Disabled by Broker (Err 133)";
+      case 134:
+         return "Not Enough Money / Margin Low (Err 134)";
+      case 135:
+         return "Price Changed (Err 135)";
+      case 136:
+         return "Off Quotes (Err 136)";
+      case 137:
+         return "Broker Busy (Err 137)";
+      case 138:
+         return "Requote (Err 138)";
+      case 145:
+         return "Freeze Level Modification Blocked (Err 145)";
+      case 146:
+         return "Trade Context Busy (Err 146)";
+      case 148:
+         return "Too Many Open Orders (Err 148)";
+      case 4109:
+         return "AutoTrading Disabled in Terminal (Err 4109)";
      }
    return StringFormat("Broker Error #%d", err);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateEmaAlignedSslGateDisplay()
   {
-   // Critical middle-center 60% -> 50% equity warning always runs even if top
-   // order-block banner is disabled.
+// Critical middle-center 60% -> 50% equity warning always runs even if top
+// order-block banner is disabled.
    UpdateMiddleCriticalEquityWarning();
 
    if(!InpShowTopOrderBlockBanner)
      {
       bool hadTopObjs = DeleteMaxSameSideLotBanner();
-      if(ObjectFind(0, g_sslGateBannerTextName) >= 0)   { ObjectDelete(0, g_sslGateBannerTextName);   hadTopObjs = true; }
-      if(ObjectFind(0, g_sslGateBannerDetailName) >= 0) { ObjectDelete(0, g_sslGateBannerDetailName); hadTopObjs = true; }
-      if(ObjectFind(0, g_sslGateBannerPanelName) >= 0)  { ObjectDelete(0, g_sslGateBannerPanelName);  hadTopObjs = true; }
+      if(ObjectFind(0, g_sslGateBannerTextName) >= 0)
+        {
+         ObjectDelete(0, g_sslGateBannerTextName);
+         hadTopObjs = true;
+        }
+      if(ObjectFind(0, g_sslGateBannerDetailName) >= 0)
+        {
+         ObjectDelete(0, g_sslGateBannerDetailName);
+         hadTopObjs = true;
+        }
+      if(ObjectFind(0, g_sslGateBannerPanelName) >= 0)
+        {
+         ObjectDelete(0, g_sslGateBannerPanelName);
+         hadTopObjs = true;
+        }
       if(hadTopObjs)
          ChartRedraw(0);
       return;
      }
 
-   // Dedicated top alert for Max Same-Side SSL Lot cap — never shadowed by
-   // attempt rejections, EQH/EQL gates, or daily pauses.
+// Dedicated top alert for Max Same-Side SSL Lot cap — never shadowed by
+// attempt rejections, EQH/EQL gates, or daily pauses.
    bool maxLotBannerVisible = false;
    int  maxLotBannerBottomY = 0;
    UpdateMaxSameSideLotBanner(maxLotBannerVisible, maxLotBannerBottomY);
 
    datetime nowT = TimeCurrent();
 
-   // Expire stale attempt-level rejection banner after configured hold window
+// Expire stale attempt-level rejection banner after configured hold window
    int holdSec = (InpOrderBlockBannerHoldSeconds > 0) ? InpOrderBlockBannerHoldSeconds : 20;
    if(g_lastOrderBlockHeadline != "" && g_lastOrderBlockTime > 0 &&
       (nowT < g_lastOrderBlockTime || (nowT - g_lastOrderBlockTime) > holdSec))
@@ -22953,9 +23514,9 @@ void UpdateEmaAlignedSslGateDisplay()
    color  panelBg       = C'70,55,5';
    string tooltip       = "";
 
-   // ------------------------------------------------------------------
-   // 1. GLOBAL / ACCOUNT-WIDE PAUSES, STOPS & PHYSICAL SAFETY BLOCKS
-   // ------------------------------------------------------------------
+// ------------------------------------------------------------------
+// 1. GLOBAL / ACCOUNT-WIDE PAUSES, STOPS & PHYSICAL SAFETY BLOCKS
+// ------------------------------------------------------------------
    int brokerLimit = (int)AccountInfoInteger(ACCOUNT_LIMIT_ORDERS);
    int effectiveLimit = MaxOpenOrders;
    if(brokerLimit > 0 && brokerLimit < effectiveLimit)
@@ -22971,138 +23532,155 @@ void UpdateEmaAlignedSslGateDisplay()
       accent        = clrOrangeRed;
       panelBg       = C'76,18,18';
      }
-   else if(g_manualTradingPaused)
-     {
-      message       = "NEW ORDERS BLOCKED | MANUAL PAUSE TRADING";
-      detailMessage = "Click RESUME TRADING button on top bar to allow new orders";
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(g_dailyEquityAdverseLossHitToday)
-     {
-      message       = "NEW ORDERS BLOCKED | DAILY MAX LOSS HIT TODAY";
-      detailMessage = "Daily adverse max loss reached | Resumes next Dubai day reset";
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(DayProfitLadderTradingStopped)
-     {
-      message       = "NEW ORDERS BLOCKED | DAY PROFIT LADDER STOPPED";
-      detailMessage = "Day profit ladder stopped for today | Resumes next trading day";
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(g_dailyEquityTradingBlocked)
-     {
-      int cdReqSec = ResumeDayTradingMinCooldownMin * 60;
-      int cdRemSec = (g_dailyEquityPauseTime > 0 && nowT >= g_dailyEquityPauseTime)
-                     ? MathMax(0, cdReqSec - (int)(nowT - g_dailyEquityPauseTime)) : 0;
-      string cdStr = (cdRemSec > 0) ? StringFormat("Cooldown %ds left", cdRemSec) : "Cooldown OK";
-      string resumeHints = "";
-      if(InpEnableType3Orders && ResumeDayTradingOnSpikeMismatch)
-         resumeHints = g_dailyEquityPauseNeedsFreshSpike ? "Wait current spike end + fresh Type 3 Spike" : "Auto-resume on Type 3 Spike";
-      if(InpResumeOnHLineEmaDist)
+   else
+      if(g_manualTradingPaused)
         {
-         double reqDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
-         if(resumeHints != "") resumeHints += " OR ";
-         resumeHints += StringFormat("H-Line + >$%.0f EMA Dist", reqDist);
+         message       = "NEW ORDERS BLOCKED | MANUAL PAUSE TRADING";
+         detailMessage = "Click RESUME TRADING button on top bar to allow new orders";
+         accent        = clrOrangeRed;
+         panelBg       = C'76,18,18';
         }
-      if(ResumeDayTradingOnCircleSignal)
-        {
-         if(resumeHints != "") resumeHints += " OR ";
-         resumeHints += "New Circle Signal";
-        }
-      if(resumeHints == "")
-         resumeHints = "Waiting for next Dubai day reset or manual Resume";
-      message       = "NEW ORDERS BLOCKED | DAILY EQUITY TARGET PAUSED";
-      detailMessage = cdStr + " | " + resumeHints;
-      accent        = clrOrange;
-      panelBg       = C'70,42,8';
-     }
-   else if(TradingHaltedUntilNextFlip)
-     {
-      message       = "NEW ORDERS BLOCKED | HALTED UNTIL EMA FLIP";
-      detailMessage = StringFormat("Trading halted until 200 EMA flips (Current EMA Dir=%+d)", EMADirection);
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(InpPauseAfterType3SpikeEnd && g_resumedByType3SpikeOnly && g_type3SpikeResumeEndDetected)
-     {
-      message       = "NEW ORDERS BLOCKED | POST-SPIKE WIND-DOWN";
-      detailMessage = StringFormat("Type 3 spike ended | Waiting for %d open order(s) to close before pause", CountOpenType3MarketOrders(false));
-      accent        = clrOrange;
-      panelBg       = C'70,42,8';
-     }
-   else if(g_deepDrawdownLiveSlClamped)
-     {
-      message       = "NEW ORDERS BLOCKED | DEEP DD SHIELD CLAMPED";
-      detailMessage = "V-Shape Live SL clamping active | Blocked until open basket exits";
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(g_deepDrawdownCooldownUntil > 0 && nowT < g_deepDrawdownCooldownUntil)
-     {
-      int remMin = (int)MathCeil((double)(g_deepDrawdownCooldownUntil - nowT) / 60.0);
-      message       = "NEW ORDERS BLOCKED | DEEP DD SHIELD COOLDOWN";
-      detailMessage = StringFormat("Cooldown active until %s (~%dm left)", TimeToString(g_deepDrawdownCooldownUntil, TIME_DATE|TIME_MINUTES), remMin);
-      accent        = clrOrange;
-      panelBg       = C'70,42,8';
-     }
-   else if(IsDubaiTradingPauseHour())
-     {
-      datetime dTime = nowT + (ServerToDubaiOffsetHours * 3600);
-      message       = "NEW ORDERS BLOCKED | DUBAI PAUSE HOUR";
-      detailMessage = StringFormat("Dubai Time %02d:%02d GST is in Pause Hours (%s)", TimeHour(dTime), TimeMinute(dTime), DubaiTradingPauseHours);
-      accent        = clrGold;
-      panelBg       = C'70,55,5';
-     }
-   else if(OnlyAllowFLIPBasketSupportOrders)
-     {
-      message       = "NEW ORDERS BLOCKED | FLIP ISOLATION MODE";
-      detailMessage = "OnlyAllowFLIPBasketSupportOrders = true (regular entries blocked)";
-      accent        = clrGold;
-      panelBg       = C'70,55,5';
-     }
-   else if(ProtectedEquityWaitActive && nowT < (ProtectedEquityWaitStartTime + ProtectedEquityWaitMinutes * 60))
-     {
-      datetime resTime = ProtectedEquityWaitStartTime + ProtectedEquityWaitMinutes * 60;
-      message       = "NEW ORDERS BLOCKED | PROTECTED EQUITY WAIT";
-      detailMessage = StringFormat("Waiting after equity protection until %s", TimeToString(resTime, TIME_DATE|TIME_MINUTES));
-      accent        = clrOrange;
-      panelBg       = C'70,42,8';
-     }
-   else if(!IsConnected())
-     {
-      message       = "NEW ORDERS BLOCKED | TERMINAL DISCONNECTED";
-      detailMessage = "No connection to trade server | Waiting for reconnect";
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(eaOrdersCount >= MaxOpenOrders || (effectiveLimit > 0 && accOrdersCount >= effectiveLimit))
-     {
-      message       = "NEW ORDERS BLOCKED | MAX OPEN ORDERS REACHED";
-      detailMessage = StringFormat("EA Orders=%d / Max=%d | Account Orders=%d / Limit=%d", eaOrdersCount, MaxOpenOrders, accOrdersCount, effectiveLimit);
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(InpEnableSpreadFilter && liveSpreadUSD > MaxAllowedSpreadUSD)
-     {
-      message       = "NEW ORDERS BLOCKED | SPREAD TOO HIGH";
-      detailMessage = StringFormat("Live Spread=$%.2f > MaxAllowedSpreadUSD=$%.2f", liveSpreadUSD, MaxAllowedSpreadUSD);
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
-   else if(HasBasketNewOrderLossLimit())
-     {
-      message       = "NEW ORDERS BLOCKED | BASKET LOSS LIMIT REACHED";
-      detailMessage = StringFormat("Open basket floating loss exceeded -$%.2f limit", BasketNewOrderLossLimitUSD);
-      accent        = clrOrangeRed;
-      panelBg       = C'76,18,18';
-     }
+      else
+         if(g_dailyEquityAdverseLossHitToday)
+           {
+            message       = "NEW ORDERS BLOCKED | DAILY MAX LOSS HIT TODAY";
+            detailMessage = "Daily adverse max loss reached | Resumes next Dubai day reset";
+            accent        = clrOrangeRed;
+            panelBg       = C'76,18,18';
+           }
+         else
+            if(DayProfitLadderTradingStopped)
+              {
+               message       = "NEW ORDERS BLOCKED | DAY PROFIT LADDER STOPPED";
+               detailMessage = "Day profit ladder stopped for today | Resumes next trading day";
+               accent        = clrOrangeRed;
+               panelBg       = C'76,18,18';
+              }
+            else
+               if(g_dailyEquityTradingBlocked)
+                 {
+                  int cdReqSec = ResumeDayTradingMinCooldownMin * 60;
+                  int cdRemSec = (g_dailyEquityPauseTime > 0 && nowT >= g_dailyEquityPauseTime)
+                                 ? MathMax(0, cdReqSec - (int)(nowT - g_dailyEquityPauseTime)) : 0;
+                  string cdStr = (cdRemSec > 0) ? StringFormat("Cooldown %ds left", cdRemSec) : "Cooldown OK";
+                  string resumeHints = "";
+                  if(InpEnableType3Orders && ResumeDayTradingOnSpikeMismatch)
+                     resumeHints = g_dailyEquityPauseNeedsFreshSpike ? "Wait current spike end + fresh Type 3 Spike" : "Auto-resume on Type 3 Spike";
+                  if(InpResumeOnHLineEmaDist)
+                    {
+                     double reqDist = (InpHLineResumeMinEmaDistRaw > 0.0) ? InpHLineResumeMinEmaDistRaw : 500.0;
+                     if(resumeHints != "")
+                        resumeHints += " OR ";
+                     resumeHints += StringFormat("H-Line + >$%.0f EMA Dist", reqDist);
+                    }
+                  if(ResumeDayTradingOnCircleSignal)
+                    {
+                     if(resumeHints != "")
+                        resumeHints += " OR ";
+                     resumeHints += "New Circle Signal";
+                    }
+                  if(resumeHints == "")
+                     resumeHints = "Waiting for next Dubai day reset or manual Resume";
+                  message       = "NEW ORDERS BLOCKED | DAILY EQUITY TARGET PAUSED";
+                  detailMessage = cdStr + " | " + resumeHints;
+                  accent        = clrOrange;
+                  panelBg       = C'70,42,8';
+                 }
+               else
+                  if(TradingHaltedUntilNextFlip)
+                    {
+                     message       = "NEW ORDERS BLOCKED | HALTED UNTIL EMA FLIP";
+                     detailMessage = StringFormat("Trading halted until 200 EMA flips (Current EMA Dir=%+d)", EMADirection);
+                     accent        = clrOrangeRed;
+                     panelBg       = C'76,18,18';
+                    }
+                  else
+                     if(InpPauseAfterType3SpikeEnd && g_resumedByType3SpikeOnly && g_type3SpikeResumeEndDetected)
+                       {
+                        message       = "NEW ORDERS BLOCKED | POST-SPIKE WIND-DOWN";
+                        detailMessage = StringFormat("Type 3 spike ended | Waiting for %d open order(s) to close before pause", CountOpenType3MarketOrders(false));
+                        accent        = clrOrange;
+                        panelBg       = C'70,42,8';
+                       }
+                     else
+                        if(g_deepDrawdownLiveSlClamped)
+                          {
+                           message       = "NEW ORDERS BLOCKED | DEEP DD SHIELD CLAMPED";
+                           detailMessage = "V-Shape Live SL clamping active | Blocked until open basket exits";
+                           accent        = clrOrangeRed;
+                           panelBg       = C'76,18,18';
+                          }
+                        else
+                           if(g_deepDrawdownCooldownUntil > 0 && nowT < g_deepDrawdownCooldownUntil)
+                             {
+                              int remMin = (int)MathCeil((double)(g_deepDrawdownCooldownUntil - nowT) / 60.0);
+                              message       = "NEW ORDERS BLOCKED | DEEP DD SHIELD COOLDOWN";
+                              detailMessage = StringFormat("Cooldown active until %s (~%dm left)", TimeToString(g_deepDrawdownCooldownUntil, TIME_DATE|TIME_MINUTES), remMin);
+                              accent        = clrOrange;
+                              panelBg       = C'70,42,8';
+                             }
+                           else
+                              if(IsDubaiTradingPauseHour())
+                                {
+                                 datetime dTime = nowT + (ServerToDubaiOffsetHours * 3600);
+                                 message       = "NEW ORDERS BLOCKED | DUBAI PAUSE HOUR";
+                                 detailMessage = StringFormat("Dubai Time %02d:%02d GST is in Pause Hours (%s)", TimeHour(dTime), TimeMinute(dTime), DubaiTradingPauseHours);
+                                 accent        = clrGold;
+                                 panelBg       = C'70,55,5';
+                                }
+                              else
+                                 if(OnlyAllowFLIPBasketSupportOrders)
+                                   {
+                                    message       = "NEW ORDERS BLOCKED | FLIP ISOLATION MODE";
+                                    detailMessage = "OnlyAllowFLIPBasketSupportOrders = true (regular entries blocked)";
+                                    accent        = clrGold;
+                                    panelBg       = C'70,55,5';
+                                   }
+                                 else
+                                    if(ProtectedEquityWaitActive && nowT < (ProtectedEquityWaitStartTime + ProtectedEquityWaitMinutes * 60))
+                                      {
+                                       datetime resTime = ProtectedEquityWaitStartTime + ProtectedEquityWaitMinutes * 60;
+                                       message       = "NEW ORDERS BLOCKED | PROTECTED EQUITY WAIT";
+                                       detailMessage = StringFormat("Waiting after equity protection until %s", TimeToString(resTime, TIME_DATE|TIME_MINUTES));
+                                       accent        = clrOrange;
+                                       panelBg       = C'70,42,8';
+                                      }
+                                    else
+                                       if(!IsConnected())
+                                         {
+                                          message       = "NEW ORDERS BLOCKED | TERMINAL DISCONNECTED";
+                                          detailMessage = "No connection to trade server | Waiting for reconnect";
+                                          accent        = clrOrangeRed;
+                                          panelBg       = C'76,18,18';
+                                         }
+                                       else
+                                          if(eaOrdersCount >= MaxOpenOrders || (effectiveLimit > 0 && accOrdersCount >= effectiveLimit))
+                                            {
+                                             message       = "NEW ORDERS BLOCKED | MAX OPEN ORDERS REACHED";
+                                             detailMessage = StringFormat("EA Orders=%d / Max=%d | Account Orders=%d / Limit=%d", eaOrdersCount, MaxOpenOrders, accOrdersCount, effectiveLimit);
+                                             accent        = clrOrangeRed;
+                                             panelBg       = C'76,18,18';
+                                            }
+                                          else
+                                             if(InpEnableSpreadFilter && liveSpreadUSD > MaxAllowedSpreadUSD)
+                                               {
+                                                message       = "NEW ORDERS BLOCKED | SPREAD TOO HIGH";
+                                                detailMessage = StringFormat("Live Spread=$%.2f > MaxAllowedSpreadUSD=$%.2f", liveSpreadUSD, MaxAllowedSpreadUSD);
+                                                accent        = clrOrangeRed;
+                                                panelBg       = C'76,18,18';
+                                               }
+                                             else
+                                                if(HasBasketNewOrderLossLimit())
+                                                  {
+                                                   message       = "NEW ORDERS BLOCKED | BASKET LOSS LIMIT REACHED";
+                                                   detailMessage = StringFormat("Open basket floating loss exceeded -$%.2f limit", BasketNewOrderLossLimitUSD);
+                                                   accent        = clrOrangeRed;
+                                                   panelBg       = C'76,18,18';
+                                                  }
 
-   // ------------------------------------------------------------------
-   // 2. ACTIVE DIRECTIONAL / STRATEGY / REGIME GATES & ATTEMPT BLOCKS
-   // ------------------------------------------------------------------
+// ------------------------------------------------------------------
+// 2. ACTIVE DIRECTIONAL / STRATEGY / REGIME GATES & ATTEMPT BLOCKS
+// ------------------------------------------------------------------
    if(message == "")
      {
       bool buyCirclePaused  = (InpEnableNewCircleSslOppositeBlock && g_sslBuyBlockedUntilEmaFlip);
@@ -23120,8 +23698,10 @@ void UpdateEmaAlignedSslGateDisplay()
          reg2Ema = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
          if(reg2Ema > 0.0)
            {
-            if(Bid < reg2Ema) reg2SellBlocked = true;
-            if(Ask > reg2Ema) reg2BuyBlocked  = true;
+            if(Bid < reg2Ema)
+               reg2SellBlocked = true;
+            if(Ask > reg2Ema)
+               reg2BuyBlocked  = true;
            }
         }
 
@@ -23138,8 +23718,10 @@ void UpdateEmaAlignedSslGateDisplay()
          if(sweepAng >= minAng && elapSec < blkSec)
            {
             sweepRemSec = blkSec - elapSec;
-            if(g_sweepOppositeBlockSignal == "SSLS") sweepSellBlocked = true;
-            if(g_sweepOppositeBlockSignal == "BSLS") sweepBuyBlocked  = true;
+            if(g_sweepOppositeBlockSignal == "SSLS")
+               sweepSellBlocked = true;
+            if(g_sweepOppositeBlockSignal == "BSLS")
+               sweepBuyBlocked  = true;
            }
         }
 
@@ -23169,10 +23751,12 @@ void UpdateEmaAlignedSslGateDisplay()
       int disabledActiveType = 0;
       if(!InpEnableType3Orders && IsType3SpikeActive(false))
          disabledActiveType = 3;
-      else if(!InpEnableType2Orders && IsType2GradualTrendActive())
-         disabledActiveType = 2;
-      else if(!InpEnableType1Orders && IsType1OscillationActive())
-         disabledActiveType = 1;
+      else
+         if(!InpEnableType2Orders && IsType2GradualTrendActive())
+            disabledActiveType = 2;
+         else
+            if(!InpEnableType1Orders && IsType1OscillationActive())
+               disabledActiveType = 1;
 
       bool hasFreshAttemptBlock = (g_lastOrderBlockHeadline != "");
       bool eqhEqlActive         = (buySslPaused || sellSslPaused);
@@ -23192,269 +23776,294 @@ void UpdateEmaAlignedSslGateDisplay()
 
          if(g_lastOrderBlockType == OP_BUY || g_lastOrderBlockType == OP_BUYSTOP || g_lastOrderBlockType == OP_BUYLIMIT)
            { accent = clrTomato; panelBg = C'76,18,18'; }
-         else if(g_lastOrderBlockType == OP_SELL || g_lastOrderBlockType == OP_SELLSTOP || g_lastOrderBlockType == OP_SELLLIMIT)
-           { accent = clrLime; panelBg = C'12,62,28'; }
          else
-           { accent = clrYellow; panelBg = C'70,55,5'; }
+            if(g_lastOrderBlockType == OP_SELL || g_lastOrderBlockType == OP_SELLSTOP || g_lastOrderBlockType == OP_SELLLIMIT)
+              { accent = clrLime; panelBg = C'12,62,28'; }
+            else
+              { accent = clrYellow; panelBg = C'70,55,5'; }
 
          if(eqhEqlActive)
             detailMessage += " | ALSO: " + (buySslPaused && sellSslPaused ? "SSL BUY+SELL Paused (EQH/EQL)" : (buySslPaused ? "SSL BUY Paused (RED EQH)" : "SSL SELL Paused (GREEN EQL)"));
         }
-      else if(!maxLotBannerVisible && (maxBuySslLotsBlocked || maxSellSslLotsBlocked))
-        {
-         if(maxBuySslLotsBlocked && maxSellSslLotsBlocked)
+      else
+         if(!maxLotBannerVisible && (maxBuySslLotsBlocked || maxSellSslLotsBlocked))
            {
-            message = "NEW ORDERS BLOCKED | MAX SAME-SIDE SSL LOTS";
-            detailMessage = StringFormat("BUY SSL %.2fL + %.2f min lot > %.2fL | SELL SSL %.2fL + %.2f min lot > %.2fL",
-                                         buySameSideSslLots, sslMinLot, maxSameSideSslLots,
-                                         sellSameSideSslLots, sslMinLot, maxSameSideSslLots);
-           }
-         else if(maxBuySslLotsBlocked)
-           {
-            message = "BUY BLOCKED | MAX SAME-SIDE LOTS";
-            detailMessage = StringFormat("BUY SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
-                                         buySameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
-            accent  = clrTomato;
-            panelBg = C'76,18,18';
-           }
-         else
-           {
-            message = "SELL BLOCKED | MAX SAME-SIDE LOTS";
-            detailMessage = StringFormat("SELL SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
-                                         sellSameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
-            accent  = clrLime;
-            panelBg = C'12,62,28';
-           }
-        }
-      // Priority 2B: EQH/EQL Circle + Line Gate Banner (preserves exact screenshot style)
-      else if(eqhEqlActive)
-        {
-         if(buySslPaused && sellSslPaused)
-            message = "SSL BUY + SELL PAUSED | EQH/EQL CIRCLE + LINE GATES";
-         else if(buySslPaused)
-           {
-            if(buyCirclePaused && buyLinePaused)
-               message = "SSL BUY PAUSED | RED EQH NEW-CIRCLE + ACTIVE-LINE GATES";
-            else if(buyCirclePaused)
-                message = "SSL BUY PAUSED | RED EQH CIRCLE | WAIT LINE END + BUY + |ANGLE|>4";
+            if(maxBuySslLotsBlocked && maxSellSslLotsBlocked)
+              {
+               message = "NEW ORDERS BLOCKED | MAX SAME-SIDE SSL LOTS";
+               detailMessage = StringFormat("BUY SSL %.2fL + %.2f min lot > %.2fL | SELL SSL %.2fL + %.2f min lot > %.2fL",
+                                            buySameSideSslLots, sslMinLot, maxSameSideSslLots,
+                                            sellSameSideSslLots, sslMinLot, maxSameSideSslLots);
+              }
             else
-               message = "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
-            accent  = clrTomato;
-            panelBg = C'76,18,18';
+               if(maxBuySslLotsBlocked)
+                 {
+                  message = "BUY BLOCKED | MAX SAME-SIDE LOTS";
+                  detailMessage = StringFormat("BUY SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
+                                               buySameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
+                  accent  = clrTomato;
+                  panelBg = C'76,18,18';
+                 }
+               else
+                 {
+                  message = "SELL BLOCKED | MAX SAME-SIDE LOTS";
+                  detailMessage = StringFormat("SELL SSL lots %.2f + min lot %.2f > Max %.2f (%dX)",
+                                               sellSameSideSslLots, sslMinLot, maxSameSideSslLots, sslLotCapMult);
+                  accent  = clrLime;
+                  panelBg = C'12,62,28';
+                 }
            }
+         // Priority 2B: EQH/EQL Circle + Line Gate Banner (preserves exact screenshot style)
          else
-           {
-            if(sellCirclePaused && sellLinePaused)
-               message = "SSL SELL PAUSED | GREEN EQL NEW-CIRCLE + ACTIVE-LINE GATES";
-            else if(sellCirclePaused)
-                message = "SSL SELL PAUSED | GREEN EQL CIRCLE | WAIT LINE END + SELL SIGNAL";
+            if(eqhEqlActive)
+              {
+               if(buySslPaused && sellSslPaused)
+                  message = "SSL BUY + SELL PAUSED | EQH/EQL CIRCLE + LINE GATES";
+               else
+                  if(buySslPaused)
+                    {
+                     if(buyCirclePaused && buyLinePaused)
+                        message = "SSL BUY PAUSED | RED EQH NEW-CIRCLE + ACTIVE-LINE GATES";
+                     else
+                        if(buyCirclePaused)
+                           message = "SSL BUY PAUSED | RED EQH CIRCLE | WAIT LINE END + BUY + |ANGLE|>4";
+                        else
+                           message = "SSL BUY PAUSED | BULLISH EMA + ACTIVE RED EQH LINE";
+                     accent  = clrTomato;
+                     panelBg = C'76,18,18';
+                    }
+                  else
+                    {
+                     if(sellCirclePaused && sellLinePaused)
+                        message = "SSL SELL PAUSED | GREEN EQL NEW-CIRCLE + ACTIVE-LINE GATES";
+                     else
+                        if(sellCirclePaused)
+                           message = "SSL SELL PAUSED | GREEN EQL CIRCLE | WAIT LINE END + SELL SIGNAL";
+                        else
+                           message = "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
+                     accent  = clrLime;
+                     panelBg = C'12,62,28';
+                    }
+
+               if(buyCirclePaused && g_sslBuyCircleGateRedLineStart > 0 && g_sslBuyCircleGateRedPrice > 0.0)
+                 {
+                  detailMessage = "RED EQH " + DoubleToString(g_sslBuyCircleGateRedPrice, Digits) +
+                                  " | started " + TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES);
+                  if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
+                     MathAbs(g_sslBuyCircleGateRedPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
+                     detailMessage += " | circle hidden: beyond " +
+                                      DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
+                 }
+               if(sellCirclePaused && g_sslSellCircleGateGreenLineStart > 0 && g_sslSellCircleGateGreenPrice > 0.0)
+                 {
+                  string greenDetail = "GREEN EQL " + DoubleToString(g_sslSellCircleGateGreenPrice, Digits) +
+                                       " | started " + TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES);
+                  if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
+                     MathAbs(g_sslSellCircleGateGreenPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
+                     greenDetail += " | circle hidden: beyond " +
+                                    DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
+                  if(detailMessage != "")
+                     detailMessage += " || ";
+                  detailMessage += greenDetail;
+                 }
+               if(detailMessage == "" && buyLinePaused && g_lastEqHighPrice > 0.0)
+                  detailMessage = StringFormat("Active RED EQH %.2f | started %s", g_lastEqHighPrice, TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES));
+               else
+                  if(detailMessage == "" && sellLinePaused && g_lastEqLowPrice > 0.0)
+                     detailMessage = StringFormat("Active GREEN EQL %.2f | started %s", g_lastEqLowPrice, TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
+
+               tooltip = "Regular SSL BUY resumes after its RED EQH line is inactive, a live SSL BUY signal appears, and |EMA angle| > 4 deg. Regular SSL SELL resumes after its GREEN EQL line is inactive and a live SSL SELL signal appears. EMA flip also clears the circle latch. Fall, RISE, SPIKE, and other order types are unaffected.";
+              }
+            // Priority 2C: Regime 2 Crisis Climax Freeze
             else
-               message = "SSL SELL PAUSED | BEARISH EMA + ACTIVE GREEN EQL LINE";
-            accent  = clrLime;
-            panelBg = C'12,62,28';
-           }
-
-         if(buyCirclePaused && g_sslBuyCircleGateRedLineStart > 0 && g_sslBuyCircleGateRedPrice > 0.0)
-           {
-            detailMessage = "RED EQH " + DoubleToString(g_sslBuyCircleGateRedPrice, Digits) +
-                            " | started " + TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES);
-            if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
-               MathAbs(g_sslBuyCircleGateRedPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
-               detailMessage += " | circle hidden: beyond " +
-                                DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
-           }
-         if(sellCirclePaused && g_sslSellCircleGateGreenLineStart > 0 && g_sslSellCircleGateGreenPrice > 0.0)
-           {
-            string greenDetail = "GREEN EQL " + DoubleToString(g_sslSellCircleGateGreenPrice, Digits) +
-                                 " | started " + TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES);
-            if(InpLiquidityPivotCircleMaxDistanceRaw > 0.0 && Bid > 0.0 &&
-               MathAbs(g_sslSellCircleGateGreenPrice - Bid) > InpLiquidityPivotCircleMaxDistanceRaw)
-               greenDetail += " | circle hidden: beyond " +
-                              DoubleToString(InpLiquidityPivotCircleMaxDistanceRaw, 0) + " raw-price range";
-            if(detailMessage != "")
-               detailMessage += " || ";
-            detailMessage += greenDetail;
-           }
-         if(detailMessage == "" && buyLinePaused && g_lastEqHighPrice > 0.0)
-            detailMessage = StringFormat("Active RED EQH %.2f | started %s", g_lastEqHighPrice, TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES));
-         else if(detailMessage == "" && sellLinePaused && g_lastEqLowPrice > 0.0)
-            detailMessage = StringFormat("Active GREEN EQL %.2f | started %s", g_lastEqLowPrice, TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES));
-
-          tooltip = "Regular SSL BUY resumes after its RED EQH line is inactive, a live SSL BUY signal appears, and |EMA angle| > 4 deg. Regular SSL SELL resumes after its GREEN EQL line is inactive and a live SSL SELL signal appears. EMA flip also clears the circle latch. Fall, RISE, SPIKE, and other order types are unaffected.";
-        }
-      // Priority 2C: Regime 2 Crisis Climax Freeze
-      else if(reg2BuyBlocked || reg2SellBlocked)
-        {
-         double reg2Dist = MathAbs(Bid - reg2Ema);
-         if(reg2BuyBlocked)
-           {
-            message       = "NEW BUY BLOCKED | REGIME 2 CLIMAX CEILING";
-            detailMessage = StringFormat("Price $%.1f above EMA200 (Climax >= $%.0f) -> Trend-chasing BUYs frozen", reg2Dist, InpTwoRegimeClimaxDistance);
-            accent        = clrTomato;
-            panelBg       = C'76,18,18';
-           }
-         else
-           {
-            message       = "NEW SELL BLOCKED | REGIME 2 CLIMAX FLOOR";
-            detailMessage = StringFormat("Price $%.1f below EMA200 (Climax >= $%.0f) -> Trend-chasing SELLs frozen", reg2Dist, InpTwoRegimeClimaxDistance);
-            accent        = clrLime;
-            panelBg       = C'12,62,28';
-           }
-        }
-      // Priority 2D: Spike End Lock
-      else if(g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike ||
-              (InpEnableTwoWayEngine &&
-               (InpTwoWayEnableRisingOrders ||
-                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
-               g_blockRiseOrdersAfterSpikeEnd) ||
-              (InpEnableTwoWayEngine &&
-               (InpTwoWayEnableFallingOrders ||
-                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
-               g_blockFallOrdersAfterSpikeEnd))
-        {
-        bool m7RiseEndLocked = (InpEnableTwoWayEngine &&
-                               (InpTwoWayEnableRisingOrders ||
-                                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
-                               g_blockRiseOrdersAfterSpikeEnd);
-        bool m7FallEndLocked = (InpEnableTwoWayEngine &&
-                               (InpTwoWayEnableFallingOrders ||
-                                (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
-                               g_blockFallOrdersAfterSpikeEnd);
-        bool buySpikeEndLocked = (g_blockBuySpikeUntilNewSpike || m7RiseEndLocked);
-        bool sellSpikeEndLocked = (g_blockSellSpikeUntilNewSpike || m7FallEndLocked);
-        if(buySpikeEndLocked && sellSpikeEndLocked && (m7RiseEndLocked || m7FallEndLocked))
-           {
-            message       = "SPIKE/M7 ORDERS PAUSED | WAITING FOR NEW SPIKE";
-            detailMessage = "SPIKE END -> BUY/RISE and SELL/FALL entries wait for a fresh SPIKE_START";
-           }
-        else if(buySpikeEndLocked && sellSpikeEndLocked)
-          {
-           message       = "SPIKE ORDERS PAUSED | WAITING FOR NEW SPIKE";
-           detailMessage = "SPIKE END -> BUY and SELL entries wait for a fresh SPIKE_START";
-          }
-        else if(m7RiseEndLocked)
-           {
-            message       = "M7 RISE PAUSED | SPIKE END LOCK ACTIVE";
-            detailMessage = "Bullish SPIKE ended -> M7 RISE entries wait for a fresh SPIKE_START";
-            accent        = clrTomato;
-            panelBg       = C'76,18,18';
-           }
-         else if(g_blockBuySpikeUntilNewSpike)
-           {
-            message       = "BUY SPIKE PAUSED | SPIKE END LOCK ACTIVE";
-           detailMessage = "Waiting for fresh Bullish Spike expansion to unlock BUY SPIKE";
-            accent        = clrTomato;
-            panelBg       = C'76,18,18';
-           }
-        else if(m7FallEndLocked)
-           {
-            message       = "M7 FALL PAUSED | SPIKE END LOCK ACTIVE";
-            detailMessage = "Bearish SPIKE ended -> M7 FALL entries wait for a fresh SPIKE_START";
-            accent        = clrLime;
-            panelBg       = C'12,62,28';
-           }
-         else
-           {
-            message       = "SELL SPIKE PAUSED | SPIKE END LOCK ACTIVE";
-           detailMessage = "Waiting for fresh Bearish Spike expansion to unlock SELL SPIKE";
-            accent        = clrLime;
-            panelBg       = C'12,62,28';
-           }
-        }
-      // Priority 2E: Active LSD Sweep Opposite Cooldown (SSLS / BSLS)
-      else if(sweepBuyBlocked || sweepSellBlocked)
-        {
-         string momScope = InpSweepOppositeBlockOnlyMOMOrders ? "MOM orders" : "All opposite orders";
-         if(sweepBuyBlocked)
-           {
-            message       = StringFormat("BUY BLOCKED | ACTIVE BSLS SWEEP (%ds left)", sweepRemSec);
-            detailMessage = StringFormat("BSLS Sweep @ %s blocks %s BUY (|Angle|=%.1f deg)", TimeToString(g_sweepOppositeBlockBarTime, TIME_MINUTES), momScope, MathAbs(GlobalEmaAngle30));
-            accent        = clrTomato;
-            panelBg       = C'76,18,18';
-           }
-         else
-           {
-            message       = StringFormat("SELL BLOCKED | ACTIVE SSLS SWEEP (%ds left)", sweepRemSec);
-            detailMessage = StringFormat("SSLS Sweep @ %s blocks %s SELL (|Angle|=%.1f deg)", TimeToString(g_sweepOppositeBlockBarTime, TIME_MINUTES), momScope, MathAbs(GlobalEmaAngle30));
-            accent        = clrLime;
-            panelBg       = C'12,62,28';
-           }
-        }
-      // Priority 2E2: Major $800+ Range Revisit Anti-Chasing Block (E-LOW/L-LOW or E-HIGH/H-HIGH)
-      else if(InpRngRevEnableChasingBlock && (g_rngRevLowBlockUntil > nowT || g_rngRevHighBlockUntil > nowT))
-        {
-         bool lowBlk  = (g_rngRevLowBlockUntil > nowT);
-         bool highBlk = (g_rngRevHighBlockUntil > nowT);
-         if(lowBlk && highBlk)
-           {
-            message       = "SELL & BUY BLOCKED | MAJOR $800+ REVISIT ZONE";
-            detailMessage = StringFormat("LOW %.2f (%dm) | HIGH %.2f (%dm)",
-                                         g_rngRevLowLevel, (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0),
-                                         g_rngRevHighLevel, (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0));
-            accent        = clrGold;
-            panelBg       = C'70,55,5';
-           }
-         else if(lowBlk)
-           {
-            int remM = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
-            message       = StringFormat("SELL BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), remM);
-            detailMessage = StringFormat("Floor=%.2f | Unlock if Close < %.2f | Winning SELL SL tightened%s",
-                                         g_rngRevLowLevel, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw),
-                                         (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
-            accent        = clrAqua;
-            panelBg       = C'10,48,64';
-           }
-         else
-           {
-            int remM = (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0);
-            message       = StringFormat("BUY BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), remM);
-            detailMessage = StringFormat("Ceiling=%.2f | Unlock if Close > %.2f | Winning BUY SL tightened%s",
-                                         g_rngRevHighLevel, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw),
-                                         (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
-            accent        = clrMagenta;
-            panelBg       = C'60,16,58';
-           }
-        }
-      // Priority 2F: Max Same-Direction Orders or Post-SL Direction Cooldown
-      else if(maxBuyBlocked || maxSellBlocked)
-        {
-         if(maxBuyBlocked && maxSellBlocked)
-            message = StringFormat("NEW ORDERS BLOCKED | MAX SAME-SIDE (%d)", MaxSameDirectionOrders);
-         else if(maxBuyBlocked)
-           {
-            message = StringFormat("BUY BLOCKED | MAX BUY ORDERS (%d/%d)", CountDirectionOrders(OP_BUY), MaxSameDirectionOrders);
-            accent  = clrTomato; panelBg = C'76,18,18';
-           }
-         else
-           {
-            message = StringFormat("SELL BLOCKED | MAX SELL ORDERS (%d/%d)", CountDirectionOrders(OP_SELL), MaxSameDirectionOrders);
-            accent  = clrLime; panelBg = C'12,62,28';
-           }
-         detailMessage = "MaxSameDirectionOrders limit reached on active side";
-        }
-      else if(slBuyBlocked || slSellBlocked)
-        {
-         if(slBuyBlocked)
-           {
-            message = "BUY BLOCKED | SL PROTECTION COOLDOWN";
-            accent  = clrTomato; panelBg = C'76,18,18';
-           }
-         else
-           {
-            message = "SELL BLOCKED | SL PROTECTION COOLDOWN";
-            accent  = clrLime; panelBg = C'12,62,28';
-           }
-         detailMessage = "Waiting for StopLoss cooldown or fresh opposite SSL flip";
-        }
-      // Priority 2G: Disabled Type 1 / 2 / 3 for current market state
-      else if(disabledActiveType > 0)
-        {
-         string tName = (disabledActiveType == 3) ? "TYPE 3 (SPIKE)" : ((disabledActiveType == 2) ? "TYPE 2 (GRADUAL TREND)" : "TYPE 1 (OSCILLATION)");
-         message       = StringFormat("NEW ORDERS BLOCKED | %s DISABLED", tName);
-         detailMessage = StringFormat("Market is in Type %d (|Angle|=%.1f deg) but InpEnableType%dOrders = false", disabledActiveType, MathAbs(GlobalEmaAngle30), disabledActiveType);
-         accent        = clrGold;
-         panelBg       = C'70,55,5';
-        }
+               if(reg2BuyBlocked || reg2SellBlocked)
+                 {
+                  double reg2Dist = MathAbs(Bid - reg2Ema);
+                  if(reg2BuyBlocked)
+                    {
+                     message       = "NEW BUY BLOCKED | REGIME 2 CLIMAX CEILING";
+                     detailMessage = StringFormat("Price $%.1f above EMA200 (Climax >= $%.0f) -> Trend-chasing BUYs frozen", reg2Dist, InpTwoRegimeClimaxDistance);
+                     accent        = clrTomato;
+                     panelBg       = C'76,18,18';
+                    }
+                  else
+                    {
+                     message       = "NEW SELL BLOCKED | REGIME 2 CLIMAX FLOOR";
+                     detailMessage = StringFormat("Price $%.1f below EMA200 (Climax >= $%.0f) -> Trend-chasing SELLs frozen", reg2Dist, InpTwoRegimeClimaxDistance);
+                     accent        = clrLime;
+                     panelBg       = C'12,62,28';
+                    }
+                 }
+               // Priority 2D: Spike End Lock
+               else
+                  if(g_blockBuySpikeUntilNewSpike || g_blockSellSpikeUntilNewSpike ||
+                     (InpEnableTwoWayEngine &&
+                      (InpTwoWayEnableRisingOrders ||
+                       (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
+                      g_blockRiseOrdersAfterSpikeEnd) ||
+                     (InpEnableTwoWayEngine &&
+                      (InpTwoWayEnableFallingOrders ||
+                       (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
+                      g_blockFallOrdersAfterSpikeEnd))
+                    {
+                     bool m7RiseEndLocked = (InpEnableTwoWayEngine &&
+                                             (InpTwoWayEnableRisingOrders ||
+                                              (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableRisingOrders)) &&
+                                             g_blockRiseOrdersAfterSpikeEnd);
+                     bool m7FallEndLocked = (InpEnableTwoWayEngine &&
+                                             (InpTwoWayEnableFallingOrders ||
+                                              (InpEnableStrategy2CandleRiseFall && InpStrategy2EnableFallingOrders)) &&
+                                             g_blockFallOrdersAfterSpikeEnd);
+                     bool buySpikeEndLocked = (g_blockBuySpikeUntilNewSpike || m7RiseEndLocked);
+                     bool sellSpikeEndLocked = (g_blockSellSpikeUntilNewSpike || m7FallEndLocked);
+                     if(buySpikeEndLocked && sellSpikeEndLocked && (m7RiseEndLocked || m7FallEndLocked))
+                       {
+                        message       = "SPIKE/M7 ORDERS PAUSED | WAITING FOR NEW SPIKE";
+                        detailMessage = "SPIKE END -> BUY/RISE and SELL/FALL entries wait for a fresh SPIKE_START";
+                       }
+                     else
+                        if(buySpikeEndLocked && sellSpikeEndLocked)
+                          {
+                           message       = "SPIKE ORDERS PAUSED | WAITING FOR NEW SPIKE";
+                           detailMessage = "SPIKE END -> BUY and SELL entries wait for a fresh SPIKE_START";
+                          }
+                        else
+                           if(m7RiseEndLocked)
+                             {
+                              message       = "M7 RISE PAUSED | SPIKE END LOCK ACTIVE";
+                              detailMessage = "Bullish SPIKE ended -> M7 RISE entries wait for a fresh SPIKE_START";
+                              accent        = clrTomato;
+                              panelBg       = C'76,18,18';
+                             }
+                           else
+                              if(g_blockBuySpikeUntilNewSpike)
+                                {
+                                 message       = "BUY SPIKE PAUSED | SPIKE END LOCK ACTIVE";
+                                 detailMessage = "Waiting for fresh Bullish Spike expansion to unlock BUY SPIKE";
+                                 accent        = clrTomato;
+                                 panelBg       = C'76,18,18';
+                                }
+                              else
+                                 if(m7FallEndLocked)
+                                   {
+                                    message       = "M7 FALL PAUSED | SPIKE END LOCK ACTIVE";
+                                    detailMessage = "Bearish SPIKE ended -> M7 FALL entries wait for a fresh SPIKE_START";
+                                    accent        = clrLime;
+                                    panelBg       = C'12,62,28';
+                                   }
+                                 else
+                                   {
+                                    message       = "SELL SPIKE PAUSED | SPIKE END LOCK ACTIVE";
+                                    detailMessage = "Waiting for fresh Bearish Spike expansion to unlock SELL SPIKE";
+                                    accent        = clrLime;
+                                    panelBg       = C'12,62,28';
+                                   }
+                    }
+                  // Priority 2E: Active LSD Sweep Opposite Cooldown (SSLS / BSLS)
+                  else
+                     if(sweepBuyBlocked || sweepSellBlocked)
+                       {
+                        string momScope = InpSweepOppositeBlockOnlyMOMOrders ? "MOM orders" : "All opposite orders";
+                        if(sweepBuyBlocked)
+                          {
+                           message       = StringFormat("BUY BLOCKED | ACTIVE BSLS SWEEP (%ds left)", sweepRemSec);
+                           detailMessage = StringFormat("BSLS Sweep @ %s blocks %s BUY (|Angle|=%.1f deg)", TimeToString(g_sweepOppositeBlockBarTime, TIME_MINUTES), momScope, MathAbs(GlobalEmaAngle30));
+                           accent        = clrTomato;
+                           panelBg       = C'76,18,18';
+                          }
+                        else
+                          {
+                           message       = StringFormat("SELL BLOCKED | ACTIVE SSLS SWEEP (%ds left)", sweepRemSec);
+                           detailMessage = StringFormat("SSLS Sweep @ %s blocks %s SELL (|Angle|=%.1f deg)", TimeToString(g_sweepOppositeBlockBarTime, TIME_MINUTES), momScope, MathAbs(GlobalEmaAngle30));
+                           accent        = clrLime;
+                           panelBg       = C'12,62,28';
+                          }
+                       }
+                     // Priority 2E2: Major $800+ Range Revisit Anti-Chasing Block (E-LOW/L-LOW or E-HIGH/H-HIGH)
+                     else
+                        if(InpRngRevEnableChasingBlock && (g_rngRevLowBlockUntil > nowT || g_rngRevHighBlockUntil > nowT))
+                          {
+                           bool lowBlk  = (g_rngRevLowBlockUntil > nowT);
+                           bool highBlk = (g_rngRevHighBlockUntil > nowT);
+                           if(lowBlk && highBlk)
+                             {
+                              message       = "SELL & BUY BLOCKED | MAJOR $800+ REVISIT ZONE";
+                              detailMessage = StringFormat("LOW %.2f (%dm) | HIGH %.2f (%dm)",
+                                                           g_rngRevLowLevel, (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0),
+                                                           g_rngRevHighLevel, (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0));
+                              accent        = clrGold;
+                              panelBg       = C'70,55,5';
+                             }
+                           else
+                              if(lowBlk)
+                                {
+                                 int remM = (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0);
+                                 message       = StringFormat("SELL BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"), remM);
+                                 detailMessage = StringFormat("Floor=%.2f | Unlock if Close < %.2f | Winning SELL SL tightened%s",
+                                                              g_rngRevLowLevel, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw),
+                                                              (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
+                                 accent        = clrAqua;
+                                 panelBg       = C'10,48,64';
+                                }
+                              else
+                                {
+                                 int remM = (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0);
+                                 message       = StringFormat("BUY BLOCKED | MAJOR %s REVISIT (%dm left)", (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"), remM);
+                                 detailMessage = StringFormat("Ceiling=%.2f | Unlock if Close > %.2f | Winning BUY SL tightened%s",
+                                                              g_rngRevHighLevel, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw),
+                                                              (InpRngRevExemptTrendAlignedSsl ? " | SSL aligned OK" : ""));
+                                 accent        = clrMagenta;
+                                 panelBg       = C'60,16,58';
+                                }
+                          }
+                        // Priority 2F: Max Same-Direction Orders or Post-SL Direction Cooldown
+                        else
+                           if(maxBuyBlocked || maxSellBlocked)
+                             {
+                              if(maxBuyBlocked && maxSellBlocked)
+                                 message = StringFormat("NEW ORDERS BLOCKED | MAX SAME-SIDE (%d)", MaxSameDirectionOrders);
+                              else
+                                 if(maxBuyBlocked)
+                                   {
+                                    message = StringFormat("BUY BLOCKED | MAX BUY ORDERS (%d/%d)", CountDirectionOrders(OP_BUY), MaxSameDirectionOrders);
+                                    accent  = clrTomato;
+                                    panelBg = C'76,18,18';
+                                   }
+                                 else
+                                   {
+                                    message = StringFormat("SELL BLOCKED | MAX SELL ORDERS (%d/%d)", CountDirectionOrders(OP_SELL), MaxSameDirectionOrders);
+                                    accent  = clrLime;
+                                    panelBg = C'12,62,28';
+                                   }
+                              detailMessage = "MaxSameDirectionOrders limit reached on active side";
+                             }
+                           else
+                              if(slBuyBlocked || slSellBlocked)
+                                {
+                                 if(slBuyBlocked)
+                                   {
+                                    message = "BUY BLOCKED | SL PROTECTION COOLDOWN";
+                                    accent  = clrTomato;
+                                    panelBg = C'76,18,18';
+                                   }
+                                 else
+                                   {
+                                    message = "SELL BLOCKED | SL PROTECTION COOLDOWN";
+                                    accent  = clrLime;
+                                    panelBg = C'12,62,28';
+                                   }
+                                 detailMessage = "Waiting for StopLoss cooldown or fresh opposite SSL flip";
+                                }
+                              // Priority 2G: Disabled Type 1 / 2 / 3 for current market state
+                              else
+                                 if(disabledActiveType > 0)
+                                   {
+                                    string tName = (disabledActiveType == 3) ? "TYPE 3 (SPIKE)" : ((disabledActiveType == 2) ? "TYPE 2 (GRADUAL TREND)" : "TYPE 1 (OSCILLATION)");
+                                    message       = StringFormat("NEW ORDERS BLOCKED | %s DISABLED", tName);
+                                    detailMessage = StringFormat("Market is in Type %d (|Angle|=%.1f deg) but InpEnableType%dOrders = false", disabledActiveType, MathAbs(GlobalEmaAngle30), disabledActiveType);
+                                    accent        = clrGold;
+                                    panelBg       = C'70,55,5';
+                                   }
      }
 
    if(message == "")
@@ -23646,6 +24255,9 @@ void UpdateEmaAlignedSslGateDisplay()
 
 bool IsRegularSslOrderForLineGate(int orderType, string orderComment);
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsMatchingMOMOverrideOrder(int orderType, string orderComment)
   {
    bool isBuySideOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
@@ -23689,7 +24301,8 @@ bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
                   TimeToString(g_sslBuyCircleGateRedLineStart, TIME_DATE|TIME_MINUTES) + ")";
       if(buyLineGateActive)
         {
-         if(reason != "") reason += " + ";
+         if(reason != "")
+            reason += " + ";
          reason += "active RED EQH line (Start=" +
                    TimeToString(g_lastEqHighLineStart, TIME_DATE|TIME_MINUTES) + ")";
         }
@@ -23707,7 +24320,8 @@ bool IsBlockedByEmaAlignedSslEqhEqlGate(int orderType, string orderComment)
                   TimeToString(g_sslSellCircleGateGreenLineStart, TIME_DATE|TIME_MINUTES) + ")";
       if(sellLineGateActive)
         {
-         if(reason != "") reason += " + ";
+         if(reason != "")
+            reason += " + ";
          reason += "active GREEN EQL line (Start=" +
                    TimeToString(g_lastEqLowLineStart, TIME_DATE|TIME_MINUTES) + ")";
         }
@@ -23784,6 +24398,9 @@ void CloseOppositeMarketOrdersForCircleLoss(bool redCircle)
                   losingPL, threshold, closedCount, (closeType == OP_BUY ? "BUY" : "SELL"));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ProcessEmaAlignedEqhEqlSslEntries()
   {
    if(!EAStartupComplete)
@@ -23814,29 +24431,29 @@ void ProcessEmaAlignedEqhEqlSslEntries()
       CloseOppositeMarketOrdersForCircleLoss(true);
    if(newGreenCircle)
       CloseOppositeMarketOrdersForCircleLoss(false);
-      
-      
-      if(newRedCircle && EMADirection==1)
+
+
+   if(newRedCircle && EMADirection==1)
       ModifyOpenOrdersToCurrentPriceSL(
-   "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
-   true,
-   OP_BUY,
-   "HLineLiveSL_CirclePauseBuy",
-   0.50
-);
+         "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
+         true,
+         OP_BUY,
+         "HLineLiveSL_CirclePauseBuy",
+         0.50
+      );
 
 
- if(newGreenCircle && EMADirection==-1)
+   if(newGreenCircle && EMADirection==-1)
       ModifyOpenOrdersToCurrentPriceSL(
-   "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
-   true,
-   OP_SELL,
-   "HLineLiveSL_CirclePauseBuy",
-   0.50
-);
+         "RED_CIRCLE_PAUSED_BUY_LIVE_SL",
+         true,
+         OP_SELL,
+         "HLineLiveSL_CirclePauseBuy",
+         0.50
+      );
 
 
-   // Independent individual profit ladder circle latch (runs even if SSL entry gate is disabled)
+// Independent individual profit ladder circle latch (runs even if SSL entry gate is disabled)
    if(newRedCircle && EMADirection == 1 && !g_profitLadderRedCircleSeenInBullish)
      {
       g_profitLadderRedCircleSeenInBullish = true;
@@ -23850,7 +24467,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
                   g_lastEqLowPrice);
      }
 
-   // This new-circle latch is independent of the active-horizontal-line gate.
+// This new-circle latch is independent of the active-horizontal-line gate.
    if(InpEnableNewCircleSslOppositeBlock)
      {
       if(newRedCircle && EMADirection == 1)
@@ -23859,7 +24476,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslBuyBlockedUntilEmaFlip = true;
          g_sslBuyCircleGateRedLineStart = g_lastEqHighLineStart;
          g_sslBuyCircleGateRedPrice = g_lastEqHighPrice;
-          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> SSL BUY paused until EMA flips or RED line ends with BUY signal and |angle| > 4.",
+         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New RED EQH circle at %.2f during BULLISH EMA -> SSL BUY paused until EMA flips or RED line ends with BUY signal and |angle| > 4.",
                      (wasBuyCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqHighPrice);
          if(InpModifyAllOrdersSLOnNewCirclePause)
             ModifyOpenOrdersToCurrentPriceSL("RED_CIRCLE_PAUSED_BUY_LIVE_SL", true, OP_BUY, "HLineLiveSL_CirclePauseBuy", 0.50);
@@ -23871,7 +24488,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
          g_sslSellBlockedUntilEmaFlip = true;
          g_sslSellCircleGateGreenLineStart = g_lastEqLowLineStart;
          g_sslSellCircleGateGreenPrice = g_lastEqLowPrice;
-          PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> SSL SELL paused until EMA flips or GREEN line ends with SELL signal.",
+         PrintFormat(">>> [SSL NEW-CIRCLE GATE %s] New GREEN EQL circle at %.2f during BEARISH EMA -> SSL SELL paused until EMA flips or GREEN line ends with SELL signal.",
                      (wasSellCircleBlocked ? "REFRESHED" : "ACTIVE"), g_lastEqLowPrice);
          if(InpModifyAllOrdersSLOnNewCirclePause)
             ModifyOpenOrdersToCurrentPriceSL("GREEN_CIRCLE_PAUSED_SELL_LIVE_SL", true, OP_SELL, "HLineLiveSL_CirclePauseSell", 0.50);
@@ -23926,7 +24543,7 @@ void ProcessEmaAlignedEqhEqlSslEntries()
 //+------------------------------------------------------------------+
 bool IsDayResumeGatedSslOrder(string comment)
   {
-   // Apply strictly to SSL orders — never patterns (PAT_, V_, RSB_, SFP_, TRAP_, T3_), MOM, FLIP, H-line, or SPIKE
+// Apply strictly to SSL orders — never patterns (PAT_, V_, RSB_, SFP_, TRAP_, T3_), MOM, FLIP, H-line, or SPIKE
    if(StringFind(comment, "SPIKE", 0) >= 0 || IsMomOrderComment(comment))
       return false;
    return (StringFind(comment, "SSL Long", 0) == 0 ||
@@ -23934,6 +24551,9 @@ bool IsDayResumeGatedSslOrder(string comment)
            StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountOpenMarketOrdersForDayResume()
   {
    int openCount = 0;
@@ -23950,6 +24570,9 @@ int CountOpenMarketOrdersForDayResume()
    return openCount;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ArmDayResumeStrongEmaFirstOrderGate(string reason)
   {
    if(!InpRequireStrongEmaForDayResumeFirstOrder)
@@ -23961,16 +24584,19 @@ void ArmDayResumeStrongEmaFirstOrderGate(string reason)
                g_dayResumeStrongEmaWaitReason);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool logBlock = true)
   {
    if(!InpRequireStrongEmaForDayResumeFirstOrder || !g_dayResumeWaitingStrongEmaFirstOrder)
       return false;
 
-   // Only gate SSL orders; patterns, V/V-R, RSB, SFP, TRAP, SPIKE, FLIP, and H-line orders pass freely
+// Only gate SSL orders; patterns, V/V-R, RSB, SFP, TRAP, SPIKE, FLIP, and H-line orders pass freely
    if(!IsDayResumeGatedSslOrder(comment))
       return false;
 
-   // Once at least one SSL market order is live, normal SSL order creation resumes
+// Once at least one SSL market order is live, normal SSL order creation resumes
    if(CountOpenMarketOrdersForDayResume() > 0)
      {
       PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] Existing open SSL market order detected | PrevReason=%s",
@@ -23981,7 +24607,7 @@ bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool l
       return false;
      }
 
-   // Match the dashboard's canonical EMA: STRONG / WEAK indicator
+// Match the dashboard's canonical EMA: STRONG / WEAK indicator
    if(!IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
       return false;
 
@@ -24001,11 +24627,14 @@ bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool l
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment)
   {
    if(!g_dayResumeWaitingStrongEmaFirstOrder || ticket <= 0)
       return;
-   // Only release once an actual SSL market order opens (not a pending order or pattern order)
+// Only release once an actual SSL market order opens (not a pending order or pattern order)
    if((orderType != OP_BUY && orderType != OP_SELL) || !IsDayResumeGatedSslOrder(comment))
       return;
    PrintFormat(">>> [DAY RESUME STRONG EMA GATE CLEARED] First SSL order #%d (%s '%s') opened on EMA: STRONG | PrevReason=%s",
@@ -24015,6 +24644,9 @@ void OnDayResumeFirstOrderOpened(int ticket, int orderType, string comment)
    g_lastDayResumeStrongEmaBlockLogTime  = 0;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int SafeOrderSend(string symbol,int orderType,double lots,double price,int slippage,double stopLoss,double takeProfit,string comment,int magic,color arrowColor,string createCaller = "",string createReason = "")
   {
    if(!IsAllowedInOnlySpikeMode(comment))
@@ -24024,7 +24656,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
                                    orderType, comment);
       return -1;
      }
-   // Server-first Rule 4: skip late pyramid Spike orders once same-side bucket is already green
+// Server-first Rule 4: skip late pyramid Spike orders once same-side bucket is already green
    if(InpSpikeBlockStackWhenBucketGreen &&
       StringFind(comment, "SPIKE", 0) >= 0 && StringFind(comment, "SPK_REV_", 0) != 0)
      {
@@ -24073,69 +24705,69 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!isDirectProfitOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
-   // Directional EMA-angle vetoes for SSL orders:
-   // - Bullish EMA direction with any negative angle: block SSL BUYs.
-   // - Bearish EMA direction with any positive angle: block SSL SELLs.
+// Directional EMA-angle vetoes for SSL orders:
+// - Bullish EMA direction with any negative angle: block SSL BUYs.
+// - Bearish EMA direction with any positive angle: block SSL SELLs.
    bool isBuyOrder  = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    bool isSellOrder = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
-    bool isSslProfitReEntry = (StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
-    bool isSslLongCema = (StringFind(comment, "SSL Long CEMA", 0) >= 0);
-    bool isSslShortCema = (StringFind(comment, "SSL Short CEMA", 0) >= 0);
-    bool hasCemaMomSignal = (isSslLongCema && isBuyOrder && IsStrongMomentum(OP_BUY, 1)) ||
-                            (isSslShortCema && isSellOrder && IsStrongMomentum(OP_SELL, 1));
+   bool isSslProfitReEntry = (StringFind(comment, "SSL Profit ReEntry", 0) >= 0);
+   bool isSslLongCema = (StringFind(comment, "SSL Long CEMA", 0) >= 0);
+   bool isSslShortCema = (StringFind(comment, "SSL Short CEMA", 0) >= 0);
+   bool hasCemaMomSignal = (isSslLongCema && isBuyOrder && IsStrongMomentum(OP_BUY, 1)) ||
+                           (isSslShortCema && isSellOrder && IsStrongMomentum(OP_SELL, 1));
    bool isSslOrder = (StringFind(comment, "SSL Long", 0) >= 0 ||
                       StringFind(comment, "SSL Short", 0) >= 0 ||
-                       isSslProfitReEntry);
+                      isSslProfitReEntry);
    if(InpEnableSqueezeFilterForSsl && isSslOrder && !isVShapeReverseOrder &&
       StringFind(comment, "SPIKE", 0) < 0 &&
       IsBlockedBySqueezeMomentumFilter((isBuyOrder ? 1 : -1), "SSL", orderType, true))
       return -1;
 
-    // Counter-EMA SSL entries are allowed only with their matching MOM signal
-    // on the latest closed candle (the same source used for chart MOM markers).
-    if((isSslLongCema && (!isBuyOrder || !hasCemaMomSignal)) ||
-       (isSslShortCema && (!isSellOrder || !hasCemaMomSignal)))
-      {
-       string cemaSide = isSslLongCema ? "BUY" : "SELL";
-       string requiredMom = isSslLongCema ? "MOM_BUY" : "MOM_SELL";
-       string cemaReason = StringFormat("SSL %s CEMA requires a matching %s signal on the latest closed candle",
-                                        isSslLongCema ? "Long" : "Short", requiredMom);
-       RecordLastOrderCreationBlock("SSL CEMA " + cemaSide + " BLOCKED | " + requiredMom + " REQUIRED",
-                                    cemaReason, orderType, comment);
-       PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s '%s' | required matching %s signal not present",
-                   cemaSide, comment, requiredMom);
-       return -1;
-      }
+// Counter-EMA SSL entries are allowed only with their matching MOM signal
+// on the latest closed candle (the same source used for chart MOM markers).
+   if((isSslLongCema && (!isBuyOrder || !hasCemaMomSignal)) ||
+      (isSslShortCema && (!isSellOrder || !hasCemaMomSignal)))
+     {
+      string cemaSide = isSslLongCema ? "BUY" : "SELL";
+      string requiredMom = isSslLongCema ? "MOM_BUY" : "MOM_SELL";
+      string cemaReason = StringFormat("SSL %s CEMA requires a matching %s signal on the latest closed candle",
+                                       isSslLongCema ? "Long" : "Short", requiredMom);
+      RecordLastOrderCreationBlock("SSL CEMA " + cemaSide + " BLOCKED | " + requiredMom + " REQUIRED",
+                                   cemaReason, orderType, comment);
+      PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s '%s' | required matching %s signal not present",
+                  cemaSide, comment, requiredMom);
+      return -1;
+     }
 
-    // SSL Profit ReEntry orders must always match the current EMA direction.
-    // This shared gate also covers pending orders and deferred/retried sends.
-    int reEntryDirection = isBuyOrder ? 1 : (isSellOrder ? -1 : 0);
-    if(isSslProfitReEntry && reEntryDirection != 0 && EMADirection != reEntryDirection)
-      {
-       string reEntrySide = isBuyOrder ? "BUY" : "SELL";
-       string reEntryReason = StringFormat("SSL Profit ReEntry %s requires EMADirection=%+d; current EMADirection=%+d",
-                                           reEntrySide, reEntryDirection, EMADirection);
-       RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | EMA DIRECTION MISMATCH",
-                                    reEntryReason, orderType, comment);
-       PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reEntryReason);
-       return -1;
-      }
+// SSL Profit ReEntry orders must always match the current EMA direction.
+// This shared gate also covers pending orders and deferred/retried sends.
+   int reEntryDirection = isBuyOrder ? 1 : (isSellOrder ? -1 : 0);
+   if(isSslProfitReEntry && reEntryDirection != 0 && EMADirection != reEntryDirection)
+     {
+      string reEntrySide = isBuyOrder ? "BUY" : "SELL";
+      string reEntryReason = StringFormat("SSL Profit ReEntry %s requires EMADirection=%+d; current EMADirection=%+d",
+                                          reEntrySide, reEntryDirection, EMADirection);
+      RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | EMA DIRECTION MISMATCH",
+                                   reEntryReason, orderType, comment);
+      PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reEntryReason);
+      return -1;
+     }
 
-    // Block all non-spike SSL orders when EMADirection does not match the requested order direction.
-    bool isSpikeSslOrder = (StringFind(comment, "SPIKE", 0) >= 0);
- /*   if(InpBlockSslOppositeEmaDirection && isSslOrder && !isSpikeSslOrder &&
-       reEntryDirection != 0 && EMADirection != reEntryDirection)
-      {
-       string sslOppSide = isBuyOrder ? "BUY" : "SELL";
-       string sslOppReason = StringFormat("SSL %s '%s' requires EMADirection=%+d; current EMADirection=%+d",
-                                          sslOppSide, comment, reEntryDirection, EMADirection);
-       RecordLastOrderCreationBlock("SSL " + sslOppSide + " BLOCKED | EMA DIRECTION MISMATCH",
-                                    sslOppReason, orderType, comment);
-       PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL %s '%s' | %s", sslOppSide, comment, sslOppReason);
-       return -1;
-      }
-*/
-    // Near EMA200, require the matching MOM signal to confirm a trend-aligned SSL entry.
+// Block all non-spike SSL orders when EMADirection does not match the requested order direction.
+   bool isSpikeSslOrder = (StringFind(comment, "SPIKE", 0) >= 0);
+   /*   if(InpBlockSslOppositeEmaDirection && isSslOrder && !isSpikeSslOrder &&
+         reEntryDirection != 0 && EMADirection != reEntryDirection)
+        {
+         string sslOppSide = isBuyOrder ? "BUY" : "SELL";
+         string sslOppReason = StringFormat("SSL %s '%s' requires EMADirection=%+d; current EMADirection=%+d",
+                                            sslOppSide, comment, reEntryDirection, EMADirection);
+         RecordLastOrderCreationBlock("SSL " + sslOppSide + " BLOCKED | EMA DIRECTION MISMATCH",
+                                      sslOppReason, orderType, comment);
+         PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL %s '%s' | %s", sslOppSide, comment, sslOppReason);
+         return -1;
+        }
+   */
+// Near EMA200, require the matching MOM signal to confirm a trend-aligned SSL entry.
    bool isBullishSslBuy = (isSslOrder && isBuyOrder && EMADirection == 1);
    bool isBearishSslSell = (isSslOrder && isSellOrder && EMADirection == -1);
    if(isBullishSslBuy || isBearishSslSell)
@@ -24147,8 +24779,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          double confirmPrice = isBullishSslBuy ? Ask : Bid;
          double emaDistance = MathAbs(confirmPrice - confirmEma200);
          bool hasMomConfirmation = isBullishSslBuy
-                                    ? (StringFind(comment, "SSL Long MOM", 0) >= 0 || StringFind(comment, "MOM_BUY", 0) >= 0 || (isSslLongCema && hasCemaMomSignal))
-                                    : (StringFind(comment, "SSL Short MOM", 0) >= 0 || StringFind(comment, "MOM_SELL", 0) >= 0 || (isSslShortCema && hasCemaMomSignal));
+                                   ? (StringFind(comment, "SSL Long MOM", 0) >= 0 || StringFind(comment, "MOM_BUY", 0) >= 0 || (isSslLongCema && hasCemaMomSignal))
+                                   : (StringFind(comment, "SSL Short MOM", 0) >= 0 || StringFind(comment, "MOM_SELL", 0) >= 0 || (isSslShortCema && hasCemaMomSignal));
          if(emaDistance <= 100.0 && !hasMomConfirmation)
            {
             string side = isBullishSslBuy ? "BUY" : "SELL";
@@ -24341,7 +24973,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       ignoreFlipTime = true;
 
 
-   // USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
+// USER RULE (V-SMALL-1059): Dubai Hours Counter-Trend Block (14:00, 16:00, 17:00 Dubai Time) - DISABLED by default
    if(InpEnableDubaiHoursCounterTrendBlock && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
       datetime dubaiTime = TimeCurrent() + (ServerToDubaiOffsetHours * 3600);
@@ -24356,7 +24988,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
 
-   // Two-Regime Trading System: Regime 2 Capital Preservation Order Gate (EMA200 side check)
+// Two-Regime Trading System: Regime 2 Capital Preservation Order Gate (EMA200 side check)
    if(InpEnableTwoRegimeSystem && !isDirectHLineStart && !isPatternNoEmaCheck)
      {
       if(!IsOrderAllowedUnderCurrentRegime(orderType, comment, requestedDirection))
@@ -24373,19 +25005,19 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction,
       // unless same-side market order count is already > 0.
-     /* if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
-         IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
-         EMADirection == requestedDirection &&
-         !allowWeakSameDirSsl)
-        {
-         string sslReq = (requestedDirection == 1) ? "BUY" : "SELL";
-         RecordLastOrderCreationBlock(sslReq + " BLOCKED | SSL ORDER EMA WEAK SAME DIRECTION",
-                                      StringFormat("EMA=%+d is weak in the requested direction (open=%d) | Blocked '%s'",
-                                                   EMADirection, sameSideOpenCount, comment), orderType, comment);
-         PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction (open=%d)",
-                     sslReq, sameSideOpenCount);
-         return -1;
-        }*/
+      /* if(InpBlockSslOrdersWhenEmaWeak && isSslOrder &&
+          IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
+          EMADirection == requestedDirection &&
+          !allowWeakSameDirSsl)
+         {
+          string sslReq = (requestedDirection == 1) ? "BUY" : "SELL";
+          RecordLastOrderCreationBlock(sslReq + " BLOCKED | SSL ORDER EMA WEAK SAME DIRECTION",
+                                       StringFormat("EMA=%+d is weak in the requested direction (open=%d) | Blocked '%s'",
+                                                    EMADirection, sameSideOpenCount, comment), orderType, comment);
+          PrintFormat("TRADE BLOCKED | SSL %s rejected because EMA is weak in the same direction (open=%d)",
+                      sslReq, sameSideOpenCount);
+          return -1;
+         }*/
 
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection &&
          MathAbs(GlobalEmaAngle30)>4 && !allowWeakSameDirSsl)
@@ -24412,9 +25044,9 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }*/
      }
-     
-     
-     
+
+
+
 
    /*
       if(EMADirection != requestedDirection && MathAbs(GlobalEmaAngle30)>2)
@@ -24664,15 +25296,15 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    if(!isDirectHLineStart && !isPatternNoEmaCheck && IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
- /*  if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
-     {
-      if(!PassesDeferredMomentum(orderType))
-        {
-         string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
-         RecordLastOrderCreationBlock(sReq + " DEFERRED | WAITING 30-MIN MOMENTUM", StringFormat("Order '%s' queued pending 30m momentum", comment), orderType, comment);
-         return QueueDeferredOrder(symbol,orderType,lots,price,slippage,stopLoss,takeProfit,comment,magic,arrowColor);
-        }
-     }*/
+   /*  if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)
+       {
+        if(!PassesDeferredMomentum(orderType))
+          {
+           string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
+           RecordLastOrderCreationBlock(sReq + " DEFERRED | WAITING 30-MIN MOMENTUM", StringFormat("Order '%s' queued pending 30m momentum", comment), orderType, comment);
+           return QueueDeferredOrder(symbol,orderType,lots,price,slippage,stopLoss,takeProfit,comment,magic,arrowColor);
+          }
+       }*/
 
    string key=MakeTradeErrorKey("SEND",-1,IntegerToString(orderType)+"|"+DoubleToString(lots,8)+"|"+comment);
    if(IsTradeErrorBlockedThisTick(key))
@@ -25556,7 +26188,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                            " | SL adjusted from ", DoubleToString(requestedSL, Digits), " to ", DoubleToString(wideSL, Digits),
                            " (MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2), " > ", DoubleToString(InpDoubleSlGapAngle, 1), " deg)");
                      requestedSL = wideSL;
-                     if(StringFind(modRuleNotes, "DoubleSLGap") < 0) modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
+                     if(StringFind(modRuleNotes, "DoubleSLGap") < 0)
+                        modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
                     }
                  }
                else
@@ -25574,7 +26207,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                               " | SL adjusted from ", DoubleToString(requestedSL, Digits), " to ", DoubleToString(wideSL, Digits),
                               " (MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2), " > ", DoubleToString(InpDoubleSlGapAngle, 1), " deg)");
                         requestedSL = wideSL;
-                        if(StringFind(modRuleNotes, "DoubleSLGap") < 0) modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
+                        if(StringFind(modRuleNotes, "DoubleSLGap") < 0)
+                           modRuleNotes += (modRuleNotes == "" ? "DoubleSLGap" : "+DoubleSLGap");
                        }
                     }
               }
@@ -25589,7 +26223,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
             Print(">>> [LOSS MODIFICATION PREVENTED] BUY #", ticket, " requestedSL=", DoubleToString(requestedSL, Digits),
                   " clamped to floor=", DoubleToString(beFloor, Digits), " (Rule: Breakeven / Breathing Floor)");
             requestedSL = beFloor;
-            if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0) modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
+            if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0)
+               modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
            }
          else
             if(orderType == OP_SELL && requestedSL > beFloor)
@@ -25597,7 +26232,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                Print(">>> [LOSS MODIFICATION PREVENTED] SELL #", ticket, " requestedSL=", DoubleToString(requestedSL, Digits),
                      " clamped to floor=", DoubleToString(beFloor, Digits), " (Rule: Breakeven / Breathing Floor)");
                requestedSL = beFloor;
-               if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0) modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
+               if(StringFind(modRuleNotes, "SteepAngleBEFloor") < 0)
+                  modRuleNotes += (modRuleNotes == "" ? "SteepAngleBEFloor" : "+SteepAngleBEFloor");
               }
         }
 
@@ -25617,7 +26253,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " aligned to Proportional Ladder SL=", DoubleToString(propLadderSL, Digits),
                      " (Locks +$", DoubleToString(propLadderSL - oOpen, 2), " pts with breathing cushion)");
                requestedSL = propLadderSL;
-               if(StringFind(modRuleNotes, "CommonLadderAlign") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
+               if(StringFind(modRuleNotes, "CommonLadderAlign") < 0)
+                  modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
               }
             else
                if(orderType == OP_SELL && requestedSL < propLadderSL && (curExistingSL <= 0.0 || propLadderSL < curExistingSL))
@@ -25627,7 +26264,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         " aligned to Proportional Ladder SL=", DoubleToString(propLadderSL, Digits),
                         " (Locks +$", DoubleToString(oOpen - propLadderSL, 2), " pts with breathing cushion)");
                   requestedSL = propLadderSL;
-                  if(StringFind(modRuleNotes, "CommonLadderAlign") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
+                  if(StringFind(modRuleNotes, "CommonLadderAlign") < 0)
+                     modRuleNotes += (modRuleNotes == "" ? "CommonLadderAlign" : "+CommonLadderAlign");
                  }
            }
          else
@@ -25642,7 +26280,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " clamped to Breakeven/Floor=", DoubleToString(beFloor, Digits),
                      " (Price has not reached Level 1 step gap yet)");
                requestedSL = beFloor;
-               if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
+               if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0)
+                  modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
               }
             else
                if(orderType == OP_SELL && requestedSL < beFloor && (curExistingSL <= 0.0 || beFloor < curExistingSL))
@@ -25652,7 +26291,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         " clamped to Breakeven/Floor=", DoubleToString(beFloor, Digits),
                         " (Price has not reached Level 1 step gap yet)");
                   requestedSL = beFloor;
-                  if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0) modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
+                  if(StringFind(modRuleNotes, "CommonLadderClampBE") < 0)
+                     modRuleNotes += (modRuleNotes == "" ? "CommonLadderClampBE" : "+CommonLadderClampBE");
                  }
            }
         }
@@ -25684,7 +26324,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                         ") - Tightened SL from ", DoubleToString(requestedSL, Digits),
                         " to Live Price SL=", DoubleToString(livePriceSL, Digits), " to avoid extra loss");
                   requestedSL = livePriceSL;
-                  if(StringFind(modRuleNotes, "TrendAwareSL") < 0) modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
+                  if(StringFind(modRuleNotes, "TrendAwareSL") < 0)
+                     modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
                  }
               }
            }
@@ -25703,7 +26344,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                            ") - Tightened SL from ", DoubleToString(requestedSL, Digits),
                            " to Live Price SL=", DoubleToString(livePriceSL, Digits), " to avoid extra loss");
                      requestedSL = livePriceSL;
-                     if(StringFind(modRuleNotes, "TrendAwareSL") < 0) modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
+                     if(StringFind(modRuleNotes, "TrendAwareSL") < 0)
+                        modRuleNotes += (modRuleNotes == "" ? "TrendAwareSL" : "+TrendAwareSL");
                     }
                  }
               }
@@ -25726,7 +26368,8 @@ bool SafeOrderModify(int ticket,double openPrice,double stopLoss,double takeProf
                      " (extra -50 raw gap based on order price, MathAbs(EMAangle)=", DoubleToString(MathAbs(curEmaAng), 2),
                      " > ", DoubleToString(InpEmaAngleBreakevenBreathingAngle, 1), " deg)");
                requestedSL = breathingSL;
-               if(StringFind(modRuleNotes, "BEBreathingSL") < 0) modRuleNotes += (modRuleNotes == "" ? "BEBreathingSL" : "+BEBreathingSL");
+               if(StringFind(modRuleNotes, "BEBreathingSL") < 0)
+                  modRuleNotes += (modRuleNotes == "" ? "BEBreathingSL" : "+BEBreathingSL");
               }
            }
         }
@@ -26446,7 +27089,7 @@ bool DetectBounceback(int direction, int shift)
    if(ema == 0.0 || atr <= 0.0 || candleRange <= 0.0)
       return false;
 
-   // Require a rejection from at least 1.5 ATR beyond EMA and a clear reversal close.
+// Require a rejection from at least 1.5 ATR beyond EMA and a clear reversal close.
    double extremeDistance = atr * 1.5;
    double minimumBody = atr * 0.25;
    double closePosition = (c - Low[shift]) / candleRange;
@@ -26489,6 +27132,9 @@ void DrawBouncebackIcon(datetime time, double price, int direction)
                    (direction == 1) ? "Bullish Bounceback" : "Bearish Bounceback");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeleteBouncebackIcons()
   {
    int total = ObjectsTotal(0, -1, -1);
@@ -26525,6 +27171,9 @@ void DrawHistoricalBouncebacks()
    ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
   {
    outGapRaw = 0.0;
@@ -26662,6 +27311,9 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
            latestSelloff >= MathMax(atr * 0.50, minDropReboundRaw * 0.55));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
   {
    if(shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
@@ -26672,14 +27324,14 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
    double atr = iATR(Symbol(), Period(), 14, shift);
    double markerGap = MathMax(50 * Point, (atr > 0.0 ? atr * 0.20 : 0.0));
    double markerPrice = (direction == 1) ? Low[shift] - markerGap : High[shift] + markerGap;
-  // string iconText = (direction == 1) ? "V" : "V-R";
-   
+// string iconText = (direction == 1) ? "V" : "V-R";
+
    int vSize = (int)MathRound(gapRaw);
 
-string iconText = (direction == 1)
-                  ? "V-" + IntegerToString(vSize)
-                  : "V-R-" + IntegerToString(vSize);
-   
+   string iconText = (direction == 1)
+                     ? "V-" + IntegerToString(vSize)
+                     : "V-R-" + IntegerToString(vSize);
+
    color iconColor = (direction == 1) ? clrLimeGreen : clrRed;
 
    if(ObjectFind(0, objName) >= 0 && ObjectType(objName) != OBJ_TEXT)
@@ -26689,13 +27341,13 @@ string iconText = (direction == 1)
 
    ObjectMove(0, objName, 0, Time[shift], markerPrice);
    ObjectSetText(
-   objName,
-   iconText,
-   12,
-   "Arial Bold",
-   iconColor
-);
-   //ObjectSetText(objName, iconText, 24, "Arial", iconColor);
+      objName,
+      iconText,
+      12,
+      "Arial Bold",
+      iconColor
+   );
+//ObjectSetText(objName, iconText, 24, "Arial", iconColor);
    ObjectSetInteger(0, objName, OBJPROP_ANCHOR, (direction == 1) ? ANCHOR_UPPER : ANCHOR_LOWER);
    ObjectSetInteger(0, objName, OBJPROP_BACK, true);
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
@@ -26708,8 +27360,11 @@ string iconText = (direction == 1)
                                 gapRaw, PatternMinObservationRangeRaw));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawHistoricalVShapeReversePoints()
-{
+  {
    static bool historyScanned = false;
 
    if(historyScanned || !InpShowVShapeReverseIcons ||
@@ -26725,7 +27380,7 @@ void DrawHistoricalVShapeReversePoints()
       MathMax(0, VShapeReverseMinSignalCooldownBars) * Period() * 60;
 
    for(int i = lookback; i >= VShapeReverseConfirmBars + 1; i--)
-   {
+     {
       datetime barTime = Time[i];
       double gapRaw = 0.0;
 
@@ -26734,33 +27389,36 @@ void DrawHistoricalVShapeReversePoints()
          (cooldownSec <= 0 ||
           g_lastVShapeBuyIconTime == 0 ||
           (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
-      {
+        {
          if(HasVShapeMinimumOrderGapIcon(1, Low[i]))
-         {
+           {
             DrawVShapeReverseIcon(i, 1, gapRaw);
             g_lastVShapeBuyIconTime = barTime;
-         }
-      }
+           }
+        }
 
       // Historical SELL
       if(DetectVShapeReversePoint(-1, i, gapRaw) &&
          (cooldownSec <= 0 ||
           g_lastVShapeSellIconTime == 0 ||
           (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
-      {
+        {
          if(HasVShapeMinimumOrderGapIcon(-1, High[i]))
-         {
+           {
             DrawVShapeReverseIcon(i, -1, gapRaw);
             g_lastVShapeSellIconTime = barTime;
-         }
-      }
-   }
+           }
+        }
+     }
 
    historyScanned = true;
    ChartRedraw(0);
-}
-  bool HasVShapeMinimumOrderGapIcon(int direction, double proposedPrice)
-{
+  }
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+bool HasVShapeMinimumOrderGapIcon(int direction, double proposedPrice)
+  {
    if(VShapeMinimumOrderGapRawIconDisplay <= 0.0)
       return true;
 
@@ -26768,7 +27426,7 @@ void DrawHistoricalVShapeReversePoints()
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
+     {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
 
@@ -26784,15 +27442,18 @@ void DrawHistoricalVShapeReversePoints()
 
       if(gap <= VShapeMinimumOrderGapRawIconDisplay)
          return false;
-   }
+     }
 
    return true;
-}
-  bool HasVShapeMinimumOrderGap(
+  }
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+bool HasVShapeMinimumOrderGap(
    int direction,
    double proposedPrice
 )
-{
+  {
    if(VShapeMinimumOrderGapRaw <= 0.0)
       return true;
 
@@ -26803,7 +27464,7 @@ void DrawHistoricalVShapeReversePoints()
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
+     {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
 
@@ -26816,11 +27477,11 @@ void DrawHistoricalVShapeReversePoints()
          continue;
 
       double gap = MathAbs(
-         proposedPrice - OrderOpenPrice()
-      );
+                      proposedPrice - OrderOpenPrice()
+                   );
 
       if(gap <= VShapeMinimumOrderGapRaw)
-      {
+        {
          PrintFormat(
             ">>> [V-SHAPE GAP BLOCKED] %s | Existing Ticket=%d | Gap=%.2f | Required > %.2f",
             direction == 1 ? "BUY" : "SELL",
@@ -26830,12 +27491,15 @@ void DrawHistoricalVShapeReversePoints()
          );
 
          return false;
-      }
-   }
+        }
+     }
 
    return true;
-}
+  }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountActiveVShapeOrders(int direction)
   {
    if(direction != 1 && direction != -1)
@@ -26856,6 +27520,9 @@ int CountActiveVShapeOrders(int direction)
    return count;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HasVShapeSignalOrder(int direction, datetime signalTime)
   {
    string commentPrefix = (direction == 1) ? "V_BUY_" : "V_SELL_";
@@ -26882,6 +27549,9 @@ bool HasVShapeSignalOrder(int direction, datetime signalTime)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double CalculateEntryLotsWithMultiplier(int orderType, string reason)
   {
    double prevGlobalLots = Lots;
@@ -26897,6 +27567,9 @@ double CalculateEntryLotsWithMultiplier(int orderType, string reason)
    return scaledLots;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
   {
    if(!EnableTrading || !EAStartupComplete)
@@ -26918,7 +27591,7 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
      {
       RecordLastOrderCreationBlock(side + " V-SHAPE BLOCKED | MAX OPEN LIMIT",
                                    StringFormat("Active V_%s=%d >= Max=%d (skipped '%s')",
-                                                side, activeCount, VShapeReverseMaxActivePerSide, orderComment),
+                                         side, activeCount, VShapeReverseMaxActivePerSide, orderComment),
                                    orderType, orderComment);
       PrintFormat(">>> [V-SHAPE ORDER SKIPPED] %s active=%d >= Max=%d (%s)",
                   side, activeCount, VShapeReverseMaxActivePerSide, orderComment);
@@ -26936,37 +27609,37 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
 
    RefreshRates();
    double entryPrice = NormalizeDouble((direction == 1) ? Ask : Bid, Digits);
-   //double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+//double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
 
    double minGap = VShapeMinimumOrderGapRaw;
 
 // Check against ALL same-direction EA market orders:
 // V-Shape, SSL, PAT, Spike, RNGREV and other strategies.
-if(!HasMinimumSameOrderGap(orderType, minGap, entryPrice))
-{
-   PrintFormat(
-      ">>> [V-SHAPE GLOBAL GAP BLOCKED] %s | Entry=%s | Required Gap=%.2f",
-      side,
-      DoubleToString(entryPrice, Digits),
-      minGap
-   );
+   if(!HasMinimumSameOrderGap(orderType, minGap, entryPrice))
+     {
+      PrintFormat(
+         ">>> [V-SHAPE GLOBAL GAP BLOCKED] %s | Entry=%s | Required Gap=%.2f",
+         side,
+         DoubleToString(entryPrice, Digits),
+         minGap
+      );
 
-   return -1;
-}
+      return -1;
+     }
 
-  // double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
-   // FIXED LOT SIZE FOR ALL V-SHAPE ORDERS
-double lots = NormalizeLots(InpMaxVOrderLotSize);
+// double lots = CalculateEntryLotsWithMultiplier(orderType, (direction == 1 ? "SSL Long" : "SSL Short"));
+// FIXED LOT SIZE FOR ALL V-SHAPE ORDERS
+   double lots = NormalizeLots(InpMaxVOrderLotSize);
 
-if(lots <= 0.0)
-{
-   PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s | Invalid fixed lot size: %.2f",
-               side, InpMaxVOrderLotSize);
-   return -1;
-}
+   if(lots <= 0.0)
+     {
+      PrintFormat(">>> [V-SHAPE ORDER NOT SENT] %s | Invalid fixed lot size: %.2f",
+                  side, InpMaxVOrderLotSize);
+      return -1;
+     }
 
-PrintFormat(">>> [V-SHAPE FIXED LOT] %s | Lot=%.2f",
-            side, lots);
+   PrintFormat(">>> [V-SHAPE FIXED LOT] %s | Lot=%.2f",
+               side, lots);
 
    double stopLossDistance = GetDynamicStopLossRawPriceGap(orderComment);
    double takeProfitDistance = GetDynamicTakeProfitRawPriceGap(orderComment);
@@ -26984,8 +27657,9 @@ PrintFormat(">>> [V-SHAPE FIXED LOT] %s | Lot=%.2f",
       double minDistance = GetRequiredStopDistance();
       if(direction == 1 && takeProfit < entryPrice + minDistance)
          takeProfit = NormalizeDouble(entryPrice + minDistance, Digits);
-      else if(direction == -1 && takeProfit > entryPrice - minDistance)
-         takeProfit = NormalizeDouble(entryPrice - minDistance, Digits);
+      else
+         if(direction == -1 && takeProfit > entryPrice - minDistance)
+            takeProfit = NormalizeDouble(entryPrice - minDistance, Digits);
      }
 
    color orderColor = (direction == 1) ? clrLimeGreen : clrTomato;
@@ -27005,6 +27679,9 @@ PrintFormat(">>> [V-SHAPE FIXED LOT] %s | Lot=%.2f",
    return -1;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw)
   {
    if(!InpModifyProfitOrdersSLOnVSignal || gapRaw <= 0.0)
@@ -27079,6 +27756,9 @@ int ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw)
    return modifiedCount;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ResumeDayTradingOnSignal(string reason)
   {
    bool pausedOrStopped = (g_dailyEquityTradingBlocked || g_manualTradingPaused ||
@@ -27092,6 +27772,9 @@ void ResumeDayTradingOnSignal(string reason)
    PerformDayTradingResume(reason);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsPatternSwingHigh(int shift, int strength)
   {
    if(strength < 1 || shift <= strength || shift + strength >= Bars)
@@ -27103,6 +27786,9 @@ bool IsPatternSwingHigh(int shift, int strength)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsPatternSwingLow(int shift, int strength)
   {
    if(strength < 1 || shift <= strength || shift + strength >= Bars)
@@ -27114,6 +27800,9 @@ bool IsPatternSwingLow(int shift, int strength)
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw)
   {
    outRangeRaw = 0.0;
@@ -27170,6 +27859,9 @@ bool DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectHeadAndShoulders(int direction, int signalShift, double &outRangeRaw)
   {
    outRangeRaw = 0.0;
@@ -27237,6 +27929,9 @@ bool DetectHeadAndShoulders(int direction, int signalShift, double &outRangeRaw)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectTriangleBreakout(int direction, int signalShift, double &outRangeRaw)
   {
    outRangeRaw = 0.0;
@@ -27276,6 +27971,9 @@ bool DetectTriangleBreakout(int direction, int signalShift, double &outRangeRaw)
            Close[signalShift] < recentLow && Close[signalShift + 1] >= recentLow);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw)
   {
    outRangeRaw = 0.0;
@@ -27316,6 +28014,9 @@ bool DetectDiamondBreakout(int direction, int signalShift, double &outRangeRaw)
    return (Close[signalShift] < recentLow && Close[signalShift + 1] >= recentLow);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectFlagPennantBreakoutBox(int direction, int signalShift, bool pennant, double &outRangeRaw, double &outBoxHigh, double &outBoxLow)
   {
    outRangeRaw = 0.0;
@@ -27378,12 +28079,18 @@ bool DetectFlagPennantBreakoutBox(int direction, int signalShift, bool pennant, 
    return (Close[signalShift] < consolidationLow && Close[signalShift + 1] >= consolidationLow);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool DetectFlagPennantBreakout(int direction, int signalShift, bool pennant, double &outRangeRaw)
   {
    double boxHigh = 0.0, boxLow = 0.0;
    return DetectFlagPennantBreakoutBox(direction, signalShift, pennant, outRangeRaw, boxHigh, boxLow);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawObservedPatternMarker(string pattern, int direction, int shift, double rangeRaw)
   {
    if(shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
@@ -27415,6 +28122,9 @@ void DrawObservedPatternMarker(string pattern, int direction, int shift, double 
                                 pattern, side, rangeRaw, tooltipMinRange));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ProcessChartPatternSignals(int signalShift, bool allowTrading)
   {
    if(signalShift < 1 || signalShift + 40 >= Bars)
@@ -27424,52 +28134,60 @@ void ProcessChartPatternSignals(int signalShift, bool allowTrading)
    if(DetectDoubleTopBottom(1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("W", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("W", 1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("W", 1, signalShift, rangeRaw);
      }
    rangeRaw = 0.0;
    if(DetectDoubleTopBottom(-1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("M", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("M", -1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("M", -1, signalShift, rangeRaw);
      }
 
    rangeRaw = 0.0;
    if(DetectHeadAndShoulders(-1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("HEAD_SHOULDERS", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("HEAD_SHOULDERS", -1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("HEAD_SHOULDERS", -1, signalShift, rangeRaw);
      }
    rangeRaw = 0.0;
    if(DetectHeadAndShoulders(1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("INVERSE_HS", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("INVERSE_HS", 1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("INVERSE_HS", 1, signalShift, rangeRaw);
      }
 
    rangeRaw = 0.0;
    if(DetectDiamondBreakout(1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("DIAMOND", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("DIAMOND", 1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("DIAMOND", 1, signalShift, rangeRaw);
      }
    rangeRaw = 0.0;
    if(DetectDiamondBreakout(-1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("DIAMOND", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("DIAMOND", -1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("DIAMOND", -1, signalShift, rangeRaw);
      }
 
    rangeRaw = 0.0;
    if(DetectTriangleBreakout(1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("TRIANGLE", 1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("TRIANGLE", 1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("TRIANGLE", 1, signalShift, rangeRaw);
      }
    rangeRaw = 0.0;
    if(DetectTriangleBreakout(-1, signalShift, rangeRaw))
      {
       DrawObservedPatternMarker("TRIANGLE", -1, signalShift, rangeRaw);
-      if(allowTrading) CreateNamedPatternOrder("TRIANGLE", -1, signalShift, rangeRaw);
+      if(allowTrading)
+         CreateNamedPatternOrder("TRIANGLE", -1, signalShift, rangeRaw);
      }
 
    double fpBoxHigh = 0.0, fpBoxLow = 0.0;
@@ -27483,15 +28201,16 @@ void ProcessChartPatternSignals(int signalShift, bool allowTrading)
          CreateNamedPatternOrder("PENNANT", 1, signalShift, rangeRaw);
         }
      }
-   else if(DetectFlagPennantBreakoutBox(1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
-     {
-      DrawObservedPatternMarker("FLAG", 1, signalShift, rangeRaw);
-      if(allowTrading)
+   else
+      if(DetectFlagPennantBreakoutBox(1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
         {
-         RegisterPendingBreakoutTrap("FLAG", 1, Time[signalShift], fpBoxHigh, fpBoxLow, High[signalShift]);
-         CreateNamedPatternOrder("FLAG", 1, signalShift, rangeRaw);
+         DrawObservedPatternMarker("FLAG", 1, signalShift, rangeRaw);
+         if(allowTrading)
+           {
+            RegisterPendingBreakoutTrap("FLAG", 1, Time[signalShift], fpBoxHigh, fpBoxLow, High[signalShift]);
+            CreateNamedPatternOrder("FLAG", 1, signalShift, rangeRaw);
+           }
         }
-     }
    rangeRaw = 0.0;
    if(DetectFlagPennantBreakoutBox(-1, signalShift, true, rangeRaw, fpBoxHigh, fpBoxLow))
      {
@@ -27502,17 +28221,21 @@ void ProcessChartPatternSignals(int signalShift, bool allowTrading)
          CreateNamedPatternOrder("PENNANT", -1, signalShift, rangeRaw);
         }
      }
-   else if(DetectFlagPennantBreakoutBox(-1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
-     {
-      DrawObservedPatternMarker("FLAG", -1, signalShift, rangeRaw);
-      if(allowTrading)
+   else
+      if(DetectFlagPennantBreakoutBox(-1, signalShift, false, rangeRaw, fpBoxHigh, fpBoxLow))
         {
-         RegisterPendingBreakoutTrap("FLAG", -1, Time[signalShift], fpBoxHigh, fpBoxLow, Low[signalShift]);
-         CreateNamedPatternOrder("FLAG", -1, signalShift, rangeRaw);
+         DrawObservedPatternMarker("FLAG", -1, signalShift, rangeRaw);
+         if(allowTrading)
+           {
+            RegisterPendingBreakoutTrap("FLAG", -1, Time[signalShift], fpBoxHigh, fpBoxLow, Low[signalShift]);
+            CreateNamedPatternOrder("FLAG", -1, signalShift, rangeRaw);
+           }
         }
-     }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawHistoricalChartPatterns()
   {
    static bool historyScanned = false;
@@ -27538,6 +28261,9 @@ void DeleteRangeRevisitLiveObjects(bool isLowSide)
    ObjectDelete(0, PREFIX + tag + "LINE");
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawRangeRevisitMarker(bool isLowSide, bool isSweepBeyond, bool isLive,
                             int shift, datetime pivotTime, double pivotPrice,
                             double curExtreme, double bounceExtreme, int touchCount)
@@ -27616,6 +28342,9 @@ void DrawRangeRevisitMarker(bool isLowSide, bool isSweepBeyond, bool isLive,
    ObjectSetString(0, lineName, OBJPROP_TOOLTIP, tooltip);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
   {
    if(!InpEnableRangeRevisitIcons && !(allowTrading && InpResumeDayTradingOnRngRev))
@@ -27645,7 +28374,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
    int    coolSec  = MathMax(1, InpRangeRevisitCooldownBars) * PeriodSeconds();
    datetime curT   = Time[shift];
 
-   // --- LOW side: price came down, went up >= minBnc, came back down near/below previous swing low ---
+// --- LOW side: price came down, went up >= minBnc, came back down near/below previous swing low ---
    bool lowCanCheck = (isLive || g_lastRngRevLowTime == 0 || curT < g_lastRngRevLowTime || (curT - g_lastRngRevLowTime) >= coolSec);
    if(lowCanCheck && (isLive || Low[shift] <= Low[shift + 1]))
      {
@@ -27726,13 +28455,15 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
               }
            }
         }
-      else if(isLive)
-         DeleteRangeRevisitLiveObjects(true);
+      else
+         if(isLive)
+            DeleteRangeRevisitLiveObjects(true);
      }
-   else if(isLive)
-      DeleteRangeRevisitLiveObjects(true);
+   else
+      if(isLive)
+         DeleteRangeRevisitLiveObjects(true);
 
-   // --- HIGH side: price went up, came down >= minBnc, came back up near/above previous swing high ---
+// --- HIGH side: price went up, came down >= minBnc, came back up near/above previous swing high ---
    bool highCanCheck = (isLive || g_lastRngRevHighTime == 0 || curT < g_lastRngRevHighTime || (curT - g_lastRngRevHighTime) >= coolSec);
    if(highCanCheck && (isLive || High[shift] >= High[shift + 1]))
      {
@@ -27813,13 +28544,18 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
               }
            }
         }
-      else if(isLive)
-         DeleteRangeRevisitLiveObjects(false);
+      else
+         if(isLive)
+            DeleteRangeRevisitLiveObjects(false);
      }
-   else if(isLive)
-      DeleteRangeRevisitLiveObjects(false);
+   else
+      if(isLive)
+         DeleteRangeRevisitLiveObjects(false);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawHistoricalRangeRevisitIcons()
   {
    if(!InpEnableRangeRevisitIcons || g_rngRevHistoryScanned)
@@ -27839,6 +28575,9 @@ void DrawHistoricalRangeRevisitIcons()
    ChartRedraw(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int TightenOppositeProfitOrdersOnRangeRevisit(int revisitSide, double gapRaw, string tag)
   {
    if(!InpRngRevLockWinningSL || gapRaw <= 0.0)
@@ -27907,6 +28646,9 @@ int TightenOppositeProfitOrdersOnRangeRevisit(int revisitSide, double gapRaw, st
    return modifiedCount;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateRangeRevisitBlockState()
   {
    datetime nowT = TimeCurrent();
@@ -27939,6 +28681,9 @@ void UpdateRangeRevisitBlockState()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsBlockedByRangeRevisit(int orderType, string comment)
   {
    if(!InpRngRevEnableChasingBlock)
@@ -27970,7 +28715,7 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
       string tag = g_rngRevLowIsSweep ? "L-LOW" : "E-LOW";
       RecordLastOrderCreationBlock(StringFormat("SELL BLOCKED | MAJOR %s REVISIT", tag),
                                    StringFormat("Floor=%.2f (%dm left) | Unlock if Close < %.2f | Blocked '%s'",
-                                                g_rngRevLowLevel, remMin, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
+                                         g_rngRevLowLevel, remMin, g_rngRevLowLevel - MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
                                    orderType, comment);
       return true;
      }
@@ -27981,7 +28726,7 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
       string tag = g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH";
       RecordLastOrderCreationBlock(StringFormat("BUY BLOCKED | MAJOR %s REVISIT", tag),
                                    StringFormat("Ceiling=%.2f (%dm left) | Unlock if Close > %.2f | Blocked '%s'",
-                                                g_rngRevHighLevel, remMin, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
+                                         g_rngRevHighLevel, remMin, g_rngRevHighLevel + MathMax(50.0, InpRngRevBreakoutUnlockRaw), comment),
                                    orderType, comment);
       return true;
      }
@@ -27989,6 +28734,9 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void TryResumeDayTradingOnRngRevConfirm(string reason)
   {
    if(!InpResumeDayTradingOnRngRev || !g_dailyEquityTradingBlocked)
@@ -28009,6 +28757,9 @@ void TryResumeDayTradingOnRngRevConfirm(string reason)
    PerformDayTradingResume(reason);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ProcessRangeRevisitReversalEntries()
   {
    if(InpOnlySpikeOrders)
@@ -28022,16 +28773,16 @@ void ProcessRangeRevisitReversalEntries()
    double lots = NormalizeLots(InpRngRevReversalBaseLot * mult);
    double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
 
-     minGap = RngRevMinimumOrderGapRaw;
+   minGap = RngRevMinimumOrderGapRaw;
    double minStopDist = GetRequiredStopDistance();
    RefreshRates();
 
-   // LOW revisit -> confirmed BUY reversal (reclaim level if sweep, or bullish close + SSL BUY / break prev high)
+// LOW revisit -> confirmed BUY reversal (reclaim level if sweep, or bullish close + SSL BUY / break prev high)
    if(!g_rngRevLowRevOrderUsed && g_rngRevLowTriggeredAt > 0 && (nowT - g_rngRevLowTriggeredAt) <= confSec)
      {
       bool bullishConfirm = (Close[1] > Open[1]) &&
                             (g_rngRevLowIsSweep ? (Close[1] >= g_rngRevLowLevel)
-                                                : (GetCurrentSSLDirection() == 1 || Close[1] > High[2]));
+                             : (GetCurrentSSLDirection() == 1 || Close[1] > High[2]));
       if(bullishConfirm)
         {
          string lowTag = g_rngRevLowIsSweep ? "L-LOW" : "E-LOW";
@@ -28046,58 +28797,58 @@ void ProcessRangeRevisitReversalEntries()
             string cmt = "RNGREV_BUY_2";// + IntegerToString((int)g_rngRevLowTriggeredAt);
             int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
 
-if(InpRngRevMaxActivePerSide > 0 &&
-   activeRngBuy >= InpRngRevMaxActivePerSide)
-{
-   PrintFormat(">>> [RNGREV BUY BLOCKED] Active=%d Max=%d",
-               activeRngBuy, InpRngRevMaxActivePerSide);
-   g_rngRevLowRevOrderUsed = true;
-}
-else  
-            if(!HasPrefixSignalOrder(cmt, OP_BUY))
+            if(InpRngRevMaxActivePerSide > 0 &&
+               activeRngBuy >= InpRngRevMaxActivePerSide)
               {
-               if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
-                 {
-                  static datetime s_lastRngBuyGapLog = 0;
-                  if(s_lastRngBuyGapLog == 0 || (nowT - s_lastRngBuyGapLog) >= 30 || nowT < s_lastRngBuyGapLog)
-                    {
-                     s_lastRngBuyGapLog = nowT;
-                     PrintFormat(">>> [RNGREV GAP BLOCKED] BUY '%s' @ %s skipped; within $%.0f raw of existing BUY order.",
-                                 cmt, DoubleToString(Ask, Digits), minGap);
-                    }
-                  RecordLastOrderCreationBlock("BUY BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
-                                               StringFormat("'%s' @ %s within $%.0f raw of existing BUY", cmt, DoubleToString(Ask, Digits), minGap),
-                                               OP_BUY, cmt);
-                 }
-               else
-                 {
-                  double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-                  double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-                  double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
-                  double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-                  double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
-                  if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
-                     tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
-                  int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
-                                             "ProcessRangeRevisitReversalEntries",
-                                             StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
-                                                          lowTag, g_rngRevLowLevel, tpPx));
-                  if(ticket > 0)
-                     g_rngRevLowRevOrderUsed = true;
-                 }
+               PrintFormat(">>> [RNGREV BUY BLOCKED] Active=%d Max=%d",
+                           activeRngBuy, InpRngRevMaxActivePerSide);
+               g_rngRevLowRevOrderUsed = true;
               }
             else
-               g_rngRevLowRevOrderUsed = true;
+               if(!HasPrefixSignalOrder(cmt, OP_BUY))
+                 {
+                  if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
+                    {
+                     static datetime s_lastRngBuyGapLog = 0;
+                     if(s_lastRngBuyGapLog == 0 || (nowT - s_lastRngBuyGapLog) >= 30 || nowT < s_lastRngBuyGapLog)
+                       {
+                        s_lastRngBuyGapLog = nowT;
+                        PrintFormat(">>> [RNGREV GAP BLOCKED] BUY '%s' @ %s skipped; within $%.0f raw of existing BUY order.",
+                                    cmt, DoubleToString(Ask, Digits), minGap);
+                       }
+                     RecordLastOrderCreationBlock("BUY BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                                  StringFormat("'%s' @ %s within $%.0f raw of existing BUY", cmt, DoubleToString(Ask, Digits), minGap),
+                                                  OP_BUY, cmt);
+                    }
+                  else
+                    {
+                     double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                     double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                     double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
+                     double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                     double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
+                     if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
+                        tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
+                     int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
+                                                "ProcessRangeRevisitReversalEntries",
+                                                StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
+                                                             lowTag, g_rngRevLowLevel, tpPx));
+                     if(ticket > 0)
+                        g_rngRevLowRevOrderUsed = true;
+                    }
+                 }
+               else
+                  g_rngRevLowRevOrderUsed = true;
            }
         }
      }
 
-   // HIGH revisit -> confirmed SELL reversal (reclaim level if sweep, or bearish close + SSL SELL / break prev low)
+// HIGH revisit -> confirmed SELL reversal (reclaim level if sweep, or bearish close + SSL SELL / break prev low)
    if(!g_rngRevHighRevOrderUsed && g_rngRevHighTriggeredAt > 0 && (nowT - g_rngRevHighTriggeredAt) <= confSec)
      {
       bool bearishConfirm = (Close[1] < Open[1]) &&
                             (g_rngRevHighIsSweep ? (Close[1] <= g_rngRevHighLevel)
-                                                 : (GetCurrentSSLDirection() == -1 || Close[1] < Low[2]));
+                             : (GetCurrentSSLDirection() == -1 || Close[1] < Low[2]));
       if(bearishConfirm)
         {
          string hiTag = g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH";
@@ -28110,54 +28861,58 @@ else
          else
            {
             string cmt = "RNGREV_SELL_1";// + IntegerToString((int)g_rngRevHighTriggeredAt);
-           int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
+            int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
 
-if(InpRngRevMaxActivePerSide > 0 &&
-   activeRngSell >= InpRngRevMaxActivePerSide)
-{
-   PrintFormat(">>> [RNGREV SELL BLOCKED] Active=%d Max=%d",
-               activeRngSell, InpRngRevMaxActivePerSide);
-   g_rngRevHighRevOrderUsed = true;
-}
-else if(!HasPrefixSignalOrder(cmt, OP_SELL))
+            if(InpRngRevMaxActivePerSide > 0 &&
+               activeRngSell >= InpRngRevMaxActivePerSide)
               {
-               if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
-                 {
-                  static datetime s_lastRngSellGapLog = 0;
-                  if(s_lastRngSellGapLog == 0 || (nowT - s_lastRngSellGapLog) >= 30 || nowT < s_lastRngSellGapLog)
-                    {
-                     s_lastRngSellGapLog = nowT;
-                     PrintFormat(">>> [RNGREV GAP BLOCKED] SELL '%s' @ %s skipped; within $%.0f raw of existing SELL order.",
-                                 cmt, DoubleToString(Bid, Digits), minGap);
-                    }
-                  RecordLastOrderCreationBlock("SELL BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
-                                               StringFormat("'%s' @ %s within $%.0f raw of existing SELL", cmt, DoubleToString(Bid, Digits), minGap),
-                                               OP_SELL, cmt);
-                 }
-               else
-                 {
-                  double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-                  double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-                  double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
-                  double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-                  double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
-                  if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
-                     tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
-                  int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
-                                             "ProcessRangeRevisitReversalEntries",
-                                             StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
-                                                          hiTag, g_rngRevHighLevel, tpPx));
-                  if(ticket > 0)
-                     g_rngRevHighRevOrderUsed = true;
-                 }
+               PrintFormat(">>> [RNGREV SELL BLOCKED] Active=%d Max=%d",
+                           activeRngSell, InpRngRevMaxActivePerSide);
+               g_rngRevHighRevOrderUsed = true;
               }
             else
-               g_rngRevHighRevOrderUsed = true;
+               if(!HasPrefixSignalOrder(cmt, OP_SELL))
+                 {
+                  if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
+                    {
+                     static datetime s_lastRngSellGapLog = 0;
+                     if(s_lastRngSellGapLog == 0 || (nowT - s_lastRngSellGapLog) >= 30 || nowT < s_lastRngSellGapLog)
+                       {
+                        s_lastRngSellGapLog = nowT;
+                        PrintFormat(">>> [RNGREV GAP BLOCKED] SELL '%s' @ %s skipped; within $%.0f raw of existing SELL order.",
+                                    cmt, DoubleToString(Bid, Digits), minGap);
+                       }
+                     RecordLastOrderCreationBlock("SELL BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                                  StringFormat("'%s' @ %s within $%.0f raw of existing SELL", cmt, DoubleToString(Bid, Digits), minGap),
+                                                  OP_SELL, cmt);
+                    }
+                  else
+                    {
+                     double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                     double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                     double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
+                     double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                     double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
+                     if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
+                        tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
+                     int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
+                                                "ProcessRangeRevisitReversalEntries",
+                                                StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
+                                                             hiTag, g_rngRevHighLevel, tpPx));
+                     if(ticket > 0)
+                        g_rngRevHighRevOrderUsed = true;
+                    }
+                 }
+               else
+                  g_rngRevHighRevOrderUsed = true;
            }
         }
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ManageRangeRevisitReversalOrders()
   {
    if(!InpRngRevEnableMidpointBETrail)
@@ -28203,41 +28958,47 @@ void ManageRangeRevisitReversalOrders()
             newSL = MathMax(trSL, beSL);
             stage = "70% Trail";
            }
-         else if(Bid >= midPx)
-           {
-            newSL = NormalizeDouble(openPx + beOffset, Digits);
-            stage = "50% Midpoint BE";
-           }
+         else
+            if(Bid >= midPx)
+              {
+               newSL = NormalizeDouble(openPx + beOffset, Digits);
+               stage = "50% Midpoint BE";
+              }
 
          if(newSL > 0.0 && (Bid - newSL) >= minStopDist && (curSL <= 0.0 || newSL > (curSL + improveEps)))
             SafeOrderModify(ticket, openPx, newSL, curTP, 0, clrAqua, "ManageRangeRevisitReversalOrders",
                             StringFormat("RNGREV BUY %s (Open=%.2f TP=%.2f Bid=%.2f)", stage, openPx, curTP, Bid));
         }
-      else if(type == OP_SELL && curTP > 0.0 && curTP < openPx)
-        {
-         double tpDist   = openPx - curTP;
-         double midPx    = openPx - (tpDist * 0.50);
-         double trailArm = openPx - (tpDist * 0.70);
-         if(Ask <= trailArm)
+      else
+         if(type == OP_SELL && curTP > 0.0 && curTP < openPx)
            {
-            double trSL = NormalizeDouble(Ask + trailGap, Digits);
-            double beSL = NormalizeDouble(openPx - beOffset, Digits);
-            newSL = MathMin(trSL, beSL);
-            stage = "70% Trail";
-           }
-         else if(Ask <= midPx)
-           {
-            newSL = NormalizeDouble(openPx - beOffset, Digits);
-            stage = "50% Midpoint BE";
-           }
+            double tpDist   = openPx - curTP;
+            double midPx    = openPx - (tpDist * 0.50);
+            double trailArm = openPx - (tpDist * 0.70);
+            if(Ask <= trailArm)
+              {
+               double trSL = NormalizeDouble(Ask + trailGap, Digits);
+               double beSL = NormalizeDouble(openPx - beOffset, Digits);
+               newSL = MathMin(trSL, beSL);
+               stage = "70% Trail";
+              }
+            else
+               if(Ask <= midPx)
+                 {
+                  newSL = NormalizeDouble(openPx - beOffset, Digits);
+                  stage = "50% Midpoint BE";
+                 }
 
-         if(newSL > 0.0 && (newSL - Ask) >= minStopDist && (curSL <= 0.0 || newSL < (curSL - improveEps)))
-            SafeOrderModify(ticket, openPx, newSL, curTP, 0, clrMagenta, "ManageRangeRevisitReversalOrders",
-                            StringFormat("RNGREV SELL %s (Open=%.2f TP=%.2f Ask=%.2f)", stage, openPx, curTP, Ask));
-        }
+            if(newSL > 0.0 && (newSL - Ask) >= minStopDist && (curSL <= 0.0 || newSL < (curSL - improveEps)))
+               SafeOrderModify(ticket, openPx, newSL, curTP, 0, clrMagenta, "ManageRangeRevisitReversalOrders",
+                               StringFormat("RNGREV SELL %s (Open=%.2f TP=%.2f Ask=%.2f)", stage, openPx, curTP, Ask));
+           }
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountActiveNamedPatternOrders(string pattern, int direction)
   {
    string side = (direction == 1) ? "BUY" : "SELL";
@@ -28255,6 +29016,9 @@ int CountActiveNamedPatternOrders(string pattern, int direction)
    return count;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HasNamedPatternSignalOrder(string pattern, int direction, datetime signalTime)
   {
    string side = (direction == 1) ? "BUY" : "SELL";
@@ -28280,27 +29044,38 @@ bool HasNamedPatternSignalOrder(string pattern, int direction, datetime signalTi
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 string GetPatternOrderKey(string pattern)
   {
-   if(pattern == "HEAD_SHOULDERS") return "HS";
-   if(pattern == "INVERSE_HS") return "IHS";
-   if(pattern == "TRIANGLE") return "TRI";
-   if(pattern == "PENNANT") return "PEN";
-   if(pattern == "DIAMOND") return "DIA";
+   if(pattern == "HEAD_SHOULDERS")
+      return "HS";
+   if(pattern == "INVERSE_HS")
+      return "IHS";
+   if(pattern == "TRIANGLE")
+      return "TRI";
+   if(pattern == "PENNANT")
+      return "PEN";
+   if(pattern == "DIAMOND")
+      return "DIA";
    return pattern;
   }
 
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateNamedPatternOrder(
    string pattern,
    int direction,
    int signalShift,
    double rangeRaw
 )
-{
-   // ==========================================
-   // 1. BASIC VALIDATION
-   // ==========================================
+  {
+// ==========================================
+// 1. BASIC VALIDATION
+// ==========================================
 
    if((direction != 1 && direction != -1) ||
       signalShift < 1 ||
@@ -28308,22 +29083,22 @@ int CreateNamedPatternOrder(
       return -1;
 
    if(InpResumeDayTradingOnAllPatternSignals)
-   {
+     {
       ResumeDayTradingOnSignal(
          "PATTERN " + pattern + " " +
          (direction == 1 ? "BUY" : "SELL") +
          " SIGNAL"
       );
-   }
+     }
 
    if(!EnableTrading ||
       !EAStartupComplete ||
       g_dailyEquityTradingBlocked)
       return -1;
 
-   // ==========================================
-   // 2. SIGNAL INFORMATION
-   // ==========================================
+// ==========================================
+// 2. SIGNAL INFORMATION
+// ==========================================
 
    datetime signalTime = Time[signalShift];
 
@@ -28343,9 +29118,9 @@ int CreateNamedPatternOrder(
        pattern == "TRIANGLE" ||
        pattern == "DIAMOND");
 
-   // ==========================================
-   // 3. SQUEEZE MOMENTUM FILTER
-   // ==========================================
+// ==========================================
+// 3. SQUEEZE MOMENTUM FILTER
+// ==========================================
 
    if(InpEnableSqueezeFilterForPatternBreakouts &&
       isBreakoutPattern &&
@@ -28355,27 +29130,27 @@ int CreateNamedPatternOrder(
          orderType,
          true
       ))
-   {
+     {
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 4. TRADING AND LOT VALIDATION
-   // ==========================================
+// ==========================================
+// 4. TRADING AND LOT VALIDATION
+// ==========================================
 
    int patMult =
       (balancelomultipler > 0) ?
       balancelomultipler : 1;
 
    double lots = NormalizeLots(
-      ((PatternOrderFixedLot > 0.0) ?
-       PatternOrderFixedLot : 0.01) * patMult
-   );
+                    ((PatternOrderFixedLot > 0.0) ?
+                     PatternOrderFixedLot : 0.01) * patMult
+                 );
 
    if(!IsConnected() ||
       !IsTradeAllowed() ||
       lots <= 0.0)
-   {
+     {
       PrintFormat(
          ">>> [PATTERN ORDER NOT SENT] %s %s; trading unavailable or invalid lots.",
          pattern,
@@ -28383,25 +29158,25 @@ int CreateNamedPatternOrder(
       );
 
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 5. REFRESH LIVE PRICE
-   // ==========================================
+// ==========================================
+// 5. REFRESH LIVE PRICE
+// ==========================================
 
    RefreshRates();
 
    double entryPrice = NormalizeDouble(
-      (direction == 1) ? Ask : Bid,
-      Digits
-   );
+                          (direction == 1) ? Ask : Bid,
+                          Digits
+                       );
 
    if(entryPrice <= 0.0)
       return -1;
 
-   // ==========================================
-   // 6. ACQUIRE PATTERN LOCK ONCE
-   // ==========================================
+// ==========================================
+// 6. ACQUIRE PATTERN LOCK ONCE
+// ==========================================
 
    string patLockName = "";
 
@@ -28413,19 +29188,19 @@ int CreateNamedPatternOrder(
          patLockName,
          patLockToken
       ))
-   {
+     {
       Print(
          ">>> [PAT LOCKED] Simultaneous entry blocked: ",
          orderComment
       );
 
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 7. RECHECK ACTIVE ORDER LIMIT
-   // AFTER ACQUIRING LOCK
-   // ==========================================
+// ==========================================
+// 7. RECHECK ACTIVE ORDER LIMIT
+// AFTER ACQUIRING LOCK
+// ==========================================
 
    int activeCount =
       CountActiveNamedPatternOrders(
@@ -28435,7 +29210,7 @@ int CreateNamedPatternOrder(
 
    if(PatternMaximumActiveOrdersPerSide > 0 &&
       activeCount >= PatternMaximumActiveOrdersPerSide)
-   {
+     {
       PrintFormat(
          ">>> [PAT MAX BLOCKED] %s %s | Active=%d | Max=%d",
          pattern,
@@ -28450,18 +29225,18 @@ int CreateNamedPatternOrder(
       );
 
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 8. DUPLICATE SIGNAL CHECK
-   // ==========================================
+// ==========================================
+// 8. DUPLICATE SIGNAL CHECK
+// ==========================================
 
    if(HasNamedPatternSignalOrder(
          pattern,
          direction,
          signalTime
       ))
-   {
+     {
       Print(
          ">>> [PAT DUPLICATE BLOCKED] ",
          orderComment
@@ -28473,11 +29248,11 @@ int CreateNamedPatternOrder(
       );
 
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 9. PATTERN-SPECIFIC MINIMUM GAP
-   // ==========================================
+// ==========================================
+// 9. PATTERN-SPECIFIC MINIMUM GAP
+// ==========================================
 
    if(!HasMinimumNamedPatternOrderGap(
          pattern,
@@ -28485,7 +29260,7 @@ int CreateNamedPatternOrder(
          InpPatternMinOrderGapRaw,
          entryPrice
       ))
-   {
+     {
       Print(
          ">>> [PAT GAP BLOCKED] ",
          orderComment
@@ -28497,11 +29272,11 @@ int CreateNamedPatternOrder(
       );
 
       return -1;
-   }
+     }
 
-   // ==========================================
-   // 10. STOP LOSS AND TAKE PROFIT
-   // ==========================================
+// ==========================================
+// 10. STOP LOSS AND TAKE PROFIT
+// ==========================================
 
    double stopLossDistance =
       GetDynamicStopLossRawPriceGap(orderComment);
@@ -28512,21 +29287,21 @@ int CreateNamedPatternOrder(
    double stopLoss =
       (stopLossDistance > 0.0)
       ? NormalizeDouble(
-           entryPrice +
-           (direction == 1 ?
-            -stopLossDistance : stopLossDistance),
-           Digits
-        )
+         entryPrice +
+         (direction == 1 ?
+          -stopLossDistance : stopLossDistance),
+         Digits
+      )
       : 0.0;
 
    double takeProfit =
       (takeProfitDistance > 0.0)
       ? NormalizeDouble(
-           entryPrice +
-           (direction == 1 ?
-            takeProfitDistance : -takeProfitDistance),
-           Digits
-        )
+         entryPrice +
+         (direction == 1 ?
+          takeProfitDistance : -takeProfitDistance),
+         Digits
+      )
       : 0.0;
 
    if(stopLoss > 0.0 &&
@@ -28535,75 +29310,76 @@ int CreateNamedPatternOrder(
          entryPrice,
          stopLoss
       ))
-   {
+     {
       stopLoss = 0.0;
-   }
+     }
 
    if(takeProfit > 0.0)
-   {
+     {
       double minimumStopDistance =
          GetRequiredStopDistance();
 
       if(direction == 1 &&
          takeProfit < entryPrice + minimumStopDistance)
-      {
+        {
          takeProfit = NormalizeDouble(
-            entryPrice + minimumStopDistance,
-            Digits
-         );
-      }
-      else if(direction == -1 &&
-              takeProfit > entryPrice - minimumStopDistance)
-      {
-         takeProfit = NormalizeDouble(
-            entryPrice - minimumStopDistance,
-            Digits
-         );
-      }
-   }
+                         entryPrice + minimumStopDistance,
+                         Digits
+                      );
+        }
+      else
+         if(direction == -1 &&
+            takeProfit > entryPrice - minimumStopDistance)
+           {
+            takeProfit = NormalizeDouble(
+                            entryPrice - minimumStopDistance,
+                            Digits
+                         );
+           }
+     }
 
-   // ==========================================
-   // 11. SUBMIT ORDER
-   // ==========================================
+// ==========================================
+// 11. SUBMIT ORDER
+// ==========================================
 
    color orderColor =
       (direction == 1) ? clrLimeGreen : clrTomato;
 
    int ticket = SafeOrderSend(
-      Symbol(),
-      orderType,
-      lots,
-      entryPrice,
-      Slippage,
-      stopLoss,
-      takeProfit,
-      orderComment,
-      MagicNumber,
-      orderColor,
-      "CreateNamedPatternOrder",
-      StringFormat(
-         "Confirmed %s %s; raw pattern/impulse range=%.2f",
-         pattern,
-         side,
-         rangeRaw
-      )
-   );
+                   Symbol(),
+                   orderType,
+                   lots,
+                   entryPrice,
+                   Slippage,
+                   stopLoss,
+                   takeProfit,
+                   orderComment,
+                   MagicNumber,
+                   orderColor,
+                   "CreateNamedPatternOrder",
+                   StringFormat(
+                      "Confirmed %s %s; raw pattern/impulse range=%.2f",
+                      pattern,
+                      side,
+                      rangeRaw
+                   )
+                );
 
-   // ==========================================
-   // 12. ALWAYS RELEASE LOCK AFTER SEND
-   // ==========================================
+// ==========================================
+// 12. ALWAYS RELEASE LOCK AFTER SEND
+// ==========================================
 
    ReleasePATOrderLock(
       patLockName,
       patLockToken
    );
 
-   // ==========================================
-   // 13. ORDER RESULT
-   // ==========================================
+// ==========================================
+// 13. ORDER RESULT
+// ==========================================
 
    if(ticket > 0)
-   {
+     {
       PrintFormat(
          ">>> [PATTERN %s %s CREATED] Ticket=%d | Lots=%.2f | Entry=%s | GapRequired=%.2f",
          pattern,
@@ -28615,7 +29391,7 @@ int CreateNamedPatternOrder(
       );
 
       return ticket;
-   }
+     }
 
    PrintFormat(
       ">>> [PATTERN ORDER FAILED] %s | Error=%d",
@@ -28624,7 +29400,7 @@ int CreateNamedPatternOrder(
    );
 
    return -1;
-}
+  }
 
 
 //+------------------------------------------------------------------+
@@ -28643,8 +29419,10 @@ double CalcSqueezeLinRegVal(int shift, int length)
       double lo = Low[bar];
       for(int k = 1; k < length; k++)
         {
-         if(High[bar + k] > hi) hi = High[bar + k];
-         if(Low[bar + k] < lo)  lo = Low[bar + k];
+         if(High[bar + k] > hi)
+            hi = High[bar + k];
+         if(Low[bar + k] < lo)
+            lo = Low[bar + k];
         }
       double sma = iMA(Symbol(), Period(), length, 0, MODE_SMA, PRICE_CLOSE, bar);
       double mid = 0.5 * (0.5 * (hi + lo) + sma);
@@ -28663,6 +29441,9 @@ double CalcSqueezeLinRegVal(int shift, int length)
    return intercept + slope * (length - 1);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool EvaluateSqueezeMomentumState(int shift, bool &outSqueezeOn, bool &outSqueezeFired, double &outMom, double &outPrevMom)
   {
    outSqueezeOn    = false;
@@ -28710,6 +29491,9 @@ bool EvaluateSqueezeMomentumState(int shift, bool &outSqueezeOn, bool &outSqueez
    return true;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool IsBlockedBySqueezeMomentumFilter(int direction, string contextTag, int orderType = -1, bool logBlock = true)
   {
    bool sqzOn = false, sqzFired = false;
@@ -28751,6 +29535,9 @@ void ResetPendingBreakoutTraps()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void RegisterPendingBreakoutTrap(string pattern, int origDir, datetime breakoutTime, double boxHigh, double boxLow, double extremePrice)
   {
    if(!InpEnableTrapOrders || (origDir != 1 && origDir != -1) || breakoutTime <= 0 || boxHigh <= boxLow)
@@ -28765,14 +29552,22 @@ void RegisterPendingBreakoutTrap(string pattern, int origDir, datetime breakoutT
    int slot = -1;
    for(int s = 0; s < 8; s++)
      {
-      if(!g_trapActive[s]) { slot = s; break; }
+      if(!g_trapActive[s])
+        {
+         slot = s;
+         break;
+        }
      }
    if(slot < 0)
      {
       int oldestAge = -1;
       for(int k = 0; k < 8; k++)
         {
-         if(g_trapBarsAge[k] > oldestAge) { oldestAge = g_trapBarsAge[k]; slot = k; }
+         if(g_trapBarsAge[k] > oldestAge)
+           {
+            oldestAge = g_trapBarsAge[k];
+            slot = k;
+           }
         }
      }
    g_trapActive[slot]       = true;
@@ -28785,6 +29580,9 @@ void RegisterPendingBreakoutTrap(string pattern, int origDir, datetime breakoutT
    g_trapExtremePrice[slot] = extremePrice;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawSfpTrapMarker(string prefix, int direction, int shift, string tooltip)
   {
    if(!InpShowSfpTrapIcons || shift < 1 || shift >= Bars || (direction != 1 && direction != -1))
@@ -28808,6 +29606,9 @@ void DrawSfpTrapMarker(string prefix, int direction, int shift, string tooltip)
    ObjectSetString(0, objName, OBJPROP_TOOLTIP, tooltip);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CountActivePrefixOrders(string prefix, int orderType)
   {
    int count = 0;
@@ -28822,6 +29623,9 @@ int CountActivePrefixOrders(string prefix, int orderType)
    return count;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 bool HasPrefixSignalOrder(string fullComment, int orderType)
   {
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -28843,6 +29647,9 @@ bool HasPrefixSignalOrder(string fullComment, int orderType)
    return false;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double wickExtreme)
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
@@ -28874,8 +29681,9 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
    double minStopDist = GetRequiredStopDistance();
    if(direction == 1 && (entryPrice - wickSL) < minStopDist)
       wickSL = NormalizeDouble(entryPrice - minStopDist, Digits);
-   else if(direction == -1 && (wickSL - entryPrice) < minStopDist)
-      wickSL = NormalizeDouble(entryPrice + minStopDist, Digits);
+   else
+      if(direction == -1 && (wickSL - entryPrice) < minStopDist)
+         wickSL = NormalizeDouble(entryPrice + minStopDist, Digits);
 
    double riskRaw = MathAbs(entryPrice - wickSL);
    if(riskRaw <= 0.0 || (InpSfpMaxRiskRaw > 0.0 && riskRaw > InpSfpMaxRiskRaw))
@@ -28885,15 +29693,17 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
       return -1;
      }
 
-   // Use centralized StopLossRawPriceGap variable for the actual order StopLoss
+// Use centralized StopLossRawPriceGap variable for the actual order StopLoss
    double slGapDist = GetDynamicStopLossRawPriceGap(orderComment);
-   if(slGapDist < minStopDist) slGapDist = minStopDist;
+   if(slGapDist < minStopDist)
+      slGapDist = minStopDist;
    double stopLoss = NormalizeDouble((direction == 1) ? (entryPrice - slGapDist) : (entryPrice + slGapDist), Digits);
    if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
       stopLoss = 0.0;
 
    double tpDist = MathMax(InpSfpMinTpRaw, riskRaw * ((InpSfpRiskReward > 0.0) ? InpSfpRiskReward : 2.0));
-   if(tpDist < minStopDist) tpDist = minStopDist;
+   if(tpDist < minStopDist)
+      tpDist = minStopDist;
    double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
    int sfpMult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double lots = NormalizeLots(((InpSfpFixedLot > 0.0) ? InpSfpFixedLot : 0.01) * sfpMult);
@@ -28912,6 +29722,9 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
    return ticket;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateTrapOrder(int direction, datetime signalTime, string pattern, double extremePrice, double boxHigh, double boxLow)
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
@@ -28943,8 +29756,9 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
    double minStopDist = GetRequiredStopDistance();
    if(direction == 1 && (entryPrice - stopLoss) < minStopDist)
       stopLoss = NormalizeDouble(entryPrice - minStopDist, Digits);
-   else if(direction == -1 && (stopLoss - entryPrice) < minStopDist)
-      stopLoss = NormalizeDouble(entryPrice + minStopDist, Digits);
+   else
+      if(direction == -1 && (stopLoss - entryPrice) < minStopDist)
+         stopLoss = NormalizeDouble(entryPrice + minStopDist, Digits);
 
    double riskRaw = MathAbs(entryPrice - stopLoss);
    if(riskRaw <= 0.0 || (InpTrapMaxRiskRaw > 0.0 && riskRaw > InpTrapMaxRiskRaw))
@@ -28954,14 +29768,15 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
       return -1;
      }
 
-   // Enforce minimum $5000 raw actual order SL while keeping structural riskRaw for setup filtering and TP sizing.
+// Enforce minimum $5000 raw actual order SL while keeping structural riskRaw for setup filtering and TP sizing.
    double actualTrapSlGap = MathMax(minStopDist, MathMax(riskRaw, InpTrapMinSLGapRaw));
    stopLoss = NormalizeDouble((direction == 1) ? (entryPrice - actualTrapSlGap) : (entryPrice + actualTrapSlGap), Digits);
    if(stopLoss > 0.0 && !PrepareStopLossForOrder(orderType, entryPrice, stopLoss))
       stopLoss = 0.0;
 
    double tpDist = MathMax(InpTrapMinTpRaw, riskRaw * ((InpTrapRiskReward > 0.0) ? InpTrapRiskReward : 2.0));
-   if(tpDist < minStopDist) tpDist = minStopDist;
+   if(tpDist < minStopDist)
+      tpDist = minStopDist;
    double takeProfit = NormalizeDouble((direction == 1) ? (entryPrice + tpDist) : (entryPrice - tpDist), Digits);
    int trapMult = (balancelomultipler > 0) ? balancelomultipler : 1;
    double lots = NormalizeLots(((InpTrapFixedLot > 0.0) ? InpTrapFixedLot : 0.01) * trapMult);
@@ -28981,6 +29796,9 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
    return ticket;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
   {
    if(!InpCreateReverseOrderOnSpikeEnd || !EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
@@ -28988,7 +29806,7 @@ int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
    if((spikeDir != 1 && spikeDir != -1) || endTime <= 0)
       return -1;
 
-   // Reverse direction: Bullish spike ended -> SELL | Bearish spike ended -> BUY
+// Reverse direction: Bullish spike ended -> SELL | Bearish spike ended -> BUY
    int revDir = (spikeDir > 0) ? -1 : 1;
    string side = (revDir == 1) ? "BUY" : "SELL";
    string prefix = (revDir == 1) ? "SPK_REV_BUY_" : "SPK_REV_SELL_";
@@ -29033,6 +29851,9 @@ int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
    return ticket;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ProcessSfpAndTrapSignals()
   {
    if(Bars <= MathMax(InpSfpSwingLookbackBars, 20) + 5)
@@ -29041,7 +29862,7 @@ void ProcessSfpAndTrapSignals()
    datetime barTime = Time[1];
    int maxWindow = MathMax(1, InpTrapConfirmWindowBars);
 
-   // 1. Evaluate pending Failed Breakout Traps (inverse of FLAG / PENNANT)
+// 1. Evaluate pending Failed Breakout Traps (inverse of FLAG / PENNANT)
    if(InpEnableTrapOrders)
      {
       for(int i = 0; i < 8; i++)
@@ -29051,7 +29872,8 @@ void ProcessSfpAndTrapSignals()
          g_trapBarsAge[i]++;
          if(g_trapOrigDir[i] == 1)
            {
-            if(High[1] > g_trapExtremePrice[i]) g_trapExtremePrice[i] = High[1];
+            if(High[1] > g_trapExtremePrice[i])
+               g_trapExtremePrice[i] = High[1];
             if(Close[1] < g_trapBoxHigh[i] && Close[1] > g_trapBoxLow[i])
               {
                string pat = g_trapPattern[i];
@@ -29062,25 +29884,27 @@ void ProcessSfpAndTrapSignals()
                continue;
               }
            }
-         else if(g_trapOrigDir[i] == -1)
-           {
-            if(Low[1] < g_trapExtremePrice[i]) g_trapExtremePrice[i] = Low[1];
-            if(Close[1] > g_trapBoxLow[i] && Close[1] < g_trapBoxHigh[i])
+         else
+            if(g_trapOrigDir[i] == -1)
               {
-               string pat2 = g_trapPattern[i];
-               double ext2 = g_trapExtremePrice[i], bh2 = g_trapBoxHigh[i], bl2 = g_trapBoxLow[i];
-               g_trapActive[i] = false;
-               DrawSfpTrapMarker("TRAP", 1, 1, StringFormat("Failed %s Bear Breakout Trap BUY | Box [%s..%s] Ext=%s", pat2, DoubleToString(bl2, Digits), DoubleToString(bh2, Digits), DoubleToString(ext2, Digits)));
-               CreateTrapOrder(1, barTime, pat2, ext2, bh2, bl2);
-               continue;
+               if(Low[1] < g_trapExtremePrice[i])
+                  g_trapExtremePrice[i] = Low[1];
+               if(Close[1] > g_trapBoxLow[i] && Close[1] < g_trapBoxHigh[i])
+                 {
+                  string pat2 = g_trapPattern[i];
+                  double ext2 = g_trapExtremePrice[i], bh2 = g_trapBoxHigh[i], bl2 = g_trapBoxLow[i];
+                  g_trapActive[i] = false;
+                  DrawSfpTrapMarker("TRAP", 1, 1, StringFormat("Failed %s Bear Breakout Trap BUY | Box [%s..%s] Ext=%s", pat2, DoubleToString(bl2, Digits), DoubleToString(bh2, Digits), DoubleToString(ext2, Digits)));
+                  CreateTrapOrder(1, barTime, pat2, ext2, bh2, bl2);
+                  continue;
+                 }
               }
-           }
          if(g_trapBarsAge[i] >= maxWindow)
             g_trapActive[i] = false;
         }
      }
 
-   // 2. Evaluate 1-bar Swing Failure Pattern (SFP) liquidity sweep + wick rejection
+// 2. Evaluate 1-bar Swing Failure Pattern (SFP) liquidity sweep + wick rejection
    if(InpEnableSfpOrders)
      {
       int minAge = MathMax(2, InpSfpMinSweepAgeBars);
@@ -29093,8 +29917,10 @@ void ProcessSfpAndTrapSignals()
       double priorLow  = Low[minAge];
       for(int b = minAge + 1; b <= lookback; b++)
         {
-         if(High[b] > priorHigh) priorHigh = High[b];
-         if(Low[b]  < priorLow)  priorLow  = Low[b];
+         if(High[b] > priorHigh)
+            priorHigh = High[b];
+         if(Low[b]  < priorLow)
+            priorLow  = Low[b];
         }
 
       int cooldownSec = MathMax(0, InpSfpCooldownBars) * Period() * 60;
@@ -29161,8 +29987,9 @@ bool DetectTrendExhaustionConsolidation(int signalShift, int &trendDirection, in
       int candleDirection = GetTrendExhaustionCandleDirection(j);
       if(candleDirection > 0)
          bullishRunCandles++;
-      else if(candleDirection < 0)
-         bearishRunCandles++;
+      else
+         if(candleDirection < 0)
+            bearishRunCandles++;
      }
 
    int requiredAgreement = (int)MathCeil(TrendExhaustionRunWindowCandles * TrendExhaustionMinRunAgreementPct / 100.0);
@@ -29171,13 +29998,14 @@ bool DetectTrendExhaustionConsolidation(int signalShift, int &trendDirection, in
       trendDirection = 1;
       trendRunMatches = bullishRunCandles;
      }
-   else if(bearishRunCandles >= requiredAgreement)
-     {
-      trendDirection = -1;
-      trendRunMatches = bearishRunCandles;
-     }
    else
-      return false;
+      if(bearishRunCandles >= requiredAgreement)
+        {
+         trendDirection = -1;
+         trendRunMatches = bearishRunCandles;
+        }
+      else
+         return false;
 
    int oldestConsolidationShift = signalShift + TrendExhaustionConsolidationCandles - 1;
    int firstOscillationDirection = GetTrendExhaustionCandleDirection(oldestConsolidationShift);
@@ -29205,8 +30033,8 @@ bool DetectTrendExhaustionConsolidation(int signalShift, int &trendDirection, in
       previousConsolidationDirection = candleDirection;
      }
 
-   // Keep the original strict alternating pattern. Also recognize a tighter,
-   // mixed candle cluster near the impulse extreme, like a rally stalling at resistance.
+// Keep the original strict alternating pattern. Also recognize a tighter,
+// mixed candle cluster near the impulse extreme, like a rally stalling at resistance.
    if(strictlyAlternating)
       return true;
    if(directionChanges < 2)
@@ -29257,6 +30085,9 @@ bool DetectTrendExhaustionConsolidation(int signalShift, int &trendDirection, in
    return (consolidationMid <= runLow + runRange * 0.45);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double GetTrendExhaustionRunRangeRaw(int signalShift)
   {
    if(signalShift < 1 || TrendExhaustionConsolidationCandles < 1 ||
@@ -29276,6 +30107,9 @@ double GetTrendExhaustionRunRangeRaw(int signalShift)
    return runHigh - runLow;
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawTrendExhaustionIcon(int shift, int trendDirection, int trendRunMatches, double runRangeRaw)
   {
    if(shift < 1 || shift >= Bars)
@@ -29297,14 +30131,17 @@ void DrawTrendExhaustionIcon(int shift, int trendDirection, int trendRunMatches,
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
    ObjectSetString(0, objName, OBJPROP_TOOLTIP,
-                    StringFormat("Gold diamond trend exhaustion: %d of %d pre-run candles were %s; consolidation=%d candles; raw run range=%.2f (minimum %.2f)",
-                                 trendRunMatches,
-                                 TrendExhaustionRunWindowCandles,
+                   StringFormat("Gold diamond trend exhaustion: %d of %d pre-run candles were %s; consolidation=%d candles; raw run range=%.2f (minimum %.2f)",
+                                trendRunMatches,
+                                TrendExhaustionRunWindowCandles,
                                 (trendDirection > 0 ? "bullish" : "bearish"),
                                 TrendExhaustionConsolidationCandles,
                                 runRangeRaw, PatternMinObservationRangeRaw));
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ClearLegacyTrendExhaustionPause()
   {
    string key = StringFormat("VTEPause_%d_%d_%s", AccountNumber(), MagicNumber, Symbol());
@@ -29317,6 +30154,9 @@ void ClearLegacyTrendExhaustionPause()
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ModifyProfitableOrdersToTrendLiveSL()
   {
    int modifiedCount = 0;
@@ -29445,14 +30285,18 @@ void ModifyProfitableOrdersToTrendLiveSL()
 
       if(modified)
          modifiedCount++;
-      else if(lastError != 0)
-         PrintFormat("[TREND EXHAUSTION] SL update left ticket #%d open and unchanged after error %d (old SL %.5f).",
-                     ticket, lastError, originalSL);
+      else
+         if(lastError != 0)
+            PrintFormat("[TREND EXHAUSTION] SL update left ticket #%d open and unchanged after error %d (old SL %.5f).",
+                        ticket, lastError, originalSL);
      }
 
    PrintFormat("[TREND EXHAUSTION] Tightened %d profitable market order(s); nonprofitable orders were left unchanged.", modifiedCount);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches)
   {
    int runWindowStartShift = 1 + TrendExhaustionConsolidationCandles;
@@ -29486,12 +30330,16 @@ void HandleTrendExhaustionSignal(int trendDirection, int trendRunMatches)
 
       if(trendDirection > 0)
          OpenBuy("T3_TREND_EXHAUSTION_BUY");
-      else if(trendDirection < 0)
-         OpenSell("T3_TREND_EXHAUSTION_SELL");
+      else
+         if(trendDirection < 0)
+            OpenSell("T3_TREND_EXHAUSTION_SELL");
      }
    ModifyProfitableOrdersToTrendLiveSL();
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DrawHistoricalTrendExhaustionMarkers()
   {
    static bool historyScanned = false;
@@ -29951,6 +30799,9 @@ string RANGE_BLOCK_PREVIEW_SELL_LABEL = "V_EMA_RANGE_BLOCK_PREVIEW_SELL_LABEL";
 string RANGE_BLOCK_PREVIEW_BUY_BOX    = "V_EMA_RANGE_BLOCK_PREVIEW_BUY_BOX";
 string RANGE_BLOCK_PREVIEW_BUY_LABEL  = "V_EMA_RANGE_BLOCK_PREVIEW_BUY_LABEL";
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void DeleteRangeBlockPreviewOnlyObjects()
   {
    ObjectDelete(0, RANGE_BLOCK_PREVIEW_SELL_BOX);
@@ -29959,6 +30810,9 @@ void DeleteRangeBlockPreviewOnlyObjects()
    ObjectDelete(0, RANGE_BLOCK_PREVIEW_BUY_LABEL);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SetRangeBlockPreviewOnlyRectangle(string objectName, datetime leftTime, double topPrice,
                                        datetime rightTime, double bottomPrice, color zoneColor)
   {
@@ -29983,6 +30837,9 @@ void SetRangeBlockPreviewOnlyRectangle(string objectName, datetime leftTime, dou
    ObjectSetInteger(0, objectName, OBJPROP_HIDDEN, true);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void SetRangeBlockPreviewOnlyLabel(string objectName, string labelText, datetime labelTime,
                                    double labelPrice, color textColor)
   {
@@ -30003,6 +30860,9 @@ void SetRangeBlockPreviewOnlyLabel(string objectName, string labelText, datetime
    ObjectSetInteger(0, objectName, OBJPROP_HIDDEN, true);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void UpdateRangeBlockPreviewOnly()
   {
    static datetime lastPreviewBarTime = 0;
@@ -30091,14 +30951,14 @@ void UpdateRangeBlockPreviewOnly()
    datetime labelTime = leftTime + (rightTime - leftTime) / 2;
 
    SetRangeBlockPreviewOnlyRectangle(RANGE_BLOCK_PREVIEW_SELL_BOX, leftTime, sellZoneTop,
-                                    rightTime, sellZoneBottom, InpRangeBlockPreviewSellColor);
+                                     rightTime, sellZoneBottom, InpRangeBlockPreviewSellColor);
    SetRangeBlockPreviewOnlyLabel(RANGE_BLOCK_PREVIEW_SELL_LABEL,
                                  "BLOCKED SELL orders - PREVIEW ONLY",
                                  labelTime, (sellZoneTop + sellZoneBottom) / 2.0,
                                  clrWhite);
 
    SetRangeBlockPreviewOnlyRectangle(RANGE_BLOCK_PREVIEW_BUY_BOX, leftTime, buyZoneTop,
-                                    rightTime, buyZoneBottom, InpRangeBlockPreviewBuyColor);
+                                     rightTime, buyZoneBottom, InpRangeBlockPreviewBuyColor);
    SetRangeBlockPreviewOnlyLabel(RANGE_BLOCK_PREVIEW_BUY_LABEL,
                                  "BLOCKED BUY orders - PREVIEW ONLY",
                                  labelTime, (buyZoneTop + buyZoneBottom) / 2.0,
@@ -30430,11 +31290,11 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
    double angleThreshold = (InpDynamicGapAngleThreshold > 0.0) ? InpDynamicGapAngleThreshold : 4.0;
    bool isAngleSteepForGap = (absEmaAng >= angleThreshold);
 
-   // Check if orderType matches EMADirection (+1 Bullish matches BUY, -1 Bearish matches SELL)
+// Check if orderType matches EMADirection (+1 Bullish matches BUY, -1 Bearish matches SELL)
    bool isEmaDirMatched = (emaDir == 1 && (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)) ||
                           (emaDir == -1 && (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT));
 
-   // Base multipliers
+// Base multipliers
    int multiplier = 1;
    double sweepMult = 1.0;
    string sweepName = "";
@@ -30457,8 +31317,9 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
 
          if(isWeak)
             multiplier = MathMax(multiplier, 2);
-         else if(isConflicted)
-            multiplier = MathMax(multiplier, 2);
+         else
+            if(isConflicted)
+               multiplier = MathMax(multiplier, 2);
 
          // 2. Floating loss scaling: progressively widen gap on drawdown (Angle >= 4.0)
          double pl = GetOpenPL(orderType);
@@ -30482,10 +31343,11 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
                  {
                   if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
                      trendConfirmed = (sslDir == 1 && (Close[0] >= Open[0] || Bid >= Close[1]));
-                  else if(orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
-                     trendConfirmed = (sslDir == -1 && (Close[0] <= Open[0] || Ask <= Close[1]));
                   else
-                     trendConfirmed = false;
+                     if(orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
+                        trendConfirmed = (sslDir == -1 && (Close[0] <= Open[0] || Ask <= Close[1]));
+                     else
+                        trendConfirmed = false;
                  }
 
                if(trendConfirmed)
@@ -30532,29 +31394,30 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
                  }
               }
            }
-         else if(sweepSig == 1 && (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT))
-           {
-            sweepMult = (InpLsdAdverseSweepGapMultiplier > 0.0) ? InpLsdAdverseSweepGapMultiplier : 2.0;
-            sweepName = "SSLS 2X";
-            if(logMessages)
+         else
+            if(sweepSig == 1 && (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT))
               {
-               static datetime lastSslsGapLog = 0;
-               if(TimeCurrent() - lastSslsGapLog >= 60)
+               sweepMult = (InpLsdAdverseSweepGapMultiplier > 0.0) ? InpLsdAdverseSweepGapMultiplier : 2.0;
+               sweepName = "SSLS 2X";
+               if(logMessages)
                  {
-                  lastSslsGapLog = TimeCurrent();
-                  Print(">>> [LSD SSLS SQUEEZE GUARD] SSLS active -> SELL order gap DOUBLED (", DoubleToString(sweepMult, 1),
-                        "X) to protect against pump squeeze!");
+                  static datetime lastSslsGapLog = 0;
+                  if(TimeCurrent() - lastSslsGapLog >= 60)
+                    {
+                     lastSslsGapLog = TimeCurrent();
+                     Print(">>> [LSD SSLS SQUEEZE GUARD] SSLS active -> SELL order gap DOUBLED (", DoubleToString(sweepMult, 1),
+                           "X) to protect against pump squeeze!");
+                    }
                  }
               }
-           }
         }
      }
 
    double resultGap = 0.0;
-   // USER RULE (V-SMALL-1052 & V-SMALL-1135):
-   // - When |Angle| <= 3.0 (Type 1 Flat): 0.5x Base Gap with $40 safe floor (prevents noisy $20-$25 over-stacking).
-   // - When 3.0 < |Angle| < 4.0: Base Gap.
-   // - When |Angle| >= 4.0: Base Gap * Drawdown Multiplier * Sweep Guard Multiplier.
+// USER RULE (V-SMALL-1052 & V-SMALL-1135):
+// - When |Angle| <= 3.0 (Type 1 Flat): 0.5x Base Gap with $40 safe floor (prevents noisy $20-$25 over-stacking).
+// - When 3.0 < |Angle| < 4.0: Base Gap.
+// - When |Angle| >= 4.0: Base Gap * Drawdown Multiplier * Sweep Guard Multiplier.
    if(!isAngleSteepForGap)
      {
       if(InpEnableType1FlatGapReduction && absEmaAng <= InpLadderAngleRangeMin && InpType1FlatGapMultiplier > 0.0)
@@ -30591,18 +31454,23 @@ double GetDynamicOrderGapDetails(int orderType, double &rawGapBeforeCap, string 
       // Build descriptive reason string
       if(!isEmaDirMatched && InpDisableDDAndSweepGapWhenEmaUnmatched)
          reasonStr = StringFormat("EMA Unmatched (Ang %.1f>=%.1f: DD & Sweep Disabled)", absEmaAng, angleThreshold);
-      else if(multiplier > 1 && sweepMult > 1.0)
-         reasonStr = StringFormat("DD %dX * %s (Ang %.1f>=%.1f)", multiplier, sweepName, absEmaAng, angleThreshold);
-      else if(sweepMult > 1.0)
-         reasonStr = StringFormat("%s (Ang %.1f>=%.1f)", sweepName, absEmaAng, angleThreshold);
-      else if(multiplier > 1)
-         reasonStr = StringFormat("DD %dX (Ang %.1f>=%.1f)", multiplier, absEmaAng, angleThreshold);
-      else if(isAdaptive)
-         reasonStr = StringFormat("Adaptive Grid (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
-      else if(sslMatches)
-         reasonStr = StringFormat("SSL Matched (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
       else
-         reasonStr = StringFormat("Unmatched (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
+         if(multiplier > 1 && sweepMult > 1.0)
+            reasonStr = StringFormat("DD %dX * %s (Ang %.1f>=%.1f)", multiplier, sweepName, absEmaAng, angleThreshold);
+         else
+            if(sweepMult > 1.0)
+               reasonStr = StringFormat("%s (Ang %.1f>=%.1f)", sweepName, absEmaAng, angleThreshold);
+            else
+               if(multiplier > 1)
+                  reasonStr = StringFormat("DD %dX (Ang %.1f>=%.1f)", multiplier, absEmaAng, angleThreshold);
+               else
+                  if(isAdaptive)
+                     reasonStr = StringFormat("Adaptive Grid (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
+                  else
+                     if(sslMatches)
+                        reasonStr = StringFormat("SSL Matched (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
+                     else
+                        reasonStr = StringFormat("Unmatched (Ang %.1f>=%.1f)", absEmaAng, angleThreshold);
      }
 
    rawGapBeforeCap = resultGap;
@@ -31195,16 +32063,16 @@ void ChangeLots(double OpenPL, string reason, int orderType, int stoplevelStep,s
 
      }
 
-if(GetOpenPL(OP_BUY)<0 && EMADirection==requestedDirection && requestedDirection==-1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
-{
-Lots = 0.02;
+   if(GetOpenPL(OP_BUY)<0 && EMADirection==requestedDirection && requestedDirection==-1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+     {
+      Lots = 0.02;
 
-}
-if(GetOpenPL(OP_SELL)<0 && EMADirection==requestedDirection && requestedDirection==1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
-{
-Lots = 0.02;
+     }
+   if(GetOpenPL(OP_SELL)<0 && EMADirection==requestedDirection && requestedDirection==1 && MathAbs(GlobalEmaAngle30)<2 && Lots == 0.01 && !IsEmaWEAKDistanceReduced50PercentFromPeak(orderType))
+     {
+      Lots = 0.02;
 
-}
+     }
 
 
 
@@ -31219,33 +32087,33 @@ Lots = 0.02;
             " (BuyPL: ", DoubleToString(buyOpenPL, 2), ", SellPL: ", DoubleToString(sellOpenPL, 2),
             ", TotalPL: ", DoubleToString(buyOpenPL + sellOpenPL, 2),
             ") -> Lots boosted to 0.02 (pre-multiplier) | Type: ", orderType, " | Reason: ", reason);
-     } 
+     }
 
 
-if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<0) //moving opposite
-Lots = 0.01;
+   if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<0) //moving opposite
+      Lots = 0.01;
 
-if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>0)//moving opposite
-Lots = 0.01;
+   if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>0)//moving opposite
+      Lots = 0.01;
 
 
 
-if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<3) // NO MOMENT 
-Lots = 0.01;
+   if(EMADirection==requestedDirection && requestedDirection==1  && GlobalEmaAngle30<3) // NO MOMENT
+      Lots = 0.01;
 
-if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>-3)// NO MOMENT 
-Lots = 0.01;
+   if(EMADirection==requestedDirection && requestedDirection==-1  && GlobalEmaAngle30>-3)// NO MOMENT
+      Lots = 0.01;
 
-if(MathAbs( GlobalEmaAngle30)<3)
-{
-Lots = 0.01;
+   if(MathAbs(GlobalEmaAngle30)<3)
+     {
+      Lots = 0.01;
 
-}
-if(EMADirection==requestedDirection && requestedDirection==1  && buyOpenPL==0) // NO MOMENT 
-Lots = 0.01;
+     }
+   if(EMADirection==requestedDirection && requestedDirection==1  && buyOpenPL==0) // NO MOMENT
+      Lots = 0.01;
 
-if(EMADirection==requestedDirection && requestedDirection==-1  && sellOpenPL==0)// NO MOMENT 
-Lots = 0.01;
+   if(EMADirection==requestedDirection && requestedDirection==-1  && sellOpenPL==0)// NO MOMENT
+      Lots = 0.01;
 
 //----------------------------------------------------------------------------------------
 // Safety catch
@@ -31449,8 +32317,8 @@ Lots = 0.01;
          Lots = maxAllowedFinalLot;
      }
 
-   // USER RULE (V-SMALL-1137): Type 3 Spike Option B Lot Sizing (0.01, 0.02, 0.02, 0.03, 0.03)
-   // Drops strictly to 0.01 immediately when EMA is Weak, speed slows below SPIKE Start, prev Spike in loss, or Daily Target hit.
+// USER RULE (V-SMALL-1137): Type 3 Spike Option B Lot Sizing (0.01, 0.02, 0.02, 0.03, 0.03)
+// Drops strictly to 0.01 immediately when EMA is Weak, speed slows below SPIKE Start, prev Spike in loss, or Daily Target hit.
    if(MOMorder == "SPIKE_BUY" || MOMorder == "SPIKE_SELL" || StringFind(reason, "SPIKE") >= 0)
      {
       if(InpEnableType3ProgressiveSpikeLots)
@@ -31462,9 +32330,9 @@ Lots = 0.01;
         }
      }
 
-   // TYPE 1 USER RULE: weak-EMA opposite orders are permitted and fixed at
-   // exactly 0.02 lots.  Apply this after all generic multipliers/caps so
-   // recovery, LSD, and momentum sizing cannot change the requested size.
+// TYPE 1 USER RULE: weak-EMA opposite orders are permitted and fixed at
+// exactly 0.02 lots.  Apply this after all generic multipliers/caps so
+// recovery, LSD, and momentum sizing cannot change the requested size.
    bool type1WeakOpposite = (IsType1OscillationActive() &&
                              IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) &&
                              EMADirection != requestedDirection &&
@@ -31733,7 +32601,7 @@ void CheckRecoveryOrders()
 //+------------------------------------------------------------------+
 void ManageRecoveryBasket()
   {
-   // Allow closing any already-open RECOVERY_* basket even if new recovery creation flags are disabled.
+// Allow closing any already-open RECOVERY_* basket even if new recovery creation flags are disabled.
    if(OrdersTotal() < 2)
       return;
 
@@ -33463,10 +34331,10 @@ bool CreateCircleOrder(int direction, DailyProtectionState &state)
    Lots = NormalizeLots(Lots);
    if(Lots <= 0.0)
       return false;
-      
-      
-      
-      
+
+
+
+
    string orderComment = (orderType == OP_BUY) ? "CircleOrder BUY" : "CircleOrder SELL";
    color orderColor = (orderType == OP_BUY) ? BuyColor : SellColor;
    double slDistance = GetDynamicStopLossRawPriceGap(orderComment);
@@ -33750,7 +34618,7 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
    takeProfit = NormalizeDouble(takeProfit, Digits);
    int ticket = SafeOrderSend(Symbol(), pendingType, Lots, entryPrice, Slippage, stopLoss, takeProfit, orderComment, MagicNumber, orderColor,
                               "CreateReEntryPending", StringFormat("Profit ReEntry #%d after closed %s", requestedReEntryNumber,
-                                                                   (closedOrderType == OP_BUY ? "BUY" : "SELL")));
+                                    (closedOrderType == OP_BUY ? "BUY" : "SELL")));
    if(ticket < 0)
      {
       if(ServerRecoveryPending)
@@ -33868,7 +34736,7 @@ void OpenBuy(string MOMorder="")
      }
 
    bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
-   // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
+// Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem && !isPatternOrMomBuy &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_BUY : OP_BUYSTOP) : OP_BUY), buyComment, 1))
       return;
@@ -33917,7 +34785,7 @@ void OpenBuy(string MOMorder="")
       entryPrice = NormalizeDouble(entryPrice, Digits);
      }
 
-   // USER RULE: Spike orders verify minimum gap between two orders is $50 (InpSpikeOrderMinGapUSD)
+// USER RULE: Spike orders verify minimum gap between two orders is $50 (InpSpikeOrderMinGapUSD)
    double requiredGap = isSpikeOrder ? InpSpikeOrderMinGapUSD : GetDynamicOrderGap(OP_BUY);
    if(!HasMinimumSameOrderGap(OP_BUY, requiredGap, entryPrice))
      {
@@ -33927,32 +34795,32 @@ void OpenBuy(string MOMorder="")
    reEntryCounter=0;
    SaveReEntryCounter();
    ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
-   
-   //ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
 
-if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
-{
-   Lots = NormalizeLots(InpSSLOrderLotSize);
-   
-   if(GetOpenPL(OP_BUY)==0  && GetOpenPL(OP_SELL)>=0)
-   Lots=0.01;
-   
-   if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_BUY)<0 )
-    {
-    Lots = NormalizeLots(InpSSLOrderLotSize);
-    }
-    else
-    Lots=0.01;
-    
-    Lots=Lots*2;
-    
-    
-    Lots=Lots*balancelomultipler;
-    
-    }
-   
-   
-   // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
+//ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
+
+   if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+     {
+      Lots = NormalizeLots(InpSSLOrderLotSize);
+
+      if(GetOpenPL(OP_BUY)==0  && GetOpenPL(OP_SELL)>=0)
+         Lots=0.01;
+
+      if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_BUY)<0)
+        {
+         Lots = NormalizeLots(InpSSLOrderLotSize);
+        }
+      else
+         Lots=0.01;
+
+      Lots=Lots*2;
+
+
+      Lots=Lots*balancelomultipler;
+
+     }
+
+
+// Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(buyComment);
    double tpDistance = GetDynamicTakeProfitRawPriceGap(buyComment);
 
@@ -34044,7 +34912,7 @@ void OpenSell(string MOMorder="")
      }
 
    bool isMarketOrder = (isTrendExhaustionOrder || isReversalOrder || (isSpikeOrder && (InpFastSpikeMarketOrder || InpSpikeOrderPendingGapUSD <= 0.0)));
-   // Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
+// Pre-gate under Two-Regime System BEFORE gap checks, counter resets, ChangeLots(), and lot logging
    if(InpEnableTwoRegimeSystem && !isPatternOrMomSell &&
       !IsOrderAllowedUnderCurrentRegime((isSpikeOrder ? (isMarketOrder ? OP_SELL : OP_SELLSTOP) : OP_SELL), sellComment, -1))
       return;
@@ -34093,7 +34961,7 @@ void OpenSell(string MOMorder="")
       entryPrice = NormalizeDouble(entryPrice, Digits);
      }
 
-   // USER RULE: Spike orders verify minimum gap between two orders is $50 (InpSpikeOrderMinGapUSD)
+// USER RULE: Spike orders verify minimum gap between two orders is $50 (InpSpikeOrderMinGapUSD)
    double requiredGap = isSpikeOrder ? InpSpikeOrderMinGapUSD : GetDynamicOrderGap(OP_SELL);
    if(!HasMinimumSameOrderGap(OP_SELL, requiredGap, entryPrice))
      {
@@ -34102,31 +34970,31 @@ void OpenSell(string MOMorder="")
      }
    reEntryCounter=0;
    SaveReEntryCounter();
-   //ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
-   
+//ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
+
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
 
-if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
-{
-   Lots = NormalizeLots(InpSSLOrderLotSize);
-   
-   if(GetOpenPL(OP_SELL)==0 && GetOpenPL(OP_BUY)>=0)
-   Lots=0.01;
-   
-    if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_SELL)<0 )
-    {
-    Lots = NormalizeLots(InpSSLOrderLotSize);
-    }
-    else
-    Lots=0.01;
-    
-    Lots=Lots*2;
-    
-    Lots=Lots*balancelomultipler;
-    
-    }
-   
-   // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
+   if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+     {
+      Lots = NormalizeLots(InpSSLOrderLotSize);
+
+      if(GetOpenPL(OP_SELL)==0 && GetOpenPL(OP_BUY)>=0)
+         Lots=0.01;
+
+      if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_SELL)<0)
+        {
+         Lots = NormalizeLots(InpSSLOrderLotSize);
+        }
+      else
+         Lots=0.01;
+
+      Lots=Lots*2;
+
+      Lots=Lots*balancelomultipler;
+
+     }
+
+// Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(sellComment);
    double tpDistance = GetDynamicTakeProfitRawPriceGap(sellComment);
 
@@ -34646,7 +35514,7 @@ double GetTicketLastClosePrice(int ticket)
    return 0.0; // Returns 0 if this ticket has never partially closed yet
   }
 
-  //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
 //| Partial Loss Close Above $50                                     |
 //|                                                                  |
 //| Rules:                                                           |
@@ -34671,8 +35539,7 @@ double GetTicketLastClosePrice(int ticket)
 //+------------------------------------------------------------------+
 void ManagePartialClosesLossAbove50()
   {
-   const double firstRawGap = 5000.0;
-   const double rawGapStep  = 2500.0;
+
    const double lotsToClose = 0.01;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -34748,7 +35615,7 @@ void ManagePartialClosesLossAbove50()
          partialCloseCount = (int)GlobalVariableGet(countKey);
 
       // 5000, 7500, 10000, 12500, 15000...
-      double requiredRawGap = firstRawGap +
+      double requiredRawGap = (firstRawGap/(orderLots*100)) +
                               (partialCloseCount * rawGapStep);
 
       if(rawAdverseDistance < requiredRawGap)
@@ -35451,7 +36318,7 @@ void ManageSingleOrderReverseMomentumShield()
       onlyTicket = OrderTicket();
      }
 
-   // This is deliberately a single-order guard. It does not change basket or opposite-side handling.
+// This is deliberately a single-order guard. It does not change basket or opposite-side handling.
    if(normalMarketCount != 1 || onlyTicket <= 0)
       return;
    if(!OrderSelect(onlyTicket, SELECT_BY_TICKET, MODE_TRADES))
@@ -35538,39 +36405,40 @@ void ManageProfitLadderWithRawPriceGap()
          continue;
 
       double angle = MathAbs(curAngle);
-double desiredSLOffset = 0.0;
-double trailBackRaw = 0.0;
+      double desiredSLOffset = 0.0;
+      double trailBackRaw = 0.0;
 
-if(angle <= 3.0)
-{
-   // Weak trend: lock 50 per step
-   desiredSLOffset = stepLevel * 50.0;
-}
-else if(angle <= 6.0)
-{
-   // Medium trend: 200 raw pullback
-trailBackRaw = 150.0;
-desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
-}
-else
-{
-   // Strong trend: 100 raw pullback
-   trailBackRaw = 100.0;
-   desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
-}
+      if(angle <= 3.0)
+        {
+         // Weak trend: lock 50 per step
+         desiredSLOffset = stepLevel * 50.0;
+        }
+      else
+         if(angle <= 6.0)
+           {
+            // Medium trend: 200 raw pullback
+            trailBackRaw = 150.0;
+            desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
+           }
+         else
+           {
+            // Strong trend: 100 raw pullback
+            trailBackRaw = 100.0;
+            desiredSLOffset = (stepLevel * stepGap) - trailBackRaw;
+           }
 
-if(desiredSLOffset <= 0.0)
-   continue;
+      if(desiredSLOffset <= 0.0)
+         continue;
 
-string why = StringFormat(
-   "Profit Ladder | Gap=%.0f | Step=%d | EMA Angle=%.2f | SL Lock=%.0f | Pullback=%.0f",
-   rawProfitGap,
-   stepLevel,
-   angle,
-   desiredSLOffset,
-   trailBackRaw
-);
-         
+      string why = StringFormat(
+                      "Profit Ladder | Gap=%.0f | Step=%d | EMA Angle=%.2f | SL Lock=%.0f | Pullback=%.0f",
+                      rawProfitGap,
+                      stepLevel,
+                      angle,
+                      desiredSLOffset,
+                      trailBackRaw
+                   );
+
 
       double newSL = (orderType == OP_BUY)
                      ? NormalizeDouble(openPrice + desiredSLOffset, Digits)
@@ -35592,6 +36460,9 @@ string why = StringFormat(
      }
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 void ManageProfitLadder()
   {
    if(GetTotalEAOrders() <= 0)
@@ -36053,7 +36924,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       else
          ObjectMove(0, arrowName, 0, Time[shift], price);
       ObjectSetInteger(0, arrowName, OBJPROP_ARROWCODE, isBuy ? 233 : 234);
-       ObjectSetInteger(0, arrowName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
+      ObjectSetInteger(0, arrowName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
       ObjectSetInteger(0, arrowName, OBJPROP_WIDTH, SignalArrowWidth);
       ObjectSetInteger(0, arrowName, OBJPROP_SELECTABLE, false);
      }
@@ -36066,7 +36937,7 @@ void DrawHistoricalSignal(int shift, bool isBuy)
       else
          ObjectMove(0, textName, 0, Time[shift], textPrice);
       ObjectSetString(0, textName, OBJPROP_TEXT, isBuy ? "Long +1" : "Short -1");
-       ObjectSetInteger(0, textName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
+      ObjectSetInteger(0, textName, OBJPROP_COLOR, isBuy ? BuyColor : SSLSignalSellColor);
       ObjectSetInteger(0, textName, OBJPROP_FONTSIZE, SignalFontSize);
       ObjectSetString(0, textName, OBJPROP_FONT, "Arial");
       ObjectSetInteger(0, textName, OBJPROP_SELECTABLE, false);
@@ -36148,13 +37019,13 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             Print(">>> [SSL BUY RESUMED] Matching MOM BUY signal cleared the RED EQH circle pause.");
            }
 
-          bool recoveryStrengthMomBuyEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
-                                                g_recoveringStrengthMomDirection == 1 &&
-                                                g_recoveringStrengthMomConfirmTime > 0 &&
-                                                Time[1] > g_recoveringStrengthMomConfirmTime);
-          // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals without EMA checks.
-          if((InpEnableMomOrderEntries || recoveryStrengthMomBuyEnabled) &&
-             i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
+         bool recoveryStrengthMomBuyEnabled = (InpEnableMomOrdersAfterRecoveringStrength &&
+                                               g_recoveringStrengthMomDirection == 1 &&
+                                               g_recoveringStrengthMomConfirmTime > 0 &&
+                                               Time[1] > g_recoveringStrengthMomConfirmTime);
+         // Global MOM entries remain optional; a confirmed recovery unlocks later same-direction MOM signals without EMA checks.
+         if((InpEnableMomOrderEntries || recoveryStrengthMomBuyEnabled) &&
+            i == 1 && !forceVisualRedraw && s_lastTriggeredMomBuyBar != Time[1])
            {
             s_lastTriggeredMomBuyBar = Time[1];
             GlobalSSLDirection     = 1;
