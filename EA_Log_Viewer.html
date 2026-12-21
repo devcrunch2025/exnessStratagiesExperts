@@ -4145,12 +4145,12 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">500</div><div class="kpi-sub">MathFloor(Equity / 500) · 2X at $1,000+ · ALL families × m</div></div>
-      <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">× lotMult × basketMult (100% Sat/Sun)</div></div>
+      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7022</div><div class="kpi-sub">v40.83 · OnlySpike=OFF · KeepPendUntilTgt=ON · ReEntry=ON</div></div>
+      <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">1000</div><div class="kpi-sub">MathFloor(Balance / 1000) · 2X at $2,000+ · Base=LastFlatBal</div></div>
+      <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">Live SL ($50 buf) + Del Pendings · No EMA:STRONG wait</div></div>
       <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal Collector</div><div class="kpi-val">$2 / 50%</div><div class="kpi-sub">Starts +$2×m, closes ALL on 50% retrace (no Spike)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Max Loss / SL / Gap</div><div class="kpi-val">-$300 / 10000</div><div class="kpi-sub">MinSameGap=50 · MinOpenBal=$60 · SFP=OFF</div></div>
-      <div class="kpi-card"><div class="kpi-label">Max Orders / Pattern EMA</div><div class="kpi-val">100 / 10</div><div class="kpi-sub">Patterns &amp; MOM bypass ALL EMA checks</div></div>
+      <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal Collector</div><div class="kpi-val">$2 / 50%</div><div class="kpi-sub">Live SL ($25 jump) + close ALL · Pauses in active Spike</div></div>
+      <div class="kpi-card"><div class="kpi-label">SL / TP / Gap / MaxLot</div><div class="kpi-val">10000 / 200</div><div class="kpi-sub">MaxLoss=OFF · MaxLot=0.04×m · M6 Win=Live SL · SFP=OFF</div></div>
     </div>`;
 
     const toolbarHtml = `<div class="card">
@@ -4166,7 +4166,7 @@ body {
         <a class="btn btn-sm" href="#sec-ind-ladder" data-rules-jump="sec-ind-ladder">2. Individual Profit Ladder</a>
         <a class="btn btn-sm" href="#sec-m6" data-rules-jump="sec-m6">3. M6 Combination Table</a>
         <a class="btn btn-sm" href="#sec-day-obs" data-rules-jump="sec-day-obs">4. Day Trading &amp; Observers</a>
-        <a class="btn btn-sm" href="#sec-order-types" data-rules-jump="sec-order-types">5. Types of Orders (18)</a>
+        <a class="btn btn-sm" href="#sec-order-types" data-rules-jump="sec-order-types">5. Types of Orders (20)</a>
         <a class="btn btn-sm" href="#sec-blocked-types" data-rules-jump="sec-blocked-types">6. Blocked Orders</a>
         <a class="btn btn-sm" href="#sec-lot-matrix" data-rules-jump="sec-lot-matrix">7. Pattern Lot Matrix</a>
         <a class="btn btn-sm" href="#sec-spike-rules" data-rules-jump="sec-spike-rules">8. Spike Rules</a>
@@ -4178,19 +4178,19 @@ body {
     const multHtml = `<div class="card rules-section" id="sec-mult">
       <h2>1. Balance Multiplier (<code>balancelomultipler</code>) &amp; Examples</h2>
       <div class="rules-formula-grid">
-        <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathFloor(AccountEquity / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$868 / 500 = 1.736</code> → floors to <strong>1X</strong>; <strong>2X</strong> starts at <strong>$1,000</strong>.</div></div>
-        <div class="rules-formula"><strong>Daily Equity Basket Multiplier</strong><code>Empty or Mixed BUY+SELL = 1X\nSingle-Side (BUY-only or SELL-only) = 2X</code></div>
-        <div class="rules-formula"><strong>Effective Daily Target / Step Multiplier</strong><code>DailyAmountMult = balancelomultipler × BasketMult\nWeekend (Sat/Sun) uses full 100% amount (no halving)</code></div>
+        <div class="rules-formula"><strong>Lot / Core Multiplier</strong><code>balancelomultipler = MathMax(1, MathFloor(AccountBalance / AccountMultiplierLOT))</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Example: <code>$1,000 / 1000 = 1.000</code> → <strong>1X</strong>; <strong>2X</strong> starts at <strong>$2,000</strong>. Uses <code>AccountBalance()</code> for stability during drawdowns.</div></div>
+        <div class="rules-formula"><strong>Day Base (Last Flat Balance)</strong><code>g_lastFlatBalance = AccountBalance() when total open market orders == 0</code><div class="kpi-sub" style="margin-block-start:0.25rem;">Persisted in GlobalVariable <code>EA_FLATBAL_&lt;acct&gt;_&lt;magic&gt;_&lt;sym&gt;</code>; seeds <code>g_dayOpeningBalance</code> &amp; Plans A/C/D so drawdown balance gaps never inflate Day Target.</div></div>
+        <div class="rules-formula"><strong>Daily Equity Basket &amp; Effective Mult</strong><code>Empty / Mixed = 1X | Single-Side = 2X\nDailyAmountMult = balancelomultipler × BasketMult (100% Sat/Sun)</code></div>
       </div>
       <div class="filter-grid" style="margin-block-end:0.75rem;">
-        <div class="field"><label for="rule-eq-input">Test Equity / Balance ($)</label><input type="number" id="rule-eq-input" min="1" step="10" value="868"></div>
-        <div class="field"><label for="rule-div-input">AccountMultiplierLOT</label><input type="number" id="rule-div-input" min="1" step="50" value="500"></div>
+        <div class="field"><label for="rule-eq-input">Test Equity / Balance ($)</label><input type="number" id="rule-eq-input" min="1" step="50" value="1000"></div>
+        <div class="field"><label for="rule-div-input">AccountMultiplierLOT</label><input type="number" id="rule-div-input" min="1" step="50" value="1000"></div>
         <div class="field"><label for="rule-basket-select">Basket State (Day Equity)</label><select id="rule-basket-select"><option value="1">Empty / Mixed BUY+SELL (1X)</option><option value="2">Single-Side BUY-only or SELL-only (2X)</option></select></div>
         <div class="field"><label for="rule-weekend-select">Day Type</label><select id="rule-weekend-select"><option value="1">All Days — Weekday &amp; Sat/Sun (100%)</option></select></div>
       </div>
       <div id="rules-mult-live-out" class="banner info" style="margin-block-end:0.75rem;"></div>
       <div id="rules-mult-table-host"></div>
-      <p class="rules-note">Refreshed on fresh init, broker balance recovery, and daily Dubai 20:00 rollover (fixed during the day so floating drawdown doesn't shrink lot sizing mid-session). Max Loss uses <code>lotMult</code> only (not BasketMult).</p>
+      <p class="rules-note">Dubai session resets run at <strong>08:00 &amp; 20:00 GST</strong> (12h sessions), resetting <code>g_eqAboveBal*</code>, <code>g_eqSep*</code>, and <code>DayProfitLadder*</code> cleanly while seeding <code>g_dayOpeningBalance</code> from <code>g_lastFlatBalance</code>. Pending orders are preserved across resets when <code>InpKeepPendingsUntilDailyTarget = true</code>.</p>
     </div>`;
 
     // 2. Individual Order Profit Ladder
@@ -4198,8 +4198,8 @@ body {
     for (let step = 1; step <= 10; step++) {
       const move = step * 200;
       const a0 = step * 50;
-      const a1 = move - 200;
-      const a2 = move - 500;
+      const a1 = move - 150;
+      const a2 = move - 100;
       ladderRows.push({
         step,
         move,
@@ -4217,8 +4217,8 @@ body {
         { key: "step", label: "Step", type: "number", cls: "num" },
         { key: "move", label: "Favorable Raw Move", type: "number", cls: "num", render: r => `+$${r.move}` },
         { key: "flatSL", label: "|EMA Angle| <= 3.0 (step × $50)", cls: "num pos" },
-        { key: "midSL", label: "3.0 < |EMA Angle| <= 6.0 (move - $200)", sortVal: r => r.midNum, cls: r => r.midNum > 0 ? "num pos" : "num" },
-        { key: "steepSL", label: "|EMA Angle| > 6.0 (move - $500)", sortVal: r => r.steepNum, cls: r => r.steepNum > 0 ? "num pos" : "num" }
+        { key: "midSL", label: "3.0 < |EMA Angle| <= 6.0 (move - $150)", sortVal: r => r.midNum, cls: r => r.midNum > 0 ? "num pos" : "num" },
+        { key: "steepSL", label: "|EMA Angle| > 6.0 (move - $100)", sortVal: r => r.steepNum, cls: r => r.steepNum > 0 ? "num pos" : "num" }
       ],
       ladderRows
     );
@@ -4252,9 +4252,10 @@ body {
       { item: "Min Order Count & Search Limits", value: "Min 2 orders | Pairs: 30, Triplets: 20, Quartets: 12", detail: "Evaluates >= 2 orders (pairs, triplets, quartets) from up to 100 eligible candidates." },
       { item: "Weak EMA Override", value: "Always uses Low-Angle column", detail: "When IsEmaWEAKDistanceReduced50PercentFromPeak() is true, even |Angle| > 4° uses the low-angle thresholds." },
       { item: "Priority Order", value: "1) Opposite losers first, 2) Same-side losers", detail: "InpMethod6PrioritizeOppositeLosers = true." },
-      { item: "Full Combo Action", value: "Close losers → Close winner at market (true)", detail: "InpMethod6CloseWinnerAtMarket = true; if false, tightens winner SL by InpMethod6SLDistanceUSD ($20)." },
-      { item: "Partial Lot Combo", value: "ON (max auto-safe cut; winner half-close >0.01L)", detail: "InpMethod6EnablePartialLotCombination = true, InpMethod6PartialHalfCloseWinner = true, InpMethod6PartialMaxCutLots = 0.0 (auto max leaving >=0.01L)." },
-      { item: "Pending Re-Entry After Winner Close", value: "ON (only when 0 open orders remain)", detail: "InpMethod6CreatePendingOnWinnerClose = true." },
+      { item: "Full Combo Action (LIVE 7021)", value: "Close losers → Tighten winner SL to live price (false)", detail: "InpMethod6CloseWinnerAtMarket = false: closes losers (opp first, same second), then tightens winner SL to Bid/Ask ± minStopDist (min $20, never looser than BE/breathing SL) and keeps winners running." },
+      { item: "Partial Lot Combo (LIVE 7021)", value: "ON | Winner SL live price (false)", detail: "InpMethod6EnablePartialLotCombination = true, InpMethod6PartialCloseWinnerAtMarket = false, InpMethod6PartialHalfCloseWinner = true, InpMethod6PartialMaxCutLots = 0.0 (auto max safe)." },
+      { item: "Same-Type Tier Matching", value: "Direction-only (LIVE 7008+)", detail: "Same-type pairs/triplets/basket classify by BUY/SELL direction regardless of individual order P/L." },
+      { item: "Pending Re-Entry After Winner Close", value: "Standby while CloseWinnerAtMarket = false", detail: "InpMethod6CreatePendingOnWinnerClose = true (only fires when winners are closed at market and 0 same-side open orders remain)." },
       { item: "Excluded Orders", value: "Recovery, FLIP Support, M7_, shielded SPIKE", detail: "Recovery with/without parent, FLIPBasketSupport, and active/shielded Type 3 orders are skipped." },
       { item: "Pause During Active SPIKE", value: "InpPauseMethod6DuringSpike = true", detail: "Pauses all Method 6 combinations while live Spike velocity/climax, Spike lifecycle state 1, or Day Profit Spike pause is active." }
     ];
@@ -4271,23 +4272,25 @@ body {
 
     // 4. Day Trading Profit, Step Trading & Observers
     const dayRows = [
-      { observer: "Day Profit Target (Phase 1)", status: "ACTIVE", trigger: "DailyEquityStopUSD = $1 × lotMult × basketMult (full Sat/Sun)", action: "Closes ALL orders & deletes pendings, draws green V-line TARGET, switches into Phase 2 step tracking." },
-      { observer: "Day Step Trading (Phase 2)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-close equity", action: "On each step hit: closes ALL orders & deletes pendings, draws aqua V-line STEP_#N, advances next step target." },
-      { observer: "Equity > Balance Profit Collector", status: "ACTIVE", trigger: "Floating profit (Equity − Balance) >= $2 × mult; closes on 50% retrace from peak while > $0 (paused during active Type 3 Spike)", action: "Closes ALL open orders & deletes pendings (EqAboveBalProfitCollect), draws dotted Gold V-line, keeps trading active." },
-      { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders, draws orange dashed V-line RETRACE_STOP, pauses trading until Dubai reset / auto-resume." },
-      { observer: "Adverse Day Max Loss", status: "ACTIVE", trigger: "Equity <= DayOpeningBal - ($300 × lotMult)", action: "Closes ONLY the single highest losing EA market order, draws red V-line ADVERSE_CUT, logs DAILY_EQUITY_MAX_LOSS_CUT, continues trading, and resets Day Equity base/target/max-loss from current AccountBalance()." },
-      { observer: "Auto-Resume & Mode", status: "ACTIVE", trigger: "EMA Flip (ON), Angle >2° SSL (ON), Type 3 Spike (ON, bypass cooldown), V/V-R & Gold Diamond (ON), InpResumeDayTradingOnAllPatternSignals (OFF: PAT_*/RSB_*/SFP_*/TRAP_* do not auto-resume), Circle (OFF), H-Line Dist (OFF); Cooldown 30m", action: "RESUME_MODE_TRAIL_STEP (0): resumes directly in step mode with DailyEquitySafetyFloor = $300 × mult buffer. First SSL order (non-SPIKE, non-MOM) after Day Equity resume / Day Target / Day Step hit waits for EMA: STRONG (patterns, MOM, V/V-R, RSB, TRAP unaffected)." },
+      { observer: "Day Profit Target (Phase 1, LIVE 7018)", status: "ACTIVE", trigger: "DailyEquityStopUSD = $1 × lotMult × basketMult (base = g_lastFlatBalance)", action: "InpDayEqHitUseLiveSLInsteadOfClose = true: deletes pendings and tightens ALL open orders' SL to live Bid/Ask ± $50 buf (min 1.2× stop level); advances into Phase 2 step mode. Clean dashed green TGT chart marker." },
+      { observer: "Day Step Trading (Phase 2, LIVE 7018)", status: "ACTIVE", trigger: "DailyEquityTrailStepUSD = $1 × lotMult × basketMult above post-hit equity", action: "On each step / resumed step hit: deletes pendings and tightens ALL open orders' SL to live price ($50 buf), advances next step target. Clean S#/RS# diamond marker (no vertical line spam)." },
+      { observer: "Equity > Balance Profit Collector (LIVE 7014/7016)", status: "ACTIVE", trigger: "Floating profit (Equity − Balance) >= $2 × mult; 50% peak floor (paused during active Type 3 Spike)", action: "InpEnableEqAboveBalLiveSL = true ($25 min jump) tightens dominant-side broker SL forward to lock 50% of peak diff; includes ALL order types (incl. RNGREV_ & non-active-spike orders). Market-close backstop closes ALL EA orders if floor is breached." },
+      { observer: "Keep Pendings Until Daily Target (LIVE 7017)", status: "ACTIVE", trigger: "InpKeepPendingsUntilDailyTarget = true (central gate in SafeOrderDelete + raw OrderDelete guards)", action: "Blocks EMA-flip, MonitorOppositeEmaOrders, H-line, SSL-change, same-pending-open, Two-Way pivot, ReEntry cancel, stale-spike, T1 stall, and Dubai session-reset pending deletes. Allows ONLY DailyEquity*, TradingStop*, ProcessSSL30MinBothSides (OCO/expiry), emergency capacity, SafeOrderModify:*, ManualPause, & full flatten." },
+      { observer: "Day Retrace Stop Floor", status: "ACTIVE", trigger: "Equity <= floorEquity (tiered % of peak day profit — see table below)", action: "Closes ALL orders & deletes pendings, draws dashed amber STOP / R-STOP, and calls PerformDayTradingResume() immediately. Middle-center warning banner flashes at 60%→50%." },
+      { observer: "Adverse Day Max Loss", status: "DISABLED", trigger: "DailyEquityMaxLossUSD = 0 (OFF)", action: "Disabled in current code defaults (previously -$300 × lotMult highest-loser cut)." },
+      { observer: "Auto-Resume & Signal Wait (LIVE 7019)", status: "ACTIVE", trigger: "InpRequireStrongEmaForDayResumeFirstOrder = false | RESUME_MODE_TRAIL_STEP (0)", action: "Continues trading IMMEDIATELY after Day Target / Step / Retrace Stop for ALL order types (no EMA: STRONG wait). SafetyFloor = $300 × mult." },
+      { observer: "SSL 30MIN Two-Sided Pendings (LIVE 7011)", status: "ACTIVE", trigger: "Every 30m: BUY STOP Ask+$500 & SELL STOP Bid-$500 (0.01L × m, SL/TP 10000)", action: "OCO + 30m expiry + AdjustPendingPriceForMinSameSideGap ($200). Bypasses ALL strategy filters in SafeOrderSend() and exempt from EMA-flip & H-line deletes." },
       { observer: "Step Trading Momentum Cap", status: "ACTIVE", trigger: "InpCapStepTradingMomentumLot001 = true", action: "During resumed/step trading, caps strong momentum lot to 0.01 × lotMult (InpStepTradingMomentumUsesMultiplier = true)." },
       { observer: "Pause Day Profit During Spike", status: "ACTIVE", trigger: "InpPauseDayProfitDuringSpike = true (Continue on Opp Loss = true)", action: "Holds Day Target/Step/Floor while Type 3 Spike is active, unless an opposite open order is in floating loss." },
-      { observer: "Spike Bucket Profit Ladder", status: "ACTIVE", trigger: "Min $2×mult, Step $10×mult; Protect <$20: 80%, >=$20: 70%, >=$40: 90%; TP=1000 raw", action: "Only SPIKE orders. Post-end runs >=30m: protects small peaks ($1×mult at 50%), cuts dead losing buckets at -$5×mult." },
-      { observer: "Price Gap >1000 & Day >5%", status: "ACTIVE", trigger: "|Price - EMA flip anchor| > 1000 raw AND Day Equity Profit > 5% vs Dubai 00:00", action: "InpEnablePriceGapDayProfitClose = true -> closes ALL open orders." },
-      { observer: "Deep Drawdown Shield (Choice B)", status: "ACTIVE", trigger: "DD gap >= $200, recovers to Balance - $2×mult (or 90% early if |Angle| > 6°)", action: "ARM SHIELD live-SL OFF. On recovery: deletes pendings, sets shared ±$200 exit on ALL BUY & SELL orders (Bearish=Bid-200: BUY SL/SELL TP; Bullish=Ask+200: SELL SL/BUY TP) via dedicated OrderModify." },
-      { observer: "Eq-Balance Separation 50%", status: "ACTIVE", trigger: "Gap >= $50×mult locks sep point; peak gain >= $30×mult arms floor", action: "InpEnableEqSepBounceProtect = true -> retains 50% of (Peak - SepPoint); closes losers & secures winners to Live SL." },
+      { observer: "Spike Bucket Profit Ladder", status: "ACTIVE", trigger: "Min $1×mult, Step $5×mult; Protect <$5: 50%, $5–$20: 80%, $20–$40: 70%, >=$40: 90%; TP=1000 raw", action: "Only SPIKE orders. Live step SL ($60 buf, $100 min jump) & green-bucket stack block ($1.50×m). InpEnableSpikePostEndCleanup = false (post-end loss/dead cuts OFF)." },
+      { observer: "Price Gap >1000 & Day >5%", status: "ACTIVE", trigger: "|Price - EMA flip anchor| > 1000 raw AND Day Equity Profit > 5% vs Dubai session base", action: "InpEnablePriceGapDayProfitClose = true -> closes ALL open orders." },
+      { observer: "Hourly Profit Plans A / B / C / D", status: "CONDITIONAL", trigger: "A: 1h >5% | B: side loss cut | C: 30m >10% | D: 1m 15–90% HrReset", action: "InpEnableHourlySideLossCut = true. Evaluated vs g_dubaiDayOpeningEquity (seeded from g_lastFlatBalance)." },
+      { observer: "Deep Drawdown Shield (Choice B)", status: "DISABLED", trigger: "InpEnableDeepDrawdownRecoveryShield = false", action: "Disabled in current code defaults." },
+      { observer: "Eq-Balance Separation 50%", status: "DISABLED", trigger: "InpEnableEqSepBounceProtect = false", action: "Disabled in current code defaults (state still reset on Dubai 08:00/20:00 rollover)." },
+      { observer: "Dubai Night / 11-16 Close", status: "DISABLED", trigger: "InpEnableDubaiNightOneSideCloseAll = false", action: "Disabled in current code defaults." },
       { observer: "Lone Order V-Visit Close", status: "ACTIVE", trigger: "InpEnableVShapeSameOrderVisitCloseAllOrders = true", action: "Closes EA orders after a lone position retraces back to entry following $1000 adverse move." },
-      { observer: "Hourly Plans A / B / C / D", status: "CONDITIONAL", trigger: "A: 1h >5% (ON) | B: 1h side loss >30% cut 20%L (ON) | C: 15m >10% (ON) | D: 1m 31%..90% (OFF)", action: "Vs Dubai 00:00 opening equity. Plans A & C close ALL; Plan B cuts 20% of losing side lots." },
-      { observer: "Dubai Night / 11-16 Close", status: "ACTIVE", trigger: "11AM–4PM Dubai one-side (0 BUY or 0 SELL), OR >5% day profit, OR 11:45 PM force close (Angle 0–1° filter)", action: "Closes all open orders once per day when triggered." },
-      { observer: "5% Equity Ladder Reset", status: "DISABLED", trigger: "enable5PercentClose = true BUT CloseOrdersAtProfitFromOpeningBalanceEveryStep = 0", action: "Returns immediately (inactive while step value is 0)." },
-      { observer: "Legacy DayProfitLadder / StepLoss / EqDD Lot / Basket / TwoWay / EQL5", status: "DISABLED", trigger: "EnableDayProfitLadder=false, StepLoss=false, EqDdLotReduction=false, BasketProfitClose=false, TwoWayEngine=false, EQL5=false, BasketDeRisk=false", action: "Disabled in current code defaults." }
+      { observer: "Chart Visuals & Dashboard (LIVE 7009/7010/7012)", status: "ACTIVE", trigger: "InpShowDayEqStepVLines = false | Right Dash Sec 5 = BLOCKED ORDERS (LATEST 10)", action: "Compact markers (TGT/S#/RS#/STOP/CUT/EQ+$), 3-tier anti-overlap, short header title (60-char cap + full tooltip), latest 10 distinct block reasons with xN hit count & tooltips." },
+      { observer: "5% Equity Ladder Reset / Legacy Engines", status: "DISABLED", trigger: "Step=0, DayProfitLadder=false, StepLoss=false, EqDdLotReduction=false, BasketProfitClose=false, TwoWayEngine=false, EQL5=false", action: "Disabled in current code defaults." }
     ];
     const retraceRows = [
       { peak: "Peak < $10 × mult", pct: "50% (baseline DailyEquityRetraceFloorPct = 50.0)", note: "Baseline floor; never drops below DailyEquityRetraceFloorPct" },
@@ -4312,21 +4315,23 @@ body {
       ], retraceRows)}
     </div>`;
 
-    // 5. Types of Orders (All 18 Comment Families)
+    // 5. Types of Orders (All 20 Comment Families)
     const orderTypesRows = [
-      { family: "SSL_REGULAR", prefix: "SSL Long / SSL Short", status: "ACTIVE", desc: "Standard SSL crossover trend entries (same-order gap >= $50, SL 10000 raw)." },
+      { family: "SSL_REGULAR", prefix: "SSL Long / SSL Short", status: "ACTIVE", desc: "Standard SSL crossover trend entries (same-order gap >= $200, SL/TP 10000 raw). Opposite-EMA basket loss bypass ON (LIVE 7015)." },
+      { family: "SSL_INTERVAL", prefix: "SSL LONG 30MIN / SSL SHORT 30MIN", status: "ACTIVE", desc: "Interval two-sided pending stop orders (InpSSL30MinIntervalMinutes = 30, $500 gap, 0.01L × m, SL/TP 10000). OCO + expiry + smart AdjustPendingPriceForMinSameSideGap ($200). Bypasses ALL strategy filters & EMA-flip/H-line deletes (LIVE 7011)." },
+      { family: "RANGE_REVISIT", prefix: "RNGREV_BUY_<ts> / RNGREV_SELL_<ts>", status: "ACTIVE", desc: "Major >=$800 swing revisit reversal runners (timestamped suffixes grouped cleanly in HTML viewer). Exempt from counter-EMA stacking; included in Eq>Bal when InpEqAboveBalIncludeAllOrders = true." },
       { family: "SSL_MOM", prefix: "MOM_BUY / MOM_SELL / SSL * MOM", status: "ACTIVE", desc: "Momentum-confirmed entries; bypass EMA distance, EMA direction, EMA angle, Regime 2 EMA200, sweep-opposite angle, and Day Resume weak-EMA gates during order creation (also satisfies near-EMA200 MOM confirmation)." },
       { family: "SSL_CEMA", prefix: "SSL Long CEMA / SSL Short CEMA", status: "ACTIVE", desc: "Counter-EMA SSL entries; strictly require matching MOM_BUY / MOM_SELL on latest closed candle." },
-      { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (5m dist >= $500 @ >= $400, 1-bar flash >= $300 & >= 3×ATR, or climax >= $1000). Lots: 0.02, 0.02, 0.03, 0.04, 0.04 × m, max 5/side. TP = $1000 raw, managed by Spike Profit Ladder." },
+      { family: "SSL_SPIKE", prefix: "SPIKE_BUY / SPIKE_SELL", status: "ACTIVE", desc: "Type 3 Spike entries (5m dist >= $500 @ >= $400, 1-bar flash >= $300 & >= 3×ATR, or climax >= $1000). Lots: 0.02, 0.02, 0.03, 0.04, 0.04 × m (clamped by InpMaxOrderLotSize = 0.04×m), max 5/side. TP = $1000 raw, managed by Spike Profit Ladder." },
       { family: "SSL_SWEEP", prefix: "*SWEEP*", status: "ACTIVE", desc: "Liquidity sweep SSL entries triggered on BSL/SSL sweep signals." },
-      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. Uses ChangeLots() × m (0.01–0.03 × m), no per-side cap ($50 gap). On detection, tightens all open profit orders' SL to -$100 raw from live price (BUY: Bid-100, SELL: Ask+100; tighten-only). Bypasses strategy/EMA/regime/H-line/sweep/stacking/cap blocks." },
+      { family: "V_REVERSE", prefix: "V_BUY_<ts> / V_SELL_<ts>", status: "ACTIVE", desc: "Multi-bar V-Shape Reversal (90-bar lookback, $500 swing, >=$150 or 20% rebound in 2–8 bars, 12-bar cooldown). Green 'V' / Red 'V-R' markers. Uses ChangeLots() × m (clamped 0.04×m), max 2/side (VShapeReverseMaxActivePerSide = 2). On detection, tightens open profit orders' SL to -$100 raw from live price (RNGREV_ exempt)." },
       { family: "RECOVERING_STRENGTH", prefix: "RSB_BUY_<ts> / RSB_SELL_<ts>", status: "ACTIVE", desc: "Recovering Strength profit-direction orders ($500+ EMA200 extension, 50% pullback reclaim, per-peak dedup, 0.01L × balancelomultipler, max 2/side, $100 gap). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation." },
       { family: "CHART_PATTERN", prefix: "PAT_<SHAPE>_<SIDE>_<ts>", status: "ACTIVE", desc: "Observed patterns >= $500 range (W/M >= $300): W (BUY, peak spacing 4–45 bars, break window 3–20 bars), M (SELL, peak spacing 4–45 bars, break window 3–20 bars), HEAD_SHOULDERS, INVERSE_HS, DIAMOND, TRIANGLE, PENNANT, FLAG (0.01L × balancelomultipler, max 2/side). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation; breakout shapes (FLAG/PENNANT/TRIANGLE/DIAMOND) still check Squeeze Momentum filter." },
       { family: "SFP_SWEEP", prefix: "SFP_BUY_<ts> / SFP_SELL_<ts>", status: "DISABLED", desc: "Disabled (InpEnableSfpOrders = false). Swing Failure Pattern liquidity sweep ($50–$250 pierce beyond 4–40 bar swing high/low, close back inside, wick >=45%). When enabled: 0.01L × balancelomultipler, SL uses StopLossRawPriceGap via GetDynamicStopLossRawPriceGap(), TP >=$250 / 2:1 wick risk, max 2/side." },
       { family: "TRAP_FAKEOUT", prefix: "TRAP_BUY_<ts> / TRAP_SELL_<ts>", status: "ACTIVE", desc: "Inverse of failed FLAG/PENNANT breakouts closing back inside consolidation box within 3 bars. Opens in profit direction bypassing EMA/angle/H-line/sweep/stacking/regime gates (still honors Daily Equity & Deep DD halts). 0.01L × balancelomultipler, tight extreme SL (±$50 raw, max $600 risk), TP >=$250 / 2:1 RR, max 2/side." },
       { family: "SPIKE_REVERSE", prefix: "SPK_REV_BUY_<ts> / SPK_REV_SELL_<ts>", status: "ACTIVE", desc: "Opens opposite order when SPIKE_END fires (Bull spike end -> SELL, Bear spike end -> BUY; 0.01L × balancelomultipler). SL $1000 raw (-$10.00/0.01L), TP $500 raw (+$5.00/0.01L), max 2/side, $100 gap. Bypasses directional/EMA/H-line/sweep/stacking/regime gates; separate from Spike bucket ladder." },
       { family: "T3_REVERSAL_EXHAUSTION", prefix: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", desc: "Trend exhaustion consolidation breakout/reversal (6-candle run >=80% agree, 4-candle consolidation). Bypasses EMA distance/direction/angle, Regime 2 EMA200, and sweep-opposite angle checks during order creation." },
-      { family: "PROFIT_REENTRY", prefix: "SSL Profit ReEntry", status: "ACTIVE", desc: "Re-entry after profitable close; always requires EMADirection == trade direction." },
+      { family: "PROFIT_REENTRY", prefix: "SSL Profit ReEntry", status: "ACTIVE", desc: "ON (EnableProfitReEntryStop = true, LIVE 7022). Pending stop after closed batch >= -$1 (gap $30 raw, same-order gap $100 raw); routes through SafeOrderSend() with ALL SSL gates (type switch, steep angle, lot clamp 0.04×m, stacking, squeeze, strict EMADirection match, near-EMA200 MOM, EQH/EQL line/circle, range revisit, Regime 2, weak EMA). Pending helpers remain stubbed." },
       { family: "T1_STALL", prefix: "T1_STALL_PENDING", status: "ACTIVE", desc: "Auto-expiring breakout pending stop ($30 raw gap, 15m expire) after flat-range stall close leaves 0 same-side orders." },
       { family: "HLINE_SWEEP", prefix: "EQH / EQL / HLINE", status: "ACTIVE", desc: "Horizontal equal-high/equal-low line breakout/pending orders (1h live pending check, live SL tightening rules)." },
       { family: "FLIP_SUPPORT", prefix: "FLIPBasketSupport", status: "ACTIVE", desc: "Support hedge order (0.01L × balancelomultipler, SL 10000, TP 2000, step-trail +125->+25; requires |EMA Angle| < 2.0 deg; close on flip OFF)." },
@@ -4334,7 +4339,7 @@ body {
       { family: "RECOVERY_BASKET", prefix: "RECOVERY_* / LOSS_RECOVERY / HORIZREC", status: "DISABLED", desc: "Excluded from normal M6/Individual ladders; uses dedicated step-trail (InpEnableHorizontalLineRecovery = false, InpEnableLsdStructuralRecovery = false)." }
     ];
     const orderTypesHtml = `<div class="card rules-section" id="sec-order-types">
-      <h2>5. Types of Orders (All 18 Report Comment Families)</h2>
+      <h2>5. Types of Orders (All 20 Report Comment Families)</h2>
       ${buildSortableTable("tbl-ref-order-types", "Order Families, Comment Prefixes & Rules", [
         { key: "family", label: "Family Key", render: r => `<code>${esc(r.family)}</code>` },
         { key: "prefix", label: "MT4 Comment Pattern", render: r => `<code>${esc(r.prefix)}</code>` },
@@ -4346,7 +4351,9 @@ body {
     // 6. Types of Blocked Orders
     const blockedRows = [
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAILY EQUITY PAUSED", reason: "Daily equity target stop or retrace floor paused new orders. (Adverse Day Max Loss cuts only the highest loser and continues.)" },
-      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "First regular SSL order (SSL Long / SSL Short / SSL Profit ReEntry, excluding SPIKE & MOM) after Day Equity resume, Target Hit, Step Hit, or Resumed Step Hit waits for EMA: STRONG. Patterns (PAT_*), MOM, V/V-R, RSB, TRAP, SPIKE, FLIP, and H-line orders are NOT blocked." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | DAY RESUME WAITS STRONG EMA", reason: "DISABLED in LIVE 7019 (InpRequireStrongEmaForDayResumeFirstOrder = false). Trading continues immediately after Day Target / Step / Retrace Stop for all order types." },
+      { cat: "Global / Session", tag: "ORDER BLOCKED | ONLY SPIKE MODE", reason: "InpOnlySpikeOrders = true restricts trading to SPIKE/FALL/HIKE/RISE/SPK_REV/M7 only (currently false = ALL ORDERS)." },
+      { cat: "Zone / Line / Spike", tag: "BUY/SELL BLOCKED | MAJOR E-HIGH/E-LOW & H-HIGH/H-LOW REVISIT", reason: "RNGREV800+ major swing revisit zone blocks chasing into highs/lows (bypassed by SSL 30MIN/60MIN interval pendings)." },
       { cat: "Signal / Filter", tag: "ORDER BLOCKED | SQUEEZE MOMENTUM FILTER", reason: "TTM Squeeze Momentum (BB 20,2.0 vs KC 20,1.5 ATR) is compressed (Squeeze ON) or momentum opposes trade direction (active on FLAG/PENNANT/TRIANGLE/DIAMOND breakouts; optional for SSL via InpEnableSqueezeFilterForSsl)." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DAY PROFIT LADDER STOPPED", reason: "Legacy Day Profit Ladder halted trading." },
       { cat: "Global / Session", tag: "ORDER BLOCKED | DEEP DD SHIELD CLAMPED", reason: "Deep Drawdown Recovery Shield is clamping live SLs until basket closes." },
@@ -4366,9 +4373,10 @@ body {
       { cat: "Capacity / Broker", tag: "BUY/SELL BLOCKED | SSL SIGNAL PENDING USED", reason: "This SSL crossover signal already placed its pending order." },
       { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | EMA IS BEARISH/BULLISH", reason: "Requested side opposes EMADirection." },
       { cat: "EMA / Angle / MOM", tag: "FLIP SUPPORT BLOCKED | EMA ANGLE >= 2", reason: "FLIPBasketSupport orders only open when |EMA Angle| < 2.0 deg (FLIPBasketSupportMaxEmaAngle = 2.0)." },
-      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH EMA & |ANGLE|>3", reason: "Counter-EMA steep angle block (>3°). Bypassed by ALL patterns & MOM signals (isPatternNoEmaCheck: PAT_*, RSB_*, TRAP_*, SFP_*, SPK_REV_*, V_*, T3_*, MOM)." },
-      { cat: "EMA / Angle / MOM", tag: "STRONG OPPOSITE EMA (>4 DEG)", reason: "Opposes EMADirection with |GlobalEmaAngle30| > 4° (regular SSL only; bypassed by isPatternNoEmaCheck & Type 1 weak opposite)." },
-      { cat: "EMA / Angle / MOM", tag: "EMA DIST WEAK (<50% PEAK)", reason: "Same-side regular SSL blocked while EMA distance fell below 50% of peak with |Angle| > 4°. Bypassed by ALL patterns & MOM signals (isPatternNoEmaCheck)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | BEARISH/BULLISH EMA & |ANGLE|>3", reason: "Counter-EMA steep angle block (>3°). Bypassed by ALL patterns & MOM, SSL 30MIN/60MIN interval orders, and regular SSL when opposite-EMA basket is in loss (LIVE 7015: InpAllowSslWhenOppEmaBasketInLoss = true, MinUSD = $0)." },
+      { cat: "EMA / Angle / MOM", tag: "BUY/SELL BLOCKED | COUNTER-EMA STACKING", reason: "Blocks adding to a side when EMADirection is opposite & side already has orders. Exempt: RNGREV_, SSL 30MIN/60MIN interval, and regular SSL when opposite-EMA basket is in loss (max order count & lot caps remain enforced)." },
+      { cat: "EMA / Angle / MOM", tag: "STRONG OPPOSITE EMA (>4 DEG)", reason: "Commented out in SafeOrderSend() (not currently blocking)." },
+      { cat: "EMA / Angle / MOM", tag: "EMA DIST WEAK (<50% PEAK)", reason: "Same-side regular SSL blocked while EMA distance fell below 50% of peak with |Angle| > 4° (unless same-side open count > 0, or opposite-EMA basket is in loss — LIVE 7015). Bypassed by patterns, MOM & SSL interval orders." },
       { cat: "EMA / Angle / MOM", tag: "SSL ORDER EMA WEAK SAME DIRECTION", reason: "Non-MOM regular SSL order blocked whenever EMA is weak in same direction (no angle threshold). Bypassed by ALL patterns & MOM signals." },
       { cat: "EMA / Angle / MOM", tag: "EMA DIRECTION/ANGLE MISMATCH", reason: "Bullish EMA with angle < 0 or Bearish EMA with angle > 0 (blocks regular non-MOM/non-SPIKE SSL)." },
       { cat: "EMA / Angle / MOM", tag: "[REMOVED] MOM BUY/SELL BLOCKED | EMA NOT BULLISH/BEARISH", reason: "Removed in LIVE-6001: MOM_BUY / MOM_SELL no longer check EMADirection in DrawMomentumMarkers(), OpenBuy(), OpenSell(), or SafeOrderSend()." },
@@ -4409,7 +4417,8 @@ body {
       { stage: "4. Open Type 3 Orders", condition: "includeOpenOrders = true AND any open SPIKE / Type 3 managed order exists", effect: "Keeps Spike Ladder active until orders close." },
       { stage: "SPIKE_END (Slowdown)", condition: "After >= 5m since start, completed 5m step < $50 AND rolling 5m delta < $500", effect: "Fires SPIKE_END & opens SPK_REV_* opposite (0.01L × m, SL $1000, TP $500)." },
       { stage: "SPIKE_END (EMA Return)", condition: "After >= 60s with 0 open Type 3 orders, live EMA200 dist < $50", effect: "Cleans up active spike lifecycle state." },
-      { stage: "During Active Spike", condition: "InpPauseDayProfitDuringSpike = true | InpPauseMethod6DuringSpike = true | InpEqAboveBalPauseDuringSpike = true", effect: "Pauses Day Profit target/step/floor (unless opp losing order), Method 6, & Eq>Bal Collector; Spike Profit Ladder stays ON." }
+      { stage: "During Active Spike", condition: "InpPauseDayProfitDuringSpike = true | InpPauseMethod6DuringSpike = true | InpEqAboveBalPauseDuringSpike = true", effect: "Pauses Day Profit target/step/floor (unless opp losing order), Method 6, & Eq>Bal Collector; Spike Profit Ladder stays ON (Min $1×m, Step $5×m, 50%/80%/70%/90%)." },
+      { stage: "Post-End Cleanup", condition: "InpEnableSpikePostEndCleanup = false (OFF)", effect: "Dead-spike cut, -$2.50 post-end loss cut, 30m timeout, and small-peak 50% post-end lock are currently DISABLED." }
     ];
     const spikeRulesHtml = `<div class="card rules-section" id="sec-spike-rules">
       <h2>8. Type 3 Spike Activation &amp; <code>SPIKE_END</code> Rules</h2>
@@ -4445,20 +4454,20 @@ body {
   }
 
   function updateMultiplierViews() {
-    const eq = Math.max(1, Number($("rule-eq-input")?.value) || 868);
-    const div = Math.max(1, Number($("rule-div-input")?.value) || 500);
+    const eq = Math.max(1, Number($("rule-eq-input")?.value) || 1000);
+    const div = Math.max(1, Number($("rule-div-input")?.value) || 1000);
     const basketMult = Number($("rule-basket-select")?.value) || 1;
     const weekendFactor = Number($("rule-weekend-select")?.value) || 1;
     const lotMult = calcLotMult(eq, div);
     const dailyMult = lotMult * basketMult;
     const dayTarget = 1.0 * dailyMult * weekendFactor;
     const dayStep = 1.0 * dailyMult * weekendFactor;
-    const maxLoss = 300.0 * lotMult;
+    const maxLoss = 0.0 * lotMult;
     const baseLot = (0.01 * lotMult).toFixed(2);
 
-    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation:</strong> Equity <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket, 100% Sat/Sun) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong>, Eq&gt;Bal Start <strong>+$${(2 * lotMult).toFixed(2)}</strong> (50% retrace), Retrace Tiers <strong>50/60/70/80%</strong> at $10/$20/$30/$40×m, Max Loss <strong>-$${maxLoss.toFixed(2)}</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
+    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation (LIVE 7022):</strong> Balance <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | Global MaxLot = <strong>${(0.04 * lotMult).toFixed(2)}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong> (Live SL $50 buf), Eq&gt;Bal Start <strong>+$${(2 * lotMult).toFixed(2)}</strong> (50% Live SL), Max Loss <strong>OFF</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
 
-    const sampleEquities = [250, 400, 500, 749, 750, 868, 1000, 1250, 1500, 2000, 2500, 5000];
+    const sampleEquities = [250, 500, 1000, 1500, 1999, 2000, 2500, 3000, 4000, 5000];
     if (!sampleEquities.includes(Math.round(eq))) sampleEquities.push(Math.round(eq));
     sampleEquities.sort((a, b) => a - b);
     const multRows = sampleEquities.map(e => {
@@ -4471,7 +4480,7 @@ body {
         m6Mixed: `$${(1 * m).toFixed(0)} / $${(2 * m).toFixed(0)}`,
         dayTgt: `$${(1 * m * weekendFactor).toFixed(2)} / $${(2 * m * weekendFactor).toFixed(2)}`,
         dayStep: `$${(1 * m * weekendFactor).toFixed(2)} / $${(2 * m * weekendFactor).toFixed(2)}`,
-        maxLoss: -300 * m,
+        maxLoss: "OFF (0)",
         isCurrent: Math.round(e) === Math.round(eq)
       };
     });
@@ -4486,7 +4495,7 @@ body {
         { key: "m6Mixed", label: "M6 Mixed Low / Steep", sortVal: r => r.mult },
         { key: "dayTgt", label: "Day Target (1X Mixed / 2X 1-Side)", sortVal: r => r.mult },
         { key: "dayStep", label: "Day Step (1X Mixed / 2X 1-Side)", sortVal: r => r.mult },
-        { key: "maxLoss", label: "Max Loss (-$300 × Mult)", type: "number", cls: "num neg", render: r => `-$${Math.abs(r.maxLoss).toLocaleString()}` }
+        { key: "maxLoss", label: "Max Loss (DailyEquityMaxLossUSD)", cls: "num" }
       ],
       multRows
     );
@@ -4517,7 +4526,9 @@ body {
       { fam: "SPK_REV_* (SPK_REV_BUY / SPK_REV_SELL)", status: "ACTIVE", rule: "InpSpikeEndReverseFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
       { fam: "SFP_* (SFP_BUY / SFP_SELL)", status: "DISABLED", rule: "InpSfpFixedLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "2 / side" },
       { fam: "FLIPBasketSupport", status: "ACTIVE", rule: "FLIPBasketSupportLot (0.01) × m", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "1 / side" },
-      { fam: "V_* (V_BUY / V_SELL)", status: "ACTIVE", rule: "ChangeLots() (0.01 base; LSD boost 0.02–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100 ($50 gap)" },
+      { fam: "V_* (V_BUY / V_SELL)", status: "ACTIVE", rule: "ChangeLots() × m (clamped 0.04×m)", liveMax: (0.04 * lotMult).toFixed(2) + "L*", cap: "2 / side ($200 gap)" },
+      { fam: "RNGREV_* (RNGREV_BUY / RNGREV_SELL)", status: "ACTIVE", rule: "Major >=$800 swing revisit × m (clamped 0.04×m)", liveMax: (0.04 * lotMult).toFixed(2) + "L*", cap: "MinSameGap $200" },
+      { fam: "SSL LONG/SHORT 30MIN", status: "ACTIVE", rule: "InpSSL30MinLots (0.01) × m (clamped 0.04×m)", liveMax: (0.01 * lotMult).toFixed(2) + "L", cap: "1 / side / 30m (OCO)" },
       { fam: "T3_TREND_EXHAUSTION_* / T3_REVERSAL_*", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
       { fam: "MOM_BUY / MOM_SELL / SSL * MOM", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m (after RSB)", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
       { fam: "SSL Long / SSL Short (regular)", status: "ACTIVE", rule: "ChangeLots() (0.01–0.03) × m", liveMax: (0.03 * lotMult).toFixed(2) + "L*", cap: "MaxOpenOrders 100" },
@@ -4525,7 +4536,7 @@ body {
     ];
     $("rules-lot-matrix-host").innerHTML = buildSortableTable(
       "tbl-ref-lot-matrix",
-      `Max Lot Size per Order at Live ${lotMult}X Multiplier (100 total MaxOpenOrders cap)`,
+      `Max Lot Size per Order at Live ${lotMult}X Multiplier (Global Clamp = ${(0.04 * lotMult).toFixed(2)}L | 100 MaxOpenOrders)`,
       [
         { key: "fam", label: "Pattern / Order Family", render: r => `<code>${esc(r.fam)}</code>` },
         { key: "status", label: "Status", render: r => statusPill(r.status) },
