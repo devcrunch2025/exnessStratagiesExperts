@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.83"
+#property version     "40.84"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -49,8 +49,8 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7022 (40.83) ReEntry";
+string glbVersion      = "LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7023 (40.84) No30Exp";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -92,6 +92,7 @@ bool   InpEnableSSL30MinBothSides = true;
 int    InpSSL30MinIntervalMinutes = 30;//5;//30;//60;
 double InpSSL30MinRawGapUSD       = 500.0;
 double InpSSL30MinLots            = 0.01;
+bool   InpSSL30MinExpirePendings  = false; // false = keep unfilled SSL interval pendings alive (no 30m expiry; OCO / Day Target still delete)
 
 // Track last processed 30-minute interval
 datetime g_lastSSL30MinInterval = 0;
@@ -1614,7 +1615,7 @@ bool DeleteOppositePendingOnSignal = false;
 bool InpDeleteRemainingSamePendingOnOpen =false;// true; // When 2+ same-type pending orders exist and 1 opens, delete remaining same pending order types
 bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
-double ProfitReEntryGapRaw =30;//50;//30;//10;// 25;
+double ProfitReEntryGapRaw =100;//30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
 double InpProfitReEntryStopLossRaw = 10000.0; // Synchronized to StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
 double SSLLongShortPendingGapRaw =30;//100;//50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
@@ -2543,6 +2544,9 @@ bool IsSSL30MinOrderExists(string orderComment, datetime intervalStart)
          continue;
       if(OrderComment() != orderComment)
          continue;
+      int ot = OrderType();
+      if(!InpSSL30MinExpirePendings && (ot == OP_BUYSTOP || ot == OP_SELLSTOP))
+         return true;
       if(OrderOpenTime() >= intervalStart)
          return true;
    }
@@ -2716,7 +2720,7 @@ void ProcessSSL30MinBothSides()
 
          int pTicket = OrderTicket();
          datetime pOpenT = OrderOpenTime();
-         if(pOpenT < intervalStart)
+         if(InpSSL30MinExpirePendings && pOpenT < intervalStart)
          {
             SafeOrderDelete(pTicket, clrOrange, "ProcessSSL30MinBothSides",
                             StringFormat("Expired %d-min interval pending (%s)", InpSSL30MinIntervalMinutes, pcmt));
