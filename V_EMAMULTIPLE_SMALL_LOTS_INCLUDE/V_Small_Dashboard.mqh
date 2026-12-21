@@ -2981,15 +2981,17 @@ void UpdateDashboard(DailyProtectionState &state)
      }
 
    w = MathMax(DashboardWidth, 375);
-   panelHeight = 630;
+   panelHeight = 646;
    x = DashboardRightGap;
    y = DashboardTopGap;
    tx = x + 12;
 
-   if(!g_dashRedesignV11Reset)
+   static bool s_dashBlockHistResetDone = false;
+   if(!g_dashRedesignV11Reset || !s_dashBlockHistResetDone)
      {
       DeleteDashboardObjects();
-      g_dashRedesignV11Reset = true;
+      g_dashRedesignV11Reset   = true;
+      s_dashBlockHistResetDone = true;
      }
 
 // Base Background Panel
@@ -2998,6 +3000,8 @@ void UpdateDashboard(DailyProtectionState &state)
 // Header Bar
    CreateDashboardPanel(DASH_PREFIX+"HEADER", x, y, w, 36, C'20,55,90');
    string eaTitle = StringFormat("%s | %s %s", glbVersionShort, Symbol(), TimeframeToString(Period()));
+   if(StringLen(eaTitle) > 60)
+      eaTitle = StringSubstr(eaTitle, 0, 58) + "..";
    if(InpHideBidAskRightDashboard)
      {
       CreateDashboardLabel(DASH_PREFIX+"TITLE", eaTitle, tx, y+10, 9, clrWhite);
@@ -3009,6 +3013,7 @@ void UpdateDashboard(DailyProtectionState &state)
       string priceStatus = StringFormat("BID: %." + IntegerToString(Digits) + "f | ASK: %." + IntegerToString(Digits) + "f | SPR: %d pts", Bid, Ask, (int)MarketInfo(Symbol(), MODE_SPREAD));
       CreateDashboardLabel(DASH_PREFIX+"PRICE", priceStatus, tx, y+19, 8, clrLightGray);
      }
+   ObjectSetString(0, DASH_PREFIX+"TITLE", OBJPROP_TOOLTIP, glbVersion);
 
 // Status Line
    string typeTag = " | " + GetThreeTypeActiveStatusDisplay();
@@ -3244,601 +3249,108 @@ void UpdateDashboard(DailyProtectionState &state)
    CreateDashboardLabel(DASH_PREFIX+"DAY_RISK", dayRiskStr, tx, y+326, 8, dayRiskClr);
 
 // ==========================================================
-// SECTION 5: RLF & EQL PROTECTION & LADDER
+// SECTION 5: BLOCKED ORDERS (LATEST 10)
 // ==========================================================
-   CreateDashboardPanel(DASH_PREFIX+"SEC_RLF_EQL", x, y+346, w, 18, C'28,38,50');
-   CreateDashboardLabel(DASH_PREFIX+"RLF_EQL_H", "--- RLF (RELIEF SL) & EQL (EQUITY LADDER) ---", tx, y+348, 8, clrAqua);
+   CreateDashboardPanel(DASH_PREFIX+"SEC_BLK", x, y+346, w, 18, C'28,38,50');
+   string blkHeader = (g_orderBlockHistCount > 0)
+                      ? StringFormat("--- BLOCKED ORDERS (LATEST %d/10) ---", g_orderBlockHistCount)
+                      : "--- BLOCKED ORDERS (LATEST 10) ---";
+   CreateDashboardLabel(DASH_PREFIX+"BLK_H", blkHeader, tx, y+348, 8, clrAqua);
 
-// --- RLF Status Line ---
-   double curDD = MathMax(0.0, AccountBalance() - AccountEquity());
-   double rlfMult = (balancelomultipler > 0) ? balancelomultipler : 1.0;
-   double rlfMinPeak = InpDrawdownReliefMinPeakUSD * rlfMult;
-   double rlfTargetDD = g_drawdownReliefPeakUSD * (1.0 - InpDrawdownReliefPercent);
-   string rlfState = "OFF";
-   color rlfClr = clrSilver;
-   if(!InpEnableDrawdownReliefTightenSL)
+   for(int bi = 0; bi < ORDER_BLOCK_HISTORY_MAX; bi++)
      {
-      rlfState = "DISABLED";
-      rlfClr = clrSilver;
+      string lblName = DASH_PREFIX + "BLK_ROW_" + IntegerToString(bi);
+      int    rowY    = y + 366 + (bi * 16);
+      if(bi >= g_orderBlockHistCount)
+        {
+         string emptyTxt = (bi == 0) ? "NONE YET (No blocked orders recorded)" : "";
+         CreateDashboardLabel(lblName, emptyTxt, tx, rowY, 8, clrSilver);
+         ObjectSetString(0, lblName, OBJPROP_TOOLTIP, "");
+         continue;
+        }
+
+      string bHead   = g_orderBlockHistHeadline[bi];
+      string bDetail = g_orderBlockHistDetail[bi];
+      string bMethod = g_orderBlockHistMethod[bi];
+      datetime bTime = g_orderBlockHistTime[bi];
+      int    bType   = g_orderBlockHistType[bi];
+      int    bHits   = g_orderBlockHistHits[bi];
+
+      string bClock = (bTime > 0)
+                      ? TimeToString(bTime + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
+                      : "--:--";
+      string bSideCh = "-";
+      color  bClr    = clrLightGray;
+      if(bType == OP_BUY || bType == OP_BUYSTOP || bType == OP_BUYLIMIT)
+        {
+         bSideCh = "B";
+         bClr    = clrDeepSkyBlue;
+        }
+      else
+         if(bType == OP_SELL || bType == OP_SELLSTOP || bType == OP_SELLLIMIT)
+           {
+            bSideCh = "S";
+            bClr    = clrOrange;
+           }
+
+      if(StringFind(bHead, "SEND FAILED") >= 0)
+         bClr = clrTomato;
+      else
+         if(StringFind(bHead, "DEFERRED") >= 0)
+            bClr = clrGold;
+
+      // Strip redundant "SIDE BLOCKED | " prefix so the actual reason fits cleanly
+      string shortReason = bHead;
+      int pipePos = StringFind(bHead, "|");
+      if(pipePos >= 0 && pipePos + 1 < StringLen(bHead))
+        {
+         shortReason = StringSubstr(bHead, pipePos + 1);
+         StringTrimLeft(shortReason);
+         StringTrimRight(shortReason);
+        }
+
+      // Clean trailing timestamp suffix (e.g. V_BUY_1797433800 -> V_BUY)
+      string cleanCmt = bMethod;
+      StringTrimLeft(cleanCmt);
+      StringTrimRight(cleanCmt);
+      int cmtLen = StringLen(cleanCmt);
+      int lastUs = -1;
+      for(int ci = cmtLen - 1; ci >= 0; ci--)
+        {
+         ushort ch = StringGetCharacter(cleanCmt, ci);
+         if(ch == '_')
+           {
+            lastUs = ci;
+            break;
+           }
+         if(ch < '0' || ch > '9')
+            break;
+        }
+      if(lastUs > 0 && (cmtLen - lastUs - 1) >= 4)
+         cleanCmt = StringSubstr(cleanCmt, 0, lastUs);
+      if(StringLen(cleanCmt) > 13)
+         cleanCmt = StringSubstr(cleanCmt, 0, 12) + ".";
+
+      string hitTag = (bHits > 1) ? StringFormat(" x%d", bHits) : "";
+      string cmtTag = (cleanCmt != "") ? StringFormat("[%s] ", cleanCmt) : "";
+      string body   = StringFormat("%s %s %s%s", bClock, bSideCh, cmtTag, shortReason);
+      int maxBodyLen = 58 - StringLen(hitTag);
+      if(maxBodyLen < 12)
+         maxBodyLen = 12;
+      if(StringLen(body) > maxBodyLen)
+         body = StringSubstr(body, 0, maxBodyLen - 2) + "..";
+      string rowTxt = body + hitTag;
+
+      CreateDashboardLabel(lblName, rowTxt, tx, rowY, 8, bClr);
+      string fullTip = StringFormat("%s GST | %s | Comment: %s | %s | %s | Hits: %d",
+                                    bClock,
+                                    (bType >= 0 ? GetOrderTypeText(bType) : "GENERAL"),
+                                    (bMethod != "" ? bMethod : "-"),
+                                    bHead,
+                                    (bDetail != "" ? bDetail : "-"),
+                                    bHits);
+      ObjectSetString(0, lblName, OBJPROP_TOOLTIP, fullTip);
      }
-   else
-      if(g_drawdownReliefExecuted)
-        {
-         rlfState = StringFormat("ACTIVE [SL Set, Hits: %d]", g_drawdownReliefHitSuccessCount);
-         rlfClr = clrLime;
-        }
-      else
-         if(g_drawdownReliefArmed)
-           {
-            rlfState = StringFormat("ARMED [Need DD <= $%.0f]", rlfTargetDD);
-            rlfClr = clrGold;
-           }
-         else
-            if(g_drawdownReliefPeakUSD > 0.0)
-              {
-               rlfState = StringFormat("TRACKING [Peak $%.0f < $%.0f]", g_drawdownReliefPeakUSD, rlfMinPeak);
-               rlfClr = clrDeepSkyBlue;
-              }
-            else
-              {
-               rlfState = StringFormat("IDLE [DD: $%.1f / Req $%.0f]", curDD, rlfMinPeak);
-               rlfClr = clrLightGray;
-              }
-
-   string rlfLine1 = StringFormat("RLF RELIEF  : %s", rlfState);
-   CreateDashboardLabel(DASH_PREFIX+"RLF_LINE1", rlfLine1, tx, y+366, 8, rlfClr);
-
-// --- RLF Metrics & 2H Gate ---
-   double live2hDiff = Get2HourPriceDifferenceRaw();
-   string rlfGate2h = (InpDrawdownReliefMinPriceDiff2Hours > 0.0) ?
-                      StringFormat("2H: $%.0f/$%.0f", live2hDiff, InpDrawdownReliefMinPriceDiff2Hours) : "2H: OFF";
-   string rlfLine2 = StringFormat("RLF METRICS : Peak $%.1f | DD $%.1f | %s | Exec: %d",
-                                  g_drawdownReliefPeakUSD, curDD, rlfGate2h, g_drawdownReliefAppliedCount);
-   CreateDashboardLabel(DASH_PREFIX+"RLF_LINE2", rlfLine2, tx, y+382, 8, clrWhite);
-
-// --- EQL Status Line ---
-   double eqlStep = InpEquityProfitLadderStepUSD * (InpEquityLadderUseMultiplier && balancelomultipler > 0 ? balancelomultipler : 1.0);
-   string eqlState = "";
-   color eqlClr = clrSilver;
-   if(!InpEnableEquityProfitLadder5)
-     {
-      eqlState = "DISABLED";
-      eqlClr = clrSilver;
-     }
-   else
-      if(LowestEquity <= 0.0)
-        {
-         eqlState = StringFormat("SCANNING [Step $%.0f | SL: -$%.0f raw]", eqlStep, InpEquityLadderSLDistanceRaw);
-         eqlClr = clrDeepSkyBlue;
-        }
-      else
-        {
-         datetime minNextAllowed = g_lastEquityLadderHitTime + (datetime)(InpEquityLadderMinGapHours * 3600.0);
-         if(InpEquityLadderMinGapHours > 0.0 && g_lastEquityLadderHitTime > 0 && TimeCurrent() < minNextAllowed)
-           {
-            double remHours = (double)(minNextAllowed - TimeCurrent()) / 3600.0;
-            eqlState = StringFormat("COOLING [Wait %.1fh | Hits: #%d]", remHours, g_equityLadderStepCounter);
-            eqlClr = clrGold;
-           }
-         else
-           {
-            double toTgt = g_equityLadderNextTarget - AccountEquity();
-            eqlState = StringFormat("ACTIVE [Tgt $%.0f (+$%.0f) | Step #%d]", g_equityLadderNextTarget, MathMax(0.0, toTgt), g_equityLadderStepCounter);
-            eqlClr = (toTgt <= 0.0) ? clrLime : clrAqua;
-           }
-        }
-   string eqlLine1 = StringFormat("EQL LADDER  : %s", eqlState);
-   CreateDashboardLabel(DASH_PREFIX+"EQL_LINE1", eqlLine1, tx, y+398, 8, eqlClr);
-
-// --- EQL Metrics & 2H Gate ---
-   string eqlGate2h = (InpEquityLadderMinPriceDiff2Hours > 0.0) ?
-                      StringFormat("2H: $%.0f/$%.0f", live2hDiff, InpEquityLadderMinPriceDiff2Hours) : "2H: OFF";
-   string eqlEmaStr = isEmaWeak ? "WEAK" : "STRONG";
-   string eqlLine2 = StringFormat("EQL METRICS : Low $%.0f | Step $%.0f | %s | EMA: %s",
-                                  LowestEquity, eqlStep, eqlGate2h, eqlEmaStr);
-   CreateDashboardLabel(DASH_PREFIX+"EQL_LINE2", eqlLine2, tx, y+414, 8, clrWhite);
-
-// --- EQ-DD Pure Per-Side (BUY / SELL) Current Status & Latest Chronological Event ---
-   double dashBal = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance :
-                    ((g_dubaiDayOpeningEquity > 0.0) ? g_dubaiDayOpeningEquity : AccountBalance());
-   double dashBuyPL = 0.0, dashBuyDdPct = 0.0, dashSellPL = 0.0, dashSellDdPct = 0.0;
-   int    dashBuyCnt = 0, dashSellCnt = 0;
-   CalcEqDdSideDrawdowns(dashBal, dashBuyPL, dashBuyDdPct, dashSellPL, dashSellDdPct, dashBuyCnt, dashSellCnt);
-   double dashCutB = 0.0, dashCutS = 0.0;
-   int    dashTierB = InpEnableEqDdLotReduction ? ResolveEqDdTierAndCut(dashBuyDdPct, dashCutB) : 0;
-   int    dashTierS = InpEnableEqDdLotReduction ? ResolveEqDdTierAndCut(dashSellDdPct, dashCutS) : 0;
-   int    dashMaxTier = MathMax(dashTierB, dashTierS);
-   int    dashMaxDone = MathMax(g_eqDdBuyCycleHighestTier, g_eqDdSellCycleHighestTier);
-   bool   dashWaitBuy  = (InpEnableEqDdLotReduction && dashTierB > 0 && g_eqDdBuyLastReachTime  > 0 &&
-                          dashTierB >= g_eqDdBuyLastReachTier  && g_eqDdBuyLastReachTime  > g_eqDdBuyLastHitTime  && g_eqDdBuyLastReachReason  != "");
-   bool   dashWaitSell = (InpEnableEqDdLotReduction && dashTierS > 0 && g_eqDdSellLastReachTime > 0 &&
-                          dashTierS >= g_eqDdSellLastReachTier && g_eqDdSellLastReachTime > g_eqDdSellLastHitTime && g_eqDdSellLastReachReason != "");
-   bool   dashPending  = (dashWaitBuy || dashWaitSell);
-   bool   dashHrlyBreach = (InpEnableHourlySideLossCut && InpEnableHourlyPlanBSideLossCut &&
-                            (dashBuyDdPct > InpHourlySideLossThresholdPct || dashSellDdPct > InpHourlySideLossThresholdPct));
-   string dashHrlyNxt = (g_hourlySideLossNextRunTime > 0)
-                        ? TimeToString(g_hourlySideLossNextRunTime + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
-                        : "--:--";
-   string dashHrlyCNxt = (g_hourlyPlanCNextRunTime > 0)
-                         ? TimeToString(g_hourlyPlanCNextRunTime + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
-                         : "--:--";
-   datetime hrlyDashNow   = TimeCurrent();
-   datetime hrlyDashDub   = (hrlyDashNow > 0) ? (hrlyDashNow + (ServerToDubaiOffsetHours * 3600)) : 0;
-   int      hrlyDashDay   = (hrlyDashDub > 0) ? GetDubai16TradingDayKey(hrlyDashDub) : -1;
-   double   hrlyDashOpen  = (g_dubaiDayOpeningEquity > 0.0 && g_dubaiNightCloseDayKey == hrlyDashDay)
-                            ? g_dubaiDayOpeningEquity : AccountEquity();
-   double   hrlyDashEqPct = (hrlyDashOpen > 0.0) ? (((AccountEquity() - hrlyDashOpen) / hrlyDashOpen) * 100.0) : 0.0;
-   string   hrlyDashSign  = (hrlyDashEqPct >= 0.0) ? "+" : "";
-   double   hrlyDashAThr  = (InpHourlyPlanADayProfitPct > 0.0) ? InpHourlyPlanADayProfitPct : 5.0;
-   double   hrlyDashCThr  = (InpHourlyPlanCDayProfitPct > 0.0) ? InpHourlyPlanCDayProfitPct : 10.0;
-   int      hrlyDashDMin  = 1;
-   long     hrlyDashDHour = 0;
-   double   hrlyDashDThr  = ResolveHourlyPlanDMinuteAndThreshold(hrlyDashNow, hrlyDashDMin, hrlyDashDHour);
-   bool     hrlyDashDLock = ((InpHourlyPlanDOncePerHour && g_hourlyPlanDDoneHourSlot == hrlyDashDHour) ||
-                             (InpHourlyPlanDOncePerDay && g_hourlyPlanDDoneToday));
-   double   dOpenA = 0.0, dTgtA = 0.0, dValA = 0.0;
-   double   dReqEqA = GetHourlyPlanRequiredEquity(hrlyDashAThr, dOpenA, dTgtA, dValA);
-   double   dOpenC = 0.0, dTgtC = 0.0, dValC = 0.0;
-   double   dReqEqC = GetHourlyPlanRequiredEquity(hrlyDashCThr, dOpenC, dTgtC, dValC);
-   double   dOpenD = 0.0, dTgtD = 0.0, dValD = 0.0;
-   double   dReqEqD = GetHourlyPlanRequiredEquity(hrlyDashDThr, dOpenD, dTgtD, dValD);
-   double   dCurEq  = AccountEquity();
-
-   bool     hrlyDashPlanA = (InpEnableHourlySideLossCut && InpEnableHourlyPlanADayProfitClose &&
-                             (!InpHourlyPlanAOncePerDay || !g_hourlyPlanADoneToday) &&
-                             dOpenA > 0.0 && dCurEq > dReqEqA &&
-                             (!InpHourlyPlanARequireHigherHit || g_hourlyPlanAHitsToday == 0 || (dCurEq > g_hourlyPlanALastHitEquity && ((dCurEq - dOpenA)/dOpenA*100.0) > (g_hourlyPlanAHighestHitPct + MathMax(0.0, InpHourlyPlanAHitStepPct)))) &&
-                             (dashBuyCnt + dashSellCnt) > 0);
-   bool     hrlyDashPlanC = (InpEnableHourlySideLossCut && InpEnableHourlyPlanCDayProfitClose &&
-                             (!InpHourlyPlanCOncePerDay || !g_hourlyPlanCDoneToday) &&
-                             dOpenC > 0.0 && dCurEq > dReqEqC &&
-                             (!InpHourlyPlanCRequireHigherHit || g_hourlyPlanCHitsToday == 0 || (dCurEq > g_hourlyPlanCLastHitEquity && ((dCurEq - dOpenC)/dOpenC*100.0) > (g_hourlyPlanCHighestHitPct + MathMax(0.0, InpHourlyPlanCHitStepPct)))) &&
-                             (dashBuyCnt + dashSellCnt) > 0);
-   bool     hrlyDashPlanD = (InpEnableHourlySideLossCut && InpEnableHourlyPlanDDayProfitClose &&
-                             !hrlyDashDLock &&
-                             dOpenD > 0.0 && dCurEq > dReqEqD &&
-                             (!InpHourlyPlanDRequireHigherHit || g_hourlyPlanDHitsToday == 0 || (dCurEq > g_hourlyPlanDLastHitEquity && ((dCurEq - dOpenD)/dOpenD*100.0) > (g_hourlyPlanDHighestHitPct + MathMax(0.0, InpHourlyPlanDHitStepPct)))) &&
-                             (dashBuyCnt + dashSellCnt) > 0);
-   string eqDdState = "";
-   color  eqDdClr   = clrSilver;
-   if(!InpEnableEqDdLotReduction)
-     {
-      if(InpEnableHourlySideLossCut)
-        {
-         string hPlanStr = hrlyDashPlanD ? StringFormat("D%d>%.0f!", hrlyDashDMin, hrlyDashDThr)
-                           : (hrlyDashPlanC ? "C:15M"
-                              : (hrlyDashPlanA ? "A:ALL"
-                                 : (dashHrlyBreach ? "B:CUT"
-                                    : (InpEnableHourlyPlanDDayProfitClose
-                                       ? (hrlyDashDLock ? StringFormat("D%dL", hrlyDashDMin) : StringFormat("D%d>%.0f", hrlyDashDMin, hrlyDashDThr))
-                                       : "OK"))));
-         eqDdState = StringFormat("1H %s %s%.1f%% %d/%d/%d/%d",
-                                  hPlanStr, hrlyDashSign, hrlyDashEqPct,
-                                  g_hourlyPlanATotalSweeps, g_hourlySideLossTotalCuts,
-                                  g_hourlyPlanCTotalSweeps, g_hourlyPlanDTotalSweeps);
-         eqDdClr = hrlyDashPlanD ? clrDeepSkyBlue
-                   : (hrlyDashPlanC ? clrGold
-                      : (hrlyDashPlanA ? clrLime
-                         : (dashHrlyBreach ? clrOrangeRed
-                            : ((g_hourlyPlanATotalSweeps > 0 || g_hourlyPlanCTotalSweeps > 0 || g_hourlyPlanDTotalSweeps > 0 || g_hourlySideLossTotalCuts > 0) ? clrGold : clrSilver))));
-        }
-      else
-        {
-         eqDdState = "DISABLED";
-         eqDdClr = clrSilver;
-        }
-     }
-   else
-      if(g_eqDdCloseAllPending)
-        {
-         eqDdState = StringFormat("CLOSE-ALL PENDING | Cuts:%d", g_eqDdTotalPartialCuts);
-         eqDdClr = clrRed;
-        }
-      else
-         if(dashPending)
-           {
-            bool   pickWaitBuy = (dashWaitBuy && (!dashWaitSell || dashTierB > dashTierS || (dashTierB == dashTierS && dashBuyDdPct >= dashSellDdPct)));
-            string wSideCh = pickWaitBuy ? "B" : "S";
-            int    wTier   = pickWaitBuy ? dashTierB : dashTierS;
-            string wReason = pickWaitBuy ? g_eqDdBuyLastReachReason : g_eqDdSellLastReachReason;
-            eqDdState = StringFormat("%s-T%d WAIT (%s) | Pk:%.1f%%", wSideCh, wTier, wReason, g_eqDdSessionPeakPct);
-            eqDdClr   = GetEqDdTierColor(wTier);
-           }
-         else
-            if(dashMaxTier >= 1 || (InpEqDdOneShotPerTier && dashMaxDone >= 1))
-              {
-               bool   pickBuy  = (MathMax(dashTierB, g_eqDdBuyCycleHighestTier) > MathMax(dashTierS, g_eqDdSellCycleHighestTier)) ||
-                                 (MathMax(dashTierB, g_eqDdBuyCycleHighestTier) == MathMax(dashTierS, g_eqDdSellCycleHighestTier) && dashBuyDdPct >= dashSellDdPct);
-               string sideCh   = pickBuy ? "B" : "S";
-               int    curSideT = pickBuy ? dashTierB : dashTierS;
-               int    doneSide = pickBuy ? g_eqDdBuyCycleHighestTier : g_eqDdSellCycleHighestTier;
-               int    effTier  = (curSideT > doneSide) ? curSideT : doneSide;
-               double nextThresh = 0.0;
-               ResolveNextEqDdTier(curSideT, doneSide, nextThresh);
-               if(curSideT == 0 && doneSide >= 1)
-                  eqDdState = StringFormat("%s-RECOV (T%d Next:%.0f%%) | Cuts:%d", sideCh, doneSide, nextThresh, g_eqDdTotalPartialCuts);
-               else
-                 {
-                  string doneTag = (InpEqDdOneShotPerTier && doneSide >= effTier) ? " DONE" : "";
-                  eqDdState = StringFormat("%s-T%d%s Next:%.0f%% | Cuts:%d", sideCh, effTier, doneTag, nextThresh, g_eqDdTotalPartialCuts);
-                 }
-               eqDdClr   = GetEqDdTierColor(effTier);
-              }
-            else
-              {
-               double firstThresh = InpEqDdEnableTier1 ? InpEqDdTier1Pct : InpEqDdTier2Pct;
-               eqDdState = StringFormat("OK [Pk:%.1f%% Next:%.0f%%] | Cuts:%d", g_eqDdSessionPeakPct, firstThresh, g_eqDdTotalPartialCuts);
-               eqDdClr = clrLightGray;
-              }
-   string eqDdLine = StringFormat("EQ-DD SIDE  : B:%.1f%% S:%.1f%% | %s", dashBuyDdPct, dashSellDdPct, eqDdState);
-   CreateDashboardLabel(DASH_PREFIX+"EQDD_LINE", eqDdLine, tx, y+430, 8, eqDdClr);
-
-   string eqDdHitLine = "DD LATEST   : NONE YET";
-   color  eqDdHitClr  = clrLightGray;
-   datetime dashPendTime = 0;
-   if(dashWaitBuy && dashWaitSell)
-      dashPendTime = MathMax(g_eqDdBuyLastReachTime, g_eqDdSellLastReachTime);
-   else
-      if(dashWaitBuy)
-         dashPendTime = g_eqDdBuyLastReachTime;
-      else
-         if(dashWaitSell)
-            dashPendTime = g_eqDdSellLastReachTime;
-
-   if(!InpEnableEqDdLotReduction)
-     {
-      if(InpEnableHourlySideLossCut)
-        {
-         if(g_hourlyPlanDLastHitTime > 0 && g_hourlyPlanDLastHitTime >= g_hourlyPlanCLastHitTime && g_hourlyPlanDLastHitTime >= g_hourlyPlanALastHitTime && g_hourlyPlanDLastHitTime >= g_hourlySideLossLastHitTime)
-           {
-            eqDdHitLine = StringFormat("1H LATEST   : D[m%d>%.0f%%] +%.1f%% @%s x%d (-%.2fL)",
-                                       g_hourlyPlanDLastHitMinIdx, g_hourlyPlanDLastHitThreshPct,
-                                       g_hourlyPlanDLastPct,
-                                       FormatDubaiShortDT(g_hourlyPlanDLastHitTime, false),
-                                       g_hourlyPlanDLastOrders, g_hourlyPlanDLastLots);
-            eqDdHitClr  = clrDeepSkyBlue;
-           }
-         else
-            if(g_hourlyPlanCLastHitTime > 0 && g_hourlyPlanCLastHitTime >= g_hourlyPlanALastHitTime && g_hourlyPlanCLastHitTime >= g_hourlySideLossLastHitTime)
-              {
-               eqDdHitLine = StringFormat("1H LATEST   : PLAN-C +%.1f%% ALL @ %s x%d (-%.2fL)",
-                                          g_hourlyPlanCLastPct,
-                                          FormatDubaiShortDT(g_hourlyPlanCLastHitTime, false),
-                                          g_hourlyPlanCLastOrders, g_hourlyPlanCLastLots);
-               eqDdHitClr  = clrGold;
-              }
-            else
-               if(g_hourlyPlanALastHitTime > 0 && g_hourlyPlanALastHitTime >= g_hourlySideLossLastHitTime)
-                 {
-                  eqDdHitLine = StringFormat("1H LATEST   : PLAN-A +%.1f%% ALL @ %s x%d (-%.2fL)",
-                                             g_hourlyPlanALastPct,
-                                             FormatDubaiShortDT(g_hourlyPlanALastHitTime, false),
-                                             g_hourlyPlanALastOrders, g_hourlyPlanALastLots);
-                  eqDdHitClr  = clrLime;
-                 }
-               else
-                  if(g_hourlySideLossLastHitTime > 0)
-                    {
-                     eqDdHitLine = StringFormat("1H LATEST   : PLAN-B %s %.1f%% (-%.0f%%L) @ %s x%d (-%.2fL)",
-                                                g_hourlySideLossLastHitSide, g_hourlySideLossLastHitPct, InpHourlySideLossCutPct,
-                                                FormatDubaiShortDT(g_hourlySideLossLastHitTime, false),
-                                                g_hourlySideLossLastHitOrders, g_hourlySideLossLastHitLots);
-                     eqDdHitClr  = clrOrangeRed;
-                    }
-                  else
-                    {
-                     string bDashTag = InpEnableHourlyPlanBSideLossCut ? StringFormat("B>%.0f", InpHourlySideLossThresholdPct) : "B:OFF";
-                     eqDdHitLine = StringFormat("1H LATEST   : A>%.0f %s C>%.0f D:m%d>%.0f%s (%s)",
-                                                hrlyDashAThr, bDashTag, hrlyDashCThr,
-                                                hrlyDashDMin, hrlyDashDThr, (hrlyDashDLock ? "L" : "%"), dashHrlyCNxt);
-                     eqDdHitClr  = hrlyDashPlanD ? clrDeepSkyBlue : (hrlyDashPlanC ? clrGold : (hrlyDashPlanA ? clrLime : (dashHrlyBreach ? clrOrangeRed : clrSilver)));
-                    }
-        }
-      else
-        {
-         eqDdHitLine = "DD LATEST   : DISABLED";
-         eqDdHitClr  = clrSilver;
-        }
-     }
-   else
-      if(dashPendTime > 0 && dashPendTime >= g_eqDdLastHitTime && dashPendTime >= g_eqDdLastResetTime)
-        {
-         bool   pickWaitBuy = (dashWaitBuy && (!dashWaitSell || g_eqDdBuyLastReachTime >= g_eqDdSellLastReachTime));
-         string pCh     = pickWaitBuy ? "B" : "S";
-         int    pTier   = pickWaitBuy ? dashTierB : dashTierS;
-         double pPct    = pickWaitBuy ? dashBuyDdPct : dashSellDdPct;
-         string pReason = pickWaitBuy ? g_eqDdBuyLastReachReason : g_eqDdSellLastReachReason;
-         eqDdHitLine = StringFormat("DD LATEST   : %s-T%d WAIT %.1f%% @ %s GST (%s)",
-                                    pCh, pTier, pPct, FormatDubaiShortDT(dashPendTime, false), pReason);
-         eqDdHitClr  = GetEqDdTierColor(pTier);
-        }
-      else
-         if(g_eqDdLastResetTime > 0 && g_eqDdLastResetTime > g_eqDdLastHitTime)
-           {
-            eqDdHitLine = StringFormat("DD LATEST   : %s CLEARED (T%d->OK) @ %s GST",
-                                       g_eqDdLastResetSide, g_eqDdLastResetTier,
-                                       FormatDubaiShortDT(g_eqDdLastResetTime, false));
-            eqDdHitClr  = clrLime;
-           }
-         else
-            if(g_eqDdLastHitTime > 0)
-              {
-               string hitSideCh = (g_eqDdLastHitSide != "" ? StringSubstr(g_eqDdLastHitSide, 0, 1) : "?");
-               string hitOkTag  = (dashMaxDone == 0 && dashMaxTier == 0) ? " [OK]" : "";
-               eqDdHitLine = StringFormat("DD LATEST   : %s-T%d %.1f%% (-%.0f%%L) @ %s GST x%d%s",
-                                          hitSideCh, g_eqDdLastHitTier, g_eqDdLastHitPct, g_eqDdLastHitCutPct,
-                                          FormatDubaiShortDT(g_eqDdLastHitTime, false),
-                                          g_eqDdLastHitOrders, hitOkTag);
-               eqDdHitClr  = (dashMaxDone == 0 && dashMaxTier == 0) ? clrGold : GetEqDdTierColor(g_eqDdLastHitTier);
-              }
-            else
-               if(g_eqDdLastReachTime > 0)
-                 {
-                  string rSideCh = (g_eqDdLastReachSide != "" ? StringSubstr(g_eqDdLastReachSide, 0, 1) : "?");
-                  eqDdHitLine = StringFormat("DD LATEST   : %s-T%d REACH %.1f%% @ %s GST",
-                                             rSideCh, g_eqDdLastReachTier, g_eqDdLastReachPct,
-                                             FormatDubaiShortDT(g_eqDdLastReachTime, false));
-                  eqDdHitClr  = GetEqDdTierColor(g_eqDdLastReachTier);
-                 }
-               else
-                  if(g_drawdownReliefExecuted || g_drawdownReliefArmed)
-                    {
-                     eqDdHitLine = StringFormat("DD LATEST   : NONE YET | RLF Pk:$%.0f DD:$%.0f", g_drawdownReliefPeakUSD, curDD);
-                     eqDdHitClr  = g_drawdownReliefExecuted ? clrLime : clrGold;
-                    }
-                  else
-                     if(g_eqDdDailyResetTime > 0)
-                       {
-                        eqDdHitLine = StringFormat("DD LATEST   : DAY RESET @ %s GST [OK]",
-                                                   FormatDubaiShortDT(g_eqDdDailyResetTime, false));
-                        eqDdHitClr  = clrLime;
-                       }
-                     else
-                        if(g_drawdownReliefPeakUSD > 0.0)
-                          {
-                           eqDdHitLine = StringFormat("DD LATEST   : NONE YET | RLF Pk:$%.0f DD:$%.0f", g_drawdownReliefPeakUSD, curDD);
-                           eqDdHitClr  = clrDeepSkyBlue;
-                          }
-   CreateDashboardLabel(DASH_PREFIX+"EQDD_HIT", eqDdHitLine, tx, y+446, 8, eqDdHitClr);
-
-   datetime dashNowServer = TimeCurrent();
-   datetime dashDubaiTime = dashNowServer + (ServerToDubaiOffsetHours * 3600);
-   int      dashDubaiHour = TimeHour(dashDubaiTime);
-   int      dashDubaiMin  = TimeMinute(dashDubaiTime);
-   int      dashDubaiMod  = dashDubaiHour * 60 + dashDubaiMin;
-   int      dashDubaiDay  = GetDubai16TradingDayKey(dashDubaiTime);
-   int      dashStartMod  = InpDubaiNightCloseStartHour * 60;
-   int      dashEndMod    = InpDubaiNightCloseEndHour   * 60;
-   int      dashForceMod  = InpDubaiNightForceCloseHour * 60 + InpDubaiNightForceCloseMinute;
-   bool     dashInNightWin = false;
-   if(InpDubaiNightCloseStartHour < InpDubaiNightCloseEndHour)
-      dashInNightWin = (dashDubaiHour >= InpDubaiNightCloseStartHour && dashDubaiHour < InpDubaiNightCloseEndHour);
-   else
-      if(InpDubaiNightCloseStartHour > InpDubaiNightCloseEndHour)
-         dashInNightWin = (dashDubaiHour >= InpDubaiNightCloseStartHour || dashDubaiHour < InpDubaiNightCloseEndHour);
-      else
-         dashInNightWin = (dashDubaiHour == InpDubaiNightCloseStartHour);
-
-   bool dashInForceWin = false;
-   bool dashForceInWindow = false;
-   if(InpEnableDubaiNightForceCloseAll)
-     {
-      if(dashStartMod < dashEndMod)
-         dashForceInWindow = (dashForceMod >= dashStartMod && dashForceMod < dashEndMod);
-      else
-         if(dashStartMod > dashEndMod)
-            dashForceInWindow = (dashForceMod >= dashStartMod || dashForceMod < dashEndMod);
-         else
-            dashForceInWindow = (InpDubaiNightForceCloseHour == InpDubaiNightCloseStartHour);
-     }
-   if(dashInNightWin && InpEnableDubaiNightForceCloseAll)
-     {
-      if(dashStartMod <= dashEndMod)
-         dashInForceWin = (dashDubaiMod >= dashForceMod);
-      else
-         if(dashForceMod >= dashStartMod)
-            dashInForceWin = (dashDubaiMod >= dashForceMod || dashDubaiMod < dashEndMod);
-         else
-            dashInForceWin = (dashDubaiMod >= dashForceMod && dashDubaiMod < dashEndMod);
-     }
-
-   double   dashAbsAng    = MathAbs((GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30));
-   bool     dashAngOk     = (!InpEnableDubaiNightEmaAngleFilter ||
-                             (dashAbsAng + 1e-9 >= InpDubaiNightMinEmaAngleDeg &&
-                              dashAbsAng - 1e-9 <= InpDubaiNightMaxEmaAngleDeg));
-   double   dashDayOpenEq = (g_dubaiDayOpeningEquity > 0.0 && g_dubaiNightCloseDayKey == dashDubaiDay)
-                            ? g_dubaiDayOpeningEquity : AccountEquity();
-   double   dashDayEqPct  = (dashDayOpenEq > 0.0) ? (((AccountEquity() - dashDayOpenEq) / dashDayOpenEq) * 100.0) : 0.0;
-   bool     dashDayEqHit  = (InpEnableDubaiNightDayProfitClose && dashDayOpenEq > 0.0 && dashDayEqPct > InpDubaiNightDayProfitPct);
-   string   dashDayEqSign = (dashDayEqPct >= 0.0) ? "+" : "";
-
-   string dubaiCloseTxt = "";
-   color  dubaiCloseClr = clrLightGray;
-   if(!InpEnableDubaiNightOneSideCloseAll)
-     {
-      dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : DISABLED (Dubai %s)",
-                                   InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                   TimeToString(dashDubaiTime, TIME_MINUTES));
-      dubaiCloseClr = clrSilver;
-     }
-   else
-      if(g_dubaiNightCloseDoneToday && g_dubaiNightCloseDayKey == dashDubaiDay)
-        {
-         string hitClock = (g_dubaiNightCloseLastHitTime > 0)
-                           ? TimeToString(g_dubaiNightCloseLastHitTime + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
-                           : "--:--";
-         dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : DONE @ %s (EqDay:%s%.1f%% | Reset %s)",
-                                      InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                      hitClock, dashDayEqSign, dashDayEqPct, GetNextSessionWaitHourStr(dashDubaiTime));
-         dubaiCloseClr = clrGold;
-        }
-      else
-         if(dashInNightWin && dashDayEqHit)
-           {
-            dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : EQ DAY %s%.2f%%>%.0f%% -> CLOSE ALL",
-                                         InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                         dashDayEqSign, dashDayEqPct, InpDubaiNightDayProfitPct);
-            dubaiCloseClr = clrLime;
-           }
-         else
-            if(dashInForceWin)
-              {
-               if(dashAngOk)
-                 {
-                  dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : FORCE %s (Close ALL | Cuts:%d | Eq:%s%.1f%%)",
-                                               InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                               TimeToString(dashDubaiTime, TIME_MINUTES), g_dubaiNightCutCountToday,
-                                               dashDayEqSign, dashDayEqPct);
-                  dubaiCloseClr = clrTomato;
-                 }
-               else
-                 {
-                  dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : WAIT ANG %s (|%.2f|>%.1f | Eq:%s%.1f%%/%.0f%%)",
-                                               InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                               TimeToString(dashDubaiTime, TIME_MINUTES), dashAbsAng,
-                                               InpDubaiNightMaxEmaAngleDeg, dashDayEqSign, dashDayEqPct, InpDubaiNightDayProfitPct);
-                  dubaiCloseClr = clrSilver;
-                 }
-              }
-            else
-               if(dashInNightWin)
-                 {
-                  int dashCooldownSec = MathMax(60, InpDubaiNightCutIntervalMinutes * 60);
-                  if(g_dubaiNightLastCutTime > 0 && (dashNowServer - g_dubaiNightLastCutTime) < dashCooldownSec)
-                    {
-                     int remMin = (int)MathCeil((double)(dashCooldownSec - (int)(dashNowServer - g_dubaiNightLastCutTime)) / 60.0);
-                     dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : CUT#%d %s (Next:%dm | Eq:%s%.1f%%)",
-                                                  InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                                  g_dubaiNightCutCountToday, TimeToString(dashDubaiTime, TIME_MINUTES),
-                                                  remMin, dashDayEqSign, dashDayEqPct);
-                     dubaiCloseClr = clrDeepSkyBlue;
-                    }
-                  else
-                     if(!dashAngOk)
-                       {
-                        dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : HOLD %s (|%.2f|>%.1f | Eq:%s%.1f%%/%.0f%%)",
-                                                     InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                                     TimeToString(dashDubaiTime, TIME_MINUTES), dashAbsAng,
-                                                     InpDubaiNightMaxEmaAngleDeg, dashDayEqSign, dashDayEqPct, InpDubaiNightDayProfitPct);
-                        dubaiCloseClr = clrSilver;
-                       }
-                     else
-                       {
-                        dubaiCloseTxt = dashForceInWindow
-                                        ? StringFormat("DUBAI %02d-%02d : ARMED %s (-50%%/%dm | %02d:%02d All | Eq:%s%.1f%%)",
-                                                       InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                                       TimeToString(dashDubaiTime, TIME_MINUTES), InpDubaiNightCutIntervalMinutes,
-                                                       InpDubaiNightForceCloseHour, InpDubaiNightForceCloseMinute,
-                                                       dashDayEqSign, dashDayEqPct)
-                                        : StringFormat("DUBAI %02d-%02d : ARMED %s (-50%%/%dm | End %02d:00 | Eq:%s%.1f%%)",
-                                                       InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                                       TimeToString(dashDubaiTime, TIME_MINUTES), InpDubaiNightCutIntervalMinutes,
-                                                       InpDubaiNightCloseEndHour, dashDayEqSign, dashDayEqPct);
-                        dubaiCloseClr = clrOrange;
-                       }
-                 }
-               else
-                 {
-                  dubaiCloseTxt = StringFormat("DUBAI %02d-%02d : READY (%s | -50%%/%dm | EqDay:%s%.1f%%/%.0f%%)",
-                                               InpDubaiNightCloseStartHour, InpDubaiNightCloseEndHour,
-                                               TimeToString(dashDubaiTime, TIME_MINUTES), InpDubaiNightCutIntervalMinutes,
-                                               dashDayEqSign, dashDayEqPct, InpDubaiNightDayProfitPct);
-                  dubaiCloseClr = clrLightGray;
-                 }
-   CreateDashboardLabel(DASH_PREFIX+"DUBAI_CLOSE", dubaiCloseTxt, tx, y+462, 8, dubaiCloseClr);
-
-   double pGapDashMid   = (Bid > 0.0 && Ask > 0.0) ? ((Bid + Ask) * 0.5)
-                          : ((Bars > 0 && Close[0] > 0.0) ? Close[0] : Bid);
-   double pGapDashRef   = (g_priceGapCloseAnchorPrice > 0.0) ? g_priceGapCloseAnchorPrice : GetEmaFlipPrice();
-   double pGapDashRaw   = (pGapDashRef > 0.0 && pGapDashMid > 0.0) ? MathAbs(pGapDashMid - pGapDashRef) : 0.0;
-   double pGapDashReq   = (InpPriceGapCloseRawGap > 0.0) ? InpPriceGapCloseRawGap : 1000.0;
-   double pGapDashPctRq = (InpPriceGapCloseDayProfitPct > 0.0) ? InpPriceGapCloseDayProfitPct : 5.0;
-   bool   pGapDashArmed = (InpEnablePriceGapDayProfitClose && pGapDashRaw > pGapDashReq && dashDayOpenEq > 0.0 && dashDayEqPct > pGapDashPctRq);
-
-   string pGapDashTxt = "";
-   color  pGapDashClr = clrLightGray;
-   if(!InpEnablePriceGapDayProfitClose)
-     {
-      pGapDashTxt = "GAP CLOSE   : DISABLED";
-      pGapDashClr = clrSilver;
-     }
-   else
-      if(pGapDashArmed)
-        {
-         pGapDashTxt = StringFormat("GAP>%.0f+%.0f%% : ARMED %.0f/%.0f Eq:%s%.1f%% (Hits:%d)",
-                                    pGapDashReq, pGapDashPctRq, pGapDashRaw, pGapDashReq,
-                                    dashDayEqSign, dashDayEqPct, g_priceGapCloseTotalSweeps);
-         pGapDashClr = clrLime;
-        }
-      else
-         if(g_priceGapCloseLastHitTime > 0)
-           {
-            pGapDashTxt = StringFormat("GAP>%.0f+%.0f%% : %.0f/%.0f Eq:%s%.1f%% | Hit#%d x%d @%s",
-                                       pGapDashReq, pGapDashPctRq, pGapDashRaw, pGapDashReq,
-                                       dashDayEqSign, dashDayEqPct, g_priceGapCloseTotalSweeps,
-                                       g_priceGapCloseLastOrders, FormatDubaiShortDT(g_priceGapCloseLastHitTime, false));
-            pGapDashClr = clrAqua;
-           }
-         else
-           {
-            pGapDashTxt = StringFormat("GAP>%.0f+%.0f%% : %.0f/%.0f | Eq:%s%.1f%%/%.0f%% | Anc:%s",
-                                       pGapDashReq, pGapDashPctRq, pGapDashRaw, pGapDashReq,
-                                       dashDayEqSign, dashDayEqPct, pGapDashPctRq,
-                                       DoubleToString(pGapDashRef, Digits));
-            pGapDashClr = (pGapDashRaw > pGapDashReq || dashDayEqPct > pGapDashPctRq) ? clrGold : clrLightGray;
-           }
-   CreateDashboardLabel(DASH_PREFIX+"PGAP_CLOSE", pGapDashTxt, tx, y+478, 8, pGapDashClr);
-
-   double sLossDashEqDd  = (dashBal > 0.0 && curEq < dashBal) ? (((dashBal - curEq) / dashBal) * 100.0) : 0.0;
-   double sLossEmergReq  = (InpStepLossEmergencyDdPct > 0.0) ? InpStepLossEmergencyDdPct : 30.0;
-   double sLossActReq    = (InpStepLossActivateSidePct > 0.0) ? InpStepLossActivateSidePct : 10.0;
-   double sLossNormGap   = (InpStepLossRawGap > 0.0) ? InpStepLossRawGap : 3000.0;
-   bool   sLossDashEmerg = (InpEnableAdversePriceStepLossCut && sLossDashEqDd > sLossEmergReq);
-   bool   sLossDashAct   = (InpEnableAdversePriceStepLossCut && (dashBuyDdPct > sLossActReq || dashSellDdPct > sLossActReq));
-   string sLossDashTxt   = "";
-   color  sLossDashClr   = clrLightGray;
-
-   if(!InpEnableAdversePriceStepLossCut)
-     {
-      sLossDashTxt = "STEP LOSS   : DISABLED";
-      sLossDashClr = clrSilver;
-     }
-   else
-      if(sLossDashEmerg)
-        {
-         sLossDashTxt = StringFormat("STEP LOSS   : EMERG DD %.1f%%>%.0f%% | B:%.0f/%.0f S:%.0f/%.0f (-%.0f%%L)",
-                                     sLossDashEqDd, sLossEmergReq,
-                                     g_stepLossLastBuyAdv, g_stepLossLastReqBuyGap,
-                                     g_stepLossLastSellAdv, g_stepLossLastReqSellGap,
-                                     InpStepLossEmergencyCutPct);
-         sLossDashClr = clrRed;
-        }
-      else
-         if(g_stepLossLastHitTime > 0)
-           {
-            string slSideCh = (g_stepLossLastHitSide != "" ? StringSubstr(g_stepLossLastHitSide, 0, 1) : "?");
-            sLossDashTxt = StringFormat("STEP LOSS   : %s#%d P%d/F%d (-%.2fL) @%s | B:%.0f S:%.0f",
-                                        slSideCh, g_stepLossTotalSweeps,
-                                        g_stepLossTotalPartialCuts, g_stepLossTotalFullCloses, g_stepLossTotalLotsCut,
-                                        FormatDubaiShortDT(g_stepLossLastHitTime, false),
-                                        g_stepLossLastBuyAdv, g_stepLossLastSellAdv);
-            sLossDashClr = clrOrange;
-           }
-         else
-            if(sLossDashAct)
-              {
-               sLossDashTxt = StringFormat("STEP LOSS   : ARMED >%.0f%% | B:%.0f/%.0f S:%.0f/%.0f",
-                                           sLossActReq, g_stepLossLastBuyAdv, g_stepLossLastReqBuyGap,
-                                           g_stepLossLastSellAdv, g_stepLossLastReqSellGap);
-               sLossDashClr = clrGold;
-              }
-            else
-              {
-               sLossDashTxt = StringFormat("STEP LOSS   : READY (>%.0f%%/%.0f | Emerg >%.0f%% DD/%.0f)",
-                                           sLossActReq, sLossNormGap, sLossEmergReq, InpStepLossEmergencyRawGap);
-               sLossDashClr = clrLightGray;
-              }
-   CreateDashboardLabel(DASH_PREFIX+"STEP_LOSS", sLossDashTxt, tx, y+494, 8, sLossDashClr);
 
 // ==========================================================
 // SECTION 6: DAILY LOGS & ERROR TRACKER (DEMO / LIVE / TESTER)
@@ -3846,15 +3358,15 @@ void UpdateDashboard(DailyProtectionState &state)
    EnsureDailyLogFilesReady(false);
    string dashEnvMode = GetLoggerEnvMode();
    color  dashEnvClr  = (dashEnvMode == "LIVE") ? clrLime : ((dashEnvMode == "DEMO") ? clrAqua : clrGold);
-   CreateDashboardPanel(DASH_PREFIX+"SEC_LOG", x, y+514, w, 18, C'28,38,50');
+   CreateDashboardPanel(DASH_PREFIX+"SEC_LOG", x, y+530, w, 18, C'28,38,50');
    string dashLogHdr = StringFormat("--- DAILY LOGS [%s | Acc #%s | EA_Logs\\%s] ---", dashEnvMode, GetLoggerAccountIdStr(), dashEnvMode);
-   CreateDashboardLabel(DASH_PREFIX+"LOG_H", dashLogHdr, tx, y+516, 8, dashEnvClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_H", dashLogHdr, tx, y+532, 8, dashEnvClr);
 
    string dashErrLogFile = "LOG FILE  : " + GetActiveErrorLogDisplayName();
-   CreateDashboardLabel(DASH_PREFIX+"LOG_FILE", dashErrLogFile, tx, y+534, 8, dashEnvClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_FILE", dashErrLogFile, tx, y+550, 8, dashEnvClr);
 
    string dashCsvLogFile = "ORDER CSV : " + GetActiveOrderCsvDisplayName();
-   CreateDashboardLabel(DASH_PREFIX+"CSV_FILE", dashCsvLogFile, tx, y+550, 8, clrWhite);
+   CreateDashboardLabel(DASH_PREFIX+"CSV_FILE", dashCsvLogFile, tx, y+566, 8, clrWhite);
 
    string dashErrTrack = "";
    color  dashErrClr   = clrLime;
@@ -3881,7 +3393,7 @@ void UpdateDashboard(DailyProtectionState &state)
                                      g_dailyErrorCount, g_lastLoggedErrorCode, shortOp, errClock);
          dashErrClr   = clrTomato;
         }
-   CreateDashboardLabel(DASH_PREFIX+"LOG_ERR", dashErrTrack, tx, y+566, 8, dashErrClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_ERR", dashErrTrack, tx, y+582, 8, dashErrClr);
 
 // ==========================================================
 // RESUME TRADING BUTTON (Manual unpause on chart click)
@@ -3918,7 +3430,7 @@ void UpdateDashboard(DailyProtectionState &state)
          btnBrd  = clrLime;
         }
 
-   CreateDashboardButton(btnName, btnText, x + 20, y + 588, w - 20, 32, btnBg, btnTxt, btnBrd);
+   CreateDashboardButton(btnName, btnText, x + 20, y + 604, w - 20, 32, btnBg, btnTxt, btnBrd);
 
    ChartRedraw(0);
 

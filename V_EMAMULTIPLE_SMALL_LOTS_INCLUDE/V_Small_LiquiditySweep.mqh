@@ -194,6 +194,9 @@ int DeleteOppositePendingOrdersForGuard(bool deleteBuyPending, string reason, bo
       if(StringFind(cmt, "SPIKE") >= 0)
          continue;
 
+      if(IsSslIntervalPendingComment(cmt))
+         continue;
+
       if(SafeOrderDelete(tkt, delClr, "DeleteOppositePendingOnLine", reason))
         {
          deletedCount++;

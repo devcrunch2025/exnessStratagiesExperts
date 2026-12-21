@@ -309,7 +309,7 @@ function normalizeCommentLabel(raw) {
   if (/^RECOVERY_\d+_LSD$/i.test(base)) return "RECOVERY_LSD";
   if (/^to #\d+$/i.test(base)) return "PARTIAL_SLICE (to #)";
   if (/^from #\d+$/i.test(base)) return "PARTIAL_RUNNER (from #)";
-  const grouped = base.replace(/^(V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|SFP_(?:BUY|SELL)|TRAP_(?:BUY|SELL)|SPK_REV_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d{6,}$/i, "$1");
+  const grouped = base.replace(/^(RNGREV_(?:BUY|SELL)|V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|SFP_(?:BUY|SELL)|TRAP_(?:BUY|SELL)|SPK_REV_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d+$/i, "$1");
   return grouped;
 }
 
@@ -327,6 +327,7 @@ function classifyCommentFamily(comment) {
   if (!c || c === "(NO COMMENT)") return "UNSPECIFIED";
   if (/^V_(?:BUY|SELL)(?:_|$)/.test(c)) return "V_REVERSE";
   if (/^RSB_(?:BUY|SELL)(?:_|$)/.test(c)) return "RECOVERING_STRENGTH";
+  if (/^RNGREV_(?:BUY|SELL)(?:_|$)/.test(c)) return "RANGE_REVISIT";
   if (/^PAT_/.test(c)) return "CHART_PATTERN";
   if (/^SFP_(?:BUY|SELL)(?:_|$)/.test(c)) return "SFP_SWEEP";
   if (/^TRAP_(?:BUY|SELL)(?:_|$)/.test(c)) return "TRAP_FAKEOUT";
@@ -686,7 +687,7 @@ function buildCloseEquityAnalysis(filteredGroups, filteredOrders, filteredProtec
         closeCategory: m.closeCategory || classifyCloseCategory(m),
         closingFunction: m.closingFunction,
         exitReason: m.exitReason,
-        comment: m.orderComment,
+        comment: m.normalizedComment || m.orderComment,
         rootComment: m.rootComment
       }))
     });
@@ -2168,7 +2169,7 @@ class ReportEngine {
           slGapPrice: Number(o.slGapPrice.toFixed(2)),
           durationMin: o.durationMin,
           openEmaDist: o.openEmaDist,
-          comment: o.orderComment,
+          comment: o.normalizedComment || o.orderComment,
           netProfit: o.netProfit,
           lossReason: o.lossReason
         });
@@ -2453,7 +2454,7 @@ class ReportEngine {
             netProfit: m.netProfit,
             closingFunction: m.closingFunction,
             exitReason: m.exitReason,
-            comment: m.orderComment,
+            comment: m.normalizedComment || m.orderComment,
             rootComment: m.rootComment
           }))
         });

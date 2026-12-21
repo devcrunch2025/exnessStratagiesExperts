@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.70"
+#property version     "40.78"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -49,8 +49,8 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7008 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7008 60MIN order Pattren Reducuded SSL X2  Perfect LOT M6 logic updated SSL gap 30  Disabled few safeordersend  V more gap and SSL more LOT  - NO Day Target   V and Rvg GAP 1000 SPIKE Orders RNGREV800+ (Block+Runner, SpikeFree, RLF-OFF)  ";
+string glbVersion      = "LIVE 7016 EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7016 (40.78) EqBalSpkP";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -125,6 +125,7 @@ enum ENUM_RESUME_DAY_MODE
   };
 ENUM_RESUME_DAY_MODE InpResumeDayTradingTargetMode = RESUME_MODE_TRAIL_STEP; // Resume Target Mode [0=Trail Step Mode, 1=Full Target]
 int    InpTradingResumeIconCode             = 241;  // Chart icon Wingdings code for Trading Resume (241=Play, 251=Check, 159=Circle)
+bool   InpShowDayEqStepVLines               = false; // Day Equity chart: false = clean dots+short tags for Steps/Eq>Bal; true = add thin dotted vertical lines
 bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trading: false = delete pending only & keep open market orders; true = close all market orders
 bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
 bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
@@ -135,6 +136,9 @@ bool   InpEnableEqAboveBalProfitCollector = true;  // Collect floating profit wh
 double InpEqAboveBalMinProfitUSD          = 2.0;   // Start tracking once (Equity - Balance) >= $2.00 * mult
 double InpEqAboveBalRetracePct            = 50.0;  // Close ALL orders when floating profit retraces 50% from peak
 bool   InpEqAboveBalPauseDuringSpike      = true;  // Pause while Type 3 Spike is active (let Spike Ladder manage spikes)
+bool   InpEqAboveBalIncludeAllOrders      = true;  // True = monitor & protect ALL order types including RNGREV_ and Spikes
+bool   InpEnableEqAboveBalLiveSL          = true;  // Protect 50% peak (Equity - Balance) floor with live broker OrderModify SL
+double InpEqAboveBalMinSLJumpRaw          = 25.0;  // Min raw price jump between Eq>Bal live SL updates (reduces Off quotes)
 bool   g_eqAboveBalArmed                  = false;
 double g_eqAboveBalPeakUSD                = 0.0;
 
@@ -299,6 +303,9 @@ bool     g_profitFundedHarvestedThisCycle = false;
 
 int      g_dayNumber = -1;
 double   g_dayOpeningBalance = 0.0;
+double   g_lastFlatBalance = 0.0;         // Last AccountBalance() recorded when account had 0 open market orders
+double   g_lastFlatBalanceSaved = 0.0;    // Last value persisted to GlobalVariable
+bool     g_lastFlatBalanceLoaded = false; // True once GV load attempted on startup
 double   g_dailyEquityFixedTargetEquity = 0.0;
 bool     g_dailyEquityTargetStateLoaded = false;
 bool     g_dailyEquityTradingBlocked         = false;
@@ -1677,6 +1684,8 @@ bool   InpFollowEmaIgnoreSsl                  = false; // Trade Direction: false
 bool   InpBlockSslOppositeEmaDirection          = true;  // Block non-spike SSL orders when EMADirection does not match order direction
 bool   InpBlockSslOrdersWhenEmaWeak            = true;  // Block SSL orders when EMA weakness is in the same direction (unless same-side open count > 0)
 bool   InpAllowWeakSameDirSslWhenOpen          = true;  // Allow same-EMA-direction SSL order during weak EMA if same side already has open market order(s) > 0
+bool   InpAllowSslWhenOppEmaBasketInLoss       = true;  // Allow SSL entries through EMA-angle/stack/weak-EMA gates when opposite-EMA basket is in loss
+double InpAllowSslOppEmaLossMinUSD             = 0.0;   // Min opposite-EMA basket loss ($ * mult); 0.0 = any net loss (< $0)
 bool   InpEnableCounterEmaExhaustionOrders    = true;  // Allow opposite-EMA entry on an SSL reversal after price extends beyond EMA200
 double InpCounterEmaMinExtensionRaw           = 400.0; // Required live price extension beyond EMA200 for counter-EMA reversal entry
 
@@ -2214,6 +2223,39 @@ int GetOrderDirectionFromType(int orderType)
 //| Blocks BUY when EMA is Bearish (-1) & |EMA Angle| > 3.0 deg, and |
 //| blocks SELL when EMA is Bullish (+1) & |EMA Angle| > 3.0 deg.    |
 //+------------------------------------------------------------------+
+bool IsSslCommentForOppEmaLossBypass(string cmt)
+  {
+   if(!InpAllowSslWhenOppEmaBasketInLoss)
+      return false;
+   return (StringFind(cmt, "SSL Long", 0) == 0 ||
+           StringFind(cmt, "SSL Short", 0) == 0 ||
+           StringFind(cmt, "SSL Profit ReEntry", 0) == 0 ||
+           cmt == "SSL");
+  }
+
+bool IsOppositeEmaDirectionBasketInLoss()
+  {
+   if(!InpAllowSslWhenOppEmaBasketInLoss || (EMADirection != 1 && EMADirection != -1))
+      return false;
+   int oppType = (EMADirection == 1) ? OP_SELL : OP_BUY;
+   double oppPL = 0.0;
+   int oppCount = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != oppType)
+         continue;
+      oppCount++;
+      oppPL += (OrderProfit() + OrderSwap() + OrderCommission());
+     }
+   if(oppCount <= 0)
+      return false;
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double reqLoss = MathMax(0.0, InpAllowSslOppEmaLossMinUSD) * mult;
+   return (reqLoss > 0.0) ? (oppPL <= -reqLoss) : (oppPL < -0.0001);
+  }
+
 bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1, bool recordBlock = false, string methodName = "")
   {
    if(!InpEnableCounterEmaSteepAngleBlock)
@@ -2226,6 +2268,8 @@ bool IsBlockedByCounterEmaSteepAngle(int requestedDirection, int orderType = -1,
 
    bool blocked = ((requestedDirection == 1 && EMADirection == -1) ||
                    (requestedDirection == -1 && EMADirection == 1));
+   if(blocked && IsSslCommentForOppEmaLossBypass(methodName) && IsOppositeEmaDirectionBasketInLoss())
+      return false;
    if(blocked && recordBlock)
      {
       string title = (requestedDirection == 1)
@@ -2346,7 +2390,8 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
 // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
 // Exempt RNGREV_ major swing revisit reversal runners (they still respect Max Same-Side Stack cap below).
    bool isRngRevEntry = (StringFind(comment, "RNGREV_", 0) == 0);
-   if(!isRngRevEntry && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
+   bool allowSslOppEmaLossStack = (IsSslCommentForOppEmaLossBypass(comment) && IsOppositeEmaDirectionBasketInLoss());
+   if(!isRngRevEntry && !allowSslOppEmaLossStack && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | COUNTER-EMA STACKING",
@@ -2483,7 +2528,7 @@ void UpdateReverseTradeAllowedChartLabel(bool reverseSetup, int reverseOrderType
   }
   
   //+------------------------------------------------------------------+
-//| SSL 30 MINUTE TWO-SIDED PENDING ORDER SYSTEM                     |
+//| SSL INTERVAL TWO-SIDED PENDING ORDER SYSTEM (OCO + EXPIRY)       |
 //+------------------------------------------------------------------+
 bool IsSSL30MinOrderExists(string orderComment, datetime intervalStart)
 {
@@ -2491,55 +2536,105 @@ bool IsSSL30MinOrderExists(string orderComment, datetime intervalStart)
    {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
-
-      if(OrderSymbol() != Symbol())
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
-
-      if(OrderMagicNumber() != MagicNumber)
-         continue;
-
       if(OrderComment() != orderComment)
          continue;
-
       if(OrderOpenTime() >= intervalStart)
          return true;
    }
-
+   for(int h = OrdersHistoryTotal() - 1; h >= 0; h--)
+   {
+      if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderComment() != orderComment)
+         continue;
+      if(OrderOpenTime() >= intervalStart)
+         return true;
+   }
    return false;
 }
 
-//+------------------------------------------------------------------+
-//| Create SSL Long and Short pending orders every 30 minutes        |
-//+------------------------------------------------------------------+
-//+------------------------------------------------------------------+
-//| SSL 30 MINUTE TWO-SIDED PENDING ORDER SYSTEM                     |
-//+------------------------------------------------------------------+
-
-bool IsSSL30MinOrderExistsOLD(string orderComment, datetime intervalStart)
+bool IsSslIntervalSideComment(string cmt, string curComment, string legacyComment)
 {
+   return (cmt == curComment || cmt == legacyComment);
+}
+
+bool IsSslIntervalPendingComment(string cmt)
+{
+   string buyCmt  = StringFormat("SSL LONG %dMIN", InpSSL30MinIntervalMinutes);
+   string sellCmt = StringFormat("SSL SHORT %dMIN", InpSSL30MinIntervalMinutes);
+   return (IsSslIntervalSideComment(cmt, buyCmt, "SSL LONG 30MIN") ||
+           IsSslIntervalSideComment(cmt, sellCmt, "SSL SHORT 30MIN"));
+}
+
+double AdjustPendingPriceForMinSameSideGap(int pendingType, double idealPrice, double minGap, double minDistance, bool &wasAdjusted)
+{
+   wasAdjusted = false;
+   if(minGap <= 0.0 || HasMinimumSameOrderGap(pendingType, minGap, idealPrice))
+      return idealPrice;
+
+   bool isBuy = (pendingType == OP_BUYSTOP);
+   double eps = MathMax(Point, 0.01);
+   double minValidPx = isBuy ? (Ask + minDistance) : 0.0;
+   double maxValidPx = isBuy ? 0.0 : (Bid - minDistance);
+
+   double openPrices[];
+   int count = 0;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
    {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
          continue;
-
-      if(OrderSymbol() != Symbol())
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
-
-      if(OrderMagicNumber() != MagicNumber)
+      int ot = OrderType();
+      bool matchSide = isBuy ? (ot == OP_BUY || ot == OP_BUYSTOP || ot == OP_BUYLIMIT)
+                             : (ot == OP_SELL || ot == OP_SELLSTOP || ot == OP_SELLLIMIT);
+      if(!matchSide)
          continue;
-
-      if(OrderComment() != orderComment)
-         continue;
-
-      if(OrderOpenTime() >= intervalStart)
-         return true;
+      ArrayResize(openPrices, count + 1);
+      openPrices[count++] = OrderOpenPrice();
    }
 
-   return false;
+   double bestPrice = 0.0;
+   double bestDist  = 1e18;
+   for(int k = 0; k < count; k++)
+   {
+      double cands[2];
+      cands[0] = NormalizeDouble(openPrices[k] - minGap - eps, Digits); // less (closer/lower)
+      cands[1] = NormalizeDouble(openPrices[k] + minGap + eps, Digits); // extra (farther/higher)
+      for(int c = 0; c < 2; c++)
+      {
+         double cp = cands[c];
+         if(cp <= 0.0)
+            continue;
+         if(isBuy && cp < minValidPx)
+            continue;
+         if(!isBuy && cp > maxValidPx)
+            continue;
+         double d = MathAbs(cp - idealPrice);
+         if(d >= bestDist)
+            continue;
+         if(HasMinimumSameOrderGap(pendingType, minGap, cp))
+         {
+            bestDist  = d;
+            bestPrice = cp;
+         }
+      }
+   }
+
+   if(bestPrice > 0.0)
+   {
+      wasAdjusted = true;
+      return bestPrice;
+   }
+   return 0.0;
 }
 
 //+------------------------------------------------------------------+
-//| Create SSL Long and Short pending orders every 30 minutes        |
+//| Manage expiry/OCO cleanup and create interval pending orders     |
 //+------------------------------------------------------------------+
 void ProcessSSL30MinBothSides()
 {
@@ -2547,225 +2642,193 @@ void ProcessSSL30MinBothSides()
       return;
 
    int intervalSeconds = InpSSL30MinIntervalMinutes * 60;
-
    if(intervalSeconds <= 0)
       return;
 
    datetime nowTime = TimeCurrent();
-
-   // Current 30-minute server-time interval
    datetime intervalStart =
       (datetime)((long)nowTime / intervalSeconds * intervalSeconds);
 
-   RefreshRates();
+   string buyComment        = StringFormat("SSL LONG %dMIN", InpSSL30MinIntervalMinutes);
+   string sellComment       = StringFormat("SSL SHORT %dMIN", InpSSL30MinIntervalMinutes);
+   string legacyBuyComment  = "SSL LONG 30MIN";
+   string legacySellComment = "SSL SHORT 30MIN";
 
-   // ================================================================
-   // LOT CALCULATION
-   // ================================================================
-   double lots = ClampNewOrderMaxLot(
-                    InpSSL30MinLots,
-                    "SSL LONG 30MIN"
-                 );
-
-   double minLot  = MarketInfo(Symbol(), MODE_MINLOT);
-   double maxLot  = MarketInfo(Symbol(), MODE_MAXLOT);
-   double lotStep = MarketInfo(Symbol(), MODE_LOTSTEP);
-
-   if(lots < minLot)
-      lots = minLot;
-
-   if(lots > maxLot)
-      lots = maxLot;
-
-   if(lotStep > 0)
-      lots = MathFloor(lots / lotStep) * lotStep;
-
-   lots = NormalizeDouble(lots, 2);
-
-   // ================================================================
-   // STOP LOSS AND TAKE PROFIT DISTANCES
-   // ================================================================
-   double slGap = StopLossRawPriceGap;
-   double tpGap = 1000.0;
-
-   double minDistance =
-      MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
-
-   // ================================================================
-   // SSL LONG 30MIN - BUY STOP
-   // ================================================================
-   string buyComment = "SSL LONG 30MIN";
-
-   if(!IsSSL30MinOrderExists(buyComment, intervalStart))
+   // Step 1: Detect fills in the current interval (open or already closed) for OCO.
+   bool buyFilledThisInterval  = false;
+   bool sellFilledThisInterval = false;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
    {
-      RefreshRates();
-
-      double buyPrice = NormalizeDouble(
-                           Ask + InpSSL30MinRawGapUSD,
-                           Digits
-                        );
-
-      double buySL = 0;
-      double buyTP = 0;
-
-      // BUY STOP SL
-      if(slGap > 0)
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderOpenTime() < intervalStart)
+         continue;
+      int ot = OrderType();
+      string cmt = OrderComment();
+      if(ot == OP_BUY && IsSslIntervalSideComment(cmt, buyComment, legacyBuyComment))
+         buyFilledThisInterval = true;
+      else if(ot == OP_SELL && IsSslIntervalSideComment(cmt, sellComment, legacySellComment))
+         sellFilledThisInterval = true;
+   }
+   if(!buyFilledThisInterval || !sellFilledThisInterval)
+   {
+      for(int h = OrdersHistoryTotal() - 1; h >= 0; h--)
       {
-         buySL = NormalizeDouble(
-                    buyPrice - slGap,
-                    Digits
-                 );
-      }
-
-      // BUY STOP TP
-      if(tpGap > 0)
-      {
-         buyTP = NormalizeDouble(
-                    buyPrice + tpGap,
-                    Digits
-                 );
-      }
-
-      bool buyDistancesValid = true;
-
-      if(buyPrice - Ask < minDistance)
-         buyDistancesValid = false;
-
-      if(buySL > 0 && buyPrice - buySL < minDistance)
-         buyDistancesValid = false;
-
-      if(buyTP > 0 && buyTP - buyPrice < minDistance)
-         buyDistancesValid = false;
-
-      if(buyDistancesValid)
-      {
-         ResetLastError();
-
-         int buyTicket = OrderSend(
-                            Symbol(),
-                            OP_BUYSTOP,
-                            lots,
-                            buyPrice,
-                            Slippage,
-                            buySL,
-                            buyTP,
-                            buyComment,
-                            MagicNumber,
-                            0,
-                            clrLime
-                         );
-
-         if(buyTicket > 0)
-         {
-            PrintFormat(
-               "[SSL LONG 30MIN] BUY STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
-               buyTicket,
-               DoubleToString(buyPrice, Digits),
-               DoubleToString(buySL, Digits),
-               DoubleToString(buyTP, Digits),
-               lots
-            );
-         }
-         else
-         {
-            PrintFormat(
-               "[SSL LONG 30MIN] BUY STOP FAILED | Error=%d",
-               GetLastError()
-            );
-         }
-      }
-      else
-      {
-         Print("[SSL LONG 30MIN] Invalid BUY STOP / SL / TP distance.");
+         if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         if(OrderOpenTime() < intervalStart)
+            continue;
+         int ht = OrderType();
+         string hcmt = OrderComment();
+         if(ht == OP_BUY && IsSslIntervalSideComment(hcmt, buyComment, legacyBuyComment))
+            buyFilledThisInterval = true;
+         else if(ht == OP_SELL && IsSslIntervalSideComment(hcmt, sellComment, legacySellComment))
+            sellFilledThisInterval = true;
+         if(buyFilledThisInterval && sellFilledThisInterval)
+            break;
       }
    }
 
-   // ================================================================
-   // SSL SHORT 30MIN - SELL STOP
-   // ================================================================
-   string sellComment = "SSL SHORT 30MIN";
+   // Step 2: Expiry & OCO cleanup (runs even while paused/blocked so stale pendings get removed).
+   if(IsConnected() && IsTradeAllowed())
+   {
+      for(int p = OrdersTotal() - 1; p >= 0; p--)
+      {
+         if(!OrderSelect(p, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         int pt = OrderType();
+         if(pt != OP_BUYSTOP && pt != OP_SELLSTOP)
+            continue;
+         string pcmt = OrderComment();
+         bool isBuyPend  = (pt == OP_BUYSTOP && IsSslIntervalSideComment(pcmt, buyComment, legacyBuyComment));
+         bool isSellPend = (pt == OP_SELLSTOP && IsSslIntervalSideComment(pcmt, sellComment, legacySellComment));
+         if(!isBuyPend && !isSellPend)
+            continue;
 
-   if(!IsSSL30MinOrderExists(sellComment, intervalStart))
+         int pTicket = OrderTicket();
+         datetime pOpenT = OrderOpenTime();
+         if(pOpenT < intervalStart)
+         {
+            SafeOrderDelete(pTicket, clrOrange, "ProcessSSL30MinBothSides",
+                            StringFormat("Expired %d-min interval pending (%s)", InpSSL30MinIntervalMinutes, pcmt));
+         }
+         else if((isSellPend && buyFilledThisInterval) || (isBuyPend && sellFilledThisInterval))
+         {
+            SafeOrderDelete(pTicket, clrOrange, "ProcessSSL30MinBothSides",
+                            StringFormat("OCO cancelled opposite pending (%s)", pcmt));
+         }
+      }
+   }
+
+   // Step 3: Place new interval pending orders only when trading is allowed.
+   if(InpOnlySpikeOrders || !EnableTrading || !EAStartupComplete ||
+      g_dailyEquityTradingBlocked || g_manualTradingPaused ||
+      DayProfitLadderTradingStopped || TradingHaltedUntilNextFlip ||
+      IsDubaiTradingPauseHour() || g_deepDrawdownLiveSlClamped ||
+      (g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil) ||
+      !IsConnected() || !IsTradeAllowed() || TradeOperationFailedThisTick ||
+      GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+
+   RefreshRates();
+
+   // LOT CALCULATION (scaled by balancelomultipler and clamped by max lot cap)
+   int mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double lots = ClampNewOrderMaxLot(NormalizeLots(InpSSL30MinLots * mult), buyComment);
+   if(lots <= 0.0)
+      return;
+
+   // STOP LOSS AND TAKE PROFIT DISTANCES (use StopLossRawPriceGap & default TakeProfitRawPriceGap)
+   double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap(buyComment);
+   double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : GetDynamicTakeProfitRawPriceGap(buyComment);
+   double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+   double minDistance = MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+
+   // BUY STOP
+   if(!sellFilledThisInterval && !IsSSL30MinOrderExists(buyComment, intervalStart) && GetTotalEAOrders() < MaxOpenOrders)
    {
       RefreshRates();
-
-      double sellPrice = NormalizeDouble(
-                            Bid - InpSSL30MinRawGapUSD,
-                            Digits
-                         );
-
-      double sellSL = 0;
-      double sellTP = 0;
-
-      // SELL STOP SL
-      if(slGap > 0)
-      {
-         sellSL = NormalizeDouble(
-                    sellPrice + slGap,
-                    Digits
-                 );
-      }
-
-      // SELL STOP TP
-      if(tpGap > 0)
-      {
-         sellTP = NormalizeDouble(
-                    sellPrice - tpGap,
-                    Digits
-                 );
-      }
-
-      bool sellDistancesValid = true;
-
-      if(Bid - sellPrice < minDistance)
-         sellDistancesValid = false;
-
-      if(sellSL > 0 && sellSL - sellPrice < minDistance)
-         sellDistancesValid = false;
-
-      if(sellTP > 0 && sellPrice - sellTP < minDistance)
-         sellDistancesValid = false;
-
-      if(sellDistancesValid)
-      {
-         ResetLastError();
-
-         int sellTicket = OrderSend(
-                             Symbol(),
-                             OP_SELLSTOP,
-                             lots,
-                             sellPrice,
-                             Slippage,
-                             sellSL,
-                             sellTP,
-                             sellComment,
-                             MagicNumber,
-                             0,
-                             clrRed
-                          );
-
-         if(sellTicket > 0)
-         {
-            PrintFormat(
-               "[SSL SHORT 30MIN] SELL STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
-               sellTicket,
-               DoubleToString(sellPrice, Digits),
-               DoubleToString(sellSL, Digits),
-               DoubleToString(sellTP, Digits),
-               lots
-            );
-         }
-         else
-         {
-            PrintFormat(
-               "[SSL SHORT 30MIN] SELL STOP FAILED | Error=%d",
-               GetLastError()
-            );
-         }
-      }
+      double idealBuyPrice = NormalizeDouble(Ask + InpSSL30MinRawGapUSD, Digits);
+      bool buyAdjusted = false;
+      double buyPrice = AdjustPendingPriceForMinSameSideGap(OP_BUYSTOP, idealBuyPrice, minGap, minDistance, buyAdjusted);
+      if(buyPrice <= 0.0)
+         PrintFormat("[%s] Skipped: no valid BUY STOP price clears $%.0f raw gap from existing BUY orders.", buyComment, minGap);
       else
       {
-         Print("[SSL SHORT 30MIN] Invalid SELL STOP / SL / TP distance.");
+         if(buyAdjusted)
+            PrintFormat("[%s] Adjusted BUY STOP %s -> %s to keep $%.0f raw gap from other BUY orders.",
+                        buyComment, DoubleToString(idealBuyPrice, Digits), DoubleToString(buyPrice, Digits), minGap);
+         double buySL = (slGap > 0) ? NormalizeDouble(buyPrice - slGap, Digits) : 0;
+         double buyTP = (tpGap > 0) ? NormalizeDouble(buyPrice + tpGap, Digits) : 0;
+
+         bool buyDistancesValid = true;
+         if(buyPrice - Ask < minDistance)
+            buyDistancesValid = false;
+         if(buySL > 0 && buyPrice - buySL < minDistance)
+            buyDistancesValid = false;
+         if(buyTP > 0 && buyTP - buyPrice < minDistance)
+            buyDistancesValid = false;
+
+         if(!buyDistancesValid)
+            PrintFormat("[%s] Invalid BUY STOP / SL / TP distance.", buyComment);
+         else
+         {
+            int buyTicket = SafeOrderSend(Symbol(), OP_BUYSTOP, lots, buyPrice, Slippage, buySL, buyTP,
+                                          buyComment, MagicNumber, clrLime,
+                                          "ProcessSSL30MinBothSides",
+                                          StringFormat("%d-min two-sided BUY STOP (OCO%s)", InpSSL30MinIntervalMinutes, (buyAdjusted ? ", gap-adjusted" : "")));
+            if(buyTicket > 0)
+               PrintFormat("[%s] BUY STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
+                           buyComment, buyTicket, DoubleToString(buyPrice, Digits), DoubleToString(buySL, Digits),
+                           DoubleToString(buyTP, Digits), lots);
+         }
+      }
+   }
+
+   // SELL STOP
+   if(!buyFilledThisInterval && !IsSSL30MinOrderExists(sellComment, intervalStart) && GetTotalEAOrders() < MaxOpenOrders)
+   {
+      RefreshRates();
+      double idealSellPrice = NormalizeDouble(Bid - InpSSL30MinRawGapUSD, Digits);
+      bool sellAdjusted = false;
+      double sellPrice = AdjustPendingPriceForMinSameSideGap(OP_SELLSTOP, idealSellPrice, minGap, minDistance, sellAdjusted);
+      if(sellPrice <= 0.0)
+         PrintFormat("[%s] Skipped: no valid SELL STOP price clears $%.0f raw gap from existing SELL orders.", sellComment, minGap);
+      else
+      {
+         if(sellAdjusted)
+            PrintFormat("[%s] Adjusted SELL STOP %s -> %s to keep $%.0f raw gap from other SELL orders.",
+                        sellComment, DoubleToString(idealSellPrice, Digits), DoubleToString(sellPrice, Digits), minGap);
+         double sellSL = (slGap > 0) ? NormalizeDouble(sellPrice + slGap, Digits) : 0;
+         double sellTP = (tpGap > 0) ? NormalizeDouble(sellPrice - tpGap, Digits) : 0;
+
+         bool sellDistancesValid = true;
+         if(Bid - sellPrice < minDistance)
+            sellDistancesValid = false;
+         if(sellSL > 0 && sellSL - sellPrice < minDistance)
+            sellDistancesValid = false;
+         if(sellTP > 0 && sellPrice - sellTP < minDistance)
+            sellDistancesValid = false;
+
+         if(!sellDistancesValid)
+            PrintFormat("[%s] Invalid SELL STOP / SL / TP distance.", sellComment);
+         else
+         {
+            int sellTicket = SafeOrderSend(Symbol(), OP_SELLSTOP, lots, sellPrice, Slippage, sellSL, sellTP,
+                                           sellComment, MagicNumber, clrRed,
+                                           "ProcessSSL30MinBothSides",
+                                           StringFormat("%d-min two-sided SELL STOP (OCO%s)", InpSSL30MinIntervalMinutes, (sellAdjusted ? ", gap-adjusted" : "")));
+            if(sellTicket > 0)
+               PrintFormat("[%s] SELL STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
+                           sellComment, sellTicket, DoubleToString(sellPrice, Digits), DoubleToString(sellSL, Digits),
+                           DoubleToString(sellTP, Digits), lots);
+         }
       }
    }
 }
@@ -3406,7 +3469,7 @@ int CountActiveRecoveringStrengthOrders(int direction)
 //+------------------------------------------------------------------+
 bool HasRecoveringStrengthSignalOrder(int direction, datetime signalTime)
   {
-   string signalComment = (direction == 1 ? "RSB_BUY_1" : "RSB_SELL_1");// + IntegerToString((int)signalTime);
+   string signalComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
@@ -3440,7 +3503,7 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
       return -1;
 
    string side = (direction == 1) ? "BUY" : "SELL";
-   string orderComment = (direction == 1 ? "RSB_BUY_2" : "RSB_SELL_2");// + IntegerToString((int)signalTime);
+   string orderComment = (direction == 1 ? "RSB_BUY_" : "RSB_SELL_") + IntegerToString((int)signalTime);
    int orderType = (direction == 1) ? OP_BUY : OP_SELL;
 
    int maxOrders = (InpRecoveringStrengthMaxActivePerSide > 0) ? InpRecoveringStrengthMaxActivePerSide : 2;
@@ -3543,7 +3606,7 @@ void ProcessRecoveringStrengthEntry()
 //+------------------------------------------------------------------+
 bool PassesUserRules(int orderType)
   {
-   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true))
+   if(IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, "SSL"))
       return false;
 
    if(!InpEnableCustomRules)
@@ -3627,7 +3690,7 @@ bool PassesUserRules(int orderType)
                string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
                RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
                                             StringFormat("SSL Dir (%+d) != %s Dir (%+d)", currentSSL, sDir, requestedDirection), orderType);
-               Print("TRADE BLOCKED | SSL does not match requested direction  "+currentSSL+" :  "+requestedDirection);
+               Print("TRADE BLOCKED | SSL does not match requested direction  " + IntegerToString(currentSSL) + " :  " + IntegerToString(requestedDirection));
                return false;
               }
            }
@@ -3639,7 +3702,7 @@ bool PassesUserRules(int orderType)
          string sDir = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sDir + " BLOCKED | SSL MISMATCH",
                                       StringFormat("SSL Dir (%+d) != %s Dir (%+d)", currentSSL, sDir, requestedDirection), orderType);
-         Print("TRADE BLOCKED | SSL does not match requested direction  "+currentSSL+" :  "+requestedDirection);
+         Print("TRADE BLOCKED | SSL does not match requested direction  " + IntegerToString(currentSSL) + " :  " + IntegerToString(requestedDirection));
          return false;
         }
      }
@@ -5003,6 +5066,7 @@ void UpdateEmaAlignedSslGateDisplay();
 void DeleteEmaAlignedSslGateDisplay();
 void RecordLastOrderCreationBlock(string headline, string detail = "", int orderType = -1, string methodName = "");
 void ClearLastOrderCreationBlock();
+void ClearOrderBlockHistory();
 int  CountOpenMarketOrdersForDayResume();
 void ArmDayResumeStrongEmaFirstOrderGate(string reason);
 bool IsDayResumeFirstOrderBlockedByWeakEma(int orderType, string comment, bool logBlock = true);
@@ -11826,6 +11890,8 @@ string ClassifyOrderCommentFamily(string groupName)
       return "V_REVERSE";
    if(StringFind(u, "RSB_") == 0)
       return "RECOVERING_STRENGTH";
+   if(StringFind(u, "RNGREV_") == 0)
+      return "RANGE_REVISIT";
    if(StringFind(u, "PAT_") == 0)
       return "CHART_PATTERN";
    if(StringFind(u, "SFP_") == 0)
@@ -12924,6 +12990,8 @@ int DeleteOppositePendingOrdersOnEmaFlip(int newDirection)
 
       int ticket = OrderTicket();
       string comment = OrderComment();
+      if(IsSslIntervalPendingComment(comment))
+         continue;
       if(SafeOrderDelete(ticket, clrOrange, "DeleteOppositePendingOnEmaFlip", StringFormat("EMA flipped to %s", newDirText)))
         {
          deleted++;
@@ -13462,7 +13530,12 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
 
 // 2. Daily Equity Target & Step Trailing
    g_dayNumber                 = -1;
-   g_dayOpeningBalance              = (AccountBalance() > 0.0) ? AccountBalance() : AccountEquity();
+   g_lastFlatBalance           = 0.0;
+   g_lastFlatBalanceSaved      = 0.0;
+   g_lastFlatBalanceLoaded     = false;
+   LoadLastFlatAccountBalance();
+   UpdateLastFlatAccountBalance();
+   g_dayOpeningBalance              = (g_lastFlatBalance > 0.0) ? g_lastFlatBalance : ((AccountBalance() > 0.0) ? AccountBalance() : AccountEquity());
    g_dailyEquityFixedTargetEquity   = 0.0;
    g_dailyEquityTargetStateLoaded   = (loadDailyTargetState && LoadDailyEquityTargetState());
    g_dailyEquityTradingBlocked      = false;
@@ -13836,6 +13909,7 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    ClearEMALineObjects();
    DeleteLiquiditySweepObjects();
    ClearLastOrderCreationBlock();
+   ClearOrderBlockHistory();
    DeleteEmaAlignedSslGateDisplay();
   }
 
@@ -14566,6 +14640,14 @@ string   g_lastOrderBlockHeadline             = "";
 string   g_lastOrderBlockDetail               = "";
 datetime g_lastOrderBlockTime                 = 0;
 int      g_lastOrderBlockType                 = -1;
+#define ORDER_BLOCK_HISTORY_MAX 10
+string   g_orderBlockHistHeadline[ORDER_BLOCK_HISTORY_MAX];
+string   g_orderBlockHistDetail[ORDER_BLOCK_HISTORY_MAX];
+string   g_orderBlockHistMethod[ORDER_BLOCK_HISTORY_MAX];
+datetime g_orderBlockHistTime[ORDER_BLOCK_HISTORY_MAX];
+int      g_orderBlockHistType[ORDER_BLOCK_HISTORY_MAX];
+int      g_orderBlockHistHits[ORDER_BLOCK_HISTORY_MAX];
+int      g_orderBlockHistCount                = 0;
 bool     g_sslCircleEntryTrackingInitialized   = false;
 datetime g_sslEntryLastObservedRedStart        = 0;
 datetime g_sslEntryLastObservedGreenStart      = 0;
@@ -14687,14 +14769,14 @@ void CreateTradingResumeChartIcon(string reason, double curEq)
    string baseName = PREFIX + "RESUME_" + IntegerToString(TimeCurrent()) + "_" + IntegerToString(resumeIconSeq);
    string txtName  = baseName + "_TXT";
 
-   color iconColor = clrLime;
+   color iconColor = C'46,204,113';
    int   iconCode  = (InpTradingResumeIconCode > 0) ? InpTradingResumeIconCode : 241;
 
-// 1. Solid Marker Icon on candle
+// 1. Subtle Marker Icon on candle
    ObjectCreate(0, baseName, OBJ_ARROW, 0, barTime, markerPrice);
    ObjectSetInteger(0, baseName, OBJPROP_ARROWCODE, iconCode);
    ObjectSetInteger(0, baseName, OBJPROP_COLOR, iconColor);
-   ObjectSetInteger(0, baseName, OBJPROP_WIDTH, 4);
+   ObjectSetInteger(0, baseName, OBJPROP_WIDTH, 1);
    ObjectSetInteger(0, baseName, OBJPROP_BACK, false);
    ObjectSetInteger(0, baseName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, baseName, OBJPROP_HIDDEN, false);
@@ -14703,26 +14785,27 @@ void CreateTradingResumeChartIcon(string reason, double curEq)
                                  reason, curEq, TimeToString(TimeCurrent(), TIME_DATE|TIME_MINUTES|TIME_SECONDS));
    ObjectSetString(0, baseName, OBJPROP_TOOLTIP, tooltip);
 
-// 2. Bold Text Label above the icon
-   double labelPrice = markerPrice + (atr * 0.40);
-   string shortReason = "RESUME";
+// 2. Compact Text Label above the icon
+   double labelPrice = markerPrice + (atr * 0.30);
+   string shortReason = "";
    if(StringFind(reason, "SPIKE", 0) >= 0)
-      shortReason = "SPIKE";
+      shortReason = ":SPIKE";
    else
       if(StringFind(reason, "STRONG TREND", 0) >= 0)
-         shortReason = "STRONG TREND";
+         shortReason = ":TREND";
       else
          if(StringFind(reason, "EMA DIRECTION", 0) >= 0)
-            shortReason = "EMA FLIP";
+            shortReason = ":FLIP";
          else
             if(StringFind(reason, "MANUAL", 0) >= 0)
-               shortReason = "MANUAL";
-   string labelText   = StringFormat("RESUMED (%s)", shortReason);
+               shortReason = ":MAN";
+   string labelText   = "RES" + shortReason;
 
    ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, labelPrice);
    ObjectSetString(0, txtName, OBJPROP_TEXT, labelText);
-   ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Black");
-   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 9);
+   ObjectSetString(0, txtName, OBJPROP_FONT, "Arial");
+   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 7);
+   ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, ANCHOR_BOTTOM);
    ObjectSetInteger(0, txtName, OBJPROP_COLOR, iconColor);
    ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
    ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
@@ -14745,43 +14828,93 @@ void DrawDayEquityHitVLine(string eventTag, string labelText, double curEq, colo
    if(IsOptimization())
       return;
 
-   static int s_deqVLineSeq = 0;
+   static int      s_deqVLineSeq    = 0;
+   static datetime s_lastTopBarTime = 0;
+   static int      s_lastTopTier    = 0;
+   static datetime s_lastBotBarTime = 0;
+   static int      s_lastBotTier    = 0;
    s_deqVLineSeq++;
+
    datetime hitTime = TimeCurrent();
    datetime barTime = (Time[0] > 0) ? Time[0] : hitTime;
    string   objName = PREFIX + "DEQ_VLINE_" + eventTag + "_" + IntegerToString((int)hitTime) + "_" + IntegerToString(s_deqVLineSeq);
+   string   dotName = objName + "_DOT";
    string   txtName = objName + "_TXT";
+
+   bool isMajorMilestone = (eventTag == "TARGET" || eventTag == "RETRACE_STOP" ||
+                            eventTag == "RES_RETRACE_STOP" || eventTag == "ADVERSE_CUT");
+   bool isBottomEvent    = (eventTag == "RETRACE_STOP" || eventTag == "RES_RETRACE_STOP" ||
+                            eventTag == "ADVERSE_CUT");
 
    string tooltip = StringFormat("%s | Eq=$%.2f | Time=%s%s",
                                  labelText, curEq,
                                  TimeToString(hitTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS),
                                  (tooltipExtra != "" ? " | " + tooltipExtra : ""));
 
-   if(ObjectCreate(0, objName, OBJ_VLINE, 0, hitTime, 0))
+   // Only draw thin background reference lines for major milestones (or routine steps if enabled)
+   if(isMajorMilestone || InpShowDayEqStepVLines)
      {
-      ObjectSetInteger(0, objName, OBJPROP_COLOR, lineColor);
-      ObjectSetInteger(0, objName, OBJPROP_STYLE, lineStyle);
-      ObjectSetInteger(0, objName, OBJPROP_WIDTH, lineWidth);
-      ObjectSetInteger(0, objName, OBJPROP_BACK, false);
-      ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
-      ObjectSetString(0, objName, OBJPROP_TOOLTIP, tooltip);
+      int effStyle = isMajorMilestone ? STYLE_DASH : STYLE_DOT;
+      if(ObjectCreate(0, objName, OBJ_VLINE, 0, hitTime, 0))
+        {
+         ObjectSetInteger(0, objName, OBJPROP_COLOR, lineColor);
+         ObjectSetInteger(0, objName, OBJPROP_STYLE, effStyle);
+         ObjectSetInteger(0, objName, OBJPROP_WIDTH, 1);
+         ObjectSetInteger(0, objName, OBJPROP_BACK, true);
+         ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, objName, OBJPROP_HIDDEN, true);
+         ObjectSetString(0, objName, OBJPROP_TOOLTIP, tooltip);
+        }
      }
 
    double atr = iATR(Symbol(), Period(), 14, 0);
    if(atr <= 0.0)
       atr = 50.0 * Point;
-   double labelPrice = High[0] + (atr * 0.55);
+
+   // Stagger consecutive markers across 3 vertical tiers so nearby tags don't overlap
+   int clusterGapSec = MathMax(60, PeriodSeconds() * 4);
+   int tier = 0;
+   if(isBottomEvent)
+     {
+      if(s_lastBotBarTime > 0 && barTime >= s_lastBotBarTime && (barTime - s_lastBotBarTime) <= clusterGapSec)
+         tier = (s_lastBotTier + 1) % 3;
+      s_lastBotBarTime = barTime;
+      s_lastBotTier    = tier;
+     }
+   else
+     {
+      if(s_lastTopBarTime > 0 && barTime >= s_lastTopBarTime && (barTime - s_lastTopBarTime) <= clusterGapSec)
+         tier = (s_lastTopTier + 1) % 3;
+      s_lastTopBarTime = barTime;
+      s_lastTopTier    = tier;
+     }
+
+   double baseOffset  = atr * (0.35 + (tier * 0.45));
+   double markerPrice = isBottomEvent ? (Low[0] - baseOffset) : (High[0] + baseOffset);
+   double labelPrice  = isBottomEvent ? (markerPrice - (atr * 0.14)) : (markerPrice + (atr * 0.14));
+   int    arrowCode   = isMajorMilestone ? 159 : 119; // 159=dot for milestones, 119=small diamond for steps
+
+   if(ObjectCreate(0, dotName, OBJ_ARROW, 0, barTime, markerPrice))
+     {
+      ObjectSetInteger(0, dotName, OBJPROP_ARROWCODE, arrowCode);
+      ObjectSetInteger(0, dotName, OBJPROP_COLOR, lineColor);
+      ObjectSetInteger(0, dotName, OBJPROP_WIDTH, 1);
+      ObjectSetInteger(0, dotName, OBJPROP_BACK, false);
+      ObjectSetInteger(0, dotName, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, dotName, OBJPROP_HIDDEN, true);
+      ObjectSetString(0, dotName, OBJPROP_TOOLTIP, tooltip);
+     }
 
    if(ObjectCreate(0, txtName, OBJ_TEXT, 0, barTime, labelPrice))
      {
       ObjectSetString(0, txtName, OBJPROP_TEXT, labelText);
-      ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Bold");
-      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 8);
+      ObjectSetString(0, txtName, OBJPROP_FONT, "Arial");
+      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 7);
+      ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, (isBottomEvent ? ANCHOR_TOP : ANCHOR_BOTTOM));
       ObjectSetInteger(0, txtName, OBJPROP_COLOR, lineColor);
       ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
       ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, false);
+      ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, true);
       ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tooltip);
      }
    ChartRedraw(0);
@@ -15679,11 +15812,63 @@ void CheckAndResumeDayTradingOnBalanceMultiplierHLineTrend()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+string LastFlatBalanceGvKey()
+  {
+   return "EA_FLATBAL_" + IntegerToString(AccountNumber()) + "_" + IntegerToString(MagicNumber) + "_" + Symbol();
+  }
+
+void LoadLastFlatAccountBalance()
+  {
+   if(g_lastFlatBalanceLoaded)
+      return;
+   g_lastFlatBalanceLoaded = true;
+   if(IsTesting() || IsOptimization())
+      return;
+   string key = LastFlatBalanceGvKey();
+   if(GlobalVariableCheck(key))
+     {
+      double val = GlobalVariableGet(key);
+      if(val > 0.0)
+        {
+         g_lastFlatBalance      = val;
+         g_lastFlatBalanceSaved = val;
+        }
+     }
+  }
+
+void UpdateLastFlatAccountBalance()
+  {
+   double bal = AccountBalance();
+   if(bal <= 0.0)
+      return;
+   int acctOpenMkt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      int ot = OrderType();
+      if(ot == OP_BUY || ot == OP_SELL)
+         acctOpenMkt++;
+     }
+   if(acctOpenMkt == 0)
+     {
+      g_lastFlatBalance = bal;
+      if(!IsTesting() && !IsOptimization() && MathAbs(g_lastFlatBalance - g_lastFlatBalanceSaved) > 0.005)
+        {
+         g_lastFlatBalanceSaved = g_lastFlatBalance;
+         GlobalVariableSet(LastFlatBalanceGvKey(), g_lastFlatBalance);
+        }
+     }
+  }
+
 void CheckForNewDay()
   {
    datetime serverTime = TimeCurrent();
    if(serverTime <= 0)
       return;
+
+   LoadLastFlatAccountBalance();
+   UpdateLastFlatAccountBalance();
 
 // Convert broker server time to Dubai time (UTC+4) - robust in tester & live
    datetime dubaiTime = 0;
@@ -15696,25 +15881,26 @@ void CheckForNewDay()
    int today = GetDubai16TradingDayKey(dubaiTime);
 
 // CRITICAL SAFEGUARD: If EA initialized while disconnected or balance was $0.00,
-// capture the true opening balance as soon as connection/balance becomes available!
+// capture the last flat (0 open market orders) balance as soon as available!
    double curBal = (AccountBalance() > 0.0) ? AccountBalance() : AccountEquity();
-   if(g_dayOpeningBalance <= 0.0 && curBal > 0.0)
+   double flatBase = (g_lastFlatBalance > 0.0) ? g_lastFlatBalance : curBal;
+   if(g_dayOpeningBalance <= 0.0 && flatBase > 0.0)
      {
-      g_dayOpeningBalance     = curBal;
-      g_dubaiDayOpeningEquity = curBal;
+      g_dayOpeningBalance     = flatBase;
+      g_dubaiDayOpeningEquity = flatBase;
       g_dailyEquityFixedTargetEquity = 0.0;
       int lotMultiplierDivDay = (AccountMultiplierLOT > 0) ? AccountMultiplierLOT : 1001;
       balancelomultipler      = (int)MathFloor(curBal / (double)lotMultiplierDivDay);
       if(balancelomultipler <= 0)
          balancelomultipler = 1;
-      PrintFormat(">>> [DAY BASE RECOVERY] Connected to broker: Fresh Day Base initialized to $%.2f (Multiplier=%dX)",
-                  g_dayOpeningBalance, balancelomultipler);
+      PrintFormat(">>> [DAY BASE RECOVERY] Connected to broker: Fresh Day Base initialized to $%.2f (LastFlat=$%.2f, Bal=$%.2f, Multiplier=%dX)",
+                  g_dayOpeningBalance, g_lastFlatBalance, curBal, balancelomultipler);
      }
 
    if(today != g_dayNumber)
      {
-      // Refresh the opening base after a target or adverse-loss stop so the
-      // previous session's equity drawdown cannot immediately re-block today.
+      // Refresh the opening base after a target or adverse-loss stop using the last
+      // 0-orders flat balance so an inflated Balance-vs-Equity gap never raises the target.
       bool isFirstStart               = (g_dayNumber == -1);
       bool wasTargetHitYesterday      = g_dailyEquityTargetHitToday;
       bool wasAdverseLossHitYesterday = g_dailyEquityAdverseLossHitToday;
@@ -15726,9 +15912,10 @@ void CheckForNewDay()
                                          (!isFirstStart && (wasTargetHitYesterday || wasAdverseLossHitYesterday || g_dailyEquityStepCount > 0)) ||
                                          prevBase <= 0.0);
       g_dailyEquityTargetStateLoaded = false;
-      double freshBase = startNewTargetCycle
-                         ? ((curBal > 0.0) ? curBal : ((AccountEquity() > 0.0) ? AccountEquity() : prevBase))
-                         : prevBase;
+      double newFlatCandidate = (g_lastFlatBalance > 0.0)
+                                ? g_lastFlatBalance
+                                : ((curBal > 0.0) ? curBal : ((AccountEquity() > 0.0) ? AccountEquity() : prevBase));
+      double freshBase = startNewTargetCycle ? newFlatCandidate : prevBase;
       g_dayOpeningBalance     = freshBase;
       g_dubaiDayOpeningEquity = freshBase;
 
@@ -15762,7 +15949,9 @@ void CheckForNewDay()
             if(OrderDelete(pTkt, clrGray))
               {
                deletedPending++;
-               LogOrderPendingDeletedEvent(pTkt, "DailySessionReset", "New daily Dubai 20:00 session pending cleanup", oType, pLots, pPx, pSL, pTP, pCmt);
+               LogOrderPendingDeletedEvent(pTkt, "DailySessionReset",
+                                           StringFormat("New Dubai %02d:00 session pending cleanup", TimeHour(dubaiTime)),
+                                           oType, pLots, pPx, pSL, pTP, pCmt);
               }
            }
         }
@@ -15809,6 +15998,30 @@ void CheckForNewDay()
       g_dayProfitSpikeBypassedByOppLoss = false;
       g_dayProfitSpikePauseStartEquity = 0.0;
       g_dayProfitSpikePauseStartTime   = 0;
+      // Reset Eq>Bal Profit Collector, EQ-SEP 50% Protect, and DayProfitLadder session states
+      g_eqAboveBalArmed                = false;
+      g_eqAboveBalPeakUSD              = 0.0;
+      g_eqSepLastAlignedEquity         = g_dayOpeningBalance;
+      g_eqSepActive                    = false;
+      g_eqSepPointEquity               = 0.0;
+      g_eqSepLowestEquity              = 0.0;
+      g_eqSepCrossedAbove              = false;
+      g_eqSepPeakEquity                = 0.0;
+      g_eqSepArmed                     = false;
+      g_eqSepProtectFloorEquity        = 0.0;
+      g_eqSepLastTriggerTime           = 0;
+      DayProfitLadderStartBalance      = g_dayOpeningBalance;
+      DayProfitLadderStartEquity       = g_dayOpeningBalance;
+      DayProfitLadderProtectionEquity  = 0.0;
+      DayProfitLadderStage             = 0;
+      DayProfitLadderNextTargetEquity  = 0.0;
+      DayProfitLadderDate              = 0;
+      DayProfitLadderTargetReachedCandle = 0;
+      DayProfitLadderResumePending     = false;
+      DayProfitLadderResumeDirection   = 0;
+      DayProfitLadderResumeTradeAttempt = false;
+      DayProfitLadderTargetCleanupPending = false;
+      DayProfitLadderCleanupStartTime  = 0;
       g_lastTradingResumeTime          = serverTime;
       g_lastTradingResumeReason        = GetActiveSessionResumeReason(dubaiTime);
 
@@ -15816,9 +16029,9 @@ void CheckForNewDay()
       SyncDubaiDayOpeningState(serverTime);
       CheckEqDdDailyReset();
 
-      PrintFormat(">>> [NEW TRADING SESSION (%s)] DayKey=%d | DubaiTime=%s | Cycle Base=$%.2f (Prev=$%.2f) | Target=$%.2f (+Target=$%.2f) | LotMult=%d BasketMult=%.0fX [AvailEq=$%.2f] | Stale Pending Deleted=%d | Status: ACTIVE",
+      PrintFormat(">>> [NEW TRADING SESSION (%s)] DayKey=%d | DubaiTime=%s | Cycle Base=$%.2f (Prev=$%.2f, LastFlat=$%.2f, Bal=$%.2f) | Target=$%.2f (+Target=$%.2f) | LotMult=%d BasketMult=%.0fX [AvailEq=$%.2f] | Stale Pending Deleted=%d | Status: ACTIVE",
                   GetDayStartSessionModeName(),
-                  today, TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS), g_dayOpeningBalance, prevBase,
+                  today, TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS), g_dayOpeningBalance, prevBase, g_lastFlatBalance, curBal,
                   g_dayOpeningBalance + (DailyEquityStopUSD * GetDailyEquityAmountMultiplier()), DailyEquityStopUSD * GetDailyEquityAmountMultiplier(),
                   balancelomultipler, GetDailyEquityBasketTypeMultiplier(), eqAvailable, deletedPending);
      }
@@ -16324,9 +16537,9 @@ bool IsDailyEquityStopReached()
                         oldBaseBal, newBaseBal, postCloseEq, newTargetEquity, (newBaseBal - maxLossUSD));
 
             DrawDayEquityHitVLine("ADVERSE_CUT",
-                                  StringFormat("MAX LOSS CUT #%d (-$%.0f -> Bal $%.2f)", worstTicket, MathAbs(worstPL), newBaseBal),
-                                  postCloseEq, clrRed, STYLE_SOLID, 2,
-                                  StringFormat("OldBase=$%.2f NewBase=$%.2f CutPL=$%.2f", oldBaseBal, newBaseBal, worstPL));
+                                  StringFormat("CUT -$%.0f", MathAbs(worstPL)),
+                                  postCloseEq, C'231,76,60', STYLE_DASH, 1,
+                                  StringFormat("MAX LOSS CUT #%d | OldBase=$%.2f NewBase=$%.2f CutPL=$%.2f", worstTicket, oldBaseBal, newBaseBal, worstPL));
             LogEAEvent("WARN", "DAILY_EQUITY_MAX_LOSS_CUT",
                        StringFormat("Closed highest loser #%d %s %.2fL (PL=$%.2f) | OldBase=$%.2f -> NewBaseBal=$%.2f | PostEq=$%.2f | NewTarget=$%.2f | Trading continues",
                                     worstTicket, worstSide, worstLots, worstPL, oldBaseBal, newBaseBal, postCloseEq, newTargetEquity));
@@ -16407,9 +16620,9 @@ bool IsDailyEquityStopReached()
                             g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, profitInResumedLeg, resumedFloorEquity, (curEquity + stepUSD)));
 
          DrawDayEquityHitVLine(StringFormat("RES_STEP_%d", g_dailyEquityStepCount),
-                               StringFormat("DAY RESUMED STEP #%d ($%.2f)", g_dailyEquityStepCount, curEquity),
-                               curEquity, clrDeepSkyBlue, STYLE_SOLID, 2,
-                               StringFormat("NextStep=$%.2f Floor=$%.2f", (curEquity + stepUSD), resumedFloorEquity));
+                               StringFormat("RS%d", g_dailyEquityStepCount),
+                               curEquity, C'84,153,199', STYLE_DOT, 1,
+                               StringFormat("DAY RESUMED STEP #%d | NextStep=$%.2f Floor=$%.2f", g_dailyEquityStepCount, (curEquity + stepUSD), resumedFloorEquity));
          LogEAEvent("INFO", "DAILY_EQUITY_RESUMED_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", resStepReason, curEquity, resumedFloorEquity));
          CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityResumedStepHit", resStepReason, resStepReason + " (pending)");
          ArmDayResumeStrongEmaFirstOrderGate(resStepReason);
@@ -16432,9 +16645,9 @@ bool IsDailyEquityStopReached()
                      profitInResumedLeg, g_dailyEquityStepCount, curEquity, resumedFloorEquity, GetNextSessionWaitHourStr(dubaiTime));
 
          DrawDayEquityHitVLine("RES_RETRACE_STOP",
-                               StringFormat("DAY RESUMED STOP ($%.2f)", curEquity),
-                               curEquity, clrOrange, STYLE_DASH, 2,
-                               StringFormat("PeakProfit=$%.2f Steps=%d Floor=$%.2f", profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity));
+                               "R-STOP",
+                               curEquity, C'230,126,34', STYLE_DASH, 1,
+                               StringFormat("DAY RESUMED STOP | PeakProfit=$%.2f Steps=%d Floor=$%.2f", profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity));
          LogEAEvent("WARN", "DAILY_EQUITY_RESUMED_RETRACE_STOP",
                     StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                  profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
@@ -16473,9 +16686,9 @@ bool IsDailyEquityStopReached()
                                decayNote, targetEquity, curEquity, (curEquity - g_dayOpeningBalance), stepUSD, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit));
 
             DrawDayEquityHitVLine("TARGET",
-                                  StringFormat("DAY TARGET HIT ($%.2f)", curEquity),
-                                  curEquity, clrLime, STYLE_SOLID, 2,
-                                  StringFormat("Base=$%.2f Target=$%.2f%s", g_dayOpeningBalance, targetEquity, decayNote));
+                                  StringFormat("TGT $%.0f", curEquity),
+                                  curEquity, C'46,204,113', STYLE_DASH, 1,
+                                  StringFormat("DAY TARGET HIT | Base=$%.2f Target=$%.2f%s", g_dayOpeningBalance, targetEquity, decayNote));
             LogEAEvent("INFO", "DAILY_EQUITY_TARGET_HIT", StringFormat("%s | Base=$%.2f Target=$%.2f CurEq=$%.2f", tgtCloseReason, g_dayOpeningBalance, targetEquity, curEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityTargetHit", tgtCloseReason, tgtCloseReason + " (pending)");
             ArmDayResumeStrongEmaFirstOrderGate(tgtCloseReason);
@@ -16512,9 +16725,9 @@ bool IsDailyEquityStopReached()
                                stepUSD, g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, totalPeakProfit, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit, (curEquity + stepUSD)));
 
             DrawDayEquityHitVLine(StringFormat("STEP_%d", g_dailyEquityStepCount),
-                                  StringFormat("DAY STEP #%d ($%.2f)", g_dailyEquityStepCount, curEquity),
-                                  curEquity, clrAqua, STYLE_SOLID, 2,
-                                  StringFormat("NextStep=$%.2f Floor=$%.2f", (curEquity + stepUSD), floorEquity));
+                                  StringFormat("S%d", g_dailyEquityStepCount),
+                                  curEquity, C'93,173,226', STYLE_DOT, 1,
+                                  StringFormat("DAY STEP #%d | NextStep=$%.2f Floor=$%.2f", g_dailyEquityStepCount, (curEquity + stepUSD), floorEquity));
             LogEAEvent("INFO", "DAILY_EQUITY_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", stepCloseReason, curEquity, floorEquity));
             CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityStepHit", stepCloseReason, stepCloseReason + " (pending)");
             ArmDayResumeStrongEmaFirstOrderGate(stepCloseReason);
@@ -16537,9 +16750,9 @@ bool IsDailyEquityStopReached()
                                totalPeakProfit, g_dailyEquityStepCount, stepUSD, currentFloorPct, curEquity, floorEquity, GetNextSessionWaitHourStr(dubaiTime)));
 
             DrawDayEquityHitVLine("RETRACE_STOP",
-                                  StringFormat("DAY RETRACE STOP ($%.2f)", curEquity),
-                                  curEquity, clrOrange, STYLE_DASH, 2,
-                                  StringFormat("PeakProfit=$%.2f Steps=%d Floor=$%.2f", totalPeakProfit, g_dailyEquityStepCount, floorEquity));
+                                  "STOP",
+                                  curEquity, C'230,126,34', STYLE_DASH, 1,
+                                  StringFormat("DAY RETRACE STOP | PeakProfit=$%.2f Steps=%d Floor=$%.2f", totalPeakProfit, g_dailyEquityStepCount, floorEquity));
             LogEAEvent("WARN", "DAILY_EQUITY_RETRACE_STOP",
                        StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
                                     totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
@@ -16566,9 +16779,21 @@ void ManageEquityAboveBalanceProfitCollector()
    if(!InpEnableEqAboveBalProfitCollector)
       return;
 
-   int openMarketOrders = 0;
-   int rngRevOpenCount  = 0;
+   int    openMarketOrders = 0;
+   int    rngRevOpenCount  = 0;
    double nonRngRevFloatPL = 0.0;
+   double buyLots          = 0.0;
+   double sellLots         = 0.0;
+   int    eqTickets[];
+   int    eqTypes[];
+   double eqOpenPrices[];
+   double eqCurSLs[];
+   double eqCurTPs[];
+   ArrayResize(eqTickets, 0);
+   ArrayResize(eqTypes, 0);
+   ArrayResize(eqOpenPrices, 0);
+   ArrayResize(eqCurSLs, 0);
+   ArrayResize(eqCurTPs, 0);
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -16578,11 +16803,26 @@ void ManageEquityAboveBalanceProfitCollector()
       int t = OrderType();
       if(t != OP_BUY && t != OP_SELL)
          continue;
-      if(InpRngRevExemptFromEqAboveBal && StringFind(OrderComment(), "RNGREV_", 0) == 0)
+      if(!InpEqAboveBalIncludeAllOrders && InpRngRevExemptFromEqAboveBal && StringFind(OrderComment(), "RNGREV_", 0) == 0)
         {
          rngRevOpenCount++;
          continue;
         }
+      int idx = openMarketOrders;
+      ArrayResize(eqTickets, idx + 1);
+      ArrayResize(eqTypes, idx + 1);
+      ArrayResize(eqOpenPrices, idx + 1);
+      ArrayResize(eqCurSLs, idx + 1);
+      ArrayResize(eqCurTPs, idx + 1);
+      eqTickets[idx]    = OrderTicket();
+      eqTypes[idx]      = t;
+      eqOpenPrices[idx] = OrderOpenPrice();
+      eqCurSLs[idx]     = OrderStopLoss();
+      eqCurTPs[idx]     = OrderTakeProfit();
+      if(t == OP_BUY)
+         buyLots += OrderLots();
+      else
+         sellLots += OrderLots();
       openMarketOrders++;
       nonRngRevFloatPL += (OrderProfit() + OrderSwap() + OrderCommission());
      }
@@ -16637,9 +16877,9 @@ void ManageEquityAboveBalanceProfitCollector()
       PrintFormat(">>> [EQ > BAL COLLECTED] %s | Eq=$%.2f Bal=$%.2f | OpenOrders=%d | Closing ALL orders & deleting pendings.",
                   reason, curEq, curBal, openMarketOrders);
       DrawDayEquityHitVLine(StringFormat("EQBAL_%d", (int)TimeCurrent()),
-                            StringFormat("EQ>BAL +$%.2f (Pk +$%.2f)", floatingProfit, g_eqAboveBalPeakUSD),
-                            curEq, clrGold, STYLE_DOT, 2,
-                            StringFormat("Bal=$%.2f Eq=$%.2f Floor=+$%.2f", curBal, curEq, floorUSD));
+                            StringFormat("EQ+$%.1f", floatingProfit),
+                            curEq, C'212,172,13', STYLE_DOT, 1,
+                            StringFormat("EQ>BAL +$%.2f (Pk +$%.2f) | Bal=$%.2f Eq=$%.2f Floor=+$%.2f", floatingProfit, g_eqAboveBalPeakUSD, curBal, curEq, floorUSD));
       LogEAEvent("INFO", "EQ_ABOVE_BAL_PROFIT_COLLECT",
                  StringFormat("%s | Bal=$%.2f Eq=$%.2f", reason, curBal, curEq));
       g_eqAboveBalArmed   = false;
@@ -16664,6 +16904,56 @@ void ManageEquityAboveBalanceProfitCollector()
         }
       else
          CloseAndDeleteAllEAOrdersOnTradingStop(true, "EqAboveBalProfitCollect", reason, reason + " (pending)");
+      return;
+     }
+
+   // Server-side broker SL protection: tighten dominant-side orders' SL to lock the 50% peak (Equity - Balance) floor
+   if(InpEnableEqAboveBalLiveSL && floorUSD > 0.0 && IsConnected() && IsTradeAllowed() && !TradeOperationFailedThisTick)
+     {
+      double netLots = buyLots - sellLots;
+      if(MathAbs(netLots) > 0.0001)
+        {
+         double tickVal = MarketInfo(Symbol(), MODE_TICKVALUE);
+         double tickSz  = MarketInfo(Symbol(), MODE_TICKSIZE);
+         double pointPerDollar = (tickVal > 0.0 && tickSz > 0.0) ? (tickVal / tickSz) : 1.0;
+         double surplusUSD     = floatingProfit - floorUSD;
+         double moveDist       = (pointPerDollar > 0.0) ? (surplusUSD / (MathAbs(netLots) * pointPerDollar)) : 0.0;
+         double minStopDist    = GetRequiredStopDistance();
+         double minJump        = (InpEqAboveBalMinSLJumpRaw > 0.0) ? InpEqAboveBalMinSLJumpRaw : (25.0 * Point);
+         bool   protectBuy     = (netLots > 0.0);
+
+         if(moveDist > 0.0)
+           {
+            RefreshRates();
+            double targetSL = protectBuy
+                              ? NormalizeDouble(Bid - moveDist, Digits)
+                              : NormalizeDouble(Ask + moveDist, Digits);
+            if(protectBuy && targetSL > (Bid - minStopDist))
+               targetSL = NormalizeDouble(Bid - minStopDist, Digits);
+            if(!protectBuy && targetSL < (Ask + minStopDist))
+               targetSL = NormalizeDouble(Ask + minStopDist, Digits);
+
+            int domType = protectBuy ? OP_BUY : OP_SELL;
+            string slReason = StringFormat("Eq>Bal %.0f%% Floor SL (Peak=+$%.2f Floor=+$%.2f Cur=+$%.2f)",
+                                           (100.0 - retPct), g_eqAboveBalPeakUSD, floorUSD, floatingProfit);
+            for(int mi = 0; mi < openMarketOrders; mi++)
+              {
+               if(eqTypes[mi] != domType)
+                  continue;
+               double curSL = eqCurSLs[mi];
+               bool needsTighten = protectBuy
+                                   ? (curSL <= 0.0 || targetSL > (curSL + minJump))
+                                   : (curSL <= 0.0 || targetSL < (curSL - minJump));
+               if(!needsTighten)
+                  continue;
+               if(SafeOrderModify(eqTickets[mi], eqOpenPrices[mi], targetSL, eqCurTPs[mi], 0, clrGold, "EqAboveBalLiveSL", slReason))
+                  PrintFormat(">>> [EQ > BAL LIVE SL] #%d %s SL %s -> %s | Peak=+$%.2f Floor=+$%.2f Cur=+$%.2f",
+                              eqTickets[mi], (protectBuy ? "BUY" : "SELL"),
+                              DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits),
+                              g_eqAboveBalPeakUSD, floorUSD, floatingProfit);
+              }
+           }
+        }
      }
   }
 //+------------------------------------------------------------------+
@@ -18572,7 +18862,7 @@ void OnTick()
 // Record every tick highest spike bucket profit and protect 50% of profit (runs on every incoming tick)
    ManageSpikeProfitLadder();
 
-// Collect floating profit when Equity > Balance ($2 * mult start, close ALL on 50% retrace; paused during Spike)
+// Collect floating profit when Equity > Balance ($2 * mult start, live SL & close ALL on 50% retrace; paused during Spike)
    ManageEquityAboveBalanceProfitCollector();
 
 // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
@@ -20311,7 +20601,7 @@ void ProcessLiquiditySweepSignalEntries(DailyProtectionState &dailyState)
 
    if(g_lastSweepType == "SSLS")
      {
-      if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true))
+      if(IsBlockedByCounterEmaSteepAngle(1, OP_BUY, true, "SSL"))
          return;
       if(!PassesEMAFilter(OP_BUY))
          return;
@@ -20324,7 +20614,7 @@ void ProcessLiquiditySweepSignalEntries(DailyProtectionState &dailyState)
    else
       if(g_lastSweepType == "BSLS")
         {
-         if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true))
+         if(IsBlockedByCounterEmaSteepAngle(-1, OP_SELL, true, "SSL"))
             return;
          if(!PassesEMAFilter(OP_SELL))
             return;
@@ -23419,10 +23709,65 @@ void RecordLastOrderCreationBlock(string headline, string detail = "", int order
   {
    if(headline == "")
       return;
+   datetime blockNow        = TimeCurrent();
    g_lastOrderBlockHeadline = headline;
    g_lastOrderBlockDetail   = detail;
-   g_lastOrderBlockTime     = TimeCurrent();
+   g_lastOrderBlockTime     = blockNow;
    g_lastOrderBlockType     = orderType;
+
+   // Record into right-side dashboard history (latest 10 distinct entries, newest first)
+   string histMethod = methodName;
+   int histMatchIdx = -1;
+   for(int hi = 0; hi < g_orderBlockHistCount; hi++)
+     {
+      if(g_orderBlockHistType[hi] == orderType &&
+         g_orderBlockHistHeadline[hi] == headline &&
+         g_orderBlockHistMethod[hi] == histMethod)
+        {
+         histMatchIdx = hi;
+         break;
+        }
+     }
+   if(histMatchIdx >= 0)
+     {
+      int hits = g_orderBlockHistHits[histMatchIdx] + 1;
+      for(int hs = histMatchIdx; hs > 0; hs--)
+        {
+         g_orderBlockHistHeadline[hs] = g_orderBlockHistHeadline[hs - 1];
+         g_orderBlockHistDetail[hs]   = g_orderBlockHistDetail[hs - 1];
+         g_orderBlockHistMethod[hs]   = g_orderBlockHistMethod[hs - 1];
+         g_orderBlockHistTime[hs]     = g_orderBlockHistTime[hs - 1];
+         g_orderBlockHistType[hs]     = g_orderBlockHistType[hs - 1];
+         g_orderBlockHistHits[hs]     = g_orderBlockHistHits[hs - 1];
+        }
+      g_orderBlockHistHeadline[0] = headline;
+      g_orderBlockHistDetail[0]   = detail;
+      g_orderBlockHistMethod[0]   = histMethod;
+      g_orderBlockHistTime[0]     = blockNow;
+      g_orderBlockHistType[0]     = orderType;
+      g_orderBlockHistHits[0]     = hits;
+     }
+   else
+     {
+      int shiftEnd = (g_orderBlockHistCount < ORDER_BLOCK_HISTORY_MAX) ? g_orderBlockHistCount : (ORDER_BLOCK_HISTORY_MAX - 1);
+      for(int hs = shiftEnd; hs > 0; hs--)
+        {
+         g_orderBlockHistHeadline[hs] = g_orderBlockHistHeadline[hs - 1];
+         g_orderBlockHistDetail[hs]   = g_orderBlockHistDetail[hs - 1];
+         g_orderBlockHistMethod[hs]   = g_orderBlockHistMethod[hs - 1];
+         g_orderBlockHistTime[hs]     = g_orderBlockHistTime[hs - 1];
+         g_orderBlockHistType[hs]     = g_orderBlockHistType[hs - 1];
+         g_orderBlockHistHits[hs]     = g_orderBlockHistHits[hs - 1];
+        }
+      g_orderBlockHistHeadline[0] = headline;
+      g_orderBlockHistDetail[0]   = detail;
+      g_orderBlockHistMethod[0]   = histMethod;
+      g_orderBlockHistTime[0]     = blockNow;
+      g_orderBlockHistType[0]     = orderType;
+      g_orderBlockHistHits[0]     = 1;
+      if(g_orderBlockHistCount < ORDER_BLOCK_HISTORY_MAX)
+         g_orderBlockHistCount++;
+     }
 
    string side = "UNKNOWN";
    if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
@@ -23519,6 +23864,20 @@ void ClearLastOrderCreationBlock()
    g_lastOrderBlockDetail   = "";
    g_lastOrderBlockTime     = 0;
    g_lastOrderBlockType     = -1;
+  }
+
+void ClearOrderBlockHistory()
+  {
+   for(int i = 0; i < ORDER_BLOCK_HISTORY_MAX; i++)
+     {
+      g_orderBlockHistHeadline[i] = "";
+      g_orderBlockHistDetail[i]   = "";
+      g_orderBlockHistMethod[i]   = "";
+      g_orderBlockHistTime[i]     = 0;
+      g_orderBlockHistType[i]     = -1;
+      g_orderBlockHistHits[i]     = 0;
+     }
+   g_orderBlockHistCount = 0;
   }
 
 //+------------------------------------------------------------------+
@@ -24796,7 +25155,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          return -1;
         }
      }
-   if(IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
+   bool isSslIntervalOrder = IsSslIntervalPendingComment(comment);
+   if(!isSslIntervalOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
@@ -24808,13 +25168,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isMomOrder             = (IsMomOrderComment(comment) || StringFind(comment, "MOM", 0) >= 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
    bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
-   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder);
-   if(!isDirectProfitOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder);
+   if(!isDirectProfitOrder && !isSslIntervalOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
    lots = ClampNewOrderMaxLot(lots, comment);
-   if(!isDirectProfitOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
+   if(!isDirectProfitOrder && !isSslIntervalOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
 // Directional EMA-angle vetoes for SSL orders:
@@ -24926,10 +25286,10 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(!isDirectHLineStart && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && !isSslIntervalOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
    UpdateRangeRevisitBlockState();
-   if(IsBlockedByRangeRevisit(orderType, comment))
+   if(!isSslIntervalOrder && IsBlockedByRangeRevisit(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -25114,6 +25474,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       int sameSideOpenCount = (requestedDirection == 1) ? CountOrdersByType(OP_BUY) : CountOrdersByType(OP_SELL);
       bool allowWeakSameDirSsl = (InpAllowWeakSameDirSslWhenOpen && isSslOrder &&
                                   EMADirection == requestedDirection && sameSideOpenCount > 0);
+      bool allowSslOppEmaLossWeak = (isSslOrder && IsOppositeEmaDirectionBasketInLoss());
 
       // USER RULE: Block SSL entries whenever the EMA is weak in the same direction,
       // unless same-side market order count is already > 0.
@@ -25132,7 +25493,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
          }*/
 
       if(IsEmaWEAKDistanceReduced50PercentFromPeak(orderType) && EMADirection== requestedDirection &&
-         MathAbs(GlobalEmaAngle30)>4 && !allowWeakSameDirSsl)
+         MathAbs(GlobalEmaAngle30)>4 && !allowWeakSameDirSsl && !allowSslOppEmaLossWeak)
         {
          string sReq = (requestedDirection == 1) ? "BUY" : "SELL";
          RecordLastOrderCreationBlock(sReq + " BLOCKED | EMA DIST WEAK (<50% PEAK)",
@@ -25401,8 +25762,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-// SSL-only horizontal-line fallback gate; non-SSL and horizontal orders pass.
-   if(!isDirectHLineStart && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
+// SSL-only horizontal-line fallback gate; non-SSL, interval, and horizontal orders pass.
+   if(!isDirectHLineStart && !isSslIntervalOrder && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
    if(!isDirectHLineStart && !isPatternNoEmaCheck && IsBlockedByActiveSweepOppositeRule(orderType, comment))
@@ -28906,7 +29267,7 @@ void ProcessRangeRevisitReversalEntries()
            }
          else
            {
-            string cmt = "RNGREV_BUY_2";// + IntegerToString((int)g_rngRevLowTriggeredAt);
+            string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
             int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
 
             if(InpRngRevMaxActivePerSide > 0 &&
@@ -28972,7 +29333,7 @@ void ProcessRangeRevisitReversalEntries()
            }
          else
            {
-            string cmt = "RNGREV_SELL_1";// + IntegerToString((int)g_rngRevHighTriggeredAt);
+            string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
             int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
 
             if(InpRngRevMaxActivePerSide > 0 &&
@@ -34912,23 +35273,13 @@ void OpenBuy(string MOMorder="")
 
    if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
      {
-      Lots = NormalizeLots(InpSSLOrderLotSize);
-
-      if(GetOpenPL(OP_BUY)==0  && GetOpenPL(OP_SELL)>=0)
-         Lots=0.01;
-
-      if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_BUY)<0)
-        {
+      if((EmaFlipTime == 0 || (TimeCurrent() - EmaFlipTime < 1800)) && GetOpenPL(OP_BUY) < 0)
          Lots = NormalizeLots(InpSSLOrderLotSize);
-        }
       else
-         Lots=0.01;
+         Lots = 0.01;
 
-      Lots=Lots*2;
-
-
-      Lots=Lots*balancelomultipler;
-
+      Lots = Lots * 2;
+      Lots = Lots * balancelomultipler;
      }
 
 
@@ -35088,22 +35439,13 @@ void OpenSell(string MOMorder="")
 
    if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
      {
-      Lots = NormalizeLots(InpSSLOrderLotSize);
-
-      if(GetOpenPL(OP_SELL)==0 && GetOpenPL(OP_BUY)>=0)
-         Lots=0.01;
-
-      if(EmaFlipTime == 0 || TimeCurrent() - EmaFlipTime < 1800 && GetOpenPL(OP_SELL)<0)
-        {
+      if((EmaFlipTime == 0 || (TimeCurrent() - EmaFlipTime < 1800)) && GetOpenPL(OP_SELL) < 0)
          Lots = NormalizeLots(InpSSLOrderLotSize);
-        }
       else
-         Lots=0.01;
+         Lots = 0.01;
 
-      Lots=Lots*2;
-
-      Lots=Lots*balancelomultipler;
-
+      Lots = Lots * 2;
+      Lots = Lots * balancelomultipler;
      }
 
 // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
@@ -35757,59 +36099,35 @@ void ManagePartialClosesLossAbove50()
       if(orderLots - normalizedCloseLots < minLot - 0.000001)
          continue;
 
-      // ------------------------------------------------------------
-      // Execute partial close.
-      // ------------------------------------------------------------
+      // Execute partial close via the EA's existing retry/error-guard/logging helper.
       RefreshRates();
-
       double closePrice = (orderType == OP_BUY) ? Bid : Ask;
 
-      // P/L is only used for logging, never as a trigger.
-      double currentProfit = OrderProfit() +
-                             OrderSwap() +
-                             OrderCommission();
+      string triggerReason = StringFormat(
+                                "Progressive Raw Gap: %.1f >= %.1f | Step: %d",
+                                rawAdverseDistance,
+                                requiredRawGap,
+                                partialCloseCount + 1);
+      string closeReason = StringFormat(
+                              "PartialLossRawGapProgressive (%s)",
+                              triggerReason);
 
-      double partEstPL = currentProfit *
-                         (normalizedCloseLots / orderLots);
-
-      ResetLastError();
-
-      bool success = OrderClose(
+      bool success = SafeOrderCloseMarket(
                         currentTicket,
                         normalizedCloseLots,
-                        closePrice,
                         Slippage,
-                        (orderType == OP_BUY ? clrRed : clrBlue));
+                        (orderType == OP_BUY ? clrRed : clrBlue),
+                        "ManagePartialClosesLossAbove50",
+                        closeReason);
 
       if(success)
         {
-         // Record successful partial close.
-         string triggerReason = StringFormat(
-                                   "Progressive Raw Gap: %.1f >= %.1f | Step: %d",
-                                   rawAdverseDistance,
-                                   requiredRawGap,
-                                   partialCloseCount + 1);
-
-         string closeReason = StringFormat(
-                                 "PartialLossRawGapProgressive (%s)",
-                                 triggerReason);
-
-         RecordOrderCloseReasonWithCaller(
-            currentTicket,
-            "ManagePartialClosesLossAbove50",
-            closeReason);
-
-         LogOrderPartialCloseEvent(
-            currentTicket,
-            normalizedCloseLots,
-            orderLots,
-            closePrice,
-            partEstPL,
-            "ManagePartialClosesLossAbove50",
-            closeReason);
+         double actualClosePx = closePrice;
+         if(OrderSelect(currentTicket, SELECT_BY_TICKET) && OrderClosePrice() > 0.0)
+            actualClosePx = OrderClosePrice();
 
          // Update previous partial-close price.
-         UpdateTicketClosePrice(baseTicket, closePrice);
+         UpdateTicketClosePrice(baseTicket, actualClosePx);
 
          // Increment count only after successful close.
          GlobalVariableSet(countKey, partialCloseCount + 1);
@@ -35826,13 +36144,6 @@ void ManagePartialClosesLossAbove50()
 
          return; // Maximum one successful close per method call.
         }
-
-      int errorCode = GetLastError();
-
-      Print(">>> [PROGRESSIVE PARTIAL LOSS CLOSE FAILED]",
-            " Ticket #", currentTicket,
-            " | Parent #", baseTicket,
-            " | Error: ", errorCode);
 
       return;
      }

@@ -1801,7 +1801,12 @@ body {
         const omMs = Date.parse(srvOpen.replace(" ", "T") + "Z");
         const np = Number(g("NetProfitUSD")) || 0;
         const cmt = g("OrderComment");
-        const normCmt = cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim() || "(No Comment)";
+        const baseCmt = cmt.replace(/\[(sl|tp)(?:[^\]]*)\]$/i, "").trim();
+        const normCmt = !baseCmt ? "(No Comment)"
+          : /^RECOVERY_\d+_LSD$/i.test(baseCmt) ? "RECOVERY_LSD"
+          : /^to #\d+$/i.test(baseCmt) ? "PARTIAL_SLICE (to #)"
+          : /^from #\d+$/i.test(baseCmt) ? "PARTIAL_RUNNER (from #)"
+          : baseCmt.replace(/^(RNGREV_(?:BUY|SELL)|V_(?:BUY|SELL)|RSB_(?:BUY|SELL)|SFP_(?:BUY|SELL)|TRAP_(?:BUY|SELL)|SPK_REV_(?:BUY|SELL)|PAT_[A-Z0-9]+_(?:BUY|SELL))_\d+$/i, "$1");
         const openPx = Number(g("OpenPrice")) || 0;
         const slPx = Number(g("StopLoss")) || 0;
         const tpPx = Number(g("TakeProfit")) || 0;
@@ -2104,7 +2109,7 @@ body {
           comboNet: Number(cnet.toFixed(2)),
           outcome: out,
           filteredComboCum: Number(multiComboCum.toFixed(2)),
-          members: g.members.map(m => ({ ticket: m.ticket, type: m.type, lots: m.lots, netProfit: m.netProfit, comment: m.orderComment }))
+          members: g.members.map(m => ({ ticket: m.ticket, type: m.type, lots: m.lots, netProfit: m.netProfit, comment: m.normalizedComment || m.orderComment }))
         });
       }
       g.members.forEach(m => { m.comboSize = sz; m.comboNet = Number(cnet.toFixed(2)); m.comboOutcome = out; });
@@ -2662,7 +2667,7 @@ body {
         batchNet, cumNet: cum, balAfter, eqAfter, floatPL, balDelta, eqDelta, eqDir, balDir, moveBadge, isMajor,
         protContext: "",
         reasonExplanation: g.members.length > 1 ? `${g.members.length} orders closed together (${batchNet >= 0 ? "+" : ""}$${batchNet.toFixed(2)}): ${catDetail}` : `${g.members[0].exitReason || primaryCategory}`,
-        members: g.members.map(m => ({ ticket: m.ticket, type: m.type, lots: m.lots, netProfit: m.netProfit, closeCategory: m.closeCategory || classifyCloseCategoryClient(m), closingFunction: m.closingFunction, exitReason: m.exitReason, comment: m.orderComment, rootComment: m.rootComment }))
+        members: g.members.map(m => ({ ticket: m.ticket, type: m.type, lots: m.lots, netProfit: m.netProfit, closeCategory: m.closeCategory || classifyCloseCategoryClient(m), closingFunction: m.closingFunction, exitReason: m.exitReason, comment: m.normalizedComment || m.orderComment, rootComment: m.rootComment }))
       });
     }
     const closeCategoryStats = Array.from(catMap.values()).map(c => ({
@@ -3763,7 +3768,7 @@ body {
           { key: "ticket", label: "Ticket", type: "number", render: m => `#${m.ticket}` },
           { key: "type", label: "Dir" },
           { key: "lots", label: "Lots", type: "number", cls: "num" },
-          { key: "orderComment", label: "Comment" },
+          { key: "orderComment", label: "Comment", render: m => `<span title="${esc(m.orderComment)}">${esc(m.normalizedComment || m.orderComment)}</span>` },
           { key: "closingFunction", label: "Closing Function" },
           { key: "netProfit", label: "Net $", type: "number", cls: m => `num ${usdCls(m.netProfit)}`, render: m => fmtUSD(m.netProfit) }
         ], j.comboGroup.members)
@@ -3774,7 +3779,7 @@ body {
           { key: "ticket", label: "Ticket", type: "number" },
           { key: "parentTicket", label: "Parent", type: "number" },
           { key: "lots", label: "Lots", type: "number", cls: "num" },
-          { key: "orderComment", label: "Comment" },
+          { key: "orderComment", label: "Comment", render: m => `<span title="${esc(m.orderComment)}">${esc(m.normalizedComment || m.orderComment)}</span>` },
           { key: "closingFunction", label: "Closing Function" },
           { key: "netProfit", label: "Net $", type: "number", cls: m => `num ${usdCls(m.netProfit)}`, render: m => fmtUSD(m.netProfit) }
         ], j.relatedOrders)
