@@ -2511,6 +2511,36 @@ bool IsSSL30MinOrderExists(string orderComment, datetime intervalStart)
 //+------------------------------------------------------------------+
 //| Create SSL Long and Short pending orders every 30 minutes        |
 //+------------------------------------------------------------------+
+//+------------------------------------------------------------------+
+//| SSL 30 MINUTE TWO-SIDED PENDING ORDER SYSTEM                     |
+//+------------------------------------------------------------------+
+
+bool IsSSL30MinOrderExistsOLD(string orderComment, datetime intervalStart)
+{
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+
+      if(OrderSymbol() != Symbol())
+         continue;
+
+      if(OrderMagicNumber() != MagicNumber)
+         continue;
+
+      if(OrderComment() != orderComment)
+         continue;
+
+      if(OrderOpenTime() >= intervalStart)
+         return true;
+   }
+
+   return false;
+}
+
+//+------------------------------------------------------------------+
+//| Create SSL Long and Short pending orders every 30 minutes        |
+//+------------------------------------------------------------------+
 void ProcessSSL30MinBothSides()
 {
    if(!InpEnableSSL30MinBothSides)
@@ -2529,6 +2559,9 @@ void ProcessSSL30MinBothSides()
 
    RefreshRates();
 
+   // ================================================================
+   // LOT CALCULATION
+   // ================================================================
    double lots = ClampNewOrderMaxLot(
                     InpSSL30MinLots,
                     "SSL LONG 30MIN"
@@ -2550,6 +2583,15 @@ void ProcessSSL30MinBothSides()
    lots = NormalizeDouble(lots, 2);
 
    // ================================================================
+   // STOP LOSS AND TAKE PROFIT DISTANCES
+   // ================================================================
+   double slGap = StopLossRawPriceGap;
+   double tpGap = 1000.0;
+
+   double minDistance =
+      MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+
+   // ================================================================
    // SSL LONG 30MIN - BUY STOP
    // ================================================================
    string buyComment = "SSL LONG 30MIN";
@@ -2563,10 +2605,39 @@ void ProcessSSL30MinBothSides()
                            Digits
                         );
 
-      double minDistance =
-         MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+      double buySL = 0;
+      double buyTP = 0;
 
-      if(buyPrice - Ask >= minDistance)
+      // BUY STOP SL
+      if(slGap > 0)
+      {
+         buySL = NormalizeDouble(
+                    buyPrice - slGap,
+                    Digits
+                 );
+      }
+
+      // BUY STOP TP
+      if(tpGap > 0)
+      {
+         buyTP = NormalizeDouble(
+                    buyPrice + tpGap,
+                    Digits
+                 );
+      }
+
+      bool buyDistancesValid = true;
+
+      if(buyPrice - Ask < minDistance)
+         buyDistancesValid = false;
+
+      if(buySL > 0 && buyPrice - buySL < minDistance)
+         buyDistancesValid = false;
+
+      if(buyTP > 0 && buyTP - buyPrice < minDistance)
+         buyDistancesValid = false;
+
+      if(buyDistancesValid)
       {
          ResetLastError();
 
@@ -2576,8 +2647,8 @@ void ProcessSSL30MinBothSides()
                             lots,
                             buyPrice,
                             Slippage,
-                            0,
-                            0,
+                            buySL,
+                            buyTP,
                             buyComment,
                             MagicNumber,
                             0,
@@ -2587,9 +2658,11 @@ void ProcessSSL30MinBothSides()
          if(buyTicket > 0)
          {
             PrintFormat(
-               "[SSL LONG 30MIN] BUY STOP CREATED | Ticket=%d | Price=%s | Lots=%.2f",
+               "[SSL LONG 30MIN] BUY STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
                buyTicket,
                DoubleToString(buyPrice, Digits),
+               DoubleToString(buySL, Digits),
+               DoubleToString(buyTP, Digits),
                lots
             );
          }
@@ -2600,6 +2673,10 @@ void ProcessSSL30MinBothSides()
                GetLastError()
             );
          }
+      }
+      else
+      {
+         Print("[SSL LONG 30MIN] Invalid BUY STOP / SL / TP distance.");
       }
    }
 
@@ -2617,10 +2694,39 @@ void ProcessSSL30MinBothSides()
                             Digits
                          );
 
-      double minDistance =
-         MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
+      double sellSL = 0;
+      double sellTP = 0;
 
-      if(Bid - sellPrice >= minDistance)
+      // SELL STOP SL
+      if(slGap > 0)
+      {
+         sellSL = NormalizeDouble(
+                    sellPrice + slGap,
+                    Digits
+                 );
+      }
+
+      // SELL STOP TP
+      if(tpGap > 0)
+      {
+         sellTP = NormalizeDouble(
+                    sellPrice - tpGap,
+                    Digits
+                 );
+      }
+
+      bool sellDistancesValid = true;
+
+      if(Bid - sellPrice < minDistance)
+         sellDistancesValid = false;
+
+      if(sellSL > 0 && sellSL - sellPrice < minDistance)
+         sellDistancesValid = false;
+
+      if(sellTP > 0 && sellPrice - sellTP < minDistance)
+         sellDistancesValid = false;
+
+      if(sellDistancesValid)
       {
          ResetLastError();
 
@@ -2630,8 +2736,8 @@ void ProcessSSL30MinBothSides()
                              lots,
                              sellPrice,
                              Slippage,
-                             0,
-                             0,
+                             sellSL,
+                             sellTP,
                              sellComment,
                              MagicNumber,
                              0,
@@ -2641,9 +2747,11 @@ void ProcessSSL30MinBothSides()
          if(sellTicket > 0)
          {
             PrintFormat(
-               "[SSL SHORT 30MIN] SELL STOP CREATED | Ticket=%d | Price=%s | Lots=%.2f",
+               "[SSL SHORT 30MIN] SELL STOP CREATED | Ticket=%d | Price=%s | SL=%s | TP=%s | Lots=%.2f",
                sellTicket,
                DoubleToString(sellPrice, Digits),
+               DoubleToString(sellSL, Digits),
+               DoubleToString(sellTP, Digits),
                lots
             );
          }
@@ -2654,6 +2762,10 @@ void ProcessSSL30MinBothSides()
                GetLastError()
             );
          }
+      }
+      else
+      {
+         Print("[SSL SHORT 30MIN] Invalid SELL STOP / SL / TP distance.");
       }
    }
 }
