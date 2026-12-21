@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.78"
+#property version     "40.81"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -49,8 +49,8 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7016 EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7016 (40.78) EqBalSpkP";
+string glbVersion      = "LIVE 7019 NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7019 (40.81) NoResWait";
 
 
 double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -89,7 +89,7 @@ double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
 
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
 bool   InpEnableSSL30MinBothSides = true;
-int    InpSSL30MinIntervalMinutes = 60;
+int    InpSSL30MinIntervalMinutes = 30;//60;
 double InpSSL30MinRawGapUSD       = 500.0;
 double InpSSL30MinLots            = 0.01;
 
@@ -98,6 +98,8 @@ datetime g_lastSSL30MinInterval = 0;
 
 double DailyEquityStopUSD          =1;//2;//1;//5;//10;//5;// 10;//20/5;//20;//20;//10;//50;//  $50 /10;//10%;//percentage //1000;//50;//20*2.5;//10;//20;// 10;//30.0; close all orders at $50Xmultipler
 double DailyEquityTrailStepUSD     =1;//2;//1;//2;//5;// 10;//5;//5;//2;//5/5;//1;//5.0;  // Collect $10 step profit step-by-step after DailyEquityStopUSD hit
+bool   InpDayEqHitUseLiveSLInsteadOfClose = true;  // True = on Day Target/Step hit, tighten ALL open orders SL to live price & delete pendings; False = market-close all
+double InpDayEqHitLiveSLBufferRaw         = 50.0;  // Raw price buffer behind live Bid/Ask for Day Target/Step live SL (broker-safe)
 double DailyEquitySafetyFloor      =300;//100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Ratchets UP: <$20*m->50%, >=$20*m->60%, >=$30*m->70%, >=$40*m->80%; never below baseline)
 double DailyEquityMaxLossUSD       =0;//300;//200;// 1000;//200.0; // DISABLED (0 = off): Adverse Day Protection
@@ -129,7 +131,7 @@ bool   InpShowDayEqStepVLines               = false; // Day Equity chart: false 
 bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trading: false = delete pending only & keep open market orders; true = close all market orders
 bool   InpCapStepTradingMomentumLot001      = true;  // Step Trading Momentum Cap: When day equity step trading started/resumed, cap strong momentum lot to max 0.01
 bool   InpStepTradingMomentumUsesMultiplier = true;  // Step Trading Momentum Lot uses Balance Multiplier (true = 0.01 * mult, false = strict 0.01)
-bool   InpRequireStrongEmaForDayResumeFirstOrder = true; // Day Equity resume / Day Target / Day Step: wait for EMA: STRONG before opening the first order
+bool   InpRequireStrongEmaForDayResumeFirstOrder = false; // False = continue trading immediately after Day Equity resume / Target / Step hit (no EMA: STRONG wait)
 
 //--- Equity Above Balance Profit Collector (Trail Peak & Collect on 50% Retrace) ---
 bool   InpEnableEqAboveBalProfitCollector = true;  // Collect floating profit when Equity > Balance
@@ -829,6 +831,7 @@ bool   InpSweepOppositeBlockOnlyMOMOrders         = true;          // When MathA
 bool   InpResetSweepOppositeBlockOnNewHLine       = true;          // Reset active SSLS/BSLS opposite-order block when a new horizontal signal (EQH-R/EQH-G) is detected
 bool   InpResetSweepOppositeBlockOnEmaFlip        = true;          // Reset active SSLS/BSLS opposite-order block when EMADirection flips
 bool   InpDeleteOppositePendingOnEmaFlip          = true;          // Delete opposite pending orders when EMA direction flips
+bool   InpKeepPendingsUntilDailyTarget            = true;          // True = keep pending orders until Daily Equity Target / Step Hit (skip EMA/line/SSL/pivot/session auto-deletes)
 bool   InpEnableCloseOppositeOnEmaDirectionChange = false;         // Disabled: Do not close opposite orders on EMA direction change (> $100 EMA dist)
 bool   InpMonitorOppositeEmaOrders                = true;          // Continuously enforce EMA-aligned order direction
 double InpOppositeEmaMaxLossUSD                  = 1.0;           // Close opposite market orders only in the 0 to -$1 loss band
@@ -1741,7 +1744,7 @@ double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 pr
 double InpSpikeTier4ProfitUSD                 = 0.0;   // Disabled; Tier 3 covers $40 * multiplier and above
 double InpSpikeTier4ProtectPct                = 90.0;  // Unused while Tier 4 threshold is 0
 int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
-bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
+bool   InpEnableSpikePostEndCleanup          = false;//true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
 double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
 double InpSpikePostEndMaxLossUSD             = 2.5;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$2.50 * mult (was $5.00)
 bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
@@ -15931,27 +15934,30 @@ void CheckForNewDay()
          g_dailyEquityFixedTargetEquity = 0.0;
         }
 
-      // User Choice: Keep open market positions running into the new session, but delete pending orders
+      // User Choice: Keep open market positions running into the new session; delete pending orders only when InpKeepPendingsUntilDailyTarget is false
       int deletedPending = 0;
-      for(int p_i = OrdersTotal() - 1; p_i >= 0; p_i--)
+      if(!InpKeepPendingsUntilDailyTarget)
         {
-         if(!OrderSelect(p_i, SELECT_BY_POS, MODE_TRADES))
-            continue;
-         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
-            continue;
-         int oType = OrderType();
-         if(oType == OP_BUYSTOP || oType == OP_SELLSTOP || oType == OP_BUYLIMIT || oType == OP_SELLLIMIT)
+         for(int p_i = OrdersTotal() - 1; p_i >= 0; p_i--)
            {
-            int pTkt = OrderTicket();
-            double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
-            string pCmt = OrderComment();
-            ResetLastError();
-            if(OrderDelete(pTkt, clrGray))
+            if(!OrderSelect(p_i, SELECT_BY_POS, MODE_TRADES))
+               continue;
+            if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+               continue;
+            int oType = OrderType();
+            if(oType == OP_BUYSTOP || oType == OP_SELLSTOP || oType == OP_BUYLIMIT || oType == OP_SELLLIMIT)
               {
-               deletedPending++;
-               LogOrderPendingDeletedEvent(pTkt, "DailySessionReset",
-                                           StringFormat("New Dubai %02d:00 session pending cleanup", TimeHour(dubaiTime)),
-                                           oType, pLots, pPx, pSL, pTP, pCmt);
+               int pTkt = OrderTicket();
+               double pLots = OrderLots(), pPx = OrderOpenPrice(), pSL = OrderStopLoss(), pTP = OrderTakeProfit();
+               string pCmt = OrderComment();
+               ResetLastError();
+               if(OrderDelete(pTkt, clrGray))
+                 {
+                  deletedPending++;
+                  LogOrderPendingDeletedEvent(pTkt, "DailySessionReset",
+                                              StringFormat("New Dubai %02d:00 session pending cleanup", TimeHour(dubaiTime)),
+                                              oType, pLots, pPx, pSL, pTP, pCmt);
+                 }
               }
            }
         }
@@ -16616,15 +16622,20 @@ bool IsDailyEquityStopReached()
          if(resumedFloorEquity < g_dailyEquityResumeEquity)
             resumedFloorEquity = g_dailyEquityResumeEquity;
          string resStepReason = StringFormat("Daily Equity Resumed Step #%d Hit", g_dailyEquityStepCount);
-         Print(StringFormat("[DAILY EQUITY RESUMED STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic Floor=$%.2f | Closing ALL Orders | Next Step Target=$%.2f",
-                            g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, profitInResumedLeg, resumedFloorEquity, (curEquity + stepUSD)));
+         Print(StringFormat("[DAILY EQUITY RESUMED STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic Floor=$%.2f | %s | Next Step Target=$%.2f",
+                            g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, profitInResumedLeg, resumedFloorEquity,
+                            (InpDayEqHitUseLiveSLInsteadOfClose ? "Live SL ALL Orders + Del Pendings" : "Closing ALL Orders"),
+                            (curEquity + stepUSD)));
 
          DrawDayEquityHitVLine(StringFormat("RES_STEP_%d", g_dailyEquityStepCount),
                                StringFormat("RS%d", g_dailyEquityStepCount),
                                curEquity, C'84,153,199', STYLE_DOT, 1,
                                StringFormat("DAY RESUMED STEP #%d | NextStep=$%.2f Floor=$%.2f", g_dailyEquityStepCount, (curEquity + stepUSD), resumedFloorEquity));
          LogEAEvent("INFO", "DAILY_EQUITY_RESUMED_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", resStepReason, curEquity, resumedFloorEquity));
-         CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityResumedStepHit", resStepReason, resStepReason + " (pending)");
+         if(InpDayEqHitUseLiveSLInsteadOfClose)
+            SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityResumedStepHit", resStepReason);
+         else
+            CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityResumedStepHit", resStepReason, resStepReason + " (pending)");
          ArmDayResumeStrongEmaFirstOrderGate(resStepReason);
          double postCloseResEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
          if(postCloseResEq > g_dailyEquityPeakEquity)
@@ -16682,15 +16693,20 @@ bool IsDailyEquityStopReached()
 
             string decayNote = (hoursDecay > 0) ? StringFormat(" [Hourly Decay #%dh: Base $%.0f -> EffTgt $%.0f]", hoursDecay, g_dayOpeningBalance + (dailyTarget * mult), targetEquity) : "";
             string tgtCloseReason = StringFormat("Daily Equity Target Hit%s", decayNote);
-            Print(StringFormat("[DAILY EQUITY PROFIT TARGET HIT%s] Target=$%.2f | CurEquity=$%.2f (Profit=+$%.2f) | Closing ALL Orders | Trail Step=$%.2f | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Continuing trading with DailyEquityTrailStepUSD...",
-                               decayNote, targetEquity, curEquity, (curEquity - g_dayOpeningBalance), stepUSD, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit));
+            Print(StringFormat("[DAILY EQUITY PROFIT TARGET HIT%s] Target=$%.2f | CurEquity=$%.2f (Profit=+$%.2f) | %s | Trail Step=$%.2f | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Continuing trading with DailyEquityTrailStepUSD...",
+                               decayNote, targetEquity, curEquity, (curEquity - g_dayOpeningBalance),
+                               (InpDayEqHitUseLiveSLInsteadOfClose ? "Live SL ALL Orders + Del Pendings" : "Closing ALL Orders"),
+                               stepUSD, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit));
 
             DrawDayEquityHitVLine("TARGET",
                                   StringFormat("TGT $%.0f", curEquity),
                                   curEquity, C'46,204,113', STYLE_DASH, 1,
                                   StringFormat("DAY TARGET HIT | Base=$%.2f Target=$%.2f%s", g_dayOpeningBalance, targetEquity, decayNote));
             LogEAEvent("INFO", "DAILY_EQUITY_TARGET_HIT", StringFormat("%s | Base=$%.2f Target=$%.2f CurEq=$%.2f", tgtCloseReason, g_dayOpeningBalance, targetEquity, curEquity));
-            CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityTargetHit", tgtCloseReason, tgtCloseReason + " (pending)");
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityTargetHit", tgtCloseReason);
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityTargetHit", tgtCloseReason, tgtCloseReason + " (pending)");
             ArmDayResumeStrongEmaFirstOrderGate(tgtCloseReason);
             double postCloseTgtEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
             if(postCloseTgtEq > g_dailyEquityPeakEquity)
@@ -16721,15 +16737,20 @@ bool IsDailyEquityStopReached()
            {
             g_dailyEquityStepCount++;
             string stepCloseReason = StringFormat("Daily Equity +$%.0f Step #%d Hit", stepUSD, g_dailyEquityStepCount);
-            Print(StringFormat("[DAILY EQUITY +$%.0f STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | Closing ALL Orders | Next Step Target=$%.2f",
-                               stepUSD, g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, totalPeakProfit, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit, (curEquity + stepUSD)));
+            Print(StringFormat("[DAILY EQUITY +$%.0f STEP #%d HIT] Equity=$%.2f | Peak=$%.2f (+$%.2f) | Dynamic %.0f%% Floor=$%.2f (%.0f%% of $%.2f) | %s | Next Step Target=$%.2f",
+                               stepUSD, g_dailyEquityStepCount, curEquity, g_dailyEquityPeakEquity, totalPeakProfit, currentFloorPct, floorEquity, currentFloorPct, totalPeakProfit,
+                               (InpDayEqHitUseLiveSLInsteadOfClose ? "Live SL ALL Orders + Del Pendings" : "Closing ALL Orders"),
+                               (curEquity + stepUSD)));
 
             DrawDayEquityHitVLine(StringFormat("STEP_%d", g_dailyEquityStepCount),
                                   StringFormat("S%d", g_dailyEquityStepCount),
                                   curEquity, C'93,173,226', STYLE_DOT, 1,
                                   StringFormat("DAY STEP #%d | NextStep=$%.2f Floor=$%.2f", g_dailyEquityStepCount, (curEquity + stepUSD), floorEquity));
             LogEAEvent("INFO", "DAILY_EQUITY_STEP_HIT", StringFormat("%s | Eq=$%.2f | Floor=$%.2f", stepCloseReason, curEquity, floorEquity));
-            CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityStepHit", stepCloseReason, stepCloseReason + " (pending)");
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityStepHit", stepCloseReason);
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(true, "DailyEquityStepHit", stepCloseReason, stepCloseReason + " (pending)");
             ArmDayResumeStrongEmaFirstOrderGate(stepCloseReason);
             double postCloseStepEq = (AccountEquity() > 0.0) ? AccountEquity() : curEquity;
             if(postCloseStepEq > g_dailyEquityPeakEquity)
@@ -16774,6 +16795,65 @@ bool IsDailyEquityStopReached()
 //| and close ALL orders & delete pendings on 50% retrace from peak. |
 //| Pauses during active Type 3 Spike so Spike Ladder manages spikes.|
 //+------------------------------------------------------------------+
+void SecureAllOpenOrdersLiveSLOnDayEqHit(string callerName, string reason)
+  {
+   int delCount = 0;
+   int modCount = 0;
+   int skipCount = 0;
+
+   // 1. Delete all pending orders (DailyEquity* caller is explicitly permitted by IsAllowedPendingDeleteCaller)
+   for(int p = OrdersTotal() - 1; p >= 0; p--)
+     {
+      if(!OrderSelect(p, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int pType = OrderType();
+      if(pType == OP_BUYSTOP || pType == OP_SELLSTOP || pType == OP_BUYLIMIT || pType == OP_SELLLIMIT)
+        {
+         if(SafeOrderDelete(OrderTicket(), clrOrange, callerName, reason + " (pending)"))
+            delCount++;
+        }
+     }
+
+   // 2. Tighten ALL open market orders' SL to live Bid/Ask minus/plus broker-safe buffer (never loosen existing SL)
+   RefreshRates();
+   double slBuf = MathMax(GetRequiredStopDistance(1.2), MathMax(0.0, InpDayEqHitLiveSLBufferRaw));
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+
+      int    tkt    = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double targetSL = (oType == OP_BUY)
+                        ? NormalizeDouble(Bid - slBuf, Digits)
+                        : NormalizeDouble(Ask + slBuf, Digits);
+
+      bool needsTighten = (oType == OP_BUY)
+                          ? (curSL <= 0.0 || targetSL > (curSL + Point * 2.0))
+                          : (curSL <= 0.0 || targetSL < (curSL - Point * 2.0));
+      if(!needsTighten)
+        {
+         skipCount++;
+         continue;
+        }
+
+      if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, clrLime, callerName, reason + " (live SL)"))
+         modCount++;
+     }
+
+   PrintFormat(">>> [%s LIVE SL] Modified=%d Skipped=%d PendingsDeleted=%d | Buf=$%.2f | Reason=%s",
+               callerName, modCount, skipCount, delCount, slBuf, reason);
+  }
+
 void ManageEquityAboveBalanceProfitCollector()
   {
    if(!InpEnableEqAboveBalProfitCollector)
@@ -19723,6 +19803,8 @@ void MarkSslPendingOrderCreated(int orderType, string momOrder)
 //+------------------------------------------------------------------+
 int CloseAllPendingOrdersOnSSLChange(int fromDirection, int toDirection)
   {
+   if(InpKeepPendingsUntilDailyTarget)
+      return 0;
    int deletedCount = 0;
    RefreshRates();
 
@@ -19850,7 +19932,7 @@ void RefreshTrackedPendingOrdersSnapshot()
 //+------------------------------------------------------------------+
 void CheckAndDeleteRemainingSamePendingOnOpen()
   {
-   if(!InpDeleteRemainingSamePendingOnOpen || g_prevPendingCount <= 0)
+   if(InpKeepPendingsUntilDailyTarget || !InpDeleteRemainingSamePendingOnOpen || g_prevPendingCount <= 0)
      {
       RefreshTrackedPendingOrdersSnapshot();
       return;
@@ -27185,8 +27267,27 @@ bool ForceDeletePendingOrder(int ticket,color arrowColor,string deleteCaller = "
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+bool IsAllowedPendingDeleteCaller(string deleteCaller)
+  {
+   if(!InpKeepPendingsUntilDailyTarget)
+      return true;
+   if(StringFind(deleteCaller, "DailyEquity", 0) == 0)
+      return true;
+   if(StringFind(deleteCaller, "TradingStop", 0) == 0)
+      return true;
+   if(deleteCaller == "ProcessSSL30MinBothSides")
+      return true;
+   if(deleteCaller == "DeleteOldestPendingEAOrder")
+      return true;
+   if(StringFind(deleteCaller, "SafeOrderModify:", 0) == 0)
+      return true;
+   return false;
+  }
+
 bool SafeOrderDelete(int ticket,color arrowColor,string deleteCaller = "",string deleteReason = "")
   {
+   if(!IsAllowedPendingDeleteCaller(deleteCaller))
+      return false;
    if(TradeOperationFailedThisTick)
       return false;
    string key=MakeTradeErrorKey("DELETE",ticket,"");
