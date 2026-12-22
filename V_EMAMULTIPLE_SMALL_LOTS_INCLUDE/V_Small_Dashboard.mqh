@@ -3287,8 +3287,8 @@ void UpdateDashboard(DailyProtectionState &state)
    int    minLotN    = MathMax(1, InpStaircaseLotCapMinLevels);
    bool   buyCapOn   = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairHighCount >= minLotN);
    bool   sellCapOn  = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairLowCount >= minLotN);
-   bool   buyGap2x   = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairHighCount >= minLotN);
-   bool   sellGap2x  = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairLowCount >= minLotN);
+   bool   buyGap2x   = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairLowCount >= minLotN);
+   bool   sellGap2x  = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairHighCount >= minLotN);
    string buyCapTag  = (buyCapOn && buyGap2x) ? " [0.01|2xG]" : (buyCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : (buyGap2x ? " [2xG]" : ""));
    string sellCapTag = (sellCapOn && sellGap2x) ? " [0.01|2xG]" : (sellCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : (sellGap2x ? " [2xG]" : ""));
 
@@ -3318,7 +3318,9 @@ void UpdateDashboard(DailyProtectionState &state)
       buyClr1  = clrGold;
       buyClr2  = clrGold;
       buyLine1 = StringFormat("BUY  : WATCH | Past 1 step (%d up)%s", g_stairHighCount, buyCapTag);
-      buyLine2 = StringFormat("  Why: 1 more step down blocks BUY | Hits: %d", g_stairBuyBlockHits);
+      buyLine2 = InpStaircaseEnableN2BlockAndSLLock
+                 ? StringFormat("  Why: 1 more step down blocks BUY | Hits: %d", g_stairBuyBlockHits)
+                 : "  Why: Block/SL lock OFF (0.01L & 2xG only)";
      }
    else if(g_stairHighCount < InpStaircaseMinLevels)
      {
@@ -3372,7 +3374,9 @@ void UpdateDashboard(DailyProtectionState &state)
       sellClr1  = clrGold;
       sellClr2  = clrGold;
       sellLine1 = StringFormat("SELL : WATCH | Past 1 step (%d dn)%s", g_stairLowCount, sellCapTag);
-      sellLine2 = StringFormat("  Why: 1 more step up blocks SELL | Hits: %d", g_stairSellBlockHits);
+      sellLine2 = InpStaircaseEnableN2BlockAndSLLock
+                  ? StringFormat("  Why: 1 more step up blocks SELL | Hits: %d", g_stairSellBlockHits)
+                  : "  Why: Block/SL lock OFF (0.01L & 2xG only)";
      }
    else if(g_stairLowCount < InpStaircaseMinLevels)
      {
@@ -3401,12 +3405,14 @@ void UpdateDashboard(DailyProtectionState &state)
    stTips[3] = stTips[2];
 
    // Compact footer note on row 4; rows 5..9 blank for clean breathing room
-   stRows[4] = StringFormat("INFO : $%.0f | N>=%d: %.2fL & %.0fxG | SPIKE/30M ok",
-                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2);
-   stClrs[4] = clrGainsboro;
-   stTips[4] = StringFormat("Step gap $%.0f raw | From N>=%d (per side): max %.2fL & %.1fx MinimumSameOrderGapRawMatched ($%.0f) | Tightens profitable opposite winner SL ($%.0f raw). SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN exempt from entry block.",
+   stRows[4] = StringFormat("INFO : $%.0f | N>=%d: %.2fL & %.0fxG | Blk/SL:%s",
                             InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
-                            MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw);
+                            (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"));
+   stClrs[4] = clrGainsboro;
+   stTips[4] = StringFormat("Step gap $%.0f raw | From N>=%d: max %.2fL (same-side) & %.1fx MinimumSameOrderGapRawMatched ($%.0f, counter-trend: UP->SELL, DOWN->BUY) | Step 5 Block & $%.0f SL Lock: %s.",
+                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
+                            MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw,
+                            (InpStaircaseEnableN2BlockAndSLLock ? "ON (SPIKE/30M exempt)" : "DISABLED"));
 
    for(int si = 0; si < 10; si++)
      {

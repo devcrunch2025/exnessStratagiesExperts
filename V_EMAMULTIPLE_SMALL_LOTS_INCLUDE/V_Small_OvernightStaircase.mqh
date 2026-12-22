@@ -10,6 +10,7 @@
 //|      + Tighten open profitable BUY winners ($100 raw buf)        |
 //|      Break above HIGH(N) = Unlock BUY immediately                |
 //|  - Step gap: $100 raw | N>=2: max 0.01L & 2x min same-order gap |
+//|  - Step 5 (Block & SL Lock on N-2): controlled by input (OFF)   |
 //|  - Exempts SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN (block) |
 //+------------------------------------------------------------------+
 #ifndef __V_SMALL_OVERNIGHT_STAIRCASE_MQH__
@@ -352,11 +353,12 @@ void UpdateOvernightStaircaseGuard()
          StaircaseResetHighLadder(Low[loIdx], Time[loIdx]);
       g_stairWasInWindow = true;
       LogEAEvent("INFO", "STAIRCASE_WINDOW_START",
-                 StringFormat("Overnight staircase started (%02d:00-%02d:00 GST | StepGap=$%.0f | MinN=%d | MaxLot=%.2f@N>=%d | GapMult=%.1fx@N>=%d) | Top=%.2f Bot=%.2f",
+                 StringFormat("Overnight staircase started (%02d:00-%02d:00 GST | StepGap=$%.0f | MinN=%d | MaxLot=%.2f@N>=%d | GapMult=%.1fx@N>=%d | BlockSL=%s) | Top=%.2f Bot=%.2f",
                               InpStaircaseStartHourGST, InpStaircaseEndHourGST,
                               InpStaircaseMinStepGapRaw, InpStaircaseMinLevels,
                               InpStaircaseMaxLotFromN2, InpStaircaseLotCapMinLevels,
                               InpStaircaseGapMultFromN2, InpStaircaseLotCapMinLevels,
+                              (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"),
                               g_stairLowTopPrice, g_stairHighBotPrice));
    }
 
@@ -427,12 +429,15 @@ void UpdateOvernightStaircaseGuard()
          }
       }
 
-      // Arm on LOW(N-1) and Block SELL on LOW(N-2)
+      if(!InpStaircaseEnableN2BlockAndSLLock && g_stairLowSellBlocked)
+         g_stairLowSellBlocked = false;
+
+      // Arm on LOW(N-1) and Block SELL / Lock winner SL on LOW(N-2) (if enabled)
       if(g_stairLowCount >= minN && !g_stairLowSellBlocked)
       {
          double lvlN1 = g_stairLowPrices[g_stairLowCount - 2];
          double lvlN2 = g_stairLowPrices[g_stairLowCount - 3];
-         if(Close[1] > lvlN2)
+         if(InpStaircaseEnableN2BlockAndSLLock && Close[1] > lvlN2)
          {
             g_stairLowArmed       = true;
             g_stairLowSellBlocked = true;
@@ -512,11 +517,14 @@ void UpdateOvernightStaircaseGuard()
          }
       }
 
+      if(!InpStaircaseEnableN2BlockAndSLLock && g_stairHighBuyBlocked)
+         g_stairHighBuyBlocked = false;
+
       if(g_stairHighCount >= minN && !g_stairHighBuyBlocked)
       {
          double hLvlN1 = g_stairHighPrices[g_stairHighCount - 2];
          double hLvlN2 = g_stairHighPrices[g_stairHighCount - 3];
-         if(Close[1] < hLvlN2)
+         if(InpStaircaseEnableN2BlockAndSLLock && Close[1] < hLvlN2)
          {
             g_stairHighArmed      = true;
             g_stairHighBuyBlocked = true;
@@ -574,9 +582,12 @@ double GetOvernightStaircaseGapMultiplier(int orderType)
    bool isSell  = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isBuy   = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
 
-   if(isSell && g_stairLowCount >= minGapN)
+   // Counter-trend spacing protection:
+   // - Market moving UP   (HIGH ladder N >= 2) -> 2x gap for SELL orders only
+   // - Market moving DOWN (LOW ladder  N >= 2) -> 2x gap for BUY orders only
+   if(isSell && g_stairHighCount >= minGapN)
       return InpStaircaseGapMultFromN2;
-   if(isBuy && g_stairHighCount >= minGapN)
+   if(isBuy && g_stairLowCount >= minGapN)
       return InpStaircaseGapMultFromN2;
 
    return 1.0;
@@ -584,7 +595,7 @@ double GetOvernightStaircaseGapMultiplier(int orderType)
 
 bool IsBlockedByOvernightStaircase(int orderType, string comment)
 {
-   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST())
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableN2BlockAndSLLock || !IsOvernightStaircaseWindowGST())
       return false;
 
    // Exempt SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN interval pendings
