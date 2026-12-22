@@ -731,6 +731,177 @@ table.data-table tbody tr:hover th {
 .matrix-pos { background: var(--good-bg); color: var(--good); font-weight: 600; }
 .matrix-neg { background: var(--bad-bg); color: var(--bad); font-weight: 600; }
 
+/* TradingView-style Order Lifecycle Candlestick Chart */
+.olc-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.olc-shell.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--bg);
+  padding: 0.5rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  overflow: hidden;
+}
+.olc-shell.is-fullscreen .olc-stage {
+  flex: 1 1 auto;
+  min-block-size: 360px;
+}
+.olc-shell.is-fullscreen .olc-ledger-card {
+  display: none;
+}
+.olc-pop-btn {
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-end: 0.35rem;
+  z-index: 6;
+  inline-size: 1.65rem;
+  block-size: 1.65rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+  cursor: pointer;
+}
+.olc-pop-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+.olc-chip-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.olc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.65rem;
+}
+.olc-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.olc-sep {
+  inline-size: 1px;
+  block-size: 1.35rem;
+  background: var(--border);
+  margin-inline: 0.15rem;
+}
+.olc-chip {
+  min-block-size: 1.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.olc-chip:hover { background: var(--surface-hover); }
+.olc-chip.active {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.olc-stage {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.olc-hud {
+  position: absolute;
+  inset-block-start: 0.4rem;
+  inset-inline-start: 0.65rem;
+  inset-inline-end: 5.5rem;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+  align-items: baseline;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  z-index: 4;
+  color: var(--text);
+}
+.olc-canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 500px;
+  cursor: crosshair;
+}
+.olc-shell.is-fullscreen .olc-canvas {
+  block-size: 100%;
+  min-block-size: 360px;
+}
+.olc-canvas.is-dragging { cursor: grabbing; }
+.olc-tooltip {
+  position: fixed;
+  z-index: 160;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  padding: 0.55rem 0.7rem;
+  font-size: 0.77rem;
+  line-height: 1.38;
+  max-inline-size: 320px;
+  color: var(--text);
+}
+.olc-inspector {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+}
+.olc-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 0.4rem;
+}
+.olc-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.42rem 0.6rem;
+}
+.olc-stat-k { font-size: 0.68rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600; letter-spacing: 0.03em; }
+.olc-stat-v { font-family: var(--mono); font-size: 0.9rem; font-weight: 700; margin-top: 1px; }
+.olc-ledger tr.olc-row-active {
+  background: var(--accent-bg) !important;
+}
+.olc-ledger tr { cursor: pointer; }
+
 /* Native Disclosure Accordions */
 details.panel-details {
   border: 1px solid var(--border);
@@ -1203,6 +1374,7 @@ body {
       <button type="button" role="tab" id="tab-hourly" aria-selected="false">Hourly &amp; Date Matrix</button>
       <button type="button" role="tab" id="tab-combos" aria-selected="false">Combinations &amp; Exit Methods</button>
       <button type="button" role="tab" id="tab-orders" aria-selected="false">Order Lifecycle (Created/Closed)</button>
+      <button type="button" role="tab" id="tab-chart" aria-selected="false">Order Lifecycle Chart</button>
       <button type="button" role="tab" id="tab-blocked" aria-selected="false">Blocked, Errors &amp; Protections</button>
       <button type="button" role="tab" id="tab-forensics" aria-selected="false">SL Audit &amp; EMA / Regime</button>
       <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
@@ -1215,6 +1387,7 @@ body {
     <div id="panel-hourly" role="tabpanel" aria-labelledby="tab-hourly" hidden="until-found"></div>
     <div id="panel-combos" role="tabpanel" aria-labelledby="tab-combos" hidden="until-found"></div>
     <div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden="until-found"></div>
+    <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" hidden="until-found"></div>
     <div id="panel-blocked" role="tabpanel" aria-labelledby="tab-blocked" hidden="until-found"></div>
     <div id="panel-forensics" role="tabpanel" aria-labelledby="tab-forensics" hidden="until-found"></div>
     <div id="panel-cpu" role="tabpanel" aria-labelledby="tab-cpu" hidden="until-found"></div>
@@ -1353,7 +1526,28 @@ body {
     cpuPerfData: null,
     cpuPerfMode: "single",
     cpuPerfSearch: "",
-    cpuPerfHideContainers: false
+    cpuPerfHideContainers: false,
+    olc: {
+      tf: 5,
+      dirFilter: "ALL",
+      outcomeFilter: "ALL",
+      familyFilter: "ALL",
+      showLines: true,
+      showBadges: true,
+      showEma: true,
+      showEqPane: true,
+      showPending: false,
+      onlyVisibleLedger: false,
+      fullscreen: false,
+      selectedTicket: null,
+      hoveredTicket: null,
+      candles: [],
+      meta: null,
+      synthesized: false,
+      candlesKey: "",
+      viewStart: 0,
+      viewCount: 160
+    }
   };
 
   function saveEnvFilters(route) {
@@ -1420,6 +1614,7 @@ body {
       if (val === "light dark") localStorage.removeItem("ea-viewer-color-scheme");
       else localStorage.setItem("ea-viewer-color-scheme", val);
     } catch (_) {}
+    if (state.subTab === "chart") setTimeout(() => drawOrderLifecycleChart(), 25);
   });
   window.addEventListener("storage", e => {
     if (e.key === "ea-viewer-color-scheme") {
@@ -1556,6 +1751,8 @@ body {
       loadTesterRunsBreakdown();
     } else if (tabKey === "cpu" && ["tester", "demo"].includes(state.route)) {
       loadCpuPerfPanel();
+    } else if (tabKey === "chart" && ["tester", "demo", "live"].includes(state.route)) {
+      ensureOrderLifecycleChart(false);
     }
   }
   tabBtns.forEach(btn => {
@@ -2507,6 +2704,8 @@ body {
       loadTesterRunsBreakdown();
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "cpu") {
       loadCpuPerfPanel(true);
+    } else if (state.subTab === "chart") {
+      ensureOrderLifecycleChart(true);
     }
   }
 
@@ -3194,7 +3393,7 @@ body {
       : "";
 
     const ordersTable = buildSortableTable("tbl-orders", "Complete Order Lifecycle: Why Created -> SL/TP Modifications -> Closed By Which Method & Cumulative P/L", [
-      { key: "ticket", label: "Ticket", type: "number", render: o => ticketLink(o.ticket, r.env, r.runId) },
+      { key: "ticket", label: "Ticket", type: "number", render: o => `<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">${ticketLink(o.ticket, r.env, r.runId)}<button type="button" class="olc-chip" data-focus-chart-ticket="${o.ticket}" title="Focus #${o.ticket} on candle chart">Chart</button></div>` },
       { key: "type", label: "Dir / Lots", render: o => `<span class="pill ${o.type === "BUY" ? "info" : "warn"}">${esc(o.type)}</span> <span class="mono">${Number(o.lots).toFixed(2)}</span>` },
       { key: "closeTimeGst", label: `Open -> Close (${r.tz.toUpperCase()})`, render: o => {
         const ot = r.tz === "server" ? o.openTimeSrv : o.openTimeGst;
@@ -3255,7 +3454,10 @@ body {
         ], r.openOrUnclosedPlacements)}</details>`
       : "";
 
-    $("panel-orders").innerHTML = `${ordersPagerHtml}${ordersTable}${pendingHtml}`;
+    const ordersChartBanner = (r.orders && r.orders.length)
+      ? `<div class="banner info" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;"><span><strong>Visual Mode:</strong> Inspect every order entry, connector line, SL/TP level &amp; P/L badge on live TradingView-style candles.</span><button type="button" class="btn primary btn-sm" data-switch-tab="chart">Open Order Lifecycle Chart</button></div>`
+      : "";
+    $("panel-orders").innerHTML = `${ordersChartBanner}${ordersPagerHtml}${ordersTable}${pendingHtml}`;
 
     // 6. Blocked, Errors & Protections
     const blockedSumTbl = buildSortableTable("tbl-blocked-sum", "Why Orders Were Blocked (Gate Summary)", [
@@ -3887,6 +4089,16 @@ body {
       loadActiveReport();
       return;
     }
+    const focusChartBtn = e.target.closest("[data-focus-chart-ticket]");
+    if (focusChartBtn) {
+      const tkt = Number(focusChartBtn.dataset.focusChartTicket);
+      if (Number.isFinite(tkt) && tkt > 0) {
+        state.olc.selectedTicket = tkt;
+        selectSubTab("chart", true);
+        setTimeout(() => focusOlcTicket(tkt), 80);
+      }
+      return;
+    }
     const switchTabBtn = e.target.closest("[data-switch-tab]");
     if (switchTabBtn) {
       selectSubTab(switchTabBtn.dataset.switchTab, true);
@@ -4390,6 +4602,7 @@ body {
 
   $("btn-refresh").addEventListener("click", () => {
     state.cpuPerfData = null;
+    state.olc.candlesKey = "";
     resetTesterToLatestSession(false);
     setRoute(state.route, false);
   });
@@ -5145,6 +5358,1220 @@ body {
     const out = $("rules-search-count");
     if (out) out.textContent = q ? `Showing ${visibleRows} of ${totalRows} rows matching "${q}".` : `Showing all ${totalRows} rows across ${tables.length} reference tables.`;
   }
+
+  // ==================== ORDER LIFECYCLE CANDLE CHART (TradingView-Style Canvas) ====================
+  function parseMt4SrvSec(str) {
+    const m = String(str || "").match(/^(\d{4})[.\-](\d{2})[.\-](\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return 0;
+    return Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) / 1000);
+  }
+
+  function fmtChartTime(srvSec, withDate = true) {
+    const tz = $("f-tz")?.value || "gst";
+    const shift = tz === "server" ? 0 : 4 * 3600;
+    const d = new Date((srvSec + shift) * 1000);
+    const iso = d.toISOString();
+    return withDate ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : iso.slice(11, 16);
+  }
+
+  function getOlcCommentFamily(cmt) {
+    const c = String(cmt || "");
+    if (/SSL (LONG|SHORT) 30MIN|SSL 60MIN/i.test(c)) return "SSL 30MIN/60MIN";
+    if (/Profit ReEntry/i.test(c)) return "SSL ReEntry";
+    if (/SSL.*SPIKE/i.test(c)) return "SSL SPIKE";
+    if (/SSL.*MOM/i.test(c)) return "SSL MOM";
+    if (/^SSL (Long|Short)/i.test(c)) return "SSL Regular";
+    if (/^V_(BUY|SELL)/i.test(c)) return "V-Shape";
+    if (/^RNGREV_/i.test(c)) return "RNGREV";
+    if (/^SPK_REV_/i.test(c)) return "SPK_REV";
+    if (/^M7_/i.test(c)) return "M7 Engine";
+    if (/^PAT_/i.test(c)) return "Patterns";
+    if (/^RSB_/i.test(c)) return "RSB";
+    if (/^T3_/i.test(c)) return "T3 Exhaustion";
+    if (/^RECOVERY_/i.test(c)) return "Recovery";
+    if (/^(from|to) #/i.test(c)) return "Partial Split";
+    return "Other";
+  }
+
+  function getOlcNormalizedOrders() {
+    const r = state.report;
+    if (!r || !Array.isArray(r.orders)) return [];
+    const list = r.orders.map(o => {
+      const openSec = parseMt4SrvSec(o.openTimeSrv || o.openTimeGst);
+      const closeSec = parseMt4SrvSec(o.closeTimeSrv || o.closeTimeGst);
+      return {
+        ticket: Number(o.ticket) || 0,
+        type: String(o.type || "").toUpperCase(),
+        lots: Number(o.lots) || 0,
+        symbol: String(o.symbol || "BTCUSDm"),
+        openSec,
+        closeSec: Math.max(openSec, closeSec),
+        openTimeSrv: o.openTimeSrv || "",
+        closeTimeSrv: o.closeTimeSrv || "",
+        openTimeGst: o.openTimeGst || "",
+        closeTimeGst: o.closeTimeGst || "",
+        durationMin: Number(o.durationMin) || 0,
+        openPrice: Number(o.openPrice) || 0,
+        closePrice: Number(o.closePrice) || 0,
+        sl: Number(o.sl) || 0,
+        initialSL: Number(o.initialSL) || 0,
+        tp: Number(o.tp) || 0,
+        netProfit: Number(o.netProfit) || 0,
+        orderComment: String(o.orderComment || ""),
+        family: getOlcCommentFamily(o.orderComment || o.rootComment || ""),
+        createCaller: String(o.createCaller || o.methodName || ""),
+        createReason: String(o.createReason || ""),
+        closingFunction: String(o.closingFunction || ""),
+        exitReason: String(o.exitReason || ""),
+        modCount: Number(o.modCount) || 0,
+        lastModifyCaller: String(o.lastModifyCaller || ""),
+        lastModifyReason: String(o.lastModifyReason || ""),
+        comboSize: Number(o.comboSize) || 1,
+        comboNet: Number(o.comboNet) || 0,
+        comboOutcome: String(o.comboOutcome || "")
+      };
+    }).filter(o => o.openSec > 0 && o.openPrice > 0 && o.closePrice > 0);
+    list.sort((a, b) => a.closeSec - b.closeSec || a.ticket - b.ticket);
+    return list;
+  }
+
+  function getOlcFilteredOrders(allOrders) {
+    const olc = state.olc;
+    return allOrders.filter(o => {
+      if (olc.dirFilter !== "ALL" && o.type !== olc.dirFilter) return false;
+      if (olc.outcomeFilter === "WIN" && o.netProfit <= 0.004) return false;
+      if (olc.outcomeFilter === "LOSS" && o.netProfit >= -0.004) return false;
+      if (olc.familyFilter !== "ALL" && o.family !== olc.familyFilter) return false;
+      return true;
+    });
+  }
+
+  function synthesizeCandlesFromOrders(orders, tfMin) {
+    if (!orders.length) return [];
+    const bucket = tfMin * 60;
+    const pts = [];
+    for (const o of orders) {
+      pts.push([o.openSec, o.openPrice]);
+      pts.push([o.closeSec, o.closePrice]);
+    }
+    pts.sort((a, b) => a[0] - b[0]);
+    const map = new Map();
+    for (const [t, px] of pts) {
+      const bt = Math.floor(t / bucket) * bucket;
+      const cur = map.get(bt);
+      if (!cur) map.set(bt, [bt, px, px, px, px, 1]);
+      else {
+        if (px > cur[2]) cur[2] = px;
+        if (px < cur[3]) cur[3] = px;
+        cur[4] = px;
+        cur[5] += 1;
+      }
+    }
+    const raw = Array.from(map.values()).sort((a, b) => a[0] - b[0]);
+    // Smooth tiny gap-free bars only between adjacent order buckets <= 24 bars apart
+    const filled = [];
+    for (let i = 0; i < raw.length; i++) {
+      if (filled.length) {
+        const prev = filled[filled.length - 1];
+        const gap = Math.round((raw[i][0] - prev[0]) / bucket) - 1;
+        if (gap > 0 && gap <= 24) {
+          for (let k = 1; k <= gap; k++) {
+            const p = prev[4];
+            filled.push([prev[0] + k * bucket, p, p, p, p, 0]);
+          }
+        }
+      }
+      filled.push(raw[i]);
+    }
+    return filled;
+  }
+
+  function computeEmaSeries(candles, period) {
+    const out = new Float64Array(candles.length);
+    if (!candles.length) return out;
+    const k = 2 / (period + 1);
+    let ema = candles[0][4];
+    out[0] = ema;
+    for (let i = 1; i < candles.length; i++) {
+      ema = candles[i][4] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+    return out;
+  }
+
+  function olcLowerBound(candles, sec) {
+    let lo = 0, hi = candles.length - 1, ans = candles.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (candles[mid][0] <= sec) { ans = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    return Math.max(0, Math.min(candles.length - 1, ans));
+  }
+
+  function getOlcTheme() {
+    const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
+    const isDark = scheme === "dark" ||
+      (scheme !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const stageEl = $("olc-stage");
+    const stageCs = stageEl ? getComputedStyle(stageEl) : null;
+    const bodyCs = getComputedStyle(document.body);
+    const validColor = c => c && !c.includes("light-dark(") && c !== "rgba(0, 0, 0, 0)" && c !== "transparent";
+    const bg = isDark ? "#000000" : "#ffffff";
+    const text = isDark ? "#f1f5f9" : (validColor(bodyCs.color) ? bodyCs.color : "#0f172a");
+    return {
+      isDark,
+      bg,
+      bg2: isDark ? "#0a0d12" : "#eef2f7",
+      border: isDark ? "#262d3a" : "#cfd8e3",
+      text,
+      muted: isDark ? "#94a3b8" : "#475569",
+      grid: isDark ? "rgba(148,163,184,0.14)" : "rgba(71,85,105,0.13)",
+      up: isDark ? "#26a69a" : "#089981",
+      down: isDark ? "#ef5350" : "#f23645",
+      volUp: isDark ? "rgba(38,166,154,0.28)" : "rgba(8,153,129,0.22)",
+      volDown: isDark ? "rgba(239,83,80,0.28)" : "rgba(242,54,69,0.22)",
+      buy: isDark ? "#2979ff" : "#1d4ed8",
+      sell: isDark ? "#ff3b47" : "#dc2626",
+      win: isDark ? "#22c55e" : "#15803d",
+      loss: isDark ? "#ef4444" : "#b91c1c",
+      ema30: isDark ? "#fbbf24" : "#d97706",
+      ema200: isDark ? "#38bdf8" : "#1d4ed8",
+      accent: isDark ? "#60a5fa" : "#1d4ed8",
+      eqBgPos: isDark ? "rgba(34,197,94,0.18)" : "rgba(21,128,61,0.14)",
+      eqBgNeg: isDark ? "rgba(239,68,68,0.18)" : "rgba(185,28,28,0.14)",
+      cross: isDark ? "rgba(226,232,240,0.5)" : "rgba(15,23,42,0.38)"
+    };
+  }
+
+  let olcCtxState = {
+    hitTargets: [],
+    hoverCandleIdx: -1,
+    hoverX: -1,
+    hoverY: -1,
+    dragging: false,
+    dragStartX: 0,
+    dragStartView: 0,
+    resizeObs: null,
+    plotRect: null
+  };
+
+  async function ensureOrderLifecycleChart(forceReload = false) {
+    const panel = $("panel-chart");
+    if (!panel) return;
+    if (!state.report || !Array.isArray(state.report.orders)) {
+      panel.innerHTML = `<div class="card"><h3>Order Lifecycle Chart</h3><p class="kpi-sub">Loading report orders...</p></div>`;
+      return;
+    }
+    const allOrders = getOlcNormalizedOrders();
+    if (!allOrders.length) {
+      panel.innerHTML = `<div class="card"><h3>Order Lifecycle Chart</h3><p class="kpi-sub">No closed orders match the current report filters. Adjust Date/Run filters above and click <strong>Apply Filters</strong>.</p></div>`;
+      return;
+    }
+    const minSec = Math.min(...allOrders.map(o => o.openSec));
+    const maxSec = Math.max(...allOrders.map(o => o.closeSec));
+    const sym = allOrders.find(o => o.symbol)?.symbol || "BTCUSDm";
+    const key = `${state.route}|${state.report.runId || ""}|${sym}|${state.olc.tf}|${minSec}|${maxSec}|${allOrders.length}`;
+
+    if (forceReload || state.olc.candlesKey !== key) {
+      panel.innerHTML = `<div class="card"><h3>Order Lifecycle Chart</h3><p class="kpi-sub">Loading ${esc(sym)} M${state.olc.tf} candles for ${allOrders.length} orders...</p></div>`;
+      let payload = null;
+      if (!state.offlineFilesMap) {
+        try {
+          const qs = new URLSearchParams({
+            symbol: sym,
+            tf: String(state.olc.tf),
+            from: String(minSec),
+            to: String(maxSec),
+            maxBars: "4500"
+          });
+          const res = await fetch(`/api/candles?${qs.toString()}`, { cache: "no-store" });
+          if (res.ok) payload = await res.json();
+        } catch (_) {}
+      }
+      if (payload && Array.isArray(payload.candles) && payload.candles.length >= 2) {
+        // Also check whether the orders overlap the candle range
+        const cFirst = payload.candles[0][0];
+        const cLast = payload.candles[payload.candles.length - 1][0];
+        const overlap = allOrders.some(o => o.closeSec >= cFirst - 3600 && o.openSec <= cLast + 3600);
+        if (overlap) {
+          state.olc.candles = payload.candles;
+          state.olc.meta = payload;
+          state.olc.synthesized = false;
+        } else {
+          state.olc.candles = synthesizeCandlesFromOrders(allOrders, state.olc.tf);
+          state.olc.meta = payload;
+          state.olc.synthesized = true;
+        }
+      } else {
+        state.olc.candles = synthesizeCandlesFromOrders(allOrders, state.olc.tf);
+        state.olc.meta = payload;
+        state.olc.synthesized = true;
+      }
+      state.olc.candlesKey = key;
+      const n = state.olc.candles.length;
+      state.olc.viewCount = Math.min(n, Math.max(40, Math.min(220, n)));
+      state.olc.viewStart = Math.max(0, n - state.olc.viewCount);
+    }
+
+    renderOrderLifecycleChartShell();
+    if (state.olc.selectedTicket) {
+      focusOlcTicket(state.olc.selectedTicket, true);
+    } else {
+      drawOrderLifecycleChart();
+    }
+  }
+
+  function renderOrderLifecycleChartShell() {
+    const panel = $("panel-chart");
+    if (!panel) return;
+    const allOrders = getOlcNormalizedOrders();
+    const families = Array.from(new Set(allOrders.map(o => o.family))).sort();
+    const olc = state.olc;
+    const m = olc.meta;
+    const lastHstStr = m && m.fileLastSec ? fmtChartTime(m.fileLastSec, true) : "N/A";
+    const srcNotice = olc.synthesized
+      ? `<div class="banner warn" style="padding:0.4rem 0.65rem;font-size:0.78rem;"><span><strong>Note:</strong> Local MT4 <code>.hst</code> history ends at <strong>${esc(lastHstStr)}</strong> before these orders. Showing clean price candles synthesized from your exact order Open/Close prices (markers &amp; P/L lines are exact).</span></div>`
+      : `<div class="kpi-sub" style="padding-inline:0.2rem;">Source: <code>${esc(m?.source || "HST")}</code> · ${olc.candles.length.toLocaleString()} bars (TF: <strong>M${m?.effectiveTf || olc.tf}</strong>${m?.effectiveTf > olc.tf ? ` — auto-adjusted from M${olc.tf}` : ""}${m?.truncated ? " · showing latest range" : ""}) · Drag to pan · Scroll to zoom · Double-click to Fit All · Click any marker to inspect</div>`;
+
+    panel.innerHTML = `<div class="olc-shell${olc.fullscreen ? " is-fullscreen" : ""}" id="olc-shell">
+      <div class="olc-toolbar">
+        <div class="olc-group" aria-label="Timeframe">
+          ${[1, 5, 15, 30, 60].map(tf => `<button type="button" class="olc-chip${olc.tf === tf ? " active" : ""}" data-olc-tf="${tf}">${tf === 60 ? "H1" : "M" + tf}</button>`).join("")}
+          <span class="olc-sep"></span>
+          ${["ALL", "BUY", "SELL"].map(d => `<button type="button" class="olc-chip${olc.dirFilter === d ? " active" : ""}" data-olc-dir="${d}">${d === "ALL" ? "All Dir" : d}</button>`).join("")}
+          <span class="olc-sep"></span>
+          ${[["ALL", "All P/L"], ["WIN", "Wins"], ["LOSS", "Losses"]].map(([k, lbl]) => `<button type="button" class="olc-chip${olc.outcomeFilter === k ? " active" : ""}" data-olc-out="${k}">${lbl}</button>`).join("")}
+          <select id="olc-family-sel" class="olc-chip" aria-label="Order family">
+            <option value="ALL">All Families</option>
+            ${families.map(f => `<option value="${esc(f)}"${olc.familyFilter === f ? " selected" : ""}>${esc(f)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="olc-group" aria-label="Overlays and navigation">
+          <button type="button" class="olc-chip${olc.showLines ? " active" : ""}" data-olc-toggle="showLines" title="Toggle entry-to-exit connector lines">Lines</button>
+          <button type="button" class="olc-chip${olc.showBadges ? " active" : ""}" data-olc-toggle="showBadges" title="Toggle P/L dollar badges">P/L</button>
+          <button type="button" class="olc-chip${olc.showEma ? " active" : ""}" data-olc-toggle="showEma" title="Toggle EMA 30 & EMA 200">EMA</button>
+          <button type="button" class="olc-chip${olc.showEqPane ? " active" : ""}" data-olc-toggle="showEqPane" title="Toggle aligned cumulative P/L equity sub-pane">Eq Pane</button>
+          <button type="button" class="olc-chip${olc.showPending ? " active" : ""}" data-olc-toggle="showPending" title="Toggle unclosed/cancelled pending placements">Pending</button>
+          <span class="olc-sep"></span>
+          <button type="button" class="olc-chip" data-olc-act="zoom-in" title="Zoom in (+)">+</button>
+          <button type="button" class="olc-chip" data-olc-act="zoom-out" title="Zoom out (-)">−</button>
+          <button type="button" class="olc-chip" data-olc-act="fit" title="Fit all candles">Fit All</button>
+          <button type="button" class="olc-chip" data-olc-act="latest" title="Jump to latest">Latest</button>
+          <button type="button" class="olc-chip" data-olc-act="worst" title="Center on worst loss">Worst</button>
+          <button type="button" class="olc-chip" data-olc-act="best" title="Center on best win">Best</button>
+          <button type="button" class="olc-chip olc-chip-icon${olc.fullscreen ? " active" : ""}" data-olc-act="fullscreen" title="${olc.fullscreen ? "Exit full window (Esc)" : "Popup full window chart"}" aria-label="${olc.fullscreen ? "Exit full window chart" : "Popup full window chart"}"></button>
+          <button type="button" class="olc-chip" data-olc-act="reload" title="Reload candles from disk">Reload</button>
+        </div>
+      </div>
+      ${srcNotice}
+      <div class="olc-stats-strip" id="olc-stats-strip"></div>
+      <div class="olc-stage" id="olc-stage">
+        <div class="olc-hud" id="olc-hud"></div>
+        <button type="button" class="olc-pop-btn" data-olc-act="fullscreen" title="${olc.fullscreen ? "Exit full window (Esc)" : "Popup full window chart"}" aria-label="${olc.fullscreen ? "Exit full window chart" : "Popup full window chart"}"></button>
+        <canvas class="olc-canvas" id="olc-canvas"></canvas>
+      </div>
+      <div class="olc-inspector" id="olc-inspector"></div>
+      <div class="card olc-ledger-card" style="padding:0.55rem 0.7rem;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.45rem;">
+          <h3 style="margin:0;font-size:0.9rem;">Orders on Chart (Click Row to Center &amp; Inspect)</h3>
+          <label class="checkbox-row" style="font-size:0.78rem;">
+            <input type="checkbox" id="olc-only-visible"${olc.onlyVisibleLedger ? " checked" : ""}>
+            <span>Show only trades in visible zoom range</span>
+          </label>
+        </div>
+        <div id="olc-ledger-wrap" class="table-wrap" style="max-block-size:290px;"></div>
+      </div>
+    </div>
+    <div id="olc-tooltip" class="olc-tooltip" hidden></div>`;
+
+    bindOrderLifecycleChartEvents();
+    syncOlcFullscreenUi();
+    updateOlcStatsAndInspector();
+    renderOlcLedger();
+  }
+
+  function olcFullIconSvg(isFull) {
+    return isFull
+      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>`
+      : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>`;
+  }
+
+  function syncOlcFullscreenUi() {
+    const isFull = !!state.olc.fullscreen;
+    const shell = $("olc-shell");
+    if (shell) shell.classList.toggle("is-fullscreen", isFull);
+    document.body.style.overflow = isFull ? "hidden" : "";
+    const btns = shell ? shell.querySelectorAll('[data-olc-act="fullscreen"]') : [];
+    btns.forEach(b => {
+      b.classList.toggle("active", isFull);
+      b.title = isFull ? "Exit full window (Esc)" : "Popup full window chart";
+      b.setAttribute("aria-label", isFull ? "Exit full window chart" : "Popup full window chart");
+      if (b.classList.contains("olc-pop-btn")) b.innerHTML = olcFullIconSvg(isFull);
+      else b.innerHTML = `${olcFullIconSvg(isFull)}<span>${isFull ? "Exit" : "Full"}</span>`;
+    });
+  }
+
+  function focusOlcTicket(ticket, silentIfMissing = false) {
+    const allOrders = getOlcNormalizedOrders();
+    const o = allOrders.find(x => x.ticket === Number(ticket));
+    const candles = state.olc.candles;
+    if (!o || !candles.length) {
+      if (!silentIfMissing) drawOrderLifecycleChart();
+      return;
+    }
+    state.olc.selectedTicket = o.ticket;
+    const i1 = olcLowerBound(candles, o.openSec);
+    const i2 = olcLowerBound(candles, o.closeSec);
+    const span = Math.max(1, i2 - i1);
+    const pad = Math.max(24, Math.round(span * 0.45));
+    state.olc.viewCount = Math.min(candles.length, Math.max(60, span + pad * 2));
+    state.olc.viewStart = Math.max(0, Math.min(candles.length - state.olc.viewCount, Math.round((i1 + i2) / 2 - state.olc.viewCount / 2)));
+    updateOlcStatsAndInspector();
+    renderOlcLedger();
+    drawOrderLifecycleChart();
+  }
+
+  function updateOlcStatsAndInspector() {
+    const statsEl = $("olc-stats-strip");
+    const inspEl = $("olc-inspector");
+    if (!statsEl || !inspEl) return;
+    const all = getOlcNormalizedOrders();
+    const filtered = getOlcFilteredOrders(all);
+    let gp = 0, gl = 0, w = 0, l = 0, net = 0, best = null, worst = null;
+    for (const o of filtered) {
+      net += o.netProfit;
+      if (o.netProfit > 0.004) { w++; gp += o.netProfit; }
+      else if (o.netProfit < -0.004) { l++; gl += Math.abs(o.netProfit); }
+      if (!best || o.netProfit > best.netProfit) best = o;
+      if (!worst || o.netProfit < worst.netProfit) worst = o;
+    }
+    const pf = gl > 0 ? (gp / gl).toFixed(2) : (gp > 0 ? "∞" : "0.00");
+    const wr = filtered.length ? ((w / filtered.length) * 100).toFixed(1) : "0.0";
+    statsEl.innerHTML = [
+      ["Trades", filtered.length.toLocaleString(), ""],
+      ["W / L", `${w} / ${l}`, ""],
+      ["Win Rate", `${wr}%`, ""],
+      ["Gross Profit", fmtUSD(gp), "pos"],
+      ["Gross Loss", fmtUSD(-gl), gl > 0 ? "neg" : ""],
+      ["Net P/L", fmtUSD(net), usdCls(net)],
+      ["Profit Factor", pf, ""],
+      ["Best Trade", best ? fmtUSD(best.netProfit) : "$0.00", best ? usdCls(best.netProfit) : ""],
+      ["Worst Trade", worst ? fmtUSD(worst.netProfit) : "$0.00", worst ? usdCls(worst.netProfit) : ""]
+    ].map(([k, v, cls]) => `<div class="olc-stat"><div class="olc-stat-k">${esc(k)}</div><div class="olc-stat-v ${cls}">${esc(v)}</div></div>`).join("");
+
+    const sel = state.olc.selectedTicket ? all.find(x => x.ticket === state.olc.selectedTicket) : null;
+    if (!sel) {
+      inspEl.innerHTML = `<span class="neu">Select any trade marker on the chart or click a row below to inspect its exact Entry → SL/TP → Exit lifecycle.</span>`;
+      return;
+    }
+    const tz = $("f-tz")?.value || "gst";
+    const ot = tz === "server" ? sel.openTimeSrv : sel.openTimeGst;
+    const ct = tz === "server" ? sel.closeTimeSrv : sel.closeTimeGst;
+    inspEl.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:0.45rem 0.9rem;align-items:center;">
+      <strong>#${sel.ticket}</strong>
+      <span class="pill ${sel.type === "BUY" ? "info" : "warn"}">${esc(sel.type)} ${sel.lots.toFixed(2)}L</span>
+      <span class="pill ${sel.netProfit > 0.004 ? "good" : sel.netProfit < -0.004 ? "bad" : ""}">${fmtUSD(sel.netProfit)}</span>
+      <span class="mono">${esc(sel.openPrice.toFixed(2))} → ${esc(sel.closePrice.toFixed(2))}</span>
+      <span class="kpi-sub">${esc(ot)} → ${esc(ct)} (${sel.durationMin}m)</span>
+      <span class="kpi-sub"><strong>${esc(sel.orderComment)}</strong></span>
+      <span class="kpi-sub">Created: <strong>${esc(sel.createCaller || "EA")}</strong> · Closed: <strong>${esc(sel.closingFunction)}</strong> (${esc(sel.exitReason || "")}) · Mods: <strong>${sel.modCount}</strong>${sel.comboSize >= 2 ? ` · Combo: ${sel.comboSize} orders (${fmtUSD(sel.comboNet)})` : ""}</span>
+    </div>
+    <div style="display:flex;gap:0.35rem;">
+      <button type="button" class="btn btn-sm primary" id="btn-olc-open-journey">Open Forensic Journey</button>
+      <button type="button" class="btn btn-sm" id="btn-olc-clear-sel">Clear</button>
+    </div>`;
+    $("btn-olc-open-journey")?.addEventListener("click", () => openTicketDialog(state.report.env, sel.ticket, state.report.runId));
+    $("btn-olc-clear-sel")?.addEventListener("click", () => {
+      state.olc.selectedTicket = null;
+      updateOlcStatsAndInspector();
+      renderOlcLedger();
+      drawOrderLifecycleChart();
+    });
+  }
+
+  function renderOlcLedger() {
+    const wrap = $("olc-ledger-wrap");
+    if (!wrap) return;
+    const all = getOlcNormalizedOrders();
+    let list = getOlcFilteredOrders(all);
+    const candles = state.olc.candles;
+    if (state.olc.onlyVisibleLedger && candles.length) {
+      const sSec = candles[Math.max(0, state.olc.viewStart)][0];
+      const eIdx = Math.min(candles.length - 1, state.olc.viewStart + state.olc.viewCount - 1);
+      const eSec = candles[eIdx][0] + (state.olc.meta?.effectiveTf || state.olc.tf) * 60;
+      list = list.filter(o => o.closeSec >= sSec && o.openSec <= eSec);
+    }
+    const rows = list.slice().reverse().slice(0, 300);
+    const tz = $("f-tz")?.value || "gst";
+    wrap.innerHTML = `<table class="data-table olc-ledger">
+      <thead><tr>
+        <th>Ticket</th><th>Side</th><th>Open → Close (${tz.toUpperCase()})</th><th>Open → Close Px</th><th class="num">P/L</th><th>Comment</th><th>Closed By</th>
+      </tr></thead>
+      <tbody>${rows.length ? rows.map(o => `<tr class="${state.olc.selectedTicket === o.ticket ? "olc-row-active" : ""}" data-olc-row="${o.ticket}">
+        <td class="mono"><strong>#${o.ticket}</strong></td>
+        <td><span class="pill ${o.type === "BUY" ? "info" : "warn"}">${esc(o.type)} ${o.lots.toFixed(2)}</span></td>
+        <td class="mono">${esc((tz === "server" ? o.openTimeSrv : o.openTimeGst).slice(5, 16))} → ${esc((tz === "server" ? o.closeTimeSrv : o.closeTimeGst).slice(5, 16))}</td>
+        <td class="mono">${o.openPrice.toFixed(2)} → ${o.closePrice.toFixed(2)}</td>
+        <td class="num ${usdCls(o.netProfit)}">${fmtUSD(o.netProfit)}</td>
+        <td>${esc(o.orderComment)}</td>
+        <td>${esc(o.closingFunction)}</td>
+      </tr>`).join("") : `<tr><td colspan="7" class="neu">No orders match current chart filters/range.</td></tr>`}</tbody>
+    </table>`;
+    wrap.querySelectorAll("tr[data-olc-row]").forEach(tr => {
+      tr.addEventListener("click", () => focusOlcTicket(Number(tr.dataset.olcRow)));
+    });
+  }
+
+  function drawOrderLifecycleChart() {
+    const canvas = $("olc-canvas");
+    const hud = $("olc-hud");
+    if (!canvas) return;
+    const candles = state.olc.candles;
+    if (!candles.length) return;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(300, Math.floor(rect.width || 900));
+    const cssH = Math.max(340, Math.floor(rect.height || 500));
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
+      canvas.width = Math.floor(cssW * dpr);
+      canvas.height = Math.floor(cssH * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const th = getOlcTheme();
+    const olc = state.olc;
+    const axisR = 76;
+    const axisB = 24;
+    const eqH = olc.showEqPane ? Math.round(cssH * 0.21) : 0;
+    const eqGap = olc.showEqPane ? 8 : 0;
+    const plotL = 8;
+    const plotR = cssW - axisR;
+    const plotW = Math.max(80, plotR - plotL);
+    const mainT = 34;
+    const mainH = Math.max(180, cssH - mainT - axisB - eqH - eqGap);
+    const mainB = mainT + mainH;
+    const eqT = mainB + eqGap;
+    const eqB = eqT + eqH;
+    olcCtxState.plotRect = { plotL, plotR, plotW, mainT, mainB, mainH, eqT, eqB, eqH, cssW, cssH };
+
+    // Clamp viewport
+    const total = candles.length;
+    olc.viewCount = Math.max(18, Math.min(total, Math.round(olc.viewCount)));
+    olc.viewStart = Math.max(0, Math.min(total - olc.viewCount, Math.round(olc.viewStart)));
+    const iStart = olc.viewStart;
+    const iEnd = Math.min(total - 1, iStart + olc.viewCount - 1);
+    const nVis = iEnd - iStart + 1;
+    const barStep = plotW / Math.max(1, nVis);
+    const bodyW = Math.max(1.5, Math.min(18, barStep * 0.68));
+    const xOfIdx = idx => plotL + (idx - iStart + 0.5) * barStep;
+
+    const allOrders = getOlcNormalizedOrders();
+    const orders = getOlcFilteredOrders(allOrders);
+    const startSec = candles[iStart][0];
+    const effTfSec = (olc.meta?.effectiveTf || olc.tf) * 60;
+    const endSec = candles[iEnd][0] + effTfSec;
+
+    // Visible price range (candles + visible selected/filtered order open/close)
+    let pMin = Infinity, pMax = -Infinity, vMax = 1;
+    for (let i = iStart; i <= iEnd; i++) {
+      const c = candles[i];
+      if (c[3] < pMin) pMin = c[3];
+      if (c[2] > pMax) pMax = c[2];
+      if (c[5] > vMax) vMax = c[5];
+    }
+    const visOrders = [];
+    for (const o of orders) {
+      if (o.closeSec >= startSec && o.openSec <= endSec) {
+        visOrders.push(o);
+        if (o.openPrice > 0 && o.openSec >= startSec && o.openSec <= endSec) {
+          if (o.openPrice < pMin) pMin = o.openPrice;
+          if (o.openPrice > pMax) pMax = o.openPrice;
+        }
+        if (o.closePrice > 0 && o.closeSec >= startSec && o.closeSec <= endSec) {
+          if (o.closePrice < pMin) pMin = o.closePrice;
+          if (o.closePrice > pMax) pMax = o.closePrice;
+        }
+      }
+    }
+    if (!Number.isFinite(pMin) || !Number.isFinite(pMax)) { pMin = 0; pMax = 1; }
+    const padPx = Math.max(1, (pMax - pMin) * 0.11);
+    pMin -= padPx;
+    pMax += padPx;
+    const pSpan = Math.max(1e-6, pMax - pMin);
+    const yOfP = p => mainT + ((pMax - p) / pSpan) * mainH;
+    const pOfY = y => pMax - ((y - mainT) / mainH) * pSpan;
+
+    // Background
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // Subtle gridlines (price)
+    ctx.strokeStyle = th.grid;
+    ctx.lineWidth = 1;
+    ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.fillStyle = th.muted;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const hSteps = 6;
+    for (let s = 0; s <= hSteps; s++) {
+      const p = pMin + (pSpan * s) / hSteps;
+      const y = Math.round(yOfP(p)) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(plotL, y);
+      ctx.lineTo(plotR, y);
+      ctx.stroke();
+      ctx.fillText(p.toFixed(2), plotR + 6, y);
+    }
+
+    // Vertical time gridlines
+    const targetLabels = Math.max(4, Math.floor(plotW / 115));
+    const tStep = Math.max(1, Math.ceil(nVis / targetLabels));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (let i = iStart; i <= iEnd; i += tStep) {
+      const x = Math.round(xOfIdx(i)) + 0.5;
+      ctx.strokeStyle = th.grid;
+      ctx.beginPath();
+      ctx.moveTo(x, mainT);
+      ctx.lineTo(x, olc.showEqPane ? eqB : mainB);
+      ctx.stroke();
+      ctx.fillStyle = th.muted;
+      ctx.fillText(fmtChartTime(candles[i][0], nVis >= 80 || barStep < 9), x, cssH - axisB + 6);
+    }
+
+    // Clip main plot for candles / volume / EMA / lines
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plotL, mainT, plotW, mainH);
+    ctx.clip();
+
+    // Volume histogram at bottom 15% of main pane
+    const volH = mainH * 0.14;
+    for (let i = iStart; i <= iEnd; i++) {
+      const c = candles[i];
+      if (!c[5]) continue;
+      const x = xOfIdx(i);
+      const vh = (c[5] / vMax) * volH;
+      ctx.fillStyle = c[4] >= c[1] ? th.volUp : th.volDown;
+      ctx.fillRect(x - bodyW / 2, mainB - vh, bodyW, vh);
+    }
+
+    // Candles
+    for (let i = iStart; i <= iEnd; i++) {
+      const c = candles[i];
+      const x = Math.round(xOfIdx(i)) + 0.5;
+      const yo = yOfP(c[1]);
+      const yh = yOfP(c[2]);
+      const yl = yOfP(c[3]);
+      const yc = yOfP(c[4]);
+      const bull = c[4] >= c[1];
+      ctx.strokeStyle = bull ? th.up : th.down;
+      ctx.fillStyle = bull ? th.up : th.down;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, yh);
+      ctx.lineTo(x, yl);
+      ctx.stroke();
+      const top = Math.min(yo, yc);
+      const h = Math.max(1.2, Math.abs(yc - yo));
+      ctx.fillRect(x - bodyW / 2, top, bodyW, h);
+    }
+
+    // EMAs (30 & 200)
+    if (olc.showEma) {
+      const drawEma = (arr, color, width) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        for (let i = iStart; i <= iEnd; i++) {
+          const x = xOfIdx(i);
+          const y = yOfP(arr[i]);
+          if (i === iStart) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawEma(computeEmaSeries(candles, 30), th.ema30, 1.4);
+      drawEma(computeEmaSeries(candles, 200), th.ema200, 1.6);
+    }
+
+    // Selected trade SL/TP/Entry/Exit horizontal guides (merged & vertically de-collided)
+    const selOrder = olc.selectedTicket ? allOrders.find(x => x.ticket === olc.selectedTicket) : null;
+    if (selOrder) {
+      const guides = [];
+      guides.push({ px: selOrder.openPrice, color: selOrder.type === "BUY" ? th.buy : th.sell, dash: [4, 3], tag: `OPEN #${selOrder.ticket} ${selOrder.openPrice.toFixed(2)}` });
+      const hitSl = selOrder.sl > 0 && Math.abs(selOrder.sl - selOrder.closePrice) < 0.05;
+      const hitTp = selOrder.tp > 0 && Math.abs(selOrder.tp - selOrder.closePrice) < 0.05;
+      const exitPrefix = hitSl ? "EXIT/SL" : (hitTp ? "EXIT/TP" : "EXIT");
+      guides.push({ px: selOrder.closePrice, color: selOrder.netProfit >= 0 ? th.win : th.loss, dash: [2, 2], tag: `${exitPrefix} ${fmtUSD(selOrder.netProfit)} @ ${selOrder.closePrice.toFixed(2)}` });
+      if (selOrder.sl > 0 && !hitSl) guides.push({ px: selOrder.sl, color: th.loss, dash: [6, 4], tag: `SL ${selOrder.sl.toFixed(2)}` });
+      if (selOrder.tp > 0 && !hitTp) guides.push({ px: selOrder.tp, color: th.win, dash: [6, 4], tag: `TP ${selOrder.tp.toFixed(2)}` });
+
+      const usedTagYs = [];
+      for (const g of guides) {
+        if (g.px <= 0 || g.px < pMin - pSpan * 0.5 || g.px > pMax + pSpan * 0.5) continue;
+        const y = Math.round(yOfP(g.px)) + 0.5;
+        ctx.save();
+        ctx.strokeStyle = g.color;
+        ctx.setLineDash(g.dash);
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(plotL, y);
+        ctx.lineTo(plotR, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        let ty = Math.max(mainT + 12, Math.min(mainB - 12, y));
+        while (usedTagYs.some(u => Math.abs(u - ty) < 17)) {
+          ty += (ty < mainB - 28) ? 17 : -17;
+        }
+        usedTagYs.push(ty);
+        ctx.font = "bold 10px ui-monospace, Menlo, monospace";
+        const tw = ctx.measureText(g.tag).width + 8;
+        ctx.fillStyle = g.color;
+        ctx.fillRect(plotL + 4, ty - 8, tw, 15);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(g.tag, plotL + 8, ty - 0.5);
+        ctx.restore();
+      }
+    }
+
+    // Optional pending unclosed/cancelled placements
+    if (olc.showPending && Array.isArray(state.report?.openOrUnclosedPlacements)) {
+      for (const p of state.report.openOrUnclosedPlacements) {
+        const ps = parseMt4SrvSec(p.timeSrv || p.timeGst);
+        const ppx = Number(p.price) || 0;
+        if (ps < startSec || ps > endSec || ppx <= 0) continue;
+        const x = xOfIdx(olcLowerBound(candles, ps));
+        const y = yOfP(ppx);
+        ctx.save();
+        ctx.strokeStyle = p.deleteCaller ? th.muted : th.accent;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Connector lines (entry -> exit)
+    const hitTargets = [];
+    if (olc.showLines) {
+      for (const o of visOrders) {
+        const x1 = xOfIdx(olcLowerBound(candles, o.openSec));
+        const y1 = yOfP(o.openPrice);
+        const x2 = xOfIdx(olcLowerBound(candles, o.closeSec));
+        const y2 = yOfP(o.closePrice);
+        const isSel = o.ticket === olc.selectedTicket || o.ticket === olc.hoveredTicket;
+        ctx.save();
+        ctx.strokeStyle = o.netProfit > 0.004 ? th.win : o.netProfit < -0.004 ? th.loss : th.muted;
+        ctx.globalAlpha = isSel ? 0.98 : (olc.selectedTicket ? 0.25 : 0.62);
+        ctx.lineWidth = isSel ? 2.6 : 1.25;
+        ctx.setLineDash(isSel ? [] : [4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Entry & Exit markers + collect hit targets
+    const badgeCandidates = [];
+    for (const o of visOrders) {
+      const isSel = o.ticket === olc.selectedTicket || o.ticket === olc.hoveredTicket;
+      const inOpen = o.openSec >= startSec && o.openSec <= endSec;
+      const inClose = o.closeSec >= startSec && o.closeSec <= endSec;
+      const rMark = isSel ? 6.5 : 4.2;
+
+      if (inOpen) {
+        const x1 = xOfIdx(olcLowerBound(candles, o.openSec));
+        const y1 = yOfP(o.openPrice);
+        const isBuy = o.type === "BUY";
+        ctx.save();
+        ctx.globalAlpha = (!olc.selectedTicket || isSel) ? 1 : 0.35;
+        ctx.fillStyle = isBuy ? th.buy : th.sell;
+        ctx.strokeStyle = isSel ? "#ffffff" : th.bg;
+        ctx.lineWidth = isSel ? 2 : 1;
+        ctx.beginPath();
+        if (isBuy) {
+          ctx.moveTo(x1, y1 + 1);
+          ctx.lineTo(x1 - rMark, y1 + 1 + rMark * 1.45);
+          ctx.lineTo(x1 + rMark, y1 + 1 + rMark * 1.45);
+        } else {
+          ctx.moveTo(x1, y1 - 1);
+          ctx.lineTo(x1 - rMark, y1 - 1 - rMark * 1.45);
+          ctx.lineTo(x1 + rMark, y1 - 1 - rMark * 1.45);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        hitTargets.push({ x: x1, y: isBuy ? y1 + 5 : y1 - 5, r: 9, order: o, kind: "ENTRY" });
+      }
+
+      if (inClose) {
+        const x2 = xOfIdx(olcLowerBound(candles, o.closeSec));
+        const y2 = yOfP(o.closePrice);
+        // Exit circle color by order side: BLUE = BUY, RED = SELL
+        const sideCol = o.type === "BUY" ? th.buy : th.sell;
+        // P/L rectangle/label color above circle: GREEN = profit, RED = loss, GREY = BE
+        const plCol = o.netProfit > 0.004 ? th.win : o.netProfit < -0.004 ? th.loss : th.muted;
+        ctx.save();
+        ctx.globalAlpha = (!olc.selectedTicket || isSel) ? 1 : 0.35;
+        if (o.comboSize >= 2) {
+          ctx.strokeStyle = sideCol;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(x2, y2, rMark + 2.8, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = sideCol;
+        ctx.strokeStyle = isSel ? "#ffffff" : th.bg;
+        ctx.lineWidth = isSel ? 2 : 1.1;
+        ctx.beginPath();
+        ctx.arc(x2, y2, rMark, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        hitTargets.push({ x: x2, y: y2, r: 10, order: o, kind: "EXIT" });
+
+        if (olc.showBadges) {
+          badgeCandidates.push({
+            x: x2,
+            y: y2 - rMark - 12,
+            anchorY: y2 - rMark,
+            txt: fmtUSD(o.netProfit),
+            col: plCol,
+            prio: isSel ? 1e9 : Math.abs(o.netProfit),
+            isSel,
+            order: o
+          });
+        }
+      }
+    }
+
+    // Greedy de-collision for P/L rectangles (always positioned above the exit circle)
+    if (olc.showBadges && badgeCandidates.length) {
+      badgeCandidates.sort((a, b) => b.prio - a.prio);
+      const placed = [];
+      ctx.font = "bold 10px ui-monospace, Menlo, Consolas, monospace";
+      for (const b of badgeCandidates) {
+        const w = ctx.measureText(b.txt).width + 9;
+        const h = 15;
+        const bx = Math.max(plotL + 2, Math.min(plotR - w - 2, b.x - w / 2));
+        let by = Math.max(mainT + 2, Math.min(mainB - h - 2, b.y - h / 2));
+        if (!b.isSel) {
+          let tries = 0;
+          while (tries < 3 && placed.some(r => !(bx + w + 2 < r.x || bx > r.x + r.w + 2 || by + h + 2 < r.y || by > r.y + r.h + 2))) {
+            by -= (h + 3);
+            tries++;
+          }
+          if (by < mainT + 2) continue;
+          if (placed.some(r => !(bx + w + 2 < r.x || bx > r.x + r.w + 2 || by + h + 2 < r.y || by > r.y + r.h + 2))) continue;
+        }
+        placed.push({ x: bx, y: by, w, h });
+        ctx.save();
+        // Thin stem from bottom of P/L rectangle to top of exit circle
+        ctx.strokeStyle = b.col;
+        ctx.globalAlpha = b.isSel ? 0.95 : 0.7;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(b.x, by + h);
+        ctx.lineTo(b.x, b.anchorY);
+        ctx.stroke();
+
+        ctx.fillStyle = b.col;
+        ctx.globalAlpha = b.isSel ? 1 : 0.94;
+        ctx.beginPath();
+        ctx.rect(bx, by, w, h);
+        ctx.fill();
+        ctx.strokeStyle = b.isSel ? "#ffffff" : "rgba(0,0,0,0.45)";
+        ctx.lineWidth = b.isSel ? 1.5 : 0.8;
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.txt, bx + w / 2, by + h / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore(); // end main clip
+    olcCtxState.hitTargets = hitTargets;
+
+    // Last price pill on right axis
+    const lastC = candles[iEnd];
+    const ly = Math.max(mainT + 8, Math.min(mainB - 8, yOfP(lastC[4])));
+    ctx.fillStyle = lastC[4] >= lastC[1] ? th.up : th.down;
+    ctx.fillRect(plotR + 1, ly - 9, axisR - 3, 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 11px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(lastC[4].toFixed(2), plotR + 6, ly);
+
+    // Main pane divider border
+    ctx.strokeStyle = th.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(plotL, mainB + 0.5);
+    ctx.lineTo(cssW, mainB + 0.5);
+    ctx.moveTo(plotR + 0.5, 0);
+    ctx.lineTo(plotR + 0.5, olc.showEqPane ? eqB : mainB);
+    ctx.stroke();
+
+    // Aligned Cumulative Realized P/L Sub-Pane
+    if (olc.showEqPane && eqH >= 40) {
+      let cum = 0;
+      const eqVals = new Float64Array(nVis);
+      let oi = 0;
+      while (oi < orders.length && orders[oi].closeSec < startSec) {
+        cum += orders[oi].netProfit;
+        oi++;
+      }
+      const baseCum = cum;
+      let eMin = 0, eMax = 0;
+      for (let i = 0; i < nVis; i++) {
+        const bEnd = candles[iStart + i][0] + effTfSec;
+        while (oi < orders.length && orders[oi].closeSec < bEnd) {
+          cum += orders[oi].netProfit;
+          oi++;
+        }
+        const rel = cum - baseCum;
+        eqVals[i] = rel;
+        if (rel < eMin) eMin = rel;
+        if (rel > eMax) eMax = rel;
+      }
+      const eSpan = Math.max(1, eMax - eMin);
+      const eyOf = v => eqT + 14 + ((eMax - v) / eSpan) * Math.max(10, eqH - 22);
+      const zy = eyOf(0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plotL, eqT, plotW, eqH);
+      ctx.clip();
+      ctx.strokeStyle = th.grid;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(plotL, zy);
+      ctx.lineTo(plotR, zy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const finalRel = eqVals[nVis - 1];
+      const eqCol = finalRel >= 0 ? th.win : th.loss;
+      ctx.beginPath();
+      for (let i = 0; i < nVis; i++) {
+        const x = xOfIdx(iStart + i);
+        const y = eyOf(eqVals[i]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = eqCol;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.lineTo(xOfIdx(iEnd), zy);
+      ctx.lineTo(xOfIdx(iStart), zy);
+      ctx.closePath();
+      ctx.fillStyle = finalRel >= 0 ? th.eqBgPos : th.eqBgNeg;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = th.muted;
+      ctx.font = "10px ui-monospace, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(`Window Realized P/L: ${fmtUSD(finalRel)}`, plotL + 6, eqT + 3);
+      ctx.fillText(fmtUSD(eMax), plotR + 6, eqT + 8);
+      ctx.fillText(fmtUSD(eMin), plotR + 6, eqB - 13);
+
+      ctx.strokeStyle = th.border;
+      ctx.beginPath();
+      ctx.moveTo(plotL, eqB + 0.5);
+      ctx.lineTo(cssW, eqB + 0.5);
+      ctx.stroke();
+    }
+
+    // Crosshair + OHLC HUD
+    const hi = olcCtxState.hoverCandleIdx >= iStart && olcCtxState.hoverCandleIdx <= iEnd
+      ? olcCtxState.hoverCandleIdx : iEnd;
+    const hc = candles[hi];
+    const chg = hc[1] > 0 ? ((hc[4] - hc[1]) / hc[1] * 100) : 0;
+    if (hud) {
+      hud.innerHTML = `<strong>${esc(state.olc.meta?.symbol || "BTCUSDm")} · M${olc.meta?.effectiveTf || olc.tf}</strong>
+        <span>${esc(fmtChartTime(hc[0], true))}</span>
+        <span>O <strong>${hc[1].toFixed(2)}</strong></span>
+        <span>H <strong>${hc[2].toFixed(2)}</strong></span>
+        <span>L <strong>${hc[3].toFixed(2)}</strong></span>
+        <span>C <strong style="color:${hc[4] >= hc[1] ? th.up : th.down}">${hc[4].toFixed(2)}</strong> (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)</span>
+        <span style="color:${th.muted}">Vol ${hc[5]}</span>
+        ${olc.showEma ? `<span style="color:${th.ema30}">EMA30</span> <span style="color:${th.ema200}">EMA200</span>` : ""}
+        <span style="color:${th.muted}">Visible Orders: ${visOrders.length}</span>`;
+    }
+
+    if (olcCtxState.hoverX >= plotL && olcCtxState.hoverX <= plotR && olcCtxState.hoverY >= mainT && olcCtxState.hoverY <= (olc.showEqPane ? eqB : mainB)) {
+      const cx = Math.round(xOfIdx(hi)) + 0.5;
+      const cy = Math.round(olcCtxState.hoverY) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = th.cross;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cx, mainT);
+      ctx.lineTo(cx, olc.showEqPane ? eqB : mainB);
+      if (cy <= mainB) {
+        ctx.moveTo(plotL, cy);
+        ctx.lineTo(plotR, cy);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (cy <= mainB) {
+        const hp = pOfY(cy);
+        ctx.fillStyle = th.text;
+        ctx.fillRect(plotR + 1, cy - 9, axisR - 3, 18);
+        ctx.fillStyle = th.bg;
+        ctx.font = "bold 11px ui-monospace, Menlo, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(hp.toFixed(2), plotR + 6, cy);
+      }
+      const tl = fmtChartTime(hc[0], true);
+      const tw = ctx.measureText(tl).width + 12;
+      const tx = Math.max(plotL, Math.min(plotR - tw, cx - tw / 2));
+      ctx.fillStyle = th.text;
+      ctx.fillRect(tx, cssH - axisB + 2, tw, 18);
+      ctx.fillStyle = th.bg;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(tl, tx + tw / 2, cssH - axisB + 11);
+      ctx.restore();
+    }
+  }
+
+  function bindOrderLifecycleChartEvents() {
+    const shell = $("olc-shell");
+    const canvas = $("olc-canvas");
+    const tip = $("olc-tooltip");
+    if (!shell || !canvas) return;
+
+    shell.querySelectorAll("[data-olc-tf]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const nextTf = Number(btn.dataset.olcTf);
+        if (nextTf === state.olc.tf) return;
+        state.olc.tf = nextTf;
+        ensureOrderLifecycleChart(true);
+      });
+    });
+    shell.querySelectorAll("[data-olc-dir]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.olc.dirFilter = btn.dataset.olcDir;
+        shell.querySelectorAll("[data-olc-dir]").forEach(b => b.classList.toggle("active", b === btn));
+        updateOlcStatsAndInspector();
+        renderOlcLedger();
+        drawOrderLifecycleChart();
+      });
+    });
+    shell.querySelectorAll("[data-olc-out]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.olc.outcomeFilter = btn.dataset.olcOut;
+        shell.querySelectorAll("[data-olc-out]").forEach(b => b.classList.toggle("active", b === btn));
+        updateOlcStatsAndInspector();
+        renderOlcLedger();
+        drawOrderLifecycleChart();
+      });
+    });
+    $("olc-family-sel")?.addEventListener("change", e => {
+      state.olc.familyFilter = e.target.value;
+      updateOlcStatsAndInspector();
+      renderOlcLedger();
+      drawOrderLifecycleChart();
+    });
+    shell.querySelectorAll("[data-olc-toggle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.olcToggle;
+        state.olc[k] = !state.olc[k];
+        btn.classList.toggle("active", !!state.olc[k]);
+        drawOrderLifecycleChart();
+      });
+    });
+    $("olc-only-visible")?.addEventListener("change", e => {
+      state.olc.onlyVisibleLedger = e.target.checked;
+      renderOlcLedger();
+    });
+    shell.querySelectorAll("[data-olc-act]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.olcAct;
+        const n = state.olc.candles.length;
+        if (!n) return;
+        if (act === "zoom-in") {
+          const mid = state.olc.viewStart + state.olc.viewCount / 2;
+          state.olc.viewCount = Math.max(18, Math.round(state.olc.viewCount * 0.72));
+          state.olc.viewStart = Math.max(0, Math.min(n - state.olc.viewCount, Math.round(mid - state.olc.viewCount / 2)));
+        } else if (act === "zoom-out") {
+          const mid = state.olc.viewStart + state.olc.viewCount / 2;
+          state.olc.viewCount = Math.min(n, Math.round(state.olc.viewCount * 1.4));
+          state.olc.viewStart = Math.max(0, Math.min(n - state.olc.viewCount, Math.round(mid - state.olc.viewCount / 2)));
+        } else if (act === "fit") {
+          state.olc.viewStart = 0;
+          state.olc.viewCount = n;
+        } else if (act === "latest") {
+          state.olc.viewCount = Math.min(n, 160);
+          state.olc.viewStart = Math.max(0, n - state.olc.viewCount);
+        } else if (act === "worst" || act === "best") {
+          const list = getOlcFilteredOrders(getOlcNormalizedOrders());
+          if (!list.length) return;
+          const pick = list.reduce((a, b) => act === "worst" ? (b.netProfit < a.netProfit ? b : a) : (b.netProfit > a.netProfit ? b : a));
+          focusOlcTicket(pick.ticket);
+          return;
+        } else if (act === "fullscreen") {
+          state.olc.fullscreen = !state.olc.fullscreen;
+          syncOlcFullscreenUi();
+          renderOlcLedger();
+          requestAnimationFrame(() => drawOrderLifecycleChart());
+          return;
+        } else if (act === "reload") {
+          ensureOrderLifecycleChart(true);
+          return;
+        }
+        renderOlcLedger();
+        drawOrderLifecycleChart();
+      });
+    });
+
+    const findHit = (mx, my) => {
+      let best = null, bestD = 12;
+      for (const h of olcCtxState.hitTargets) {
+        const d = Math.hypot(mx - h.x, my - h.y);
+        if (d <= Math.max(h.r, 9) && d < bestD) { best = h; bestD = d; }
+      }
+      return best;
+    };
+
+    canvas.addEventListener("pointerdown", e => {
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      const hit = findHit(mx, my);
+      if (hit) {
+        state.olc.selectedTicket = hit.order.ticket;
+        updateOlcStatsAndInspector();
+        renderOlcLedger();
+        drawOrderLifecycleChart();
+        return;
+      }
+      olcCtxState.dragging = true;
+      olcCtxState.dragStartX = mx;
+      olcCtxState.dragStartView = state.olc.viewStart;
+      canvas.classList.add("is-dragging");
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    canvas.addEventListener("pointermove", e => {
+      const r = canvas.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      olcCtxState.hoverX = mx;
+      olcCtxState.hoverY = my;
+      const pr = olcCtxState.plotRect;
+      if (pr && state.olc.candles.length) {
+        const rel = Math.max(0, Math.min(0.9999, (mx - pr.plotL) / pr.plotW));
+        olcCtxState.hoverCandleIdx = Math.min(state.olc.candles.length - 1, state.olc.viewStart + Math.floor(rel * state.olc.viewCount));
+      }
+      if (olcCtxState.dragging && pr) {
+        const barW = pr.plotW / Math.max(1, state.olc.viewCount);
+        const shift = Math.round((olcCtxState.dragStartX - mx) / barW);
+        state.olc.viewStart = Math.max(0, Math.min(state.olc.candles.length - state.olc.viewCount, olcCtxState.dragStartView + shift));
+        if (tip) tip.hidden = true;
+        drawOrderLifecycleChart();
+        return;
+      }
+      const hit = findHit(mx, my);
+      state.olc.hoveredTicket = hit ? hit.order.ticket : null;
+      if (hit && tip) {
+        const o = hit.order;
+        const tz = $("f-tz")?.value || "gst";
+        const ot = tz === "server" ? o.openTimeSrv : o.openTimeGst;
+        const ct = tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
+        tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:0.6rem;margin-bottom:2px;"><strong>#${o.ticket} · ${esc(o.type)} ${o.lots.toFixed(2)}L</strong><span class="${usdCls(o.netProfit)}">${fmtUSD(o.netProfit)}</span></div>
+          <div class="mono">${o.openPrice.toFixed(2)} → ${o.closePrice.toFixed(2)} (${o.durationMin}m)</div>
+          <div class="kpi-sub">${esc(ot)} → ${esc(ct)}</div>
+          <div><strong>${esc(o.orderComment)}</strong></div>
+          <div class="kpi-sub">By: ${esc(o.closingFunction)} · Mods: ${o.modCount}${o.comboSize >= 2 ? ` · Combo ${o.comboSize}` : ""}</div>
+          <div class="kpi-sub" style="margin-top:2px;">Click to lock · Double-click for Journey</div>`;
+        tip.style.left = `${Math.min(window.innerWidth - 335, e.clientX + 14)}px`;
+        tip.style.top = `${Math.min(window.innerHeight - 150, e.clientY + 14)}px`;
+        tip.hidden = false;
+      } else if (tip) {
+        tip.hidden = true;
+      }
+      drawOrderLifecycleChart();
+    });
+
+    const endDrag = () => {
+      if (olcCtxState.dragging) {
+        olcCtxState.dragging = false;
+        canvas.classList.remove("is-dragging");
+        if (state.olc.onlyVisibleLedger) renderOlcLedger();
+      }
+    };
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+    canvas.addEventListener("pointerleave", () => {
+      endDrag();
+      olcCtxState.hoverX = -1;
+      olcCtxState.hoverY = -1;
+      state.olc.hoveredTicket = null;
+      if (tip) tip.hidden = true;
+      drawOrderLifecycleChart();
+    });
+
+    canvas.addEventListener("dblclick", e => {
+      const r = canvas.getBoundingClientRect();
+      const hit = findHit(e.clientX - r.left, e.clientY - r.top);
+      if (hit) {
+        openTicketDialog(state.report.env, hit.order.ticket, state.report.runId);
+        return;
+      }
+      state.olc.viewStart = 0;
+      state.olc.viewCount = state.olc.candles.length;
+      renderOlcLedger();
+      drawOrderLifecycleChart();
+    });
+
+    canvas.addEventListener("wheel", e => {
+      e.preventDefault();
+      const n = state.olc.candles.length;
+      const pr = olcCtxState.plotRect;
+      if (!n || !pr) return;
+      const frac = Math.max(0, Math.min(1, (e.clientX - canvas.getBoundingClientRect().left - pr.plotL) / pr.plotW));
+      const anchorIdx = state.olc.viewStart + frac * state.olc.viewCount;
+      const factor = e.deltaY < 0 ? 0.8 : 1.25;
+      const newCount = Math.max(18, Math.min(n, Math.round(state.olc.viewCount * factor)));
+      state.olc.viewCount = newCount;
+      state.olc.viewStart = Math.max(0, Math.min(n - newCount, Math.round(anchorIdx - frac * newCount)));
+      if (state.olc.onlyVisibleLedger) renderOlcLedger();
+      drawOrderLifecycleChart();
+    }, { passive: false });
+
+    if (olcCtxState.resizeObs) {
+      try { olcCtxState.resizeObs.disconnect(); } catch (_) {}
+    }
+    if (typeof ResizeObserver === "function") {
+      olcCtxState.resizeObs = new ResizeObserver(() => drawOrderLifecycleChart());
+      olcCtxState.resizeObs.observe(canvas);
+    }
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && state.olc.fullscreen) {
+      state.olc.fullscreen = false;
+      syncOlcFullscreenUi();
+      requestAnimationFrame(() => drawOrderLifecycleChart());
+    }
+  });
 
   // Init
   setRoute(resolveRouteFromUrl(), false);

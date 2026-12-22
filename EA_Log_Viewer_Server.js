@@ -11,6 +11,8 @@ const PORT = Number(process.env.PORT) || 1234;
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
+const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
+const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
   "MQL4/Files/EA_Logs",
   "tester/files/EA_Logs",
@@ -21,6 +23,198 @@ const LOG_ROOTS = [
 const HTML_ROUTES = new Set(["/", "/EA_Log_Viewer.html", "/tester", "/demo", "/live", "/compare", "/logs"]);
 const ALLOWED_HOSTS = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`]);
 const ALLOWED_ORIGINS = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
+
+async function readHstRange(filePath, targetTfMin, fromSec, toSec, maxBars) {
+  const fh = await fs.open(filePath, "r");
+  try {
+    const st = await fh.stat();
+    if (st.size < 148) return null;
+    const hdr = Buffer.alloc(148);
+    await fh.read(hdr, 0, 148, 0);
+    const version = hdr.readInt32LE(0);
+    const barSize = version === 401 ? 60 : 44;
+    const count = Math.floor((st.size - 148) / barSize);
+    if (count <= 0) return null;
+    const rec = Buffer.alloc(barSize);
+    const readTimeAt = async (idx) => {
+      await fh.read(rec, 0, barSize, 148 + idx * barSize);
+      return version === 401 ? Number(rec.readBigInt64LE(0)) : rec.readInt32LE(0);
+    };
+    const fileFirstSec = await readTimeAt(0);
+    const fileLastSec = await readTimeAt(count - 1);
+    const effFrom = fromSec > 0 ? fromSec : Math.max(fileFirstSec, fileLastSec - targetTfMin * 60 * maxBars);
+    const effTo = toSec > 0 ? toSec : fileLastSec;
+
+    // Binary search start index (first bar with t >= effFrom)
+    let lo = 0, hi = count - 1, startIdx = count;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const t = await readTimeAt(mid);
+      if (t >= effFrom) { startIdx = mid; hi = mid - 1; }
+      else lo = mid + 1;
+    }
+    // Binary search end index (last bar with t <= effTo)
+    lo = 0; hi = count - 1; let endIdx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const t = await readTimeAt(mid);
+      if (t <= effTo) { endIdx = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    if (startIdx > endIdx || startIdx >= count || endIdx < 0) {
+      return { fileFirstSec, fileLastSec, candles: [], truncated: false };
+    }
+    // Limit raw M1 read so huge multi-month requests stay instant
+    const rawCap = Math.min(200000, Math.max(maxBars * 60, 12000));
+    if (endIdx - startIdx + 1 > rawCap) {
+      startIdx = endIdx - rawCap + 1;
+    }
+    const readCount = endIdx - startIdx + 1;
+    const buf = Buffer.alloc(readCount * barSize);
+    await fh.read(buf, 0, buf.length, 148 + startIdx * barSize);
+
+    const bucketSec = targetTfMin * 60;
+    const out = [];
+    for (let i = 0; i < readCount; i++) {
+      const off = i * barSize;
+      let t, o, h, l, c, v;
+      if (version === 401) {
+        t = Number(buf.readBigInt64LE(off));
+        o = buf.readDoubleLE(off + 8);
+        h = buf.readDoubleLE(off + 16);
+        l = buf.readDoubleLE(off + 24);
+        c = buf.readDoubleLE(off + 32);
+        v = Number(buf.readBigInt64LE(off + 40));
+      } else {
+        t = buf.readInt32LE(off);
+        o = buf.readDoubleLE(off + 4);
+        l = buf.readDoubleLE(off + 12);
+        h = buf.readDoubleLE(off + 20);
+        c = buf.readDoubleLE(off + 28);
+        v = Math.round(buf.readDoubleLE(off + 36));
+      }
+      if (!Number.isFinite(t) || !Number.isFinite(o) || o <= 0) continue;
+      const bt = Math.floor(t / bucketSec) * bucketSec;
+      const last = out.length ? out[out.length - 1] : null;
+      if (last && last[0] === bt) {
+        if (h > last[2]) last[2] = h;
+        if (l < last[3]) last[3] = l;
+        last[4] = c;
+        last[5] += Math.max(0, v || 0);
+      } else {
+        out.push([bt, o, h, l, c, Math.max(0, v || 0)]);
+      }
+    }
+    let truncated = false;
+    if (out.length > maxBars) {
+      truncated = true;
+      return { fileFirstSec, fileLastSec, candles: out.slice(out.length - maxBars), truncated };
+    }
+    return { fileFirstSec, fileLastSec, candles: out, truncated };
+  } finally {
+    await fh.close();
+  }
+}
+
+async function handleCandlesApi(requestUrl, response) {
+  const rawSymbol = String(requestUrl.searchParams.get("symbol") || "BTCUSDm").trim();
+  if (!/^[A-Za-z0-9._-]{1,24}$/.test(rawSymbol)) {
+    sendJson(response, 400, { error: "Invalid symbol parameter." });
+    return;
+  }
+  const reqTf = Number(requestUrl.searchParams.get("tf")) || 5;
+  const targetTf = ALLOWED_TFS.includes(reqTf) ? reqTf : 5;
+  const fromSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("from")) || 0));
+  const toSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("to")) || 0));
+  const maxBars = Math.min(8000, Math.max(200, Math.floor(Number(requestUrl.searchParams.get("maxBars")) || 3500)));
+
+  let serverDirs = [];
+  try { serverDirs = await fs.readdir(HISTORY_ROOT, { withFileTypes: true }); } catch { serverDirs = []; }
+  const symLower = rawSymbol.toLowerCase();
+  const candidates = [];
+  for (const dirent of serverDirs) {
+    if (!dirent.isDirectory()) continue;
+    const srvDir = path.join(HISTORY_ROOT, dirent.name);
+    let files = [];
+    try { files = await fs.readdir(srvDir); } catch { continue; }
+    for (const f of files) {
+      if (!f.toLowerCase().endsWith(".hst")) continue;
+      const base = f.slice(0, -4);
+      const m = base.match(/^(.*?)(\d+)$/);
+      if (!m) continue;
+      const fSym = m[1].toLowerCase();
+      const fTf = Number(m[2]);
+      if (!ALLOWED_TFS.includes(fTf)) continue;
+      if (fSym !== symLower && fSym !== symLower + "m") continue;
+      const fullPath = path.join(srvDir, f);
+      let st, hdr;
+      try {
+        st = await fs.stat(fullPath);
+        if (st.size < 208) continue;
+        const fh = await fs.open(fullPath, "r");
+        try {
+          const b = Buffer.alloc(148);
+          await fh.read(b, 0, 148, 0);
+          const ver = b.readInt32LE(0);
+          const barSz = ver === 401 ? 60 : 44;
+          const cnt = Math.floor((st.size - 148) / barSz);
+          if (cnt <= 0) continue;
+          const rec = Buffer.alloc(barSz);
+          await fh.read(rec, 0, barSz, 148);
+          const first = ver === 401 ? Number(rec.readBigInt64LE(0)) : rec.readInt32LE(0);
+          await fh.read(rec, 0, barSz, 148 + (cnt - 1) * barSz);
+          const last = ver === 401 ? Number(rec.readBigInt64LE(0)) : rec.readInt32LE(0);
+          hdr = { first, last, cnt };
+        } finally { await fh.close(); }
+      } catch { continue; }
+      const overlapStart = fromSec > 0 ? Math.max(fromSec, hdr.first) : hdr.first;
+      const overlapEnd = toSec > 0 ? Math.min(toSec, hdr.last) : hdr.last;
+      const overlap = Math.max(0, overlapEnd - overlapStart);
+      const isTrial = dirent.name.toLowerCase().includes("trial15") ? 1 : 0;
+      const exactTf = fTf === targetTf ? 2 : (fTf < targetTf ? 1 : 0);
+      candidates.push({
+        source: `${dirent.name}/${f}`,
+        fullPath,
+        fileTf: fTf,
+        fileFirstSec: hdr.first,
+        fileLastSec: hdr.last,
+        barCount: hdr.cnt,
+        overlap,
+        isTrial,
+        exactTf
+      });
+    }
+  }
+  if (!candidates.length) {
+    sendJson(response, 200, { symbol: rawSymbol, requestedTf: targetTf, effectiveTf: targetTf, source: null, fileFirstSec: 0, fileLastSec: 0, candles: [], truncated: false });
+    return;
+  }
+  // Prefer files with actual overlap, then finest TF <= targetTf, then Trial15 (primary Tester/Demo server), then newest end
+  candidates.sort((a, b) => {
+    const aHas = a.overlap > 0 ? 1 : 0;
+    const bHas = b.overlap > 0 ? 1 : 0;
+    if (aHas !== bHas) return bHas - aHas;
+    if (aHas && Math.abs(a.overlap - b.overlap) > 3600) return b.overlap - a.overlap;
+    if (a.exactTf !== b.exactTf) return b.exactTf - a.exactTf;
+    if (a.fileTf !== b.fileTf) return a.fileTf - b.fileTf;
+    if (a.isTrial !== b.isTrial) return b.isTrial - a.isTrial;
+    return b.fileLastSec - a.fileLastSec;
+  });
+  const best = candidates[0];
+  const effTf = Math.max(targetTf, best.fileTf);
+  const padSec = effTf * 60 * 30;
+  const res = await readHstRange(best.fullPath, effTf, fromSec > 0 ? Math.max(0, fromSec - padSec) : 0, toSec > 0 ? toSec + padSec : 0, maxBars);
+  sendJson(response, 200, {
+    symbol: rawSymbol,
+    requestedTf: targetTf,
+    effectiveTf: effTf,
+    source: best.source,
+    fileFirstSec: res ? res.fileFirstSec : best.fileFirstSec,
+    fileLastSec: res ? res.fileLastSec : best.fileLastSec,
+    truncated: res ? res.truncated : false,
+    candles: res ? res.candles : []
+  });
+}
 
 const reportEngine = new ReportEngine(TERMINAL_ROOT, LOG_ROOTS);
 
@@ -79,6 +273,16 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not read Method_Time_Performance_Report.html:", error);
       sendJson(response, 500, { error: "Could not read Method_Time_Performance_Report.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/candles") {
+    try {
+      await handleCandlesApi(url, response);
+    } catch (error) {
+      console.error("Could not read HST candles:", error);
+      sendJson(response, 500, { error: error.message || "Could not load candle history." });
     }
     return;
   }
