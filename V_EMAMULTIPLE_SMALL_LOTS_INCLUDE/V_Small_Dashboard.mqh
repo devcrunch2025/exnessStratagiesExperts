@@ -3284,11 +3284,13 @@ void UpdateDashboard(DailyProtectionState &state)
       stTips[clrIdx] = "";
      }
 
-   int    minLotN   = MathMax(1, InpStaircaseLotCapMinLevels);
-   bool   buyCapOn  = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairHighCount >= minLotN);
-   bool   sellCapOn = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairLowCount >= minLotN);
-   string buyCapTag = buyCapOn  ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : "";
-   string sellCapTag= sellCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : "";
+   int    minLotN    = MathMax(1, InpStaircaseLotCapMinLevels);
+   bool   buyCapOn   = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairHighCount >= minLotN);
+   bool   sellCapOn  = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairLowCount >= minLotN);
+   bool   buyGap2x   = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairHighCount >= minLotN);
+   bool   sellGap2x  = (stInWin && InpStaircaseGapMultFromN2 > 1.0 && g_stairLowCount >= minLotN);
+   string buyCapTag  = (buyCapOn && buyGap2x) ? " [0.01|2xG]" : (buyCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : (buyGap2x ? " [2xG]" : ""));
+   string sellCapTag = (sellCapOn && sellGap2x) ? " [0.01|2xG]" : (sellCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : (sellGap2x ? " [2xG]" : ""));
 
    // ---- BUY (2 rows: Status + Why / Steps) ----
    string buyLine1 = "", buyLine2 = "";
@@ -3336,9 +3338,10 @@ void UpdateDashboard(DailyProtectionState &state)
 
    stRows[0] = buyLine1; stClrs[0] = buyClr1;
    stRows[1] = buyLine2; stClrs[1] = buyClr2;
-   stTips[0] = StringFormat("BUY Guard | Steps=%d/%d | MaxLot=%s | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
+   stTips[0] = StringFormat("BUY Guard | Steps=%d/%d | MaxLot=%s | GapMult=%.1fx | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
                             g_stairHighCount, InpStaircaseMinLevels,
                             (buyCapOn ? DoubleToString(InpStaircaseMaxLotFromN2, 2) + "L" : "Normal"),
+                            (buyGap2x ? InpStaircaseGapMultFromN2 : 1.0),
                             (g_stairHighArmed ? "YES" : "NO"),
                             (g_stairHighBuyBlocked ? "YES" : "NO"), g_stairBuyBlockHits);
    stTips[1] = stTips[0];
@@ -3389,19 +3392,21 @@ void UpdateDashboard(DailyProtectionState &state)
 
    stRows[2] = sellLine1; stClrs[2] = sellClr1;
    stRows[3] = sellLine2; stClrs[3] = sellClr2;
-   stTips[2] = StringFormat("SELL Guard | Steps=%d/%d | MaxLot=%s | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
+   stTips[2] = StringFormat("SELL Guard | Steps=%d/%d | MaxLot=%s | GapMult=%.1fx | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
                             g_stairLowCount, InpStaircaseMinLevels,
                             (sellCapOn ? DoubleToString(InpStaircaseMaxLotFromN2, 2) + "L" : "Normal"),
+                            (sellGap2x ? InpStaircaseGapMultFromN2 : 1.0),
                             (g_stairLowArmed ? "YES" : "NO"),
                             (g_stairLowSellBlocked ? "YES" : "NO"), g_stairSellBlockHits);
    stTips[3] = stTips[2];
 
    // Compact footer note on row 4; rows 5..9 blank for clean breathing room
-   stRows[4] = StringFormat("INFO : Gap $%.0f | N>=%d Max %.2fL | SPIKE/30M ok",
-                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2);
+   stRows[4] = StringFormat("INFO : $%.0f | N>=%d: %.2fL & %.0fxG | SPIKE/30M ok",
+                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2);
    stClrs[4] = clrGainsboro;
-   stTips[4] = StringFormat("Step gap $%.0f raw | Max %.2fL per new order from N>=%d (per side) | Tightens profitable opposite winner SL ($%.0f raw). SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN exempt from entry block.",
-                            InpStaircaseMinStepGapRaw, InpStaircaseMaxLotFromN2, minLotN, InpStaircaseLockProfitSLGapRaw);
+   stTips[4] = StringFormat("Step gap $%.0f raw | From N>=%d (per side): max %.2fL & %.1fx MinimumSameOrderGapRawMatched ($%.0f) | Tightens profitable opposite winner SL ($%.0f raw). SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN exempt from entry block.",
+                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
+                            MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw);
 
    for(int si = 0; si < 10; si++)
      {

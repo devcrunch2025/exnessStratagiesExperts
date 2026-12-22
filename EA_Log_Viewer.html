@@ -4419,7 +4419,7 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7033</div><div class="kpi-sub">v40.94 · Staircase22-14=ON ($100, Max 0.01L@N>=2) · InitM5=ON · MtdProf=ON</div></div>
+      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7036</div><div class="kpi-sub">v40.97 · Staircase22-14 ($100, N>=2: 0.01L &amp; 2xGap) · Dash30s/Hide</div></div>
       <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">1000</div><div class="kpi-sub">MathFloor(Balance / 1000) · 2X at $2,000+ · Base=LastFlatBal</div></div>
       <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">Live SL ($50 buf) + Del Pendings · No EMA:STRONG wait</div></div>
       <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
@@ -4707,7 +4707,7 @@ body {
     const visualGuidesHtml = `<div class="card rules-section" id="sec-visual-guides">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.65rem;">
         <h2 style="margin:0;">9. Visual Signal Guides — Live <code>RNGREV</code> &amp; Overnight Staircase (<code>22:00–14:00 GST</code>)</h2>
-        <span class="pill good">STAIRCASE: ACTIVE (LIVE 7033)</span>
+        <span class="pill good">STAIRCASE: ACTIVE (LIVE 7036)</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-block-end:0.65rem;" id="vg-main-tabs">
         <button type="button" class="btn btn-sm active" data-vg-tab="low_ladder">ACTIVE: SELL Block (LOW 1..N)</button>
@@ -4729,24 +4729,24 @@ body {
         </div>
       </div>
       <div style="margin-block-start:0.95rem;"></div>
-      ${buildSortableTable("tbl-ref-staircase", "Overnight Staircase Rules (ACTIVE in LIVE 7033 — 22:00–14:00 GST, $100 Step Gap, Max 0.01L from N>=2, SPIKE & SSL 30MIN Block-Exempt)", [
+      ${buildSortableTable("tbl-ref-staircase", "Overnight Staircase Rules (ACTIVE in LIVE 7036 — 22:00–14:00 GST, $100 Step Gap, N>=2: 0.01L & 2x Same-Order Gap, SPIKE & SSL 30MIN Block-Exempt)", [
         { key: "step", label: "Step", render: r => `<strong>${esc(r.step)}</strong>` },
         { key: "side", label: "Applies To", render: r => `<span class="pill ${r.side.includes("SELL") ? "bad" : (r.side.includes("BUY") ? "good" : "info")}">${esc(r.side)}</span>` },
         { key: "trigger", label: "Trigger Condition (22:00–14:00 GST)" },
         { key: "action", label: "Active Action" }
       ], [
-        { step: "1. Build Ladder", side: "LOW 1..N (SELL)", trigger: "After TOP HIGH, record swing lows (3-bar strength) separated by >= $100 raw", action: "Downtrend intact — SELL & BUY follow normal EA rules (SELL capped at 0.01L once N >= 2)." },
-        { step: "1b. Lot Cap (N>=2)", side: "LOW / HIGH N>=2", trigger: "During 22:00–14:00 GST, once LOW ladder reaches N >= 2 (or HIGH ladder reaches N >= 2)", action: "Strictly CAPS new orders on that side (unscaled) to max 0.01 LOT to protect against big losses." },
+        { step: "1. Build Ladder", side: "LOW 1..N (SELL)", trigger: "After TOP HIGH, record swing lows (3-bar strength) separated by >= $100 raw", action: "Downtrend intact — SELL & BUY follow normal EA rules (SELL capped at 0.01L & 2x gap once N >= 2)." },
+        { step: "1b. Lot & Gap Guard (N>=2)", side: "LOW / HIGH N>=2", trigger: "During 22:00–14:00 GST, once LOW ladder reaches N >= 2 (or HIGH ladder reaches N >= 2)", action: "Strictly CAPS new orders on that side (unscaled) to max 0.01 LOT AND sets min same-order gap floor to 2x MinimumSameOrderGapRawMatched ($400)." },
         { step: "2. Arm (1st Shelf)", side: "LOW 1..N (SELL)", trigger: "From deepest LOW N (N >= 3), Close[1] climbs above LOW (N-1)", action: "Warning / Armed state — logs STAIRCASE_SELL_ARMED." },
         { step: "3. Block (2nd Shelf)", side: "LOW 1..N (SELL)", trigger: "Close[1] climbs above LOW (N-2) (2 consecutive shelves reclaimed)", action: "BLOCKS new SELL entries (SPIKE_*, SPK_REV_*, M7_*, SSL 30MIN exempt) & tightens open profitable SELL SL to $100 behind live Ask." },
         { step: "4. Auto-Unlock", side: "LOW 1..N (SELL)", trigger: "Fakeout/Dead-cat: Close[1] drops back below LOW N", action: "UNLOCKS SELL immediately so trend continuation isn't starved." },
-        { step: "5. Mirror Build", side: "HIGH 1..N (BUY)", trigger: "After BOTTOM LOW, record swing highs (3-bar strength) separated by >= $100 raw", action: "Uptrend intact — BUY & SELL follow normal EA rules (BUY capped at 0.01L once N >= 2)." },
+        { step: "5. Mirror Build", side: "HIGH 1..N (BUY)", trigger: "After BOTTOM LOW, record swing highs (3-bar strength) separated by >= $100 raw", action: "Uptrend intact — BUY & SELL follow normal EA rules (BUY capped at 0.01L & 2x gap once N >= 2)." },
         { step: "6. Mirror Arm/Block", side: "HIGH 1..N (BUY)", trigger: "Close[1] drops below HIGH (N-1) [Arm], then below HIGH (N-2) [Block]", action: "BLOCKS new BUY entries (SPIKE_*, SPK_REV_*, M7_*, SSL 30MIN exempt) & tightens open profitable BUY SL to $100 behind live Bid." },
         { step: "7. Mirror Unlock", side: "HIGH 1..N (BUY)", trigger: "Breakout resumes: Close[1] closes back above HIGH N", action: "UNLOCKS BUY immediately." },
-        { step: "8. Full Flip / End", side: "BOTH", trigger: "Price breaks TOP/BOTTOM extreme OR Dubai time reaches 14:00 GST", action: "Resets ladder & clears block, lot cap, and chart objects cleanly." }
+        { step: "8. Full Flip / End", side: "BOTH", trigger: "Price breaks TOP/BOTTOM extreme OR Dubai time reaches 14:00 GST", action: "Resets ladder & clears block, lot cap, 2x gap, and chart objects cleanly." }
       ])}
       <div class="banner info" style="margin-block-start:0.85rem;">
-        <span><strong>Confirmed LIVE 7033 Settings:</strong> Window <code>22:00–14:00 GST</code> (16h) · Dynamic <code>N &gt;= 3</code>, Min Step Gap <code>$100</code> · Strict <strong>Max <code>0.01 LOT</code> from <code>N &gt;= 2</code></strong> (per side, unscaled) · <code>SPIKE_*</code>, <code>SPK_REV_*</code>, <code>M7_*</code> &amp; <code>SSL 30MIN</code> block-<strong>exempt</strong> · Blocks new entries + tightens open profitable opposite winners SL (<code>$100</code> raw buffer).</span>
+        <span><strong>Confirmed LIVE 7036 Settings:</strong> Window <code>22:00–14:00 GST</code> (16h) · Dynamic <code>N &gt;= 3</code>, Min Step Gap <code>$100</code> · From <code>N &gt;= 2</code> (per side): strict <strong>Max <code>0.01 LOT</code></strong> (unscaled) &amp; <strong><code>2x</code> <code>MinimumSameOrderGapRawMatched</code> (<code>$400</code> floor)</strong> · <code>SPIKE_*</code>, <code>SPK_REV_*</code>, <code>M7_*</code> &amp; <code>SSL 30MIN</code> block-<strong>exempt</strong> · Blocks new entries + tightens open profitable opposite winners SL (<code>$100</code> raw buffer).</span>
       </div>
     </div>`;
 

@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.96"
+#property version     "40.97"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7035 (40.96) DashHide";
+string glbVersion      = "LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7036 (40.97) Stair2x";
 
 
 double MinimumSameOrderGapRawMatched =200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -644,6 +644,7 @@ double InpStaircaseMinStepGapRaw        = 100.0; // Min raw price gap between nu
 int    InpStaircaseMinLevels            = 3;     // Min steps (N >= 3) before arming N-1 / blocking N-2
 int    InpStaircaseLotCapMinLevels      = 2;     // Cap new orders to InpStaircaseMaxLotFromN2 once ladder reaches N >= 2
 double InpStaircaseMaxLotFromN2         = 0.01;  // Strict max lot size per new order from N2 onwards (22:00-14:00 GST; 0=off)
+double InpStaircaseGapMultFromN2        = 2.0;   // Min same-order gap multiplier on MinimumSameOrderGapRawMatched from N>=2 (1.0=off)
 int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
 double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
 bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
@@ -2816,6 +2817,8 @@ void ProcessSSL30MinBothSides()
    double slGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : GetDynamicStopLossRawPriceGap(buyComment);
    double tpGap = (TakeProfitRawPriceGap > 0.0) ? TakeProfitRawPriceGap : GetDynamicTakeProfitRawPriceGap(buyComment);
    double minGap = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+   double minGapBuy  = minGap * GetOvernightStaircaseGapMultiplier(OP_BUYSTOP);
+   double minGapSell = minGap * GetOvernightStaircaseGapMultiplier(OP_SELLSTOP);
    double minDistance = MarketInfo(Symbol(), MODE_STOPLEVEL) * Point;
 
    // BUY STOP
@@ -2824,14 +2827,14 @@ void ProcessSSL30MinBothSides()
       RefreshRates();
       double idealBuyPrice = NormalizeDouble(Ask + InpSSL30MinRawGapUSD, Digits);
       bool buyAdjusted = false;
-      double buyPrice = AdjustPendingPriceForMinSameSideGap(OP_BUYSTOP, idealBuyPrice, minGap, minDistance, buyAdjusted);
+      double buyPrice = AdjustPendingPriceForMinSameSideGap(OP_BUYSTOP, idealBuyPrice, minGapBuy, minDistance, buyAdjusted);
       if(buyPrice <= 0.0)
-         PrintFormat("[%s] Skipped: no valid BUY STOP price clears $%.0f raw gap from existing BUY orders.", buyComment, minGap);
+         PrintFormat("[%s] Skipped: no valid BUY STOP price clears $%.0f raw gap from existing BUY orders.", buyComment, minGapBuy);
       else
       {
          if(buyAdjusted)
             PrintFormat("[%s] Adjusted BUY STOP %s -> %s to keep $%.0f raw gap from other BUY orders.",
-                        buyComment, DoubleToString(idealBuyPrice, Digits), DoubleToString(buyPrice, Digits), minGap);
+                        buyComment, DoubleToString(idealBuyPrice, Digits), DoubleToString(buyPrice, Digits), minGapBuy);
          double buySL = (slGap > 0) ? NormalizeDouble(buyPrice - slGap, Digits) : 0;
          double buyTP = (tpGap > 0) ? NormalizeDouble(buyPrice + tpGap, Digits) : 0;
 
@@ -2865,14 +2868,14 @@ void ProcessSSL30MinBothSides()
       RefreshRates();
       double idealSellPrice = NormalizeDouble(Bid - InpSSL30MinRawGapUSD, Digits);
       bool sellAdjusted = false;
-      double sellPrice = AdjustPendingPriceForMinSameSideGap(OP_SELLSTOP, idealSellPrice, minGap, minDistance, sellAdjusted);
+      double sellPrice = AdjustPendingPriceForMinSameSideGap(OP_SELLSTOP, idealSellPrice, minGapSell, minDistance, sellAdjusted);
       if(sellPrice <= 0.0)
-         PrintFormat("[%s] Skipped: no valid SELL STOP price clears $%.0f raw gap from existing SELL orders.", sellComment, minGap);
+         PrintFormat("[%s] Skipped: no valid SELL STOP price clears $%.0f raw gap from existing SELL orders.", sellComment, minGapSell);
       else
       {
          if(sellAdjusted)
             PrintFormat("[%s] Adjusted SELL STOP %s -> %s to keep $%.0f raw gap from other SELL orders.",
-                        sellComment, DoubleToString(idealSellPrice, Digits), DoubleToString(sellPrice, Digits), minGap);
+                        sellComment, DoubleToString(idealSellPrice, Digits), DoubleToString(sellPrice, Digits), minGapSell);
          double sellSL = (slGap > 0) ? NormalizeDouble(sellPrice + slGap, Digits) : 0;
          double sellTP = (tpGap > 0) ? NormalizeDouble(sellPrice - tpGap, Digits) : 0;
 
@@ -21019,6 +21022,20 @@ void ManageEmaAngleOppositeClose()
 //+------------------------------------------------------------------+
 bool HasMinimumSameOrderGap(int orderType, double minimumGapRaw, double proposedEntryPrice = 0.0)
   {
+   // Overnight Staircase (22:00-14:00 GST): double MinimumSameOrderGapRawMatched floor when N >= 2 on this side
+   double stairGapMult = GetOvernightStaircaseGapMultiplier(orderType);
+   bool   stairGapBoosted = false;
+   if(stairGapMult > 1.0)
+     {
+      double baseMatched = (MinimumSameOrderGapRawMatched > 0.0) ? MinimumSameOrderGapRawMatched : 50.0;
+      double stairMinGap = baseMatched * stairGapMult;
+      if(minimumGapRaw < stairMinGap)
+        {
+         minimumGapRaw   = stairMinGap;
+         stairGapBoosted = true;
+        }
+     }
+
    RefreshRates();
    bool isBuy = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
    double checkPrice = proposedEntryPrice;
@@ -21060,9 +21077,10 @@ bool HasMinimumSameOrderGap(int orderType, double minimumGapRaw, double proposed
       if(curDist < minimumGapRaw)
         {
          string sideStr = isBuy ? "BUY" : "SELL";
-         RecordLastOrderCreationBlock(sideStr + " BLOCKED | MIN SAME-ORDER GAP",
-                                      StringFormat("Gap=$%.1f < Req=$%.1f vs #%d @ %.2f (Proposed=%.2f)",
-                                            curDist, minimumGapRaw, OrderTicket(), OrderOpenPrice(), checkPrice), orderType);
+         RecordLastOrderCreationBlock(sideStr + (stairGapBoosted ? " BLOCKED | MIN SAME-ORDER GAP (STAIR 2X)" : " BLOCKED | MIN SAME-ORDER GAP"),
+                                      StringFormat("Gap=$%.1f < Req=$%.1f%s vs #%d @ %.2f (Proposed=%.2f)",
+                                            curDist, minimumGapRaw, (stairGapBoosted ? " [Stair N>=2 2x]" : ""),
+                                            OrderTicket(), OrderOpenPrice(), checkPrice), orderType);
          return false;
         }
      }

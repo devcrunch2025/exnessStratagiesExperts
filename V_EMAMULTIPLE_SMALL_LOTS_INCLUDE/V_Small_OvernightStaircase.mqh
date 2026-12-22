@@ -9,7 +9,7 @@
 //|      Drop below HIGH(N-1) = Arm | HIGH(N-2) = Block BUY          |
 //|      + Tighten open profitable BUY winners ($100 raw buf)        |
 //|      Break above HIGH(N) = Unlock BUY immediately                |
-//|  - Step gap: $100 raw | Strict max 0.01L per new order from N>=2 |
+//|  - Step gap: $100 raw | N>=2: max 0.01L & 2x min same-order gap |
 //|  - Exempts SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN (block) |
 //+------------------------------------------------------------------+
 #ifndef __V_SMALL_OVERNIGHT_STAIRCASE_MQH__
@@ -352,10 +352,11 @@ void UpdateOvernightStaircaseGuard()
          StaircaseResetHighLadder(Low[loIdx], Time[loIdx]);
       g_stairWasInWindow = true;
       LogEAEvent("INFO", "STAIRCASE_WINDOW_START",
-                 StringFormat("Overnight staircase started (%02d:00-%02d:00 GST | StepGap=$%.0f | MinN=%d | MaxLot=%.2f@N>=%d) | Top=%.2f Bot=%.2f",
+                 StringFormat("Overnight staircase started (%02d:00-%02d:00 GST | StepGap=$%.0f | MinN=%d | MaxLot=%.2f@N>=%d | GapMult=%.1fx@N>=%d) | Top=%.2f Bot=%.2f",
                               InpStaircaseStartHourGST, InpStaircaseEndHourGST,
                               InpStaircaseMinStepGapRaw, InpStaircaseMinLevels,
                               InpStaircaseMaxLotFromN2, InpStaircaseLotCapMinLevels,
+                              InpStaircaseGapMultFromN2, InpStaircaseLotCapMinLevels,
                               g_stairLowTopPrice, g_stairHighBotPrice));
    }
 
@@ -560,6 +561,25 @@ double GetOvernightStaircaseMaxLot(int orderType, string orderComment = "")
       return InpStaircaseMaxLotFromN2;
 
    return 0.0;
+}
+
+double GetOvernightStaircaseGapMultiplier(int orderType)
+{
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST())
+      return 1.0;
+   if(InpStaircaseGapMultFromN2 <= 1.0 || orderType < 0)
+      return 1.0;
+
+   int  minGapN = MathMax(1, InpStaircaseLotCapMinLevels);
+   bool isSell  = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   bool isBuy   = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+
+   if(isSell && g_stairLowCount >= minGapN)
+      return InpStaircaseGapMultFromN2;
+   if(isBuy && g_stairHighCount >= minGapN)
+      return InpStaircaseGapMultFromN2;
+
+   return 1.0;
 }
 
 bool IsBlockedByOvernightStaircase(int orderType, string comment)
