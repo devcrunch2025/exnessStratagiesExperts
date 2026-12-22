@@ -3404,7 +3404,7 @@ void UpdateDashboard(DailyProtectionState &state)
                             (g_stairLowSellBlocked ? "YES" : "NO"), g_stairSellBlockHits);
    stTips[3] = stTips[2];
 
-   // Compact footer note on row 4; rows 5..9 blank for clean breathing room
+   // Compact footer note on row 4; rows 5..9 show latest blocked-order reasons (newest first)
    stRows[4] = StringFormat("INFO : $%.0f | N>=%d: %.2fL & %.0fxG | Blk/SL:%s",
                             InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
                             (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"));
@@ -3413,6 +3413,51 @@ void UpdateDashboard(DailyProtectionState &state)
                             InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
                             MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw,
                             (InpStaircaseEnableN2BlockAndSLLock ? "ON (SPIKE/30M exempt)" : "DISABLED"));
+
+   int showBlk = MathMin(4, g_orderBlockHistCount);
+   stRows[5] = StringFormat("--- LAST BLOCKED ORDERS (%d/%d) ---", showBlk, g_orderBlockHistCount);
+   stClrs[5] = clrSkyBlue;
+   stTips[5] = "Latest distinct reasons why a new order was blocked (hover any row for full ticket/gap detail).";
+   if(showBlk == 0)
+     {
+      stRows[6] = "  (No blocked orders yet this session)";
+      stClrs[6] = clrGainsboro;
+      stTips[6] = "No order-creation blocks have been recorded yet.";
+     }
+   else
+     {
+      for(int bi = 0; bi < showBlk; bi++)
+        {
+         int    bType = g_orderBlockHistType[bi];
+         bool   isB   = (bType == OP_BUY  || bType == OP_BUYSTOP  || bType == OP_BUYLIMIT);
+         bool   isS   = (bType == OP_SELL || bType == OP_SELLSTOP || bType == OP_SELLLIMIT);
+         string sideC = isB ? "B" : (isS ? "S" : "?");
+         color  bClr  = isB ? clrDeepSkyBlue : (isS ? clrGold : clrSilver);
+
+         string tStr = (g_orderBlockHistTime[bi] > 0)
+                       ? TimeToString(g_orderBlockHistTime[bi] + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
+                       : "--:--";
+         string gate = g_orderBlockHistHeadline[bi];
+         int pipePos = StringFind(gate, " | ", 0);
+         if(pipePos >= 0)
+            gate = StringSubstr(gate, pipePos + 3);
+         string mTag = g_orderBlockHistMethod[bi];
+         if(StringLen(mTag) > 14)
+            mTag = StringSubstr(mTag, 0, 13) + ".";
+         string hitsTag = (g_orderBlockHistHits[bi] > 1) ? StringFormat(" x%d", g_orderBlockHistHits[bi]) : "";
+         string rowTxt = (mTag != "")
+                         ? StringFormat("%s %s [%s] %s%s", tStr, sideC, mTag, gate, hitsTag)
+                         : StringFormat("%s %s %s%s", tStr, sideC, gate, hitsTag);
+         stRows[6 + bi] = rowTxt;
+         stClrs[6 + bi] = bClr;
+         stTips[6 + bi] = StringFormat("%s | %s%s | Hits=%d\n%s",
+                                       tStr,
+                                       g_orderBlockHistHeadline[bi],
+                                       (g_orderBlockHistMethod[bi] != "" ? " [" + g_orderBlockHistMethod[bi] + "]" : ""),
+                                       g_orderBlockHistHits[bi],
+                                       g_orderBlockHistDetail[bi]);
+        }
+     }
 
    for(int si = 0; si < 10; si++)
      {
