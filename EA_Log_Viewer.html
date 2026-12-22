@@ -1205,6 +1205,7 @@ body {
       <button type="button" role="tab" id="tab-orders" aria-selected="false">Order Lifecycle (Created/Closed)</button>
       <button type="button" role="tab" id="tab-blocked" aria-selected="false">Blocked, Errors &amp; Protections</button>
       <button type="button" role="tab" id="tab-forensics" aria-selected="false">SL Audit &amp; EMA / Regime</button>
+      <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
     </div>
 
     <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"></div>
@@ -1216,6 +1217,7 @@ body {
     <div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden="until-found"></div>
     <div id="panel-blocked" role="tabpanel" aria-labelledby="tab-blocked" hidden="until-found"></div>
     <div id="panel-forensics" role="tabpanel" aria-labelledby="tab-forensics" hidden="until-found"></div>
+    <div id="panel-cpu" role="tabpanel" aria-labelledby="tab-cpu" hidden="until-found"></div>
   </section>
 
   <!-- Cross-Environment Comparison View -->
@@ -1347,7 +1349,11 @@ body {
     canonicalFiles: [],
     testerRunsData: null,
     includeEmptyRuns: false,
-    userSelectedTesterRun: false
+    userSelectedTesterRun: false,
+    cpuPerfData: null,
+    cpuPerfMode: "single",
+    cpuPerfSearch: "",
+    cpuPerfHideContainers: false
   };
 
   function saveEnvFilters(route) {
@@ -1477,6 +1483,8 @@ body {
       $("btn-latest-run").hidden = !isTester;
       $("btn-today-runs").hidden = !isTester;
       $("tab-runs").hidden = !isTester;
+      const showCpu = route === "tester" || route === "demo";
+      $("tab-cpu").hidden = !showCpu;
       if (isTester && !state.userSelectedTesterRun && !state.offlineFilesMap) {
         state.meta = null;
         state.files = [];
@@ -1485,7 +1493,12 @@ body {
       if (!isTester) {
         $("panel-runs").setAttribute("hidden", "");
         if (state.subTab === "runs") selectSubTab("overview");
-      } else {
+      }
+      if (!showCpu) {
+        $("panel-cpu").setAttribute("hidden", "");
+        if (state.subTab === "cpu") selectSubTab("overview");
+      }
+      if (isTester || (showCpu && state.subTab === "cpu")) {
         selectSubTab(state.subTab || "overview");
       }
       loadActiveReport();
@@ -1510,6 +1523,7 @@ body {
   const tabBtns = Array.from(document.querySelectorAll('#report-tablist [role="tab"]'));
   function selectSubTab(tabKey, focusTab = false) {
     if (tabKey === "runs" && state.route !== "tester") tabKey = "overview";
+    if (tabKey === "cpu" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     state.subTab = tabKey;
     for (const btn of tabBtns) {
       const key = btn.id.replace("tab-", "");
@@ -1540,6 +1554,8 @@ body {
     }
     if (tabKey === "runs" && state.route === "tester") {
       loadTesterRunsBreakdown();
+    } else if (tabKey === "cpu" && ["tester", "demo"].includes(state.route)) {
+      loadCpuPerfPanel();
     }
   }
   tabBtns.forEach(btn => {
@@ -1564,6 +1580,7 @@ body {
     if (panel && panel.id.startsWith("panel-")) {
       const key = panel.id.replace("panel-", "");
       if (key === "runs" && state.route !== "tester") return;
+      if (key === "cpu" && !["tester", "demo"].includes(state.route)) return;
       selectSubTab(key);
     }
   });
@@ -2488,6 +2505,8 @@ body {
     renderReport(data);
     if (env === "TESTER" && state.subTab === "runs") {
       loadTesterRunsBreakdown();
+    } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "cpu") {
+      loadCpuPerfPanel(true);
     }
   }
 
@@ -3426,6 +3445,260 @@ body {
     return { execDate: execDate || "ALL", testStartDate: testStartDate || "ALL", totalRuns: items.length, runs: items };
   }
 
+  async function loadCpuPerfOffline() {
+    if (!state.offlineFilesMap) return { demo: null, tester: null, live: null };
+    const parsePerfCsv = (text, filePath) => {
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return null;
+      const parseLine = line => {
+        const out = []; let cur = ""; let inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+          else if (ch === "," && !inQ) { out.push(cur); cur = ""; }
+          else cur += ch;
+        }
+        out.push(cur);
+        return out;
+      };
+      const headers = parseLine(lines[0]);
+      const rows = [];
+      let meta = null;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseLine(lines[i]);
+        if (cols.length < 18) continue;
+        const o = {};
+        headers.forEach((h, idx) => o[h] = cols[idx] || "");
+        if (!meta) {
+          meta = {
+            mode: o.Mode, version: o.Version, symbol: o.Symbol, period: o.Period,
+            account: o.Account, magic: o.Magic, updatedAt: o.UpdatedAt,
+            ticks: Number(o.Ticks) || 0, elapsedWallSec: Number(o.ElapsedWallSec) || 0,
+            totalTickMs: Number(o.TotalTickMs) || 0, filePath
+          };
+        }
+        rows.push({
+          slotId: Number(o.SlotId) || 0,
+          methodName: o.MethodName,
+          calls: Number(o.Calls) || 0,
+          totalMs: Number(o.TotalMs) || 0,
+          avgUs: Number(o.AvgUs) || 0,
+          maxMs: Number(o.MaxMs) || 0,
+          lastUs: Number(o.LastUs) || 0,
+          pctOfOnTick: Number(o.PctOfOnTick) || 0,
+          pctOfMeasured: Number(o.PctOfMeasured) || 0,
+          callsPerTick: Number(o.CallsPerTick) || 0,
+          over1ms: Number(o.Over1ms) || 0,
+          over10ms: Number(o.Over10ms) || 0,
+          over50ms: Number(o.Over50ms) || 0
+        });
+      }
+      return meta ? { meta, rows } : null;
+    };
+    const out = { demo: null, tester: null, live: null };
+    const entries = Array.from(state.offlineFilesMap.entries()).filter(([k]) => /_MethodTimePerf_.*\.csv$/i.test(k));
+    for (const [key, fileObj] of entries) {
+      const upper = key.toUpperCase();
+      const target = upper.includes("/TESTER/") || /(^|\/)TESTER_/.test(upper) ? "tester"
+        : upper.includes("/DEMO/") || /(^|\/)DEMO_/.test(upper) ? "demo"
+        : upper.includes("/LIVE/") || /(^|\/)LIVE_/.test(upper) ? "live" : null;
+      if (!target) continue;
+      if (!out[target] || (fileObj.lastModified || 0) > (out[target]._mtime || 0)) {
+        const text = await fileObj.text();
+        const parsed = parsePerfCsv(text, key);
+        if (parsed) { parsed._mtime = fileObj.lastModified || 0; out[target] = parsed; }
+      }
+    }
+    return out;
+  }
+
+  async function loadCpuPerfPanel(forceRefresh = false) {
+    if (!["tester", "demo"].includes(state.route)) return;
+    const panel = $("panel-cpu");
+    if (!panel) return;
+    if (!state.cpuPerfData || forceRefresh) {
+      panel.innerHTML = `<div class="card">Loading CPU method timing data from Demo &amp; Tester...</div>`;
+      try {
+        if (state.offlineFilesMap) {
+          state.cpuPerfData = await loadCpuPerfOffline();
+        } else {
+          const res = await fetch("/api/method-perf", { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          state.cpuPerfData = await res.json();
+        }
+      } catch (err) {
+        panel.innerHTML = `<div class="card"><h2 style="margin-bottom:0.35rem;">CPU Performance</h2><p class="neg">Could not load <code>/api/method-perf</code> (${esc(err.message)}).</p><p class="kpi-sub">Make sure <code>EA_Log_Viewer_Server.js</code> is running on <code>http://127.0.0.1:1234/</code>, or load an offline folder containing <code>*_MethodTimePerf_*.csv</code>.</p><button type="button" class="btn btn-sm" id="btn-cpu-retry" style="margin-top:0.5rem;">Retry</button></div>`;
+        $("btn-cpu-retry")?.addEventListener("click", () => loadCpuPerfPanel(true));
+        return;
+      }
+    }
+    renderCpuPerfPanel();
+  }
+
+  function renderCpuPerfPanel() {
+    const panel = $("panel-cpu");
+    if (!panel || !["tester", "demo"].includes(state.route)) return;
+    const envKey = state.route;
+    const envLabel = envKey === "tester" ? "Strategy Tester" : "Demo Account";
+    const envShort = envKey.toUpperCase();
+    const data = state.cpuPerfData || {};
+    const cur = data[envKey] || null;
+    const demo = data.demo || null;
+    const tester = data.tester || null;
+    const isCompare = state.cpuPerfMode === "compare";
+    const isCont = name => name === "OnTick_TOTAL" || name === "OnTickCore_TOTAL";
+    const fmtN = (v, d = 1) => Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+    const buildKpis = (ds, lbl) => {
+      if (!ds || !ds.rows || !ds.rows.length) {
+        return `<div class="kpi-grid"><div class="kpi-card"><div class="kpi-label">${esc(lbl)} CPU Profile</div><div class="kpi-val neu">No CSV Yet</div><div class="kpi-sub">Run the EA in ${esc(lbl)} for 30s+ (or finish a Tester pass) to write <code>*_MethodTimePerf_*.csv</code>.</div></div></div>`;
+      }
+      const m = ds.meta;
+      const tot = ds.rows.find(r => r.methodName === "OnTick_TOTAL");
+      const leaves = ds.rows.filter(r => !isCont(r.methodName) && !r.methodName.startsWith("Core:"));
+      const topTot = leaves.slice().sort((a, b) => b.totalMs - a.totalMs)[0];
+      const topMax = leaves.slice().sort((a, b) => b.maxMs - a.maxMs)[0];
+      const avgUs = m.ticks > 0 ? (m.totalTickMs * 1000 / m.ticks) : 0;
+      return `<div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">${esc(lbl)} Ticks</div><div class="kpi-val">${Number(m.ticks || 0).toLocaleString()}</div><div class="kpi-sub">${esc(m.symbol)} ${esc(m.period)} · Wall ${fmtN(m.elapsedWallSec, 1)}s</div></div>
+        <div class="kpi-card"><div class="kpi-label">Avg OnTick</div><div class="kpi-val">${fmtN(avgUs, 1)} &micro;s</div><div class="kpi-sub">${fmtN(avgUs / 1000, 3)} ms/tick · Total ${fmtN(m.totalTickMs / 1000, 1)}s</div></div>
+        <div class="kpi-card"><div class="kpi-label">Max OnTick Spike</div><div class="kpi-val ${tot && tot.maxMs > 50 ? "neg" : ""}">${fmtN(tot ? tot.maxMs : 0, 2)} ms</div><div class="kpi-sub">&gt;10ms: ${Number(tot ? tot.over10ms : 0).toLocaleString()} · &gt;50ms: ${Number(tot ? tot.over50ms : 0).toLocaleString()}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Top Total Time</div><div class="kpi-val" style="font-size:0.9rem;line-height:1.25;word-break:break-word;">${esc(topTot ? topTot.methodName : "N/A")}</div><div class="kpi-sub">${topTot ? `${fmtN(topTot.pctOfOnTick, 1)}% of OnTick · ${fmtN(topTot.totalMs, 1)} ms` : ""}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Worst Single Spike</div><div class="kpi-val" style="font-size:0.9rem;line-height:1.25;word-break:break-word;">${esc(topMax ? topMax.methodName : "N/A")}</div><div class="kpi-sub">${topMax ? `Max ${fmtN(topMax.maxMs, 2)} ms · Avg ${fmtN(topMax.avgUs, 1)} &micro;s` : ""}</div></div>
+      </div>`;
+    };
+
+    const metaLine = isCompare
+      ? `DEMO: ${demo ? esc(demo.meta.updatedAt) : "none"} · TESTER: ${tester ? esc(tester.meta.updatedAt) : "none"}`
+      : (cur ? `${esc(cur.meta.version)} · Updated ${esc(cur.meta.updatedAt)} · <code>${esc(cur.meta.filePath || "")}</code>` : `Waiting for ${esc(envShort)} profiling CSV`);
+
+    const toolbar = `<div class="card">
+      <div class="runs-toolbar" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+        <div>
+          <h2 style="margin-bottom:0.2rem;">CPU Performance — ${isCompare ? "Demo vs Strategy Tester" : esc(envLabel)}</h2>
+          <div class="kpi-sub">${metaLine}</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
+          <button type="button" class="btn btn-sm${!isCompare ? " primary" : ""}" id="btn-cpu-mode-single">${esc(envLabel)} Only</button>
+          <button type="button" class="btn btn-sm${isCompare ? " primary" : ""}" id="btn-cpu-mode-compare">Compare Demo vs Tester</button>
+          <button type="button" class="btn btn-sm" id="btn-cpu-refresh">Refresh CPU Data</button>
+          <a class="btn btn-sm" href="/perf" target="_blank" rel="noopener">Open Full /perf Page</a>
+        </div>
+      </div>
+    </div>`;
+
+    const kpisHtml = isCompare
+      ? `${buildKpis(demo, "DEMO")}${buildKpis(tester, "TESTER")}`
+      : buildKpis(cur, envShort);
+
+    const q = (state.cpuPerfSearch || "").trim().toLowerCase();
+    const hideC = !!state.cpuPerfHideContainers;
+    const filterBar = `<div class="card" style="padding:0.65rem 0.9rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+        <input type="search" id="cpu-search-input" placeholder="Filter method name..." value="${esc(state.cpuPerfSearch || "")}" style="min-width:220px;">
+        <label class="checkbox-row" style="font-size:0.82rem;">
+          <input type="checkbox" id="cpu-hide-cont"${hideC ? " checked" : ""}>
+          <span>Hide container totals (<code>OnTick_TOTAL</code> / <code>OnTickCore_TOTAL</code>)</span>
+        </label>
+      </div>
+    </div>`;
+
+    let chartHtml = "";
+    let tableHtml = "";
+    if (isCompare) {
+      const map = new Map();
+      if (demo?.rows) demo.rows.forEach(r => map.set(r.methodName, { methodName: r.methodName, demo: r, tester: null }));
+      if (tester?.rows) tester.rows.forEach(r => {
+        const entry = map.get(r.methodName) || { methodName: r.methodName, demo: null, tester: null };
+        entry.tester = r;
+        map.set(r.methodName, entry);
+      });
+      const all = Array.from(map.values()).filter(x => !isCont(x.methodName));
+      all.sort((a, b) => Math.max(b.demo?.pctOfOnTick || 0, b.tester?.pctOfOnTick || 0) - Math.max(a.demo?.pctOfOnTick || 0, a.tester?.pctOfOnTick || 0));
+      const top15 = all.slice(0, 15);
+      if (top15.length) {
+        const maxPct = Math.max(1, ...top15.map(x => Math.max(x.demo?.pctOfOnTick || 0, x.tester?.pctOfOnTick || 0)));
+        chartHtml = `<div class="card">
+          <h3 style="margin-bottom:0.4rem;">Top 15 CPU-Consuming Methods (% of OnTick)</h3>
+          <div class="kpi-sub" style="margin-bottom:0.6rem;">
+            <span class="pill info">DEMO</span> vs <span class="pill warn">TESTER</span>
+          </div>
+          ${top15.map(x => {
+            const dp = x.demo?.pctOfOnTick || 0;
+            const tp = x.tester?.pctOfOnTick || 0;
+            return `<div class="bar-row" style="grid-template-columns:minmax(180px,270px) 1fr 115px;">
+              <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(x.methodName)}">${esc(x.methodName)}</code>
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <div class="bar-track" style="block-size:0.55rem;"><div class="bar-fill" style="width:${(dp / maxPct * 100).toFixed(1)}%;background:var(--info);"></div></div>
+                <div class="bar-track" style="block-size:0.55rem;"><div class="bar-fill" style="width:${(tp / maxPct * 100).toFixed(1)}%;background:var(--warn);"></div></div>
+              </div>
+              <span style="font-family:var(--mono);font-size:0.74rem;text-align:end;">${fmtN(dp, 1)}% / ${fmtN(tp, 1)}%</span>
+            </div>`;
+          }).join("")}
+        </div>`;
+      }
+      const rows = all.filter(x => !q || x.methodName.toLowerCase().includes(q));
+      tableHtml = buildSortableTable("tbl-cpu-compare", "Method Timing Comparison — Demo vs Strategy Tester", [
+        { key: "methodName", label: "Method / Block", render: x => `<code>${esc(x.methodName)}</code>`, sortVal: x => x.methodName },
+        { key: "demoPct", label: "Demo %", type: "number", cls: x => (x.demo?.pctOfOnTick || 0) >= 20 ? "neg" : "", render: x => x.demo ? `${fmtN(x.demo.pctOfOnTick, 1)}%` : "—", sortVal: x => x.demo?.pctOfOnTick ?? -1 },
+        { key: "demoAvg", label: "Demo Avg (µs)", type: "number", render: x => x.demo ? fmtN(x.demo.avgUs, 1) : "—", sortVal: x => x.demo?.avgUs ?? -1 },
+        { key: "demoMax", label: "Demo Max (ms)", type: "number", render: x => x.demo ? fmtN(x.demo.maxMs, 2) : "—", sortVal: x => x.demo?.maxMs ?? -1 },
+        { key: "demo10", label: "Demo >10ms", type: "number", render: x => x.demo ? Number(x.demo.over10ms || 0).toLocaleString() : "—", sortVal: x => x.demo?.over10ms ?? -1 },
+        { key: "testerPct", label: "Tester %", type: "number", cls: x => (x.tester?.pctOfOnTick || 0) >= 20 ? "neg" : "", render: x => x.tester ? `${fmtN(x.tester.pctOfOnTick, 1)}%` : "—", sortVal: x => x.tester?.pctOfOnTick ?? -1, defaultSort: "descending" },
+        { key: "testerAvg", label: "Tester Avg (µs)", type: "number", render: x => x.tester ? fmtN(x.tester.avgUs, 1) : "—", sortVal: x => x.tester?.avgUs ?? -1 },
+        { key: "testerMax", label: "Tester Max (ms)", type: "number", render: x => x.tester ? fmtN(x.tester.maxMs, 2) : "—", sortVal: x => x.tester?.maxMs ?? -1 },
+        { key: "tester10", label: "Tester >10ms", type: "number", render: x => x.tester ? Number(x.tester.over10ms || 0).toLocaleString() : "—", sortVal: x => x.tester?.over10ms ?? -1 }
+      ], rows, "No matching CPU timing rows.");
+    } else if (cur && cur.rows && cur.rows.length) {
+      const top15 = cur.rows.filter(r => !isCont(r.methodName)).slice().sort((a, b) => b.pctOfOnTick - a.pctOfOnTick).slice(0, 15);
+      const maxPct = Math.max(1, ...top15.map(r => r.pctOfOnTick || 0));
+      const barColor = envKey === "tester" ? "var(--warn)" : "var(--info)";
+      chartHtml = `<div class="card">
+        <h3 style="margin-bottom:0.4rem;">Top 15 CPU-Consuming Methods — ${esc(envLabel)} (% of OnTick)</h3>
+        ${top15.map(r => `<div class="bar-row" style="grid-template-columns:minmax(180px,270px) 1fr 78px;">
+          <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.methodName)}">${esc(r.methodName)}</code>
+          <div class="bar-track"><div class="bar-fill" style="width:${(r.pctOfOnTick / maxPct * 100).toFixed(1)}%;background:${r.pctOfOnTick >= 20 ? "var(--bad)" : barColor};"></div></div>
+          <span style="font-family:var(--mono);font-size:0.78rem;text-align:end;font-weight:600;">${fmtN(r.pctOfOnTick, 1)}%</span>
+        </div>`).join("")}
+      </div>`;
+      const rows = cur.rows.slice()
+        .filter(r => (!hideC || !isCont(r.methodName)) && (!q || r.methodName.toLowerCase().includes(q)))
+        .sort((a, b) => (b.totalMs || 0) - (a.totalMs || 0));
+      tableHtml = buildSortableTable(`tbl-cpu-${envKey}`, `All Profiled Methods — ${envLabel}`, [
+        { key: "methodName", label: "Method / Block", render: r => isCont(r.methodName) ? `<strong><code>${esc(r.methodName)}</code></strong>` : `<code>${esc(r.methodName)}</code>`, sortVal: r => r.methodName },
+        { key: "calls", label: "Calls", type: "number", render: r => Number(r.calls || 0).toLocaleString() },
+        { key: "callsPerTick", label: "Calls/Tick", type: "number", render: r => fmtN(r.callsPerTick, 2) },
+        { key: "totalMs", label: "Total (ms)", type: "number", render: r => fmtN(r.totalMs, 1), defaultSort: "descending" },
+        { key: "avgUs", label: "Avg (µs)", type: "number", render: r => fmtN(r.avgUs, 1) },
+        { key: "maxMs", label: "Max (ms)", type: "number", cls: r => !isCont(r.methodName) && r.maxMs >= 50 ? "neg" : "", render: r => fmtN(r.maxMs, 2) },
+        { key: "pctOfOnTick", label: "% OnTick", type: "number", cls: r => !isCont(r.methodName) && r.pctOfOnTick >= 20 ? "neg" : "", render: r => `${fmtN(r.pctOfOnTick, 1)}%` },
+        { key: "over1ms", label: ">1ms", type: "number", render: r => Number(r.over1ms || 0).toLocaleString() },
+        { key: "over10ms", label: ">10ms", type: "number", render: r => Number(r.over10ms || 0).toLocaleString() },
+        { key: "over50ms", label: ">50ms", type: "number", cls: r => r.over50ms > 0 ? "neg" : "", render: r => Number(r.over50ms || 0).toLocaleString() }
+      ], rows, `No matching CPU timing rows for ${envLabel}.`);
+    }
+
+    panel.innerHTML = `${toolbar}${kpisHtml}${chartHtml}${filterBar}${tableHtml}`;
+
+    $("btn-cpu-mode-single")?.addEventListener("click", () => { state.cpuPerfMode = "single"; renderCpuPerfPanel(); });
+    $("btn-cpu-mode-compare")?.addEventListener("click", () => { state.cpuPerfMode = "compare"; renderCpuPerfPanel(); });
+    $("btn-cpu-refresh")?.addEventListener("click", () => loadCpuPerfPanel(true));
+    $("cpu-hide-cont")?.addEventListener("change", e => { state.cpuPerfHideContainers = e.target.checked; renderCpuPerfPanel(); });
+    const searchEl = $("cpu-search-input");
+    if (searchEl) {
+      searchEl.addEventListener("input", e => {
+        const pos = e.target.selectionStart;
+        state.cpuPerfSearch = e.target.value;
+        renderCpuPerfPanel();
+        const next = $("cpu-search-input");
+        if (next) {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      });
+    }
+  }
+
   async function loadTesterRunsBreakdown() {
     if (state.route !== "tester") return;
     const panel = $("panel-runs");
@@ -4116,6 +4389,7 @@ body {
   });
 
   $("btn-refresh").addEventListener("click", () => {
+    state.cpuPerfData = null;
     resetTesterToLatestSession(false);
     setRoute(state.route, false);
   });
@@ -4145,7 +4419,7 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7023</div><div class="kpi-sub">v40.84 · OnlySpike=OFF · ReEntry=ON · Ssl30Exp=OFF</div></div>
+      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7033</div><div class="kpi-sub">v40.94 · Staircase22-14=ON ($100, Max 0.01L@N>=2) · InitM5=ON · MtdProf=ON</div></div>
       <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">1000</div><div class="kpi-sub">MathFloor(Balance / 1000) · 2X at $2,000+ · Base=LastFlatBal</div></div>
       <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">Live SL ($50 buf) + Del Pendings · No EMA:STRONG wait</div></div>
       <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
@@ -4170,6 +4444,7 @@ body {
         <a class="btn btn-sm" href="#sec-blocked-types" data-rules-jump="sec-blocked-types">6. Blocked Orders</a>
         <a class="btn btn-sm" href="#sec-lot-matrix" data-rules-jump="sec-lot-matrix">7. Pattern Lot Matrix</a>
         <a class="btn btn-sm" href="#sec-spike-rules" data-rules-jump="sec-spike-rules">8. Spike Rules</a>
+        <a class="btn btn-sm" href="#sec-visual-guides" data-rules-jump="sec-visual-guides">9. Visual Signal Guides</a>
       </div>
       <div id="rules-search-count" class="kpi-sub" style="margin-block-start:0.45rem;"></div>
     </div>`;
@@ -4429,8 +4704,56 @@ body {
       ], spikeRulesRows)}
     </div>`;
 
-    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}${lotMatrixHtml}${spikeRulesHtml}`;
+    const visualGuidesHtml = `<div class="card rules-section" id="sec-visual-guides">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.65rem;">
+        <h2 style="margin:0;">9. Visual Signal Guides — Live <code>RNGREV</code> &amp; Overnight Staircase (<code>22:00–14:00 GST</code>)</h2>
+        <span class="pill good">STAIRCASE: ACTIVE (LIVE 7033)</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-block-end:0.65rem;" id="vg-main-tabs">
+        <button type="button" class="btn btn-sm active" data-vg-tab="low_ladder">ACTIVE: SELL Block (LOW 1..N)</button>
+        <button type="button" class="btn btn-sm" data-vg-tab="high_ladder">ACTIVE: BUY Block (HIGH 1..N)</button>
+        <button type="button" class="btn btn-sm" data-vg-tab="rngrev">LIVE: RNGREV (E-LOW / L-LOW / E-HIGH / H-HIGH)</button>
+      </div>
+      <div id="vg-sub-controls" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.55rem 0.7rem;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);margin-block-end:0.75rem;font-size:0.82rem;"></div>
+      <div style="overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2);padding:0.6rem;">
+        <svg id="vg-svg" viewBox="0 0 820 355" style="width:100%;min-width:640px;display:block;" role="img" aria-label="Interactive trading signal graphical guide"></svg>
+      </div>
+      <div id="vg-summary-bar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.5rem;margin-block-start:0.7rem;"></div>
+      <div style="margin-block-start:0.9rem;">
+        <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin-block-end:0.35rem;">24-Hour Dubai Time (GST, UTC+4) — Proposed Staircase Window (16h / 67% of Day)</div>
+        <div style="display:grid;grid-template-columns:2.5fr 10.5fr 3fr 8fr;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;font-size:0.75rem;text-align:center;">
+          <div style="background:var(--warn-bg);color:var(--warn);padding:0.45rem 0.25rem;border-right:1px solid var(--border);"><strong>22:00–00:30</strong><br>Late US Edge</div>
+          <div style="background:var(--info-bg);color:var(--info);padding:0.45rem 0.25rem;border-right:1px solid var(--border);"><strong>00:30–11:00 GST (Prime Sleep / Asia)</strong><br>Staircase Reversal Filter ACTIVE (mean-reverting range)</div>
+          <div style="background:var(--warn-bg);color:var(--warn);padding:0.45rem 0.25rem;border-right:1px solid var(--border);"><strong>11:00–14:00</strong><br>Early London</div>
+          <div style="background:var(--surface-2);color:var(--text-muted);padding:0.45rem 0.25rem;"><strong>14:00–22:00 GST</strong><br>OFF (London/NY Trend)</div>
+        </div>
+      </div>
+      <div style="margin-block-start:0.95rem;"></div>
+      ${buildSortableTable("tbl-ref-staircase", "Overnight Staircase Rules (ACTIVE in LIVE 7033 — 22:00–14:00 GST, $100 Step Gap, Max 0.01L from N>=2, SPIKE & SSL 30MIN Block-Exempt)", [
+        { key: "step", label: "Step", render: r => `<strong>${esc(r.step)}</strong>` },
+        { key: "side", label: "Applies To", render: r => `<span class="pill ${r.side.includes("SELL") ? "bad" : (r.side.includes("BUY") ? "good" : "info")}">${esc(r.side)}</span>` },
+        { key: "trigger", label: "Trigger Condition (22:00–14:00 GST)" },
+        { key: "action", label: "Active Action" }
+      ], [
+        { step: "1. Build Ladder", side: "LOW 1..N (SELL)", trigger: "After TOP HIGH, record swing lows (3-bar strength) separated by >= $100 raw", action: "Downtrend intact — SELL & BUY follow normal EA rules (SELL capped at 0.01L once N >= 2)." },
+        { step: "1b. Lot Cap (N>=2)", side: "LOW / HIGH N>=2", trigger: "During 22:00–14:00 GST, once LOW ladder reaches N >= 2 (or HIGH ladder reaches N >= 2)", action: "Strictly CAPS new orders on that side (unscaled) to max 0.01 LOT to protect against big losses." },
+        { step: "2. Arm (1st Shelf)", side: "LOW 1..N (SELL)", trigger: "From deepest LOW N (N >= 3), Close[1] climbs above LOW (N-1)", action: "Warning / Armed state — logs STAIRCASE_SELL_ARMED." },
+        { step: "3. Block (2nd Shelf)", side: "LOW 1..N (SELL)", trigger: "Close[1] climbs above LOW (N-2) (2 consecutive shelves reclaimed)", action: "BLOCKS new SELL entries (SPIKE_*, SPK_REV_*, M7_*, SSL 30MIN exempt) & tightens open profitable SELL SL to $100 behind live Ask." },
+        { step: "4. Auto-Unlock", side: "LOW 1..N (SELL)", trigger: "Fakeout/Dead-cat: Close[1] drops back below LOW N", action: "UNLOCKS SELL immediately so trend continuation isn't starved." },
+        { step: "5. Mirror Build", side: "HIGH 1..N (BUY)", trigger: "After BOTTOM LOW, record swing highs (3-bar strength) separated by >= $100 raw", action: "Uptrend intact — BUY & SELL follow normal EA rules (BUY capped at 0.01L once N >= 2)." },
+        { step: "6. Mirror Arm/Block", side: "HIGH 1..N (BUY)", trigger: "Close[1] drops below HIGH (N-1) [Arm], then below HIGH (N-2) [Block]", action: "BLOCKS new BUY entries (SPIKE_*, SPK_REV_*, M7_*, SSL 30MIN exempt) & tightens open profitable BUY SL to $100 behind live Bid." },
+        { step: "7. Mirror Unlock", side: "HIGH 1..N (BUY)", trigger: "Breakout resumes: Close[1] closes back above HIGH N", action: "UNLOCKS BUY immediately." },
+        { step: "8. Full Flip / End", side: "BOTH", trigger: "Price breaks TOP/BOTTOM extreme OR Dubai time reaches 14:00 GST", action: "Resets ladder & clears block, lot cap, and chart objects cleanly." }
+      ])}
+      <div class="banner info" style="margin-block-start:0.85rem;">
+        <span><strong>Confirmed LIVE 7033 Settings:</strong> Window <code>22:00–14:00 GST</code> (16h) · Dynamic <code>N &gt;= 3</code>, Min Step Gap <code>$100</code> · Strict <strong>Max <code>0.01 LOT</code> from <code>N &gt;= 2</code></strong> (per side, unscaled) · <code>SPIKE_*</code>, <code>SPK_REV_*</code>, <code>M7_*</code> &amp; <code>SSL 30MIN</code> block-<strong>exempt</strong> · Blocks new entries + tightens open profitable opposite winners SL (<code>$100</code> raw buffer).</span>
+      </div>
+    </div>`;
+
+    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}${lotMatrixHtml}${spikeRulesHtml}${visualGuidesHtml}`;
     rulesRendered = true;
+
+    initVisualGuides(container);
 
     // Bind dynamic controls
     ["rule-eq-input", "rule-div-input", "rule-basket-select", "rule-weekend-select"].forEach(id => {
@@ -4465,7 +4788,7 @@ body {
     const maxLoss = 0.0 * lotMult;
     const baseLot = (0.01 * lotMult).toFixed(2);
 
-    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation (LIVE 7023):</strong> Balance <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | Global MaxLot = <strong>${(0.04 * lotMult).toFixed(2)}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong> (Live SL $50 buf), Eq&gt;Bal Start <strong>+$${(2 * lotMult).toFixed(2)}</strong> (50% Live SL), Max Loss <strong>OFF</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
+    $("rules-mult-live-out").innerHTML = `<span><strong>Live Calculation (LIVE 7028):</strong> Balance <code>$${eq.toFixed(2)}</code> ÷ <code>${div}</code> = <code>${(eq / div).toFixed(3)}</code> → <strong>balancelomultipler = ${lotMult}X</strong> | Base 0.01L = <strong>${baseLot}L</strong> | Global MaxLot = <strong>${(0.04 * lotMult).toFixed(2)}L</strong> | DailyAmountMult = <strong>${dailyMult}X</strong> (${basketMult}X basket) → Day Target <strong>+$${dayTarget.toFixed(2)}</strong>, Day Step <strong>+$${dayStep.toFixed(2)}</strong> (Live SL $50 buf), Eq&gt;Bal Start <strong>+$${(2 * lotMult).toFixed(2)}</strong> (50% Live SL), Max Loss <strong>OFF</strong>, M6 Mixed <strong>$${(1 * lotMult).toFixed(2)} / $${(2 * lotMult).toFixed(2)}</strong>.</span>`;
 
     const sampleEquities = [250, 500, 1000, 1500, 1999, 2000, 2500, 3000, 4000, 5000];
     if (!sampleEquities.includes(Math.round(eq))) sampleEquities.push(Math.round(eq));
@@ -4548,6 +4871,260 @@ body {
     );
 
     if ($("rules-search-input")?.value.trim()) applyRulesSearch();
+  }
+
+  function initVisualGuides(root) {
+    let tab = "low_ladder";
+    let scenario = "reversal";
+    let stepGap = 150;
+    let rngMode = "H_HIGH";
+
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs = {}, txt = "") => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (txt) n.textContent = txt;
+      return n;
+    };
+
+    const getColors = () => {
+      const cs = getComputedStyle(document.documentElement);
+      return {
+        text: cs.getPropertyValue("--text").trim() || "#e6edf5",
+        muted: cs.getPropertyValue("--text-muted").trim() || "#9fb0c4",
+        border: cs.getPropertyValue("--border").trim() || "#273549",
+        good: cs.getPropertyValue("--good").trim() || "#4ade80",
+        bad: cs.getPropertyValue("--bad").trim() || "#f87171",
+        warn: cs.getPropertyValue("--warn").trim() || "#fbbf24",
+        info: cs.getPropertyValue("--info").trim() || "#38bdf8",
+        accent: cs.getPropertyValue("--accent").trim() || "#60a5fa",
+        surface: cs.getPropertyValue("--surface").trim() || "#121923"
+      };
+    };
+
+    function renderSubControls() {
+      const box = $("vg-sub-controls");
+      if (!box) return;
+      if (tab === "low_ladder" || tab === "high_ladder") {
+        const isHigh = tab === "high_ladder";
+        box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+          <span style="color:var(--text-muted);font-weight:600;">Scenario:</span>
+          <button type="button" class="btn btn-sm ${scenario === "reversal" ? "active" : ""}" data-vg-scn="reversal">${isHigh ? "1. True Top Reversal (Blocks BUY)" : "1. True Bottom Reversal (Blocks SELL)"}</button>
+          <button type="button" class="btn btn-sm ${scenario === "fakeout" ? "active" : ""}" data-vg-scn="fakeout">${isHigh ? "2. Breakout Fakeout (Auto-Unlock BUY)" : "2. Dead-Cat Fakeout (Auto-Unlock SELL)"}</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+          <span style="color:var(--text-muted);font-weight:600;">Step Gap:</span>
+          ${[100, 150, 200].map(g => `<button type="button" class="btn btn-sm ${stepGap === g ? "active" : ""}" data-vg-gap="${g}">$${g}</button>`).join("")}
+        </div>`;
+        box.querySelectorAll("[data-vg-scn]").forEach(b => b.addEventListener("click", () => { scenario = b.dataset.vgScn; renderAll(); }));
+        box.querySelectorAll("[data-vg-gap]").forEach(b => b.addEventListener("click", () => { stepGap = Number(b.dataset.vgGap); renderAll(); }));
+      } else {
+        box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+          <span style="color:var(--text-muted);font-weight:600;">Marker:</span>
+          ${[
+            ["H_HIGH", "H-HIGH x2 (Gold Sweep)"],
+            ["E_HIGH", "E-HIGH x2 (Magenta Equal)"],
+            ["E_LOW", "E-LOW x2 (Aqua Equal)"],
+            ["L_LOW", "L-LOW x2 (Blue Sweep)"]
+          ].map(([id, lbl]) => `<button type="button" class="btn btn-sm ${rngMode === id ? "active" : ""}" data-vg-rng="${id}">${lbl}</button>`).join("")}
+        </div>
+        <span style="color:var(--text-muted);">LIVE in EA (<code>UpdateRangeRevisitIcons</code>)</span>`;
+        box.querySelectorAll("[data-vg-rng]").forEach(b => b.addEventListener("click", () => { rngMode = b.dataset.vgRng; renderAll(); }));
+      }
+    }
+
+    function drawStaircase(svg, c, isHigh) {
+      const Y = v => isHigh ? (355 - v) : v;
+      const basePx = isHigh ? 68000 : 70000;
+      const sgn = isHigh ? 1 : -1;
+      const px = idx => `${(basePx + sgn * idx * stepGap).toLocaleString()}`;
+      const pfx = isHigh ? "HIGH" : "LOW";
+      const sh = isHigh ? "H" : "L";
+      const blockedSide = isHigh ? "BUY" : "SELL";
+      const favoredSide = isHigh ? "SELL" : "BUY";
+      const isRev = scenario === "reversal";
+
+      // Subtle vertical guide grid
+      for (let gx = 80; gx <= 760; gx += 136) {
+        svg.appendChild(mk("line", { x1: gx, y1: 24, x2: gx, y2: 320, stroke: c.border, "stroke-dasharray": "3 5", "stroke-opacity": 0.55 }));
+      }
+
+      // Shaded block / unlock zones
+      if (isRev) {
+        svg.appendChild(mk("rect", { x: 562, y: 24, width: 234, height: 296, fill: "rgba(248,113,113,0.11)", rx: 6 }));
+        svg.appendChild(mk("text", { x: 679, y: isHigh ? 308 : 44, fill: c.bad, "font-size": 12.5, "font-weight": 700, "text-anchor": "middle" }, `${blockedSide} BLOCKED ZONE`));
+        svg.appendChild(mk("text", { x: 679, y: isHigh ? 290 : 62, fill: c.muted, "font-size": 11.5, "text-anchor": "middle" }, `${favoredSide} reversals allowed`));
+      } else {
+        svg.appendChild(mk("rect", { x: 556, y: 24, width: 98, height: 296, fill: "rgba(248,113,113,0.11)", rx: 6 }));
+        svg.appendChild(mk("text", { x: 605, y: isHigh ? 308 : 44, fill: c.bad, "font-size": 11.5, "font-weight": 700, "text-anchor": "middle" }, "Blocked"));
+        svg.appendChild(mk("rect", { x: 660, y: 24, width: 136, height: 296, fill: "rgba(74,222,128,0.10)", rx: 6 }));
+        svg.appendChild(mk("text", { x: 728, y: isHigh ? 308 : 44, fill: c.good, "font-size": 11.5, "font-weight": 700, "text-anchor": "middle" }, "Auto-Unlocked!"));
+      }
+
+      const lv = [
+        { n: 1,  lbl: `${pfx} 1`,  x: 135, y: 84,  col: c.muted },
+        { n: 2,  lbl: `${pfx} 2`,  x: 198, y: 122, col: c.muted },
+        { n: 7,  lbl: `${pfx} 7`,  x: 280, y: 162, col: c.muted },
+        { n: 8,  lbl: `${pfx} 8`,  x: 344, y: 204, col: c.good, hi: true },
+        { n: 9,  lbl: `${pfx} 9`,  x: 408, y: 246, col: c.warn, hi: true },
+        { n: 10, lbl: `${pfx} 10`, x: 472, y: 290, col: c.info, hi: true }
+      ];
+
+      // Reference horizontal shelves for N-2, N-1, N with example BTC prices based on stepGap
+      lv.slice(3).forEach(p => {
+        const yy = Y(p.y);
+        svg.appendChild(mk("line", { x1: p.x, y1: yy, x2: 794, y2: yy, stroke: p.col, "stroke-dasharray": "6 4", "stroke-width": 1.4 }));
+        svg.appendChild(mk("text", { x: 790, y: isHigh ? yy + 14 : yy - 5, fill: p.col, "font-size": 11.5, "font-weight": 600, "text-anchor": "end" }, `${p.lbl} ($${px(p.n)})`));
+      });
+
+      // Price leg down (or up when mirrored)
+      const leg1 = [
+        [66, 44], [98, 66], [135, 84], [160, 66], [198, 122],
+        [222, 106], [258, 148], [280, 162], [306, 140], [344, 204],
+        [370, 184], [408, 246], [434, 224], [472, 290]
+      ];
+      const leg2 = isRev
+        ? [[498, 258], [516, 246], [538, 224], [562, 204], [608, 152], [662, 114], [734, 72]]
+        : [[498, 258], [516, 246], [538, 222], [556, 204], [586, 178], [616, 232], [660, 290], [712, 316], [768, 326]];
+
+      const pathD = leg1.concat(leg2).map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${Y(p[1])}`).join(" ");
+      svg.appendChild(mk("path", { d: pathD, fill: "none", stroke: c.text, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+      // Anchor extreme
+      svg.appendChild(mk("circle", { cx: 66, cy: Y(44), r: 5.5, fill: isHigh ? c.good : c.bad }));
+      svg.appendChild(mk("text", { x: 66, y: isHigh ? Y(44) + 18 : Y(44) - 10, fill: isHigh ? c.good : c.bad, "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, isHigh ? "BOTTOM LOW" : "TOP HIGH"));
+
+      // Ellipsis between 2 and 7
+      svg.appendChild(mk("text", { x: 239, y: Y(142), fill: c.muted, "font-size": 16, "font-weight": 700, "text-anchor": "middle" }, "···"));
+
+      // Step dots + labels
+      lv.forEach(p => {
+        const yy = Y(p.y);
+        svg.appendChild(mk("circle", { cx: p.x, cy: yy, r: p.hi ? 5.5 : 4.2, fill: p.col, stroke: c.surface, "stroke-width": 1.2 }));
+        svg.appendChild(mk("text", { x: p.x, y: isHigh ? yy - 12 : yy + 19, fill: p.col, "font-size": 11.5, "font-weight": p.hi ? 700 : 500, "text-anchor": "middle" }, p.lbl));
+      });
+
+      // Step gap bracket between LOW 8 and LOW 9
+      svg.appendChild(mk("line", { x1: 318, y1: Y(204), x2: 318, y2: Y(246), stroke: c.muted, "stroke-width": 1.1, "stroke-dasharray": "2 2" }));
+      svg.appendChild(mk("text", { x: 312, y: (Y(204) + Y(246)) / 2 + 4, fill: c.muted, "font-size": 11, "text-anchor": "end" }, `>= $${stepGap}`));
+
+      // 1st trigger: Arm at N-1
+      svg.appendChild(mk("circle", { cx: 516, cy: Y(246), r: 6, fill: c.warn, stroke: c.text, "stroke-width": 1.1 }));
+      svg.appendChild(mk("text", { x: 516, y: isHigh ? Y(246) - 14 : Y(246) + 21, fill: c.warn, "font-size": 11.5, "font-weight": 700, "text-anchor": "middle" }, `1st: ${sh}9 (Arm)`));
+
+      // 2nd trigger: Block at N-2
+      const bx = isRev ? 562 : 556;
+      svg.appendChild(mk("circle", { cx: bx, cy: Y(204), r: 6.5, fill: c.bad, stroke: c.text, "stroke-width": 1.3 }));
+      svg.appendChild(mk("text", { x: bx - 10, y: isHigh ? Y(204) + 18 : Y(204) - 11, fill: c.bad, "font-size": 12, "font-weight": 700, "text-anchor": "end" }, `2nd: ${sh}8 → Block ${blockedSide}`));
+
+      if (isRev) {
+        svg.appendChild(mk("circle", { cx: 734, cy: Y(72), r: 5, fill: c.good }));
+        svg.appendChild(mk("text", { x: 726, y: isHigh ? Y(72) + 18 : Y(72) - 10, fill: c.good, "font-size": 12, "font-weight": 700, "text-anchor": "end" }, `Saved from ${blockedSide.toLowerCase()}ing ${isHigh ? "top" : "bottom"}`));
+      } else {
+        svg.appendChild(mk("circle", { cx: 660, cy: Y(290), r: 6.5, fill: c.good, stroke: c.text, "stroke-width": 1.3 }));
+        svg.appendChild(mk("text", { x: 660, y: isHigh ? Y(290) + 19 : Y(290) - 12, fill: c.good, "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, `Breaks ${sh}10 → Unlock`));
+        svg.appendChild(mk("text", { x: 735, y: isHigh ? Y(326) - 10 : Y(326) + 17, fill: c.good, "font-size": 11.5, "font-weight": 600, "text-anchor": "middle" }, `${pfx} 11 (${blockedSide} OK)`));
+      }
+
+      // Summary cards
+      $("vg-summary-bar").innerHTML = [
+        { k: "Example Trigger Price", v: `${sh}10 $${px(10)} → ${sh}9 $${px(9)} → ${sh}8 $${px(8)}`, s: `Uses dynamic N >= 3 with $${stepGap} min spacing` },
+        { k: "Active Action on Block", v: `Block new ${blockedSide} orders`, s: `Tightens open profitable ${blockedSide} SL ($100 buf) · SPIKE/30M exempt` },
+        { k: "Essential Safeguard", v: `Unlock past ${sh}10 ($${px(10)})`, s: `Prevents staying stuck in fakeout / trend continuation` },
+        { k: "Status in Code", v: "ACTIVE (LIVE 7028)", s: `V_Small_OvernightStaircase.mqh · 22:00–14:00 GST` }
+      ].map(card => `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:0.55rem 0.7rem;">
+        <div class="kpi-label">${esc(card.k)}</div>
+        <div style="font-weight:700;font-size:0.86rem;margin-top:2px;">${esc(card.v)}</div>
+        <div class="kpi-sub">${esc(card.s)}</div>
+      </div>`).join("");
+    }
+
+    function drawRngRev(svg, c) {
+      const cfg = {
+        H_HIGH: { title: "H-HIGH x2 (Sweep)", isLow: false, isSweep: true, col: "#eab308", eqFill: "rgba(217,70,239,0.10)", swFill: "rgba(234,179,8,0.17)" },
+        E_HIGH: { title: "E-HIGH x2 (Equal)", isLow: false, isSweep: false, col: "#d946ef", eqFill: "rgba(217,70,239,0.16)", swFill: "rgba(217,70,239,0.16)" },
+        E_LOW:  { title: "E-LOW x2 (Equal)",  isLow: true,  isSweep: false, col: "#06b6d4", eqFill: "rgba(6,182,212,0.16)",  swFill: "rgba(6,182,212,0.16)" },
+        L_LOW:  { title: "L-LOW x2 (Sweep)",  isLow: true,  isSweep: true,  col: "#3b82f6", eqFill: "rgba(6,182,212,0.10)",  swFill: "rgba(59,130,246,0.17)" }
+      }[rngMode];
+
+      const Y = v => cfg.isLow ? (355 - v) : v;
+      const yUnlock = Y(52), ySweep = Y(82), yEqTop = Y(100), yPivot = Y(122), yEqBot = Y(144), yMid = Y(205), yTP = Y(266), yBounce = Y(282);
+
+      svg.appendChild(mk("rect", { x: 48, y: Math.min(yEqTop, yEqBot), width: 724, height: Math.abs(yEqBot - yEqTop), fill: cfg.eqFill }));
+      if (cfg.isSweep) svg.appendChild(mk("rect", { x: 48, y: Math.min(ySweep, yEqTop), width: 724, height: Math.abs(yEqTop - ySweep), fill: cfg.swFill }));
+
+      svg.appendChild(mk("line", { x1: 48, y1: yUnlock, x2: 772, y2: yUnlock, stroke: c.bad, "stroke-dasharray": "4 4", "stroke-width": 1.3 }));
+      svg.appendChild(mk("text", { x: 52, y: cfg.isLow ? yUnlock + 16 : yUnlock - 7, fill: c.bad, "font-size": 12 }, cfg.isLow ? "Unlock SELL block: Close[1] < prevLow − $350" : "Unlock BUY block: Close[1] > prevHigh + $350"));
+
+      svg.appendChild(mk("line", { x1: 150, y1: yPivot, x2: 772, y2: yPivot, stroke: cfg.col, "stroke-dasharray": "6 4", "stroke-width": 1.8 }));
+      svg.appendChild(mk("text", { x: 768, y: cfg.isLow ? yPivot + 15 : yPivot - 6, fill: cfg.col, "font-size": 12, "font-weight": 600, "text-anchor": "end" }, cfg.isLow ? "Prior Major Low (P1)" : "Prior Major High (P1)"));
+
+      svg.appendChild(mk("text", { x: 54, y: (yEqTop + yEqBot) / 2 + 4, fill: c.muted, "font-size": 11.5 }, "±$150 E-zone"));
+      if (cfg.isSweep) svg.appendChild(mk("text", { x: 54, y: (ySweep + yEqTop) / 2 + 4, fill: cfg.col, "font-size": 11.5, "font-weight": 700 }, cfg.isLow ? "-$150..-$250" : "+$150..+$250"));
+
+      svg.appendChild(mk("line", { x1: 520, y1: yMid, x2: 688, y2: yMid, stroke: c.muted, "stroke-dasharray": "2 4", "stroke-width": 1.1 }));
+      svg.appendChild(mk("text", { x: 694, y: yMid + 4, fill: c.muted, "font-size": 11.5 }, "50% → BE+$50"));
+      svg.appendChild(mk("line", { x1: 520, y1: yTP, x2: 772, y2: yTP, stroke: c.good, "stroke-dasharray": "4 3", "stroke-width": 1.3 }));
+      svg.appendChild(mk("text", { x: 768, y: cfg.isLow ? yTP - 6 : yTP + 16, fill: c.good, "font-size": 12, "text-anchor": "end" }, cfg.isLow ? "TP: BounceHi − $100" : "TP: BounceLo + $100"));
+
+      const p2y = cfg.isSweep ? 90 : 120;
+      const recY = cfg.isSweep ? 148 : 152;
+      const pts = [
+        [72, 206], [112, 166], [156, 122], [198, 178],
+        [248, 232], [298, 282], [344, 236], [392, 182],
+        [436, 134], [470, p2y], [504, recY], [548, 190],
+        [602, 222], [658, 250], [706, 266]
+      ];
+      svg.appendChild(mk("path", { d: pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0]},${Y(p[1])}`).join(" "), fill: "none", stroke: c.text, "stroke-width": 2.6, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      svg.appendChild(mk("circle", { cx: 706, cy: Y(266), r: 5, fill: c.good }));
+      svg.appendChild(mk("circle", { cx: 156, cy: yPivot, r: 5.5, fill: cfg.col }));
+      svg.appendChild(mk("text", { x: 156, y: cfg.isLow ? yPivot + 22 : yPivot - 12, fill: c.text, "font-size": 12, "font-weight": 600, "text-anchor": "middle" }, "Touch #1"));
+
+      svg.appendChild(mk("line", { x1: 298, y1: yPivot + (cfg.isLow ? -4 : 4), x2: 298, y2: yBounce + (cfg.isLow ? 4 : -4), stroke: c.muted, "stroke-width": 1.3, "stroke-dasharray": "3 3" }));
+      svg.appendChild(mk("text", { x: 298, y: cfg.isLow ? yBounce - 8 : yBounce + 18, fill: c.text, "font-size": 12, "font-weight": 600, "text-anchor": "middle" }, "≥ $800 bounce away & back"));
+
+      const brY = cfg.isLow ? 28 : 326;
+      svg.appendChild(mk("line", { x1: 156, y1: brY, x2: 470, y2: brY, stroke: c.muted, "stroke-width": 1.2 }));
+      svg.appendChild(mk("line", { x1: 156, y1: brY - 4, x2: 156, y2: brY + 4, stroke: c.muted, "stroke-width": 1.2 }));
+      svg.appendChild(mk("line", { x1: 470, y1: brY - 4, x2: 470, y2: brY + 4, stroke: c.muted, "stroke-width": 1.2 }));
+      svg.appendChild(mk("text", { x: 313, y: cfg.isLow ? brY + 16 : brY - 7, fill: c.muted, "font-size": 12, "text-anchor": "middle" }, "30 to 720 bars apart (12h on M1 / 60h on M5)"));
+
+      const dX = 470, dY = Y(p2y);
+      svg.appendChild(mk("path", { d: `M${dX},${dY - 9} L${dX + 9},${dY} L${dX},${dY + 9} L${dX - 9},${dY} Z`, fill: cfg.col, stroke: c.text, "stroke-width": 1.1 }));
+      svg.appendChild(mk("text", { x: dX + 14, y: dY + 4, fill: cfg.col, "font-size": 12.5, "font-weight": 700 }, cfg.title.split(" (")[0]));
+      svg.appendChild(mk("text", { x: dX - 14, y: dY + 4, fill: c.text, "font-size": 12, "font-weight": 600, "text-anchor": "end" }, cfg.isLow ? "S1: Block SELL 45m" : "S1: Block BUY 45m"));
+
+      const cX = 504, cY = Y(recY);
+      svg.appendChild(mk("circle", { cx: cX, cy: cY, r: 6, fill: cfg.isLow ? c.good : c.bad, stroke: c.text, "stroke-width": 1.2 }));
+      svg.appendChild(mk("text", { x: cX + 12, y: cY + (cfg.isLow ? -10 : 12), fill: cfg.isLow ? c.good : c.bad, "font-size": 12, "font-weight": 700 }, `S2: ${cfg.isLow ? "RNGREV_BUY" : "RNGREV_SELL"}`));
+      svg.appendChild(mk("text", { x: cX + 12, y: cY + (cfg.isLow ? -25 : 27), fill: c.muted, "font-size": 11.5 }, cfg.isSweep ? "Reclaim + 30m confirm" : "Flip/Break + 30m confirm"));
+
+      $("vg-summary-bar").innerHTML = [
+        { k: "Meaning of x2 / x8", v: "Prior zone touches", s: "Visual count only — does NOT scale lot size or block time" },
+        { k: "Stage 1 Action", v: `Block ${cfg.isLow ? "SELL" : "BUY"} 45 min`, s: `Trend-aligned SSL exempt · Tighten opp. winner SL $100` },
+        { k: "Stage 2 Runner", v: `${cfg.isLow ? "RNGREV_BUY_*" : "RNGREV_SELL_*"}`, s: `0.02L × m · Max 1/side · $4,000 gap · SL $10,000` },
+        { k: "Status in Code", v: "ACTIVE (LIVE 7026)", s: `InpRngRevEnableChasingBlock & ReversalOrders = true` }
+      ].map(card => `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:0.55rem 0.7rem;">
+        <div class="kpi-label">${esc(card.k)}</div>
+        <div style="font-weight:700;font-size:0.86rem;margin-top:2px;">${esc(card.v)}</div>
+        <div class="kpi-sub">${esc(card.s)}</div>
+      </div>`).join("");
+    }
+
+    function renderAll() {
+      root.querySelectorAll("[data-vg-tab]").forEach(b => b.classList.toggle("active", b.dataset.vgTab === tab));
+      renderSubControls();
+      const svg = $("vg-svg");
+      if (!svg) return;
+      svg.innerHTML = "";
+      const c = getColors();
+      if (tab === "low_ladder") drawStaircase(svg, c, false);
+      else if (tab === "high_ladder") drawStaircase(svg, c, true);
+      else drawRngRev(svg, c);
+    }
+
+    root.querySelectorAll("[data-vg-tab]").forEach(b => b.addEventListener("click", () => { tab = b.dataset.vgTab; renderAll(); }));
+    renderAll();
   }
 
   function applyRulesSearch() {

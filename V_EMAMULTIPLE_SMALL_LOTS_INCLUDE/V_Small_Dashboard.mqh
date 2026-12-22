@@ -540,6 +540,16 @@ void RenderTopOrderModeBadge(int x, int y, int width, int height)
 
 void UpdateTopCenterDubaiTimeDisplay(bool force = false)
   {
+   if(g_dashboardsUserHidden && !force)
+      return;
+
+   static uint s_lastTopCenterMs = 0;
+   uint nowTopMs = GetTickCount();
+   uint topInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
+   if(!force && s_lastTopCenterMs != 0 && (uint)(nowTopMs - s_lastTopCenterMs) < topInterval)
+      return;
+   s_lastTopCenterMs = nowTopMs;
+
    int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
    if(chartWidth <= 0)
       chartWidth = 1400;
@@ -1267,8 +1277,11 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    if(!ShowLeftLiveOrdersDashboard)
       return;
 
+   if(g_dashboardsUserHidden && !force)
+      return;
+
    uint nowMs = GetTickCount();
-   uint minInterval = IsTesting() ? 1000 : 500;
+   uint minInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
    if(!force && g_lastLeftDashUpdateMs != 0 && (uint)(nowMs - g_lastLeftDashUpdateMs) < minInterval)
       return;
    g_lastLeftDashUpdateMs  = nowMs;
@@ -3249,107 +3262,156 @@ void UpdateDashboard(DailyProtectionState &state)
    CreateDashboardLabel(DASH_PREFIX+"DAY_RISK", dayRiskStr, tx, y+326, 8, dayRiskClr);
 
 // ==========================================================
-// SECTION 5: BLOCKED ORDERS (LATEST 10)
+// SECTION 5: OVERNIGHT STAIRCASE — BUY & SELL PLAIN SUMMARY
 // ==========================================================
+   bool   stEnabled = InpEnableOvernightStaircaseGuard;
+   bool   stInWin   = (stEnabled && IsOvernightStaircaseWindowGST());
+   bool   stAnyBlk  = (stInWin && (g_stairLowSellBlocked || g_stairHighBuyBlocked));
+   color  stHdrClr  = (!stEnabled || !stInWin) ? clrGainsboro : (stAnyBlk ? clrRed : clrLime);
+   string stState   = !stEnabled ? "OFF" : (stAnyBlk ? "BLOCKED" : (stInWin ? "ACTIVE" : "INACTIVE"));
+   string stHdrTxt  = StringFormat("--- STAIRCASE %02d:00-%02d:00 GST [%s] ---",
+                                   InpStaircaseStartHourGST, InpStaircaseEndHourGST, stState);
    CreateDashboardPanel(DASH_PREFIX+"SEC_BLK", x, y+346, w, 18, C'28,38,50');
-   string blkHeader = (g_orderBlockHistCount > 0)
-                      ? StringFormat("--- BLOCKED ORDERS (LATEST %d/10) ---", g_orderBlockHistCount)
-                      : "--- BLOCKED ORDERS (LATEST 10) ---";
-   CreateDashboardLabel(DASH_PREFIX+"BLK_H", blkHeader, tx, y+348, 8, clrAqua);
+   CreateDashboardLabel(DASH_PREFIX+"BLK_H", stHdrTxt, tx, y+348, 8, stHdrClr);
 
-   for(int bi = 0; bi < ORDER_BLOCK_HISTORY_MAX; bi++)
+   string stRows[10];
+   color  stClrs[10];
+   string stTips[10];
+   for(int clrIdx = 0; clrIdx < 10; clrIdx++)
      {
-      string lblName = DASH_PREFIX + "BLK_ROW_" + IntegerToString(bi);
-      int    rowY    = y + 366 + (bi * 16);
-      if(bi >= g_orderBlockHistCount)
-        {
-         string emptyTxt = (bi == 0) ? "NONE YET (No blocked orders recorded)" : "";
-         CreateDashboardLabel(lblName, emptyTxt, tx, rowY, 8, clrSilver);
-         ObjectSetString(0, lblName, OBJPROP_TOOLTIP, "");
-         continue;
-        }
+      stRows[clrIdx] = "";
+      stClrs[clrIdx] = clrGainsboro;
+      stTips[clrIdx] = "";
+     }
 
-      string bHead   = g_orderBlockHistHeadline[bi];
-      string bDetail = g_orderBlockHistDetail[bi];
-      string bMethod = g_orderBlockHistMethod[bi];
-      datetime bTime = g_orderBlockHistTime[bi];
-      int    bType   = g_orderBlockHistType[bi];
-      int    bHits   = g_orderBlockHistHits[bi];
+   int    minLotN   = MathMax(1, InpStaircaseLotCapMinLevels);
+   bool   buyCapOn  = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairHighCount >= minLotN);
+   bool   sellCapOn = (stInWin && InpStaircaseMaxLotFromN2 > 0.0 && g_stairLowCount >= minLotN);
+   string buyCapTag = buyCapOn  ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : "";
+   string sellCapTag= sellCapOn ? StringFormat(" [%.2fL]", InpStaircaseMaxLotFromN2) : "";
 
-      string bClock = (bTime > 0)
-                      ? TimeToString(bTime + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
-                      : "--:--";
-      string bSideCh = "-";
-      color  bClr    = clrLightGray;
-      if(bType == OP_BUY || bType == OP_BUYSTOP || bType == OP_BUYLIMIT)
-        {
-         bSideCh = "B";
-         bClr    = clrDeepSkyBlue;
-        }
-      else
-         if(bType == OP_SELL || bType == OP_SELLSTOP || bType == OP_SELLLIMIT)
-           {
-            bSideCh = "S";
-            bClr    = clrOrange;
-           }
+   // ---- BUY (2 rows: Status + Why / Steps) ----
+   string buyLine1 = "", buyLine2 = "";
+   color  buyClr1  = clrGainsboro, buyClr2 = clrGainsboro;
+   if(!stEnabled)
+     {
+      buyLine1 = "BUY  : NORMAL (Staircase disabled)";
+      buyLine2 = "  Why: Filter turned off in settings";
+     }
+   else if(!stInWin)
+     {
+      buyLine1 = "BUY  : NORMAL (Off-hours)";
+      buyLine2 = StringFormat("  Why: Active only %02d:00-%02d:00 GST | Hits: %d",
+                              InpStaircaseStartHourGST, InpStaircaseEndHourGST, g_stairBuyBlockHits);
+     }
+   else if(g_stairHighBuyBlocked)
+     {
+      buyClr1  = clrRed;
+      buyClr2  = clrRed;
+      buyLine1 = StringFormat("BUY  : BLOCKED | Reversed 2 steps (%d up)%s", g_stairHighCount, buyCapTag);
+      buyLine2 = StringFormat("  Why: %s | Hits: %d", (g_stairHighReason != "" ? g_stairHighReason : "Dropped past 2nd step"), g_stairBuyBlockHits);
+     }
+   else if(g_stairHighArmed)
+     {
+      buyClr1  = clrGold;
+      buyClr2  = clrGold;
+      buyLine1 = StringFormat("BUY  : WATCH | Past 1 step (%d up)%s", g_stairHighCount, buyCapTag);
+      buyLine2 = StringFormat("  Why: 1 more step down blocks BUY | Hits: %d", g_stairBuyBlockHits);
+     }
+   else if(g_stairHighCount < InpStaircaseMinLevels)
+     {
+      buyClr1  = clrLime;
+      buyClr2  = clrGainsboro;
+      int needH = InpStaircaseMinLevels - g_stairHighCount;
+      buyLine1 = StringFormat("BUY  : ALLOWED | %d/%d up steps%s", g_stairHighCount, InpStaircaseMinLevels, buyCapTag);
+      buyLine2 = StringFormat("  Why: %s | Need %d more step(s)", (g_stairHighReason != "" ? g_stairHighReason : "Building up steps"), needH);
+     }
+   else
+     {
+      buyClr1  = clrLime;
+      buyClr2  = clrLime;
+      buyLine1 = StringFormat("BUY  : ALLOWED | %d up steps (Safe)%s", g_stairHighCount, buyCapTag);
+      buyLine2 = StringFormat("  Why: %s | Hits: %d", (g_stairHighReason != "" ? g_stairHighReason : "No pullback past step 1"), g_stairBuyBlockHits);
+     }
 
-      if(StringFind(bHead, "SEND FAILED") >= 0)
-         bClr = clrTomato;
-      else
-         if(StringFind(bHead, "DEFERRED") >= 0)
-            bClr = clrGold;
+   stRows[0] = buyLine1; stClrs[0] = buyClr1;
+   stRows[1] = buyLine2; stClrs[1] = buyClr2;
+   stTips[0] = StringFormat("BUY Guard | Steps=%d/%d | MaxLot=%s | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
+                            g_stairHighCount, InpStaircaseMinLevels,
+                            (buyCapOn ? DoubleToString(InpStaircaseMaxLotFromN2, 2) + "L" : "Normal"),
+                            (g_stairHighArmed ? "YES" : "NO"),
+                            (g_stairHighBuyBlocked ? "YES" : "NO"), g_stairBuyBlockHits);
+   stTips[1] = stTips[0];
 
-      // Strip redundant "SIDE BLOCKED | " prefix so the actual reason fits cleanly
-      string shortReason = bHead;
-      int pipePos = StringFind(bHead, "|");
-      if(pipePos >= 0 && pipePos + 1 < StringLen(bHead))
-        {
-         shortReason = StringSubstr(bHead, pipePos + 1);
-         StringTrimLeft(shortReason);
-         StringTrimRight(shortReason);
-        }
+   // ---- SELL (2 rows: Status + Why / Steps) ----
+   string sellLine1 = "", sellLine2 = "";
+   color  sellClr1  = clrGainsboro, sellClr2 = clrGainsboro;
+   if(!stEnabled)
+     {
+      sellLine1 = "SELL : NORMAL (Staircase disabled)";
+      sellLine2 = "  Why: Filter turned off in settings";
+     }
+   else if(!stInWin)
+     {
+      sellLine1 = "SELL : NORMAL (Off-hours)";
+      sellLine2 = StringFormat("  Why: Active only %02d:00-%02d:00 GST | Hits: %d",
+                               InpStaircaseStartHourGST, InpStaircaseEndHourGST, g_stairSellBlockHits);
+     }
+   else if(g_stairLowSellBlocked)
+     {
+      sellClr1  = clrRed;
+      sellClr2  = clrRed;
+      sellLine1 = StringFormat("SELL : BLOCKED | Reversed 2 steps (%d dn)%s", g_stairLowCount, sellCapTag);
+      sellLine2 = StringFormat("  Why: %s | Hits: %d", (g_stairLowReason != "" ? g_stairLowReason : "Bounced past 2nd step"), g_stairSellBlockHits);
+     }
+   else if(g_stairLowArmed)
+     {
+      sellClr1  = clrGold;
+      sellClr2  = clrGold;
+      sellLine1 = StringFormat("SELL : WATCH | Past 1 step (%d dn)%s", g_stairLowCount, sellCapTag);
+      sellLine2 = StringFormat("  Why: 1 more step up blocks SELL | Hits: %d", g_stairSellBlockHits);
+     }
+   else if(g_stairLowCount < InpStaircaseMinLevels)
+     {
+      sellClr1  = clrLime;
+      sellClr2  = clrGainsboro;
+      int needL = InpStaircaseMinLevels - g_stairLowCount;
+      sellLine1 = StringFormat("SELL : ALLOWED | %d/%d down steps%s", g_stairLowCount, InpStaircaseMinLevels, sellCapTag);
+      sellLine2 = StringFormat("  Why: %s | Need %d more step(s)", (g_stairLowReason != "" ? g_stairLowReason : "Building down steps"), needL);
+     }
+   else
+     {
+      sellClr1  = clrLime;
+      sellClr2  = clrLime;
+      sellLine1 = StringFormat("SELL : ALLOWED | %d down steps (Safe)%s", g_stairLowCount, sellCapTag);
+      sellLine2 = StringFormat("  Why: %s | Hits: %d", (g_stairLowReason != "" ? g_stairLowReason : "No bounce past step 1"), g_stairSellBlockHits);
+     }
 
-      // Clean trailing timestamp suffix (e.g. V_BUY_1797433800 -> V_BUY)
-      string cleanCmt = bMethod;
-      StringTrimLeft(cleanCmt);
-      StringTrimRight(cleanCmt);
-      int cmtLen = StringLen(cleanCmt);
-      int lastUs = -1;
-      for(int ci = cmtLen - 1; ci >= 0; ci--)
-        {
-         ushort ch = StringGetCharacter(cleanCmt, ci);
-         if(ch == '_')
-           {
-            lastUs = ci;
-            break;
-           }
-         if(ch < '0' || ch > '9')
-            break;
-        }
-      if(lastUs > 0 && (cmtLen - lastUs - 1) >= 4)
-         cleanCmt = StringSubstr(cleanCmt, 0, lastUs);
-      if(StringLen(cleanCmt) > 13)
-         cleanCmt = StringSubstr(cleanCmt, 0, 12) + ".";
+   stRows[2] = sellLine1; stClrs[2] = sellClr1;
+   stRows[3] = sellLine2; stClrs[3] = sellClr2;
+   stTips[2] = StringFormat("SELL Guard | Steps=%d/%d | MaxLot=%s | Armed=%s | Blocked=%s | BlockedHits=%d | Block exempt: SPIKE & 30MIN",
+                            g_stairLowCount, InpStaircaseMinLevels,
+                            (sellCapOn ? DoubleToString(InpStaircaseMaxLotFromN2, 2) + "L" : "Normal"),
+                            (g_stairLowArmed ? "YES" : "NO"),
+                            (g_stairLowSellBlocked ? "YES" : "NO"), g_stairSellBlockHits);
+   stTips[3] = stTips[2];
 
-      string hitTag = (bHits > 1) ? StringFormat(" x%d", bHits) : "";
-      string cmtTag = (cleanCmt != "") ? StringFormat("[%s] ", cleanCmt) : "";
-      string body   = StringFormat("%s %s %s%s", bClock, bSideCh, cmtTag, shortReason);
-      int maxBodyLen = 58 - StringLen(hitTag);
-      if(maxBodyLen < 12)
-         maxBodyLen = 12;
-      if(StringLen(body) > maxBodyLen)
-         body = StringSubstr(body, 0, maxBodyLen - 2) + "..";
-      string rowTxt = body + hitTag;
+   // Compact footer note on row 4; rows 5..9 blank for clean breathing room
+   stRows[4] = StringFormat("INFO : Gap $%.0f | N>=%d Max %.2fL | SPIKE/30M ok",
+                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2);
+   stClrs[4] = clrGainsboro;
+   stTips[4] = StringFormat("Step gap $%.0f raw | Max %.2fL per new order from N>=%d (per side) | Tightens profitable opposite winner SL ($%.0f raw). SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN exempt from entry block.",
+                            InpStaircaseMinStepGapRaw, InpStaircaseMaxLotFromN2, minLotN, InpStaircaseLockProfitSLGapRaw);
 
-      CreateDashboardLabel(lblName, rowTxt, tx, rowY, 8, bClr);
-      string fullTip = StringFormat("%s GST | %s | Comment: %s | %s | %s | Hits: %d",
-                                    bClock,
-                                    (bType >= 0 ? GetOrderTypeText(bType) : "GENERAL"),
-                                    (bMethod != "" ? bMethod : "-"),
-                                    bHead,
-                                    (bDetail != "" ? bDetail : "-"),
-                                    bHits);
-      ObjectSetString(0, lblName, OBJPROP_TOOLTIP, fullTip);
+   for(int si = 0; si < 10; si++)
+     {
+      string lblName = DASH_PREFIX + "BLK_ROW_" + IntegerToString(si);
+      int    rowY    = y + 366 + (si * 16);
+      string txt     = stRows[si];
+      if(StringLen(txt) > 58)
+         txt = StringSubstr(txt, 0, 56) + "..";
+      CreateDashboardLabel(lblName, txt, tx, rowY, 8, stClrs[si]);
+      ObjectSetString(0, lblName, OBJPROP_TOOLTIP, stTips[si]);
      }
 
 // ==========================================================
@@ -3431,9 +3493,6 @@ void UpdateDashboard(DailyProtectionState &state)
         }
 
    CreateDashboardButton(btnName, btnText, x + 20, y + 604, w - 20, 32, btnBg, btnTxt, btnBrd);
-
-   ChartRedraw(0);
-
   }
 
 
@@ -3460,7 +3519,9 @@ void ToggleDashboardsVisibility()
      }
    else
      {
-      Print(">>> [UI] SHOW/HIDE Dashboard: User clicked SHOW. Left and right dashboards restored on chart.");
+      Print(">>> [UI] SHOW/HIDE Dashboard: User clicked SHOW. Left and right dashboards restored on chart (refresh every 30s).");
+      LastDashboardUpdateMs  = GetTickCount();
+      LastDashboardUpdateSec = TimeCurrent();
       DailyProtectionState activeState = GetCurrentDailyState();
       if(ShowDashboard)
          UpdateDashboard(activeState);
@@ -3479,8 +3540,11 @@ void ToggleDashboardsVisibility()
 //+------------------------------------------------------------------+
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false)
   {
+   if(g_dashboardsUserHidden && !force)
+      return;
+
    uint now = GetTickCount();
-   uint interval = IsTesting() ? 1000 : (uint)MathMax(500, DashboardUpdateIntervalMs);
+   uint interval = (uint)MathMax(500, DashboardUpdateIntervalMs);
    if(!force && LastDashboardUpdateMs != 0 && (uint)(now - LastDashboardUpdateMs) < interval)
       return;
    LastDashboardUpdateMs  = now;
@@ -3489,8 +3553,12 @@ void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false)
    if(ShowDashboard && !g_dashboardsUserHidden)
       UpdateDashboard(state);
    if(ShowLeftLiveOrdersDashboard)
-      UpdateLeftLiveOrdersDashboard(force);
-   if(ShowTopCenterDubaiTime)
-      UpdateTopCenterDubaiTimeDisplay(force);
+      UpdateLeftLiveOrdersDashboard(true);
+   else
+     {
+      if(ShowTopCenterDubaiTime)
+         UpdateTopCenterDubaiTimeDisplay(true);
+      ChartRedraw(0);
+     }
   }
 

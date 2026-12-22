@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.87"
+#property version     "40.96"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7027 (40.88) InitM5";
+string glbVersion      = "LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7035 (40.96) DashHide";
 
 
 double MinimumSameOrderGapRawMatched =200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -635,6 +635,18 @@ double   g_rngRevHighBounceLow         = 0.0;
 bool     g_rngRevHighIsSweep           = false;
 bool     g_rngRevHighRevOrderUsed      = false;
 datetime g_rngRevHighTriggeredAt       = 0;
+
+// ===== OVERNIGHT STAIRCASE REVERSAL GUARD (22:00-14:00 GST) =====
+bool   InpEnableOvernightStaircaseGuard = true;  // Enable LOW 1..N (SELL block) & HIGH 1..N (BUY block) reversal guard
+int    InpStaircaseStartHourGST         = 22;    // Active window start hour (Dubai GST = UTC+4)
+int    InpStaircaseEndHourGST           = 14;    // Active window end hour (Dubai GST = UTC+4)
+double InpStaircaseMinStepGapRaw        = 100.0; // Min raw price gap between numbered LOW/HIGH swing steps ($100)
+int    InpStaircaseMinLevels            = 3;     // Min steps (N >= 3) before arming N-1 / blocking N-2
+int    InpStaircaseLotCapMinLevels      = 2;     // Cap new orders to InpStaircaseMaxLotFromN2 once ladder reaches N >= 2
+double InpStaircaseMaxLotFromN2         = 0.01;  // Strict max lot size per new order from N2 onwards (22:00-14:00 GST; 0=off)
+int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
+double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
+bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -1113,7 +1125,7 @@ void     UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = fal
 void     UpdateRangeRevisitBlockState();
 bool     IsBlockedByRangeRevisit(int orderType, string comment);
 bool     IsAllowedInOnlySpikeMode(string comment);
-double   ClampNewOrderMaxLot(double lots, string orderComment = "");
+double   ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType = -1);
 void     ProcessRangeRevisitReversalEntries();
 void     ManageRangeRevisitReversalOrders();
 double   GetTrendExhaustionRunRangeRaw(int signalShift);
@@ -1870,7 +1882,7 @@ int  g_onTickSequence = 0;
 bool g_eqDdForceCloseBudget = false;
 int CachedTotalEAOrders = -1;
 int CachedTotalEAOrdersTick = -1;
-int       DashboardUpdateIntervalMs       = 500;   // Throttled: 500ms refresh prevents micro-tick GUI freeze
+int       DashboardUpdateIntervalMs       = 30000;   // Throttled: 30s refresh when SHOW; zero refresh when HIDE
 uint      LastDashboardUpdateMs           = 0;
 datetime  LastDashboardUpdateSec          = 0;
 uint      g_lastLeftDashUpdateMs          = 0;
@@ -9702,7 +9714,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
       DeleteOldestPendingEAOrder("Freeing slot for FLIP support order");
      }
 
-   lots = ClampNewOrderMaxLot(lots, comment);
+   lots = ClampNewOrderMaxLot(lots, comment, pendingType);
    for(int attempt = 0; attempt < maxAttempts; attempt++)
      {
       RefreshRates();
@@ -12701,18 +12713,19 @@ void ProcessStartupSignal(DailyProtectionState &dailyState)
       return;
    if(Bars < SSLPeriod + 20)
       return;
+   bool buySignal  = IsLiveBuySignal();
+   bool sellSignal = IsLiveSellSignal();
+   if(!buySignal && !sellSignal)
+      return; // Wait for a fresh SSL crossover confirmation instead of existing direction
+
    StartupSignalProcessed = true;
-   int currentDirection = GlobalSSLDirection;
-   bool buySignal  = (currentDirection > 0);
-   bool sellSignal = (currentDirection < 0);
-
-
-
+   LastLiveSignalCandle   = Time[0]; // Prevent duplicate entry from main OnTickCore() on the same bar
+   LastLiveSSLDirection   = buySignal ? 1 : -1;
+   PrintFormat(">>> [STARTUP SIGNAL] Fresh SSL %s crossover confirmed -> proceeding through normal SSL/EMA checks.",
+               (buySignal ? "BUY" : "SELL"));
 
    if(buySignal)
      {
-
-
       DrawLiveSignal(0, true);
       if(EnableTrading && !IsDailyTradingStopped(dailyState) && GetTotalEAOrders() < MaxOpenOrders && PassesEMAFilter(OP_BUY))
          OpenBuy();
@@ -12720,8 +12733,6 @@ void ProcessStartupSignal(DailyProtectionState &dailyState)
      }
    if(sellSignal)
      {
-
-
       DrawLiveSignal(0, false);
       if(EnableTrading && !IsDailyTradingStopped(dailyState) && GetTotalEAOrders() < MaxOpenOrders && PassesEMAFilter(OP_SELL))
          OpenSell();
@@ -14122,6 +14133,7 @@ int OnInit()
    g_rngRevHighIsSweep      = false;
    g_rngRevHighRevOrderUsed = false;
    g_rngRevHighTriggeredAt  = 0;
+   ResetOvernightStaircaseState(true);
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
    DrawHistoricalRangeRevisitIcons();
@@ -18267,7 +18279,7 @@ bool IsAllowedInOnlySpikeMode(string comment)
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-double ClampNewOrderMaxLot(double lots, string orderComment = "")
+double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType = -1)
   {
    if(lots <= 0.0)
       return lots;
@@ -18293,21 +18305,33 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "")
       scaleByMult   = InpMaxOrderLotScaleByMult;
      }
 
-// Zero = disabled
-   if(configuredMax <= 0.0)
-      return lots;
+   double maxCap = 0.0;
+   if(configuredMax > 0.0)
+     {
+      double mult = (scaleByMult && balancelomultipler > 0)
+                    ? (double)balancelomultipler
+                    : 1.0;
+      maxCap = NormalizeLots(configuredMax * mult);
+     }
 
-   double mult = (scaleByMult && balancelomultipler > 0)
-                 ? (double)balancelomultipler
-                 : 1.0;
-
-   double maxCap = NormalizeLots(configuredMax * mult);
+   // Overnight Staircase (22:00-14:00 GST): strict max 0.01L from N >= 2 onwards (per side, unscaled)
+   double stairMax    = GetOvernightStaircaseMaxLot(orderType, orderComment);
+   bool   stairCapped = false;
+   if(stairMax > 0.0)
+     {
+      double stairCapNorm = NormalizeLots(stairMax);
+      if(stairCapNorm > 0.0 && (maxCap <= 0.0 || stairCapNorm < maxCap))
+        {
+         maxCap      = stairCapNorm;
+         stairCapped = true;
+        }
+     }
 
    if(maxCap > 0.0 && lots > (maxCap + 1e-8))
      {
       PrintFormat(
          ">>> [%s MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f",
-         isVShapeOrder ? "V-SHAPE" : "GLOBAL",
+         stairCapped ? "STAIRCASE N>=2" : (isVShapeOrder ? "V-SHAPE" : "GLOBAL"),
          maxCap,
          orderComment,
          lots,
@@ -18904,6 +18928,7 @@ void OnTick()
    MP_End(MP_HIST_SCANS, _mpUs);
    _mpUs = MP_Begin();
    ManageRangeRevisitReversalOrders();
+   UpdateOvernightStaircaseGuard();
    MP_End(MP_RNGREV_MANAGE, _mpUs);
    if(!IsOptimization())
      {
@@ -25435,7 +25460,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
-   lots = ClampNewOrderMaxLot(lots, comment);
+   lots = ClampNewOrderMaxLot(lots, comment, orderType);
    if(!isDirectProfitOrder && !isSslIntervalOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
@@ -25552,6 +25577,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    UpdateRangeRevisitBlockState();
    if(!isSslIntervalOrder && IsBlockedByRangeRevisit(orderType, comment))
+      return -1;
+   if(!isSslIntervalOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -26048,7 +26075,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
-   lots = ClampNewOrderMaxLot(NormalizeLots(lots), comment);
+   lots = ClampNewOrderMaxLot(NormalizeLots(lots), comment, orderType);
 
 // ... [Rest of your standard execution logic below remains exactly the same] ...
 
@@ -37973,6 +38000,7 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/logger_engine.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_MethodProfiler.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_OvernightStaircase.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+
