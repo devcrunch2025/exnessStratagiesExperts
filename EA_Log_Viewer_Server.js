@@ -10,6 +10,7 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 1234;
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
+const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
 const LOG_ROOTS = [
   "MQL4/Files/EA_Logs",
   "tester/files/EA_Logs",
@@ -63,6 +64,97 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not read the HTML viewer:", error);
       sendJson(response, 500, { error: "Could not read EA_Log_Viewer.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/perf" || url.pathname === "/Method_Time_Performance_Report.html") {
+    try {
+      const html = await fs.readFile(PERF_VIEWER_FILE);
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+      });
+      response.end(html);
+    } catch (error) {
+      console.error("Could not read Method_Time_Performance_Report.html:", error);
+      sendJson(response, 500, { error: "Could not read Method_Time_Performance_Report.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/method-perf") {
+    try {
+      const readLatestPerf = async (relDir) => {
+        const absDir = path.join(TERMINAL_ROOT, relDir);
+        let names = [];
+        try { names = await fs.readdir(absDir); } catch { return null; }
+        const matches = names.filter(n => /_MethodTimePerf_.*\.csv$/i.test(n));
+        if (!matches.length) return null;
+        let newest = null;
+        for (const n of matches) {
+          const full = path.join(absDir, n);
+          const st = await fs.stat(full);
+          if (!newest || st.mtimeMs > newest.mtimeMs) newest = { name: n, full, mtimeMs: st.mtimeMs };
+        }
+        const text = await fs.readFile(newest.full, "utf8");
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) return null;
+        const parseLine = (line) => {
+          const out = []; let cur = ""; let inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+            else if (ch === ',' && !inQ) { out.push(cur); cur = ""; }
+            else cur += ch;
+          }
+          out.push(cur);
+          return out;
+        };
+        const headers = parseLine(lines[0]);
+        const rows = [];
+        let meta = null;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseLine(lines[i]);
+          if (cols.length < 18) continue;
+          const o = {};
+          headers.forEach((h, idx) => o[h] = cols[idx] || "");
+          if (!meta) {
+            meta = {
+              mode: o.Mode, version: o.Version, symbol: o.Symbol, period: o.Period,
+              account: o.Account, magic: o.Magic, updatedAt: o.UpdatedAt,
+              ticks: Number(o.Ticks) || 0, elapsedWallSec: Number(o.ElapsedWallSec) || 0,
+              totalTickMs: Number(o.TotalTickMs) || 0,
+              filePath: path.join(relDir, newest.name).replace(/\\/g, "/")
+            };
+          }
+          rows.push({
+            slotId: Number(o.SlotId) || 0,
+            methodName: o.MethodName,
+            calls: Number(o.Calls) || 0,
+            totalMs: Number(o.TotalMs) || 0,
+            avgUs: Number(o.AvgUs) || 0,
+            maxMs: Number(o.MaxMs) || 0,
+            lastUs: Number(o.LastUs) || 0,
+            pctOfOnTick: Number(o.PctOfOnTick) || 0,
+            pctOfMeasured: Number(o.PctOfMeasured) || 0,
+            callsPerTick: Number(o.CallsPerTick) || 0,
+            over1ms: Number(o.Over1ms) || 0,
+            over10ms: Number(o.Over10ms) || 0,
+            over50ms: Number(o.Over50ms) || 0
+          });
+        }
+        return meta ? { meta, rows } : null;
+      };
+      const [demo, tester, live] = await Promise.all([
+        readLatestPerf("MQL4/Files/EA_Logs/DEMO"),
+        readLatestPerf("tester/files/EA_Logs/TESTER"),
+        readLatestPerf("MQL4/Files/EA_Logs/LIVE")
+      ]);
+      sendJson(response, 200, { demo, tester, live });
+    } catch (error) {
+      console.error("Could not load method perf CSVs:", error);
+      sendJson(response, 500, { error: error.message || "Could not load method perf CSVs." });
     }
     return;
   }

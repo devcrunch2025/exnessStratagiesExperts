@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "40.84"
+#property version     "40.87"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -49,11 +49,12 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-string glbVersion      = "LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7023 (40.84) No30Exp";
+input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
+string glbVersion      = "LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7027 (40.88) InitM5";
 
 
-double MinimumSameOrderGapRawMatched =200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
+double MinimumSameOrderGapRawMatched =200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        =0.04;// 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
@@ -1883,9 +1884,57 @@ double    g_buyBasketPeakPL               = 0.0;
 double    g_sellBasketPeakPL              = 0.0;
 int EMARedrawIntervalMs = 100;
 uint LastEMARedrawMs = 0;
-bool EnableTickPerformanceLog = false;
+bool EnableTickPerformanceLog = true;
+bool InpEnableMethodTimeProfiler = true;    // Per-method microsecond profiler -> EA_Logs\<MODE>\<MODE>_MethodTimePerf_*.{csv,html}
+int  InpMethodProfReportIntervalSec = 30;   // Auto-flush profiler CSV/HTML every N seconds (+ OnDeinit)
+#define MP_MAX_METHODS 48
+#define MP_ONTICK_TOTAL            0
+#define MP_HIST_SCANS              1
+#define MP_RNGREV_MANAGE           2
+#define MP_RNGREV_ICONS            3
+#define MP_SSL30MIN                4
+#define MP_VSHAPE_VISIT_CLOSE      5
+#define MP_M1_BREAKOUT             6
+#define MP_EMA_SSL_ANGLE_LABELS    7
+#define MP_MONITOR_OPP_EMA         8
+#define MP_CANCEL_PEND_REENTRY     9
+#define MP_CHECK_NEW_DAY          10
+#define MP_ORDER_COMMENT_HTML     11
+#define MP_DAY_RESUME_SHIELDS     12
+#define MP_IS_DAILY_EQ_STOP       13
+#define MP_SPIKE_LADDER_TOP       14
+#define MP_EQ_ABOVE_BAL           15
+#define MP_HLINE_PROFIT_SL_TOP    16
+#define MP_PAUSED_VISUALS_SWEEP   17
+#define MP_M6_COMBINATIONS        18
+#define MP_SECURE_ONE_DOLLAR      19
+#define MP_LOSS_CUTS_RELIEF       20
+#define MP_SPIKE_LADDER_MID       21
+#define MP_COMBO_BASKET_MGRS      22
+#define MP_MOM_AND_DUBAI_DASH     23
+#define MP_LIQ_SWEEP_DETECTOR     24
+#define MP_HLINE_SYNC_GATES       25
+#define MP_HLINE_END_1HR_PEND     26
+#define MP_CLEANUP_STALL_RSB_T2   27
+#define MP_REGIME_DISPATCHER      28
+#define MP_ONTICK_CORE_TOTAL      29
+#define MP_CORE_IND_CACHE         30
+#define MP_CORE_RECOVERY_PROT     31
+#define MP_CORE_SSL_EMA_REDRAW    32
+#define MP_CORE_PROFIT_LADDER_RAW 33
+#define MP_CORE_PARTIAL_LOSS_CUTS 34
+#define MP_CORE_DASH_THROTTLED    35
+#define MP_CORE_SPIKE_AND_SIGNALS 36
+#define MP_CORE_CHECK_PROFIT_CLS  37
+#define MP_MULTI_ICONS_ANALYTICS  38
+#define MP_NEWBAR_VSHAPE_PATTERNS 39
+#define MP_DRAW_MOM_MARKERS       40
+#define MP_ORDER_LOGGER_TICK      41
+#define MP_EMA_GATE_DISPLAY_END   42
+#define MP_REFRESH_PEND_SNAPSHOT  43
+#define MP_METHOD_COUNT           44
 int SlowTickLogThresholdMs = 50;
-bool EnableTradeTimingLog = false;
+bool EnableTradeTimingLog = true;
 int SlowTradeRequestLogThresholdMs = 50;
 bool ShowHistoricalSignals = true;
 bool ShowSSLLines = true;
@@ -13925,6 +13974,21 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
 //+------------------------------------------------------------------+
 int OnInit()
   {
+  /* if(InpSwitchChartToM5OnInit && Period() != PERIOD_M5)
+     {
+      if(IsTesting() || IsOptimization())
+        {
+         PrintFormat(">>> [EA ONINIT] InpSwitchChartToM5OnInit=true, but MT4 Strategy Tester ignores ChartSetSymbolPeriod(). Currently running M%d — select M5 in Tester Period dropdown.", Period());
+        }
+      else
+         if(Period() == PERIOD_M1)
+           {
+            PrintFormat(">>> [EA ONINIT] Switching chart timeframe from M1 to M5 (InpSwitchChartToM5OnInit=true)...");
+            if(ChartSetSymbolPeriod(0, Symbol(), PERIOD_M5))
+               return INIT_SUCCEEDED;
+            PrintFormat(">>> [EA ONINIT] WARNING: ChartSetSymbolPeriod(M5) failed (err=%d). Continuing on M%d.", GetLastError(), Period());
+           }
+     }*/
    ClearLegacyTrendExhaustionPause();
    g_trendExhaustionPatternWasActive = false;
 
@@ -14363,6 +14427,7 @@ void OnDeinit(const int reason)
    if(!IsTesting() && !IsOptimization())
       ObjectDelete(0, g_recoveringStrengthLabelObjectName);
    LogLoggerDeinit(reason);
+   MP_FlushReport(true);
    SaveDailyEquityTargetState();
    GenerateOrderCommentPerformanceHtmlReport(true);
    ResetAllRuntimeVariablesOnFreshStart(false);
@@ -18828,12 +18893,18 @@ void ManageType2OneOrder()
 //+------------------------------------------------------------------+
 void OnTick()
   {
+   ulong _mpTickUs = MP_Begin();
+   ulong _mpUs = 0;
 // Retry the historical scan after startup if the chart history was still loading.
+   _mpUs = MP_Begin();
    DrawHistoricalBouncebacks();
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
    DrawHistoricalRangeRevisitIcons();
+   MP_End(MP_HIST_SCANS, _mpUs);
+   _mpUs = MP_Begin();
    ManageRangeRevisitReversalOrders();
+   MP_End(MP_RNGREV_MANAGE, _mpUs);
    if(!IsOptimization())
      {
       static uint lastRngRevLiveMs = 0;
@@ -18841,16 +18912,30 @@ void OnTick()
       if(lastRngRevLiveMs == 0 || (uint)(nowRngMs - lastRngRevLiveMs) >= 1000)
         {
          lastRngRevLiveMs = nowRngMs;
+         _mpUs = MP_Begin();
          UpdateRangeRevisitIcons(0, true);
+         MP_End(MP_RNGREV_ICONS, _mpUs);
         }
      }
+   _mpUs = MP_Begin();
    DrawHistoricalTrendExhaustionMarkers();
+   MP_End(MP_HIST_SCANS, _mpUs);
    RefreshRates();
+   _mpUs = MP_Begin();
    ProcessSSL30MinBothSides();
-   if(VShapeSameOrderVisitCloseAllOrders())
+   MP_End(MP_SSL30MIN, _mpUs);
+   _mpUs = MP_Begin();
+   bool _vshapeClosedAll = VShapeSameOrderVisitCloseAllOrders();
+   MP_End(MP_VSHAPE_VISIT_CLOSE, _mpUs);
+   if(_vshapeClosedAll)
      {
+      _mpUs = MP_Begin();
       ProcessOrderLoggerTick();
+      MP_End(MP_ORDER_LOGGER_TICK, _mpUs);
+      _mpUs = MP_Begin();
       RefreshTrackedPendingOrdersSnapshot();
+      MP_End(MP_REFRESH_PEND_SNAPSHOT, _mpUs);
+      MP_EndTick(_mpTickUs);
       return;
      }
 
@@ -18860,6 +18945,7 @@ void OnTick()
 
    if(currentM1 > 0 && currentM1 != lastM1Processed)
      {
+      _mpUs = MP_Begin();
       lastM1Processed = currentM1;
 
       double rangeHigh, rangeLow;
@@ -18897,6 +18983,7 @@ void OnTick()
          // if(signal == 1) OpenBuy("MOM_BUY");
          // if(signal == -1) OpenSell("MOM_SELL");
         }
+      MP_End(MP_M1_BREAKOUT, _mpUs);
      }
 
    UpdateRangeBlockPreviewOnly();
@@ -18914,6 +19001,7 @@ void OnTick()
 
 
 // Update live trend & angle metrics on every incoming tick (even when paused)
+   _mpUs = MP_Begin();
    GlobalEmaAngle30   = GetEmaAngleDegrees(30);
    GlobalEmaAngle200  = GetEmaAngleDegrees(200);
    GlobalSSLDirection = GetCurrentSSLDirection();
@@ -18922,18 +19010,28 @@ void OnTick()
       EMADirection = (Bid > tickEma200) ? 1 : ((Bid < tickEma200) ? -1 : 0);
    UpdateReverseTradeAllowedChartLabel(false, -1);
    UpdateRecoveringStrengthChartLabel();
+   MP_End(MP_EMA_SSL_ANGLE_LABELS, _mpUs);
 
 // Enforce live EMA direction before any new-order processing on this tick.
+   _mpUs = MP_Begin();
    MonitorOppositeEmaOrders();
+   MP_End(MP_MONITOR_OPP_EMA, _mpUs);
 
    ResetTradeErrorRetryGuards();
    TradeOperationFailedThisTick = false;
    ResetTradeRequestBudget();
+   _mpUs = MP_Begin();
    CancelPendingProfitReEntryOnEmaMismatch();
    CheckAndDeleteRemainingSamePendingOnOpen();
+   MP_End(MP_CANCEL_PEND_REENTRY, _mpUs);
 
+   _mpUs = MP_Begin();
    CheckForNewDay();
+   MP_End(MP_CHECK_NEW_DAY, _mpUs);
+   _mpUs = MP_Begin();
    GenerateOrderCommentPerformanceHtmlReport(false);
+   MP_End(MP_ORDER_COMMENT_HTML, _mpUs);
+   _mpUs = MP_Begin();
    CheckAndResumeDayTradingOnEmaFlipSslAngle2();
    CheckAndResumeDayTradingOnEmaDirectionChange();
    CheckAndResumeDayTradingOnStrongAngleAndSSL();
@@ -18941,19 +19039,28 @@ void OnTick()
    CheckDeepDrawdownRecoveryShield(); // Choice B: V-Shape Deep Drawdown Recovery Breakeven Shield
    CheckEquitySeparationBounceProtection(); // Balance-Equity Separation 50% Bounce Protection
    CheckBasketLossDeRiskAndBreakevenProtection(); // Basket Loss >= $10: Below order BE SL at +$50 raw & Older order BE exit
+   MP_End(MP_DAY_RESUME_SHIELDS, _mpUs);
+   _mpUs = MP_Begin();
    IsDailyEquityStopReached(); // Check target every tick; sets g_dailyEquityTradingBlocked and closes all orders if hit
+   MP_End(MP_IS_DAILY_EQ_STOP, _mpUs);
 
 // Record every tick highest spike bucket profit and protect 50% of profit (runs on every incoming tick)
+   _mpUs = MP_Begin();
    ManageSpikeProfitLadder();
+   MP_End(MP_SPIKE_LADDER_TOP, _mpUs);
 
 // Collect floating profit when Equity > Balance ($2 * mult start, live SL & close ALL on 50% retrace; paused during Spike)
+   _mpUs = MP_Begin();
    ManageEquityAboveBalanceProfitCollector();
+   MP_End(MP_EQ_ABOVE_BAL, _mpUs);
 
 // USER RULE: On opposite horizontal line start: modify profitable order SL to live price
+   _mpUs = MP_Begin();
    ManageHorizontalLineProfitLiveStopLoss();
 
 // USER RULE: When ANY horizontal line ends: modify open orders (profit > $0.50) SL to live price
    ManageHorizontalLineEndedProfitLiveStopLoss();
+   MP_End(MP_HLINE_PROFIT_SL_TOP, _mpUs);
 
    bool isTradingPausedOrBlocked = (g_dailyEquityTradingBlocked || g_manualTradingPaused || DayProfitLadderTradingStopped || g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip);
 
@@ -19200,9 +19307,11 @@ void OnTick()
             Print(">>> [TESTER SPEEDUP] Trading Paused: Dashboards, chart icons & lines hidden. Fast-forwarding tester ticks...");
            }
          RefreshTrackedPendingOrdersSnapshot();
+         MP_EndTick(_mpTickUs);
          return;
         }
 
+      _mpUs = MP_Begin();
       DailyProtectionState pauseDashState = GetCurrentDailyState();
       UpdateDashboardsThrottled(pauseDashState);
       UpdateDubaiTradingPauseDashboard(); // Keep dashboard updated while paused
@@ -19229,8 +19338,10 @@ void OnTick()
         }
 
       ChartRedraw(0);
+      MP_End(MP_PAUSED_VISUALS_SWEEP, _mpUs);
 
       RefreshTrackedPendingOrdersSnapshot();
+      MP_EndTick(_mpTickUs);
       return;
      }
    else
@@ -19255,6 +19366,7 @@ void OnTick()
    if(AccountEquity()<=0)
      {
       RefreshTrackedPendingOrdersSnapshot();
+      MP_EndTick(_mpTickUs);
       return ;
      }
 
@@ -19285,10 +19397,17 @@ void OnTick()
 
 
 // Priority #1 (VMULTI-1243): Method 6 Multi-Order Combination Close / Release
+   _mpUs = MP_Begin();
    ModifyMethod6MultiOrderCombinationsOver5USD();
+   MP_End(MP_M6_COMBINATIONS, _mpUs);
 // Priority #2: Individual Order Profit Ladder (All Lots + Level 1+ Half-Close)
    if(g_lastMethod6ActionTick != CurrentTickSequence)
+     {
+      _mpUs = MP_Begin();
       SecureOneDollarProfit();
+      MP_End(MP_SECURE_ONE_DOLLAR, _mpUs);
+     }
+   _mpUs = MP_Begin();
    CheckEmaFlipHalfDistancePartialLossCut();
    CheckMaxLossCap001Lots();
    Check90PctSLAdversePartialCutAndDoubleSL();
@@ -19301,10 +19420,14 @@ void OnTick()
 
    if(InpEnableBasketProfitClose)
       CheckBasketProfitClose();
+   MP_End(MP_LOSS_CUTS_RELIEF, _mpUs);
 
 // USER RULE: Spike Profit Ladder ($5 step ladder, live SL trail & 50% profit protection)
+   _mpUs = MP_Begin();
    ManageSpikeProfitLadder();
+   MP_End(MP_SPIKE_LADDER_MID, _mpUs);
 
+   _mpUs = MP_Begin();
    if(InpCancelPendingReEntryOnLoss)
       CancelPendingReEntryOnLoss(0);
 
@@ -19327,14 +19450,17 @@ void OnTick()
          modifyOnlyBuyOrders();
      }
    CheckAndCloseOrphanFLIPBasketSupportOrders();
+   MP_End(MP_COMBO_BASKET_MGRS, _mpUs);
 
 
 //ManageDubaiNightOneSideCloseAll();
 
 // IsDailyEquityStopReached(); // Moved to top of OnTick() for immediate close on first hit tick
 
+   _mpUs = MP_Begin();
    UpdateMomentumBackground();
    UpdateDubaiTradingPauseDashboard();
+   MP_End(MP_MOM_AND_DUBAI_DASH, _mpUs);
    uint tickStartMs=GetTickCount();
 
 // STREAMLINED EXITS: Disabled conflicting secondary ladders to let Manage5PercentLadderReset & SecureOneDollarProfit lead
@@ -19343,7 +19469,10 @@ void OnTick()
    EquityProfitLadder5();             // Enabled: Lowest Equity Recovery Ladder (-$100 SL gap on step hit)
 // CloseOppositeOrdersOnEmaDistance();// DISABLED: Preserves breathing cushion during EMA trend shifts
 
+   _mpUs = MP_Begin();
    UpdateLiquiditySweepDetectorOnChart();
+   MP_End(MP_LIQ_SWEEP_DETECTOR, _mpUs);
+   _mpUs = MP_Begin();
    SyncHorizontalLineActivationTimers();
    SyncSweepOppositeBlockState();
    SyncHorizontalLineStartPendingCleanup();
@@ -19353,6 +19482,7 @@ void OnTick()
    ProcessDirectHLineStartOrders();
    ProcessActiveHLineLossRecoveryEntries();
    UpdateEmaAlignedSslGateDisplay();
+   MP_End(MP_HLINE_SYNC_GATES, _mpUs);
 // ManageLsdSweepLineStopLossProtection(); // DISABLED: LSD Sweep lines only create FlipBasketSupport, DO NOT modify/close orders
 
    datetime hTmpStartG = 0, hTmpStartR = 0;
@@ -19371,19 +19501,24 @@ void OnTick()
 
    if(InpEnableLsdSweepFlipBasketSupport)
       CheckLsdSweepFlipBasketSupportOrder(); // Stage 2: Line Active support order creation (Disabled)
+   _mpUs = MP_Begin();
    ManageHorizontalOrderEndedStopLoss(); // USER RULE: When horizontal line ends, modify open horizontal order with $50 gap SL
    ManageHorizontalLineEndedBreakoutStopLoss(); // USER RULE: When horizontal line ends & price breaks past line by $100: modify ALL open orders SL to LinePrice +/- $200
    ManageHorizontalLineProfitLiveStopLoss(); // USER RULE: Opposite horizontal line active + order profit >= $0.50 -> modify SL to live price
    ManageHorizontalLineEndedProfitLiveStopLoss(); // USER RULE: When ANY horizontal line ends: modify open orders (profit > $0.50) SL to live price
    Check1HourHorizontalLinePendingOrders(); // USER RULE: If horizontal line live > 1 hour & live price near $50 -> create pending order (Red: SELL, Green: BUY)
+   MP_End(MP_HLINE_END_1HR_PEND, _mpUs);
 
+   _mpUs = MP_Begin();
    CleanupType1StallPendingAndArmedOrders();
 
    CheckEmaMismatchReversalOrders();
    ProcessRecoveringStrengthEntry();
    ManageType2OneOrder();
+   MP_End(MP_CLEANUP_STALL_RSB_T2, _mpUs);
 
 // ===== 3-TYPE MODULAR SYSTEM DISPATCHER =====
+   _mpUs = MP_Begin();
    if(IsType3SpikeActive())
      {
       // TYPE 3: SPIKE & CLIMAX ACTIVE
@@ -19429,19 +19564,25 @@ void OnTick()
       // Process standard multi-order pair combinations only when not in Type 3 spike
       ModifyPairProfitWithStopLoss();
      }
+   MP_End(MP_REGIME_DISPATCHER, _mpUs);
 
 // Periodic 3-Type Telemetry Diagnostics
    PrintThreeTypeTelemetrySummary();
 
+   _mpUs = MP_Begin();
    OnTickCore();
+   MP_End(MP_ONTICK_CORE_TOTAL, _mpUs);
    OnTickPerformanceEnd(tickStartMs);
 // ModifyMethod6MultiOrderCombinationsOver5USD(); // Moved to Priority #1 before SecureOneDollarProfit() (VMULTI-1243)
+   _mpUs = MP_Begin();
    CheckAndDrawMultiOrderClosedIcons(); // Multi-order closed icons (+2, +3, +4...) for all 6 methods
    ProcessMethodAnalyticsTracker(); // Track released profit for all methods
+   MP_End(MP_MULTI_ICONS_ANALYTICS, _mpUs);
 
 
    if(Time[0] != LastVShapeCheckedTime)
      {
+      ulong _mpNewBarUs = MP_Begin();
       GlobalVShapeBuy = false;
       GlobalVShapeSell = false;
       LastVShapeCheckedTime = Time[0];
@@ -19630,10 +19771,12 @@ void OnTick()
         }
 
       ScanAndMarkStructuralPatterns();
-
+      MP_End(MP_NEWBAR_VSHAPE_PATTERNS, _mpNewBarUs);
 
      } // <-- End of new candle block
+   _mpUs = MP_Begin();
    DrawMomentumMarkers();
+   MP_End(MP_DRAW_MOM_MARKERS, _mpUs);
 
 // ==========================================================
 // 5-MINUTE TIMER CHECKS (RUNS EVERY TICK, OUTSIDE BAR BLOCK)
@@ -19672,9 +19815,16 @@ void OnTick()
       PendingVShapeSellTime = 0;
      }
 
+   _mpUs = MP_Begin();
    ProcessOrderLoggerTick();
+   MP_End(MP_ORDER_LOGGER_TICK, _mpUs);
+   _mpUs = MP_Begin();
    UpdateEmaAlignedSslGateDisplay();
+   MP_End(MP_EMA_GATE_DISPLAY_END, _mpUs);
+   _mpUs = MP_Begin();
    RefreshTrackedPendingOrdersSnapshot();
+   MP_End(MP_REFRESH_PEND_SNAPSHOT, _mpUs);
+   MP_EndTick(_mpTickUs);
 
   }
 //+------------------------------------------------------------------+
@@ -20191,6 +20341,7 @@ void OnTickCore()
    RefreshRates();
 
 // --- UPDATE GLOBAL TICK VARIABLES ---
+   ulong _mpCoreUs = MP_Begin();
    GlobalEmaAngle30 = GetEmaAngleDegrees(30);
    GlobalEmaAngle200 = GetEmaAngleDegrees(200);
 
@@ -20243,6 +20394,7 @@ void OnTickCore()
 
 
    UpdateOrderCacheIfNeeded();
+   MP_End(MP_CORE_IND_CACHE, _mpCoreUs);
 
    TradeResetThisTick = false;
 
@@ -20270,6 +20422,7 @@ void OnTickCore()
 
 
 
+   _mpCoreUs = MP_Begin();
    UpdateDailyLossProtection(dailyState);
 
    CheckLatestClosedTradeProtection();
@@ -20360,15 +20513,18 @@ void OnTickCore()
      }
    if(EquityResetReEntryPending)
       ProcessEquityResetReEntry(dailyState);
+   MP_End(MP_CORE_RECOVERY_PROT, _mpCoreUs);
    if(TradeOperationFailedThisTick)
      {
       UpdateDashboardsThrottled(dailyState);
       return;
      }
 
+   _mpCoreUs = MP_Begin();
    if(ShowSSLLines)
       UpdateSSLChannelOnTick();
    UpdateEMALineOnChart();
+   MP_End(MP_CORE_SSL_EMA_REDRAW, _mpCoreUs);
 
    if(!TradeResetThisTick)
       ManageProfitReEntryMomentumGate();
@@ -20391,9 +20547,14 @@ void OnTickCore()
       return;
      }
    if(EnableProfitLadder1 || EnableProfitLadder2)
+     {
+      _mpCoreUs = MP_Begin();
       // ManageProfitLadder(); // Disabled: replaced by raw price gap ladder
       ManageProfitLadderWithRawPriceGap();
+      MP_End(MP_CORE_PROFIT_LADDER_RAW, _mpCoreUs);
+     }
 
+   _mpCoreUs = MP_Begin();
    ManageSingleOrderReverseMomentumShield();
 
    if(InpEnablePartialLossCut)
@@ -20401,6 +20562,7 @@ void OnTickCore()
 
    if(InpEnablePartialLossAbove50)
       ManagePartialClosesLossAbove50();
+   MP_End(MP_CORE_PARTIAL_LOSS_CUTS, _mpCoreUs);
 
    if(TradeOperationFailedThisTick)
      {
@@ -20408,7 +20570,9 @@ void OnTickCore()
       return;
      }
 
+   _mpCoreUs = MP_Begin();
    UpdateDashboardsThrottled(dailyState);
+   MP_End(MP_CORE_DASH_THROTTLED, _mpCoreUs);
 
 // CloseOppositeProfitableOrdersIndependent(OP_BUY);
 
@@ -20418,6 +20582,7 @@ void OnTickCore()
    if(Bars < SSLPeriod + 20)
       return;
 
+   _mpCoreUs = MP_Begin();
    bool buySignal  = IsLiveBuySignal();
    bool sellSignal = IsLiveSellSignal();
    bool counterEmaBuySignal  = (buySignal && IsCounterEmaExhaustionSetup(OP_BUY));
@@ -20646,9 +20811,14 @@ void OnTickCore()
         }
 
    ProcessLiquiditySweepSignalEntries(dailyState);
+   MP_End(MP_CORE_SPIKE_AND_SIGNALS, _mpCoreUs);
 
    if(Bars >= SSLPeriod + 20 && !TradeResetThisTick)
+     {
+      _mpCoreUs = MP_Begin();
       CheckForProfitableClosedOrder(dailyState);
+      MP_End(MP_CORE_CHECK_PROFIT_CLS, _mpCoreUs);
+     }
   }
 
 //+------------------------------------------------------------------+
@@ -21638,7 +21808,10 @@ void LogTradeTiming(string operation,uint startedMs)
       return;
    uint elapsed=GetTickCount()-startedMs;
    if((int)elapsed>=SlowTradeRequestLogThresholdMs)
+     {
       Print("SLOW TRADE REQUEST: ",operation," ElapsedMs=",elapsed);
+      LogEAEvent("WARN", "SLOW_TRADE", StringFormat("Operation=%s | ElapsedMs=%u | ThresholdMs=%d", operation, elapsed, SlowTradeRequestLogThresholdMs));
+     }
   }
 
 //+------------------------------------------------------------------+
@@ -21650,7 +21823,10 @@ void OnTickPerformanceEnd(uint startedMs)
       return;
    uint elapsed=GetTickCount()-startedMs;
    if((int)elapsed>=SlowTickLogThresholdMs)
+     {
       Print("SLOW EA TICK: ElapsedMs=",elapsed);
+      LogEAEvent("WARN", "SLOW_TICK", StringFormat("OnTickSlice ElapsedMs=%u | ThresholdMs=%d", elapsed, SlowTickLogThresholdMs));
+     }
   }
 
 string TradeErrorBlockedKeys[200];
@@ -37796,6 +37972,7 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 //+------------------------------------------------------------------+
 
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/logger_engine.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_MethodProfiler.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+

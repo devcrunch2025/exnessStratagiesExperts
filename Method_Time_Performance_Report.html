@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EA Method Time Performance — Demo &amp; Tester</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel2: #0f172a;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --demo: #38bdf8;
+    --tester: #a78bfa;
+    --live: #34d399;
+    --hot: #f87171;
+    --warn: #fbbf24;
+    --good: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px 24px 40px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button, a.btn {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  button:hover, a.btn:hover { background: #1e293b; }
+  button.active { background: #1d4ed8; border-color: #3b82f6; color: #fff; font-weight: 600; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .banner {
+    background: #172554;
+    border: 1px solid #1e40af;
+    border-radius: 10px;
+    padding: 12px 15px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .banner.warn { background: #422006; border-color: #a16207; color: #fef08a; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px 15px;
+  }
+  .kl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .kv { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .ks { color: var(--dim); font-size: 11.5px; margin-top: 2px; }
+  .demo-txt { color: var(--demo); }
+  .tester-txt { color: var(--tester); }
+  .hot { color: var(--hot); font-weight: 600; }
+  .warn-txt { color: var(--warn); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input[type=search] {
+    background: var(--panel2);
+    border: 1px solid #334155;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 13px;
+    min-width: 260px;
+  }
+  label.chk { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--panel); }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  th { background: var(--panel2); color: var(--muted); font-size: 11px; text-transform: uppercase; cursor: pointer; user-select: none; position: sticky; top: 0; }
+  th:hover { color: var(--text); }
+  td.wrap { white-space: normal; min-width: 260px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.container-row { background: #13203d; font-weight: 600; }
+  tr:hover { background: rgba(56, 189, 248, 0.06); }
+  code { font-family: Consolas, Menlo, monospace; font-size: 12px; color: #bae6fd; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+  .pill.high { background: rgba(248,113,113,.16); color: #fca5a5; }
+  .pill.med { background: rgba(251,191,36,.16); color: #fde68a; }
+  .pill.low { background: rgba(74,222,128,.16); color: #86efac; }
+  .chart-row { display: grid; grid-template-columns: 245px 1fr 78px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 12px; }
+  .bar-track { background: #1e293b; border-radius: 5px; height: 11px; overflow: hidden; margin-bottom: 2px; }
+  .bar-demo { background: linear-gradient(90deg, #0284c7, #38bdf8); height: 100%; }
+  .bar-tester { background: linear-gradient(90deg, #7c3aed, #a78bfa); height: 100%; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>EA Method Time Performance — Demo &amp; Tester</h1>
+    <div class="sub" id="hdr-sub">Live <code>GetMicrosecondCount()</code> profiling from <code>LIVE 7024 (v40.85)</code> + static <code>OnTick()</code> hot-spot audit</div>
+  </div>
+  <div class="actions">
+    <button type="button" id="btn-refresh">Refresh Data</button>
+    <a class="btn" href="/#rules">EA Rules</a>
+    <a class="btn" href="/">Log Viewer</a>
+  </div>
+</header>
+
+<div class="tabs">
+  <button type="button" class="tab active" data-tab="compare">Compare (Demo vs Tester)</button>
+  <button type="button" class="tab" data-tab="demo">Demo Live</button>
+  <button type="button" class="tab" data-tab="tester">Tester</button>
+  <button type="button" class="tab" data-tab="audit">Static Code Audit (LIVE 7024)</button>
+</div>
+
+<div id="status-banner" class="banner">Loading method timing CSV files from Demo and Tester folders...</div>
+<div id="view-root"></div>
+
+<script>
+(() => {
+  let payload = null;
+  let activeTab = "compare";
+  let sortCol = "totalMs";
+  let sortDir = -1;
+  let searchQ = "";
+  let hideContainers = false;
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+  const fmt = (v, d = 2) => num(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const isContainer = name => name === "OnTick_TOTAL" || name === "OnTickCore_TOTAL";
+
+  const STATIC_AUDIT = [
+    { sev: "HIGH", area: "Duplicate per-tick execution", item: "ManageSpikeProfitLadder()", loc: "V_EMAMULTIPLE_SMALL_LOTS.mq4:18947 & 19306", detail: "Called TWICE on every active tick — scans all open orders, evaluates spike buckets, and updates ladder state twice per tick." },
+    { sev: "HIGH", area: "Duplicate per-tick execution", item: "ManageHorizontalLineProfitLiveStopLoss() & Ended()", loc: "V_EMAMULTIPLE_SMALL_LOTS.mq4:18953,18956 & 19376,19377", detail: "Both functions run twice on every tick (before pause gate AND again inside active processing)." },
+    { sev: "HIGH", area: "Full O(H) history scans", item: "OrdersHistoryTotal() in OnTick hot path", loc: "L2553, L2684 (SSL30Min), L34943 (CheckProfitableClosed), L21485 (Analytics), L19439 (MultiIcons)", detail: "23+ full history scans exist in the main .mq4 (plus 12 in LiquiditySweep & 3 in OrderClosing/Logger). As closed order count grows to hundreds/thousands in Tester or Demo, every unthrottled scan slows down linearly." },
+    { sev: "HIGH", area: "Combinatorial search", item: "ModifyMethod6MultiOrderCombinationsOver5USD()", loc: "V_Small_OrderClosing.mqh:970", detail: "Evaluates up to 100 eligible orders across pairs (30), triplets (20), and quartets (12) on every tick before Priority #2 exits." },
+    { sev: "HIGH", area: "Chart UI & Object churn", item: "ChartRedraw(0) & ObjectsTotal() calls", loc: "40+ ChartRedraw(0) in .mq4 + 8 in Dashboard + 12 in LiquiditySweep", detail: "Noticeably slows Demo live UI and Visual Strategy Tester whenever objects are created/updated/deleted frequently (especially unthrottled sweeps or pause loops)." },
+    { sev: "MED", area: "Duplicate indicator reads", item: "GetEmaAngleDegrees(30/200) & GetCurrentSSLDirection()", loc: "L18917-18919 & L20194-20199", detail: "Both EMA angles (30 & 200) and SSL direction are recomputed twice on every non-paused tick (plus redundant iMA(..., 200) calls across OnTick)." },
+    { sev: "MED", area: "Blind spot in old timer", item: "OnTickPerformanceEnd(tickStartMs)", loc: "L19338 -> L19437", detail: "The legacy tick timer only wrapped lines 19338-19437 (missing lines 18829-19337 AND lines 19438-20156, including NewBar V-Shape/Patterns and OrderLogger)." },
+    { sev: "MED", area: "Duplicate display update", item: "UpdateEmaAlignedSslGateDisplay()", loc: "L19355 & L19676", detail: "Called twice inside non-paused OnTick() (plus once in paused branch at L19219)." },
+    { sev: "MED", area: "New-bar heavy scan", item: "ScanAndMarkStructuralPatterns() + V-Shape scan", loc: "L19443-19635", detail: "Runs once per M1 bar; low total % over thousands of ticks, but typically creates the highest Max (ms) single-tick spikes." },
+    { sev: "LOW", area: "Throttled file I/O", item: "GenerateOrderCommentPerformanceHtmlReport(false)", loc: "L12197-12207", detail: "Throttled by historyCount/openCount/60s, though on active Demo days with frequent order changes it re-scans full OrdersHistoryTotal() and rewrites HTML." }
+  ];
+
+  async function loadData() {
+    const banner = document.getElementById("status-banner");
+    try {
+      const res = await fetch("/api/method-perf");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      payload = await res.json();
+      updateBanner();
+      render();
+    } catch (err) {
+      banner.className = "banner warn";
+      banner.textContent = `Could not load /api/method-perf (${err.message}). Make sure EA_Log_Viewer_Server.js is running on http://127.0.0.1:1234/.`;
+      render();
+    }
+  }
+
+  function updateBanner() {
+    const banner = document.getElementById("status-banner");
+    if (!payload) return;
+    const hasDemo = Boolean(payload.demo && payload.demo.rows && payload.demo.rows.length);
+    const hasTester = Boolean(payload.tester && payload.tester.rows && payload.tester.rows.length);
+    if (hasDemo && hasTester) {
+      banner.className = "banner";
+      banner.innerHTML = `Loaded live measurements — <strong class="demo-txt">DEMO</strong> (${esc(payload.demo.meta.ticks)} ticks, updated ${esc(payload.demo.meta.updatedAt)}) &amp; <strong class="tester-txt">TESTER</strong> (${esc(payload.tester.meta.ticks)} ticks, updated ${esc(payload.tester.meta.updatedAt)}).`;
+    } else if (hasDemo || hasTester) {
+      const got = hasDemo ? "DEMO" : "TESTER";
+      const missing = hasDemo ? "TESTER" : "DEMO";
+      banner.className = "banner warn";
+      banner.innerHTML = `Loaded <strong>${got}</strong> measurements, but no <strong>${missing}</strong> CSV found yet. Run <code>LIVE 7024 (v40.85)</code> in ${missing} (flushes every 30s and on exit), then click <strong>Refresh Data</strong>.`;
+    } else {
+      banner.className = "banner warn";
+      banner.innerHTML = `No live <code>*_MethodTimePerf_*.csv</code> files found yet for Demo or Tester. Attach/reload <strong><code>LIVE 7024 (v40.85)</code></strong> in Demo and run a Tester pass (reports flush automatically every 30s and on <code>OnDeinit</code>), then click <strong>Refresh Data</strong>. Meanwhile, review the <strong>Static Code Audit</strong> tab below.`;
+    }
+  }
+
+  function renderKpis(dataset, label, colorCls) {
+    if (!dataset || !dataset.rows || !dataset.rows.length) {
+      return `<div class="kpi-grid"><div class="kpi-card"><div class="kl">${esc(label)} Status</div><div class="kv ${colorCls}">No CSV Yet</div><div class="ks">Run LIVE 7024 (v40.85) for 30s+ or finish a Tester run</div></div></div>`;
+    }
+    const m = dataset.meta;
+    const totalRow = dataset.rows.find(r => r.methodName === "OnTick_TOTAL");
+    const nonCont = dataset.rows.filter(r => !isContainer(r.methodName) && !r.methodName.startsWith("Core:"));
+    const topTotal = nonCont.slice().sort((a, b) => b.totalMs - a.totalMs)[0];
+    const topMax = nonCont.slice().sort((a, b) => b.maxMs - a.maxMs)[0];
+    const avgTickUs = m.ticks > 0 ? (m.totalTickMs * 1000 / m.ticks) : 0;
+    return `<div class="kpi-grid">
+      <div class="kpi-card"><div class="kl">${esc(label)} Ticks</div><div class="kv ${colorCls}">${num(m.ticks).toLocaleString()}</div><div class="ks">${esc(m.version)} · ${esc(m.symbol)} ${esc(m.period)} · Wall ${fmt(m.elapsedWallSec, 1)}s</div></div>
+      <div class="kpi-card"><div class="kl">Avg OnTick</div><div class="kv">${fmt(avgTickUs, 1)} &micro;s</div><div class="ks">${fmt(avgTickUs / 1000, 3)} ms/tick · Total ${fmt(m.totalTickMs, 1)} ms</div></div>
+      <div class="kpi-card"><div class="kl">Max OnTick Spike</div><div class="kv ${totalRow && totalRow.maxMs > 50 ? "hot" : "warn-txt"}">${fmt(totalRow ? totalRow.maxMs : 0, 2)} ms</div><div class="ks">&gt;10ms: ${totalRow ? totalRow.over10ms : 0} · &gt;50ms: ${totalRow ? totalRow.over50ms : 0}</div></div>
+      <div class="kpi-card"><div class="kl">Top Total Time</div><div class="kv" style="font-size:14px"><code>${esc(topTotal ? topTotal.methodName : "N/A")}</code></div><div class="ks">${topTotal ? `${fmt(topTotal.totalMs, 1)} ms (${fmt(topTotal.pctOfOnTick, 1)}% of OnTick)` : ""}</div></div>
+      <div class="kpi-card"><div class="kl">Worst Single Spike</div><div class="kv" style="font-size:14px"><code>${esc(topMax ? topMax.methodName : "N/A")}</code></div><div class="ks">${topMax ? `Max ${fmt(topMax.maxMs, 2)} ms · Avg ${fmt(topMax.avgUs, 1)} &micro;s` : ""}</div></div>
+    </div>`;
+  }
+
+  function renderSingleTable(dataset, label) {
+    if (!dataset || !dataset.rows || !dataset.rows.length) {
+      return `<div class="card"><p class="sub">No timing CSV recorded yet for <strong>${esc(label)}</strong>.</p></div>`;
+    }
+    let rows = dataset.rows.slice();
+    if (hideContainers) rows = rows.filter(r => !isContainer(r.methodName));
+    if (searchQ) rows = rows.filter(r => r.methodName.toLowerCase().includes(searchQ));
+    rows.sort((a, b) => {
+      const av = a[sortCol], bv = b[sortCol];
+      if (typeof av === "string") return av.localeCompare(bv) * sortDir;
+      return (num(av) - num(bv)) * sortDir;
+    });
+
+    const cols = [
+      ["methodName", "Method / Block", ""],
+      ["calls", "Calls", "num"],
+      ["callsPerTick", "Calls/Tick", "num"],
+      ["totalMs", "Total (ms)", "num"],
+      ["avgUs", "Avg (µs)", "num"],
+      ["maxMs", "Max (ms)", "num"],
+      ["pctOfOnTick", "% OnTick", "num"],
+      ["over1ms", ">1ms", "num"],
+      ["over10ms", ">10ms", "num"],
+      ["over50ms", ">50ms", "num"]
+    ];
+    const barCls = label === "TESTER" ? "bar-tester" : "bar-demo";
+    return `<div class="card">
+      <div class="controls">
+        <input type="search" id="tbl-search" placeholder="Filter method name..." value="${esc(searchQ)}">
+        <label class="chk"><input type="checkbox" id="chk-hide-cont"${hideContainers ? " checked" : ""}> Hide container totals (OnTick_TOTAL / OnTickCore_TOTAL)</label>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr>${cols.map(([k, lbl, c]) => `<th class="${c}" data-sort="${k}">${esc(lbl)}${sortCol === k ? (sortDir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}<th>Share</th></tr></thead>
+        <tbody>
+          ${rows.map(r => {
+            const cont = isContainer(r.methodName);
+            const pctCls = !cont && r.pctOfOnTick >= 20 ? "hot" : (!cont && r.pctOfOnTick >= 8 ? "warn-txt" : "");
+            return `<tr class="${cont ? "container-row" : ""}">
+              <td><code>${esc(r.methodName)}</code></td>
+              <td class="num">${num(r.calls).toLocaleString()}</td>
+              <td class="num">${fmt(r.callsPerTick, 2)}</td>
+              <td class="num">${fmt(r.totalMs, 2)}</td>
+              <td class="num">${fmt(r.avgUs, 1)}</td>
+              <td class="num ${!cont && r.maxMs >= 20 ? "hot" : ""}">${fmt(r.maxMs, 2)}</td>
+              <td class="num ${pctCls}">${fmt(r.pctOfOnTick, 1)}%</td>
+              <td class="num">${num(r.over1ms).toLocaleString()}</td>
+              <td class="num ${r.over10ms > 0 ? "warn-txt" : ""}">${num(r.over10ms).toLocaleString()}</td>
+              <td class="num ${r.over50ms > 0 ? "hot" : ""}">${num(r.over50ms).toLocaleString()}</td>
+              <td style="min-width:120px"><div class="bar-track"><div class="${barCls}" style="width:${Math.min(100, Math.max(0, r.pctOfOnTick)).toFixed(1)}%"></div></div></td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table></div>
+      <p class="sub" style="margin-top:10px">File: <code>${esc(dataset.meta.filePath || "")}</code> · Updated ${esc(dataset.meta.updatedAt || "")}</p>
+    </div>`;
+  }
+
+  function renderCompare() {
+    const demo = payload && payload.demo;
+    const tester = payload && payload.tester;
+    const map = new Map();
+    if (demo && demo.rows) demo.rows.forEach(r => map.set(r.methodName, { methodName: r.methodName, demo: r, tester: null }));
+    if (tester && tester.rows) tester.rows.forEach(r => {
+      const cur = map.get(r.methodName) || { methodName: r.methodName, demo: null, tester: null };
+      cur.tester = r;
+      map.set(r.methodName, cur);
+    });
+    const combined = Array.from(map.values()).filter(x => !isContainer(x.methodName));
+    combined.sort((a, b) => Math.max(b.demo ? b.demo.pctOfOnTick : 0, b.tester ? b.tester.pctOfOnTick : 0) - Math.max(a.demo ? a.demo.pctOfOnTick : 0, a.tester ? a.tester.pctOfOnTick : 0));
+
+    let html = renderKpis(demo, "DEMO", "demo-txt") + renderKpis(tester, "TESTER", "tester-txt");
+    if (!combined.length) {
+      return html + renderAudit();
+    }
+    const top15 = combined.slice(0, 15);
+    const maxPct = Math.max(1, ...top15.map(x => Math.max(x.demo ? x.demo.pctOfOnTick : 0, x.tester ? x.tester.pctOfOnTick : 0)));
+    html += `<div class="card">
+      <h2 style="margin:0 0 8px;font-size:16px">Top 15 Time-Consuming Methods (% of OnTick)</h2>
+      <div class="legend"><span><span class="dot" style="background:var(--demo)"></span>DEMO</span><span><span class="dot" style="background:var(--tester)"></span>TESTER</span></div>
+      ${top15.map(x => {
+        const dp = x.demo ? x.demo.pctOfOnTick : 0;
+        const tp = x.tester ? x.tester.pctOfOnTick : 0;
+        return `<div class="chart-row">
+          <code style="overflow:hidden;text-overflow:ellipsis">${esc(x.methodName)}</code>
+          <div>
+            <div class="bar-track"><div class="bar-demo" style="width:${(dp / maxPct * 100).toFixed(1)}%"></div></div>
+            <div class="bar-track"><div class="bar-tester" style="width:${(tp / maxPct * 100).toFixed(1)}%"></div></div>
+          </div>
+          <div class="num" style="font-size:11px"><span class="demo-txt">${fmt(dp, 1)}%</span> / <span class="tester-txt">${fmt(tp, 1)}%</span></div>
+        </div>`;
+      }).join("")}
+    </div>`;
+
+    let rows = combined.slice();
+    if (searchQ) rows = rows.filter(x => x.methodName.toLowerCase().includes(searchQ));
+    html += `<div class="card">
+      <div class="controls"><input type="search" id="tbl-search" placeholder="Filter method name..." value="${esc(searchQ)}"></div>
+      <div class="table-wrap"><table>
+        <thead><tr>
+          <th>Method</th>
+          <th class="num demo-txt">Demo %</th><th class="num demo-txt">Demo Avg (&micro;s)</th><th class="num demo-txt">Demo Max (ms)</th><th class="num demo-txt">Demo &gt;10ms</th>
+          <th class="num tester-txt">Tester %</th><th class="num tester-txt">Tester Avg (&micro;s)</th><th class="num tester-txt">Tester Max (ms)</th><th class="num tester-txt">Tester &gt;10ms</th>
+        </tr></thead>
+        <tbody>${rows.map(x => `<tr>
+          <td><code>${esc(x.methodName)}</code></td>
+          <td class="num">${x.demo ? fmt(x.demo.pctOfOnTick, 1) + "%" : "—"}</td>
+          <td class="num">${x.demo ? fmt(x.demo.avgUs, 1) : "—"}</td>
+          <td class="num">${x.demo ? fmt(x.demo.maxMs, 2) : "—"}</td>
+          <td class="num">${x.demo ? x.demo.over10ms : "—"}</td>
+          <td class="num">${x.tester ? fmt(x.tester.pctOfOnTick, 1) + "%" : "—"}</td>
+          <td class="num">${x.tester ? fmt(x.tester.avgUs, 1) : "—"}</td>
+          <td class="num">${x.tester ? fmt(x.tester.maxMs, 2) : "—"}</td>
+          <td class="num">${x.tester ? x.tester.over10ms : "—"}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+    </div>`;
+    return html;
+  }
+
+  function renderAudit() {
+    return `<div class="card">
+      <h2 style="margin:0 0 6px;font-size:16px">Static Code Hot-Spot Audit (<code>V_EMAMULTIPLE_SMALL_LOTS.mq4</code>)</h2>
+      <p class="sub" style="margin-bottom:12px">Source-verified structural bottlenecks found before live timing collection. Run <strong>LIVE 7024</strong> in Demo &amp; Tester to replace hypotheses with exact microsecond rankings.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Impact</th><th>Category</th><th>Method / Area</th><th>Source Location</th><th>Why It Consumes Time</th></tr></thead>
+        <tbody>${STATIC_AUDIT.map(a => `<tr>
+          <td><span class="pill ${a.sev.toLowerCase()}">${esc(a.sev)}</span></td>
+          <td>${esc(a.area)}</td>
+          <td><code>${esc(a.item)}</code></td>
+          <td><code>${esc(a.loc)}</code></td>
+          <td class="wrap">${esc(a.detail)}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+    </div>`;
+  }
+
+  function render() {
+    const root = document.getElementById("view-root");
+    if (activeTab === "compare") root.innerHTML = renderCompare();
+    else if (activeTab === "demo") root.innerHTML = renderKpis(payload && payload.demo, "DEMO", "demo-txt") + renderSingleTable(payload && payload.demo, "DEMO");
+    else if (activeTab === "tester") root.innerHTML = renderKpis(payload && payload.tester, "TESTER", "tester-txt") + renderSingleTable(payload && payload.tester, "TESTER");
+    else root.innerHTML = renderAudit();
+
+    const searchEl = document.getElementById("tbl-search");
+    if (searchEl) searchEl.addEventListener("input", e => { searchQ = e.target.value.trim().toLowerCase(); render(); });
+    const chk = document.getElementById("chk-hide-cont");
+    if (chk) chk.addEventListener("change", e => { hideContainers = e.target.checked; render(); });
+    root.querySelectorAll("th[data-sort]").forEach(th => {
+      th.addEventListener("click", () => {
+        const col = th.dataset.sort;
+        if (sortCol === col) sortDir *= -1;
+        else { sortCol = col; sortDir = col === "methodName" ? 1 : -1; }
+        render();
+      });
+    });
+  }
+
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeTab = btn.dataset.tab;
+      render();
+    });
+  });
+  document.getElementById("btn-refresh").addEventListener("click", loadData);
+  loadData();
+})();
+</script>
+</body>
+</html>
