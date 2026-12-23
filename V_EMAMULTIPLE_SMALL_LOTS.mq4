@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.13"
+#property version     "41.15"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7053 100GAP (41.13) Rescue3L";
+string glbVersion      = "LIVE 7055 RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7055 100GAP (41.15) RscNoSpk";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -671,7 +671,8 @@ int    InpSidewaysCooldownMin            = 5;      // Wait minutes after an SDW_
 bool   InpSidewaysShowVisuals            = true;   // Draw Top (Red), Bottom (Lime), Midline & shaded zone on chart
 
 // ===== 3-LAYER STALLED ORDER ZERO-LOSS RESCUE (ALL ORDER TYPES INCL. SSL) =====
-bool   InpEnableStalledOrderRescue        = false;//true;   // Master switch: monitor ALL open orders whose SL is still on loss side & maxFav < $200
+bool   InpEnableStalledOrderRescue        = true;   // Master switch: monitor ALL open orders whose SL is still on loss side & maxFav < $200
+int    InpStalledRescueMinOpenOrders      = 5;      // Execute rescue actions ONLY when open market order count > 5 (6+ open)
 bool   InpStalledRescueEnableLayer1       = true;   // Layer 1: Bounce-to-BE small-profit close (never closes solo order < $0)
 bool   InpStalledRescueEnableLayer2       = true;   // Layer 2: Half-step BE lock at +$100 raw -> SL = Open +/- $15 raw
 bool   InpStalledRescueEnableLayer3       = true;   // Layer 3: Pair oldest stalled loser with winner(s) when combined net >= +$0.50 * mult

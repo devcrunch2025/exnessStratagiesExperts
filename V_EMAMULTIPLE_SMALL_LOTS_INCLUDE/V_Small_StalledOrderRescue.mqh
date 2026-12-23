@@ -99,6 +99,13 @@ void StalledRescuePruneClosedTickets(const int &openTickets[])
      }
   }
 
+bool IsStalledRescueExcludedSpikeOrder(string cmt)
+  {
+   return (IsSpikeFallOrHikeOrderComment(cmt) ||
+           StringFind(cmt, "SPK_REV_", 0) == 0 ||
+           StringFind(cmt, "M7_", 0) == 0);
+  }
+
 bool IsStalledRescueSLOnLossSide(int orderType, double openPrice, double curSL)
   {
    if(curSL <= 0.0)
@@ -211,6 +218,10 @@ void ManageStalledOrderZeroLossRescue()
       ArrayResize(openTkts, oSz + 1);
       openTkts[oSz] = tkt;
 
+      // Exclude all Spike family orders (SPIKE/FALL/HIKE/RISE/SPK_REV_/M7_) from L1, L2, and L3 (including L3 winner pool)
+      if(IsStalledRescueExcludedSpikeOrder(cmt))
+         continue;
+
       int idx    = StalledRescueFindOrAddTicket(tkt, favRaw, advRaw);
       double mFav = g_srMaxFav[idx];
       double mAdv = g_srMaxAdv[idx];
@@ -275,6 +286,11 @@ void ManageStalledOrderZeroLossRescue()
      }
 
    StalledRescuePruneClosedTickets(openTkts);
+
+   // Execute Layers 1, 2, and 3 only when open market order count > 5 (6+ open orders)
+   // Excursion tracking above still runs so maxFav/maxAdv are accurate when count crosses > 5
+   if(ArraySize(openTkts) <= MathMax(0, InpStalledRescueMinOpenOrders))
+      return;
 
    // --- Execute Layer 2: Half-Step BE Lock ($100 -> SL = Open +/- $15) ---
    for(int i = 0; i < ArraySize(l2Tkts); i++)
