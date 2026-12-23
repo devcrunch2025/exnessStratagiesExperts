@@ -657,8 +657,8 @@ double InpSidewaysMaxEmaAngleDeg         = 2.0;    // Max |EMA200 angle| for fla
 int    InpSidewaysMinEdgeTouches         = 2;      // Min touches near top AND near bottom to confirm box
 double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box height (top SELL / bottom BUY)
 double InpSidewaysLotSize                = 0.01;   // Strict max lot size (always unscaled 0.01L)
-int    InpSidewaysMaxBuyOrders           = 1;      // Strict max active SDW_BUY orders (open + pending)
-int    InpSidewaysMaxSellOrders          = 1;      // Strict max active SDW_SELL orders (open + pending)
+int    InpSidewaysMaxBuyOrders           = 10;      // Strict max active SDW_BUY orders (open + pending)
+int    InpSidewaysMaxSellOrders          = 10;      // Strict max active SDW_SELL orders (open + pending)
 double InpSidewaysTPFillPct              = 0.72;   // Unused: SDW_ TP now uses default TakeProfitRawPriceGap (like SSL orders)
 double InpSidewaysSLBreakoutBufferRaw    = 250.0;  // Box breakout invalidation / edge zone buffer ($250 raw); initial SL uses StopLossRawPriceGap
 double InpSidewaysLockBETriggerPct       = 0.45;   // Lock BE+$30 SL once price travels 45% of box width
