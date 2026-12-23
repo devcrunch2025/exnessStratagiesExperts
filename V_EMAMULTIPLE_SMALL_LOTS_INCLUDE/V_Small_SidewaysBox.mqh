@@ -123,7 +123,23 @@ void SidewaysDrawHLine(string name, datetime t1, datetime t2, double px, color c
    ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
    ObjectSetInteger(0, name, OBJPROP_STYLE, style);
    ObjectSetInteger(0, name, OBJPROP_WIDTH, width);
-   ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, true);
+   ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+   ObjectSetInteger(0, name, OBJPROP_BACK, true);
+   ObjectSetString(0, name, OBJPROP_TOOLTIP, tip);
+  }
+
+void SidewaysDrawVLine(string name, datetime t, double y1, double y2, color clr, int style, int width, string tip)
+  {
+   if(ObjectFind(0, name) < 0)
+      ObjectCreate(0, name, OBJ_TREND, 0, t, y1, t, y2);
+   ObjectMove(0, name, 0, t, y1);
+   ObjectMove(0, name, 1, t, y2);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, name, OBJPROP_STYLE, style);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, width);
+   ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, false);
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
    ObjectSetInteger(0, name, OBJPROP_BACK, true);
@@ -158,17 +174,17 @@ void SidewaysDrawVisuals(int buyCnt, int sellCnt)
      }
 
    datetime t1  = (g_sdwStartTime > 0) ? g_sdwStartTime : Time[MathMin(Bars - 1, MathMax(10, InpSidewaysLookbackBars))];
-   datetime t2  = Time[0] + Period() * 60 * 12;
+   datetime t2  = Time[0] + Period() * 60 * 6;
    double   mid = (g_sdwTop + g_sdwBot) * 0.5;
    double   pad = MathMax(Point * 30.0, g_sdwWidth * 0.04);
 
-   // Translucent shaded box zone
+   // Translucent shaded box zone (distinct deep slate-blue tint)
    string rectName = SDW_OBJ_PREFIX + "ZONE";
    if(ObjectFind(0, rectName) < 0)
       ObjectCreate(0, rectName, OBJ_RECTANGLE, 0, t1, g_sdwTop, t2, g_sdwBot);
    ObjectMove(0, rectName, 0, t1, g_sdwTop);
    ObjectMove(0, rectName, 1, t2, g_sdwBot);
-   ObjectSetInteger(0, rectName, OBJPROP_COLOR, C'18,42,48');
+   ObjectSetInteger(0, rectName, OBJPROP_COLOR, C'20,52,72');
    ObjectSetInteger(0, rectName, OBJPROP_BACK, true);
    ObjectSetInteger(0, rectName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, rectName, OBJPROP_HIDDEN, true);
@@ -176,19 +192,24 @@ void SidewaysDrawVisuals(int buyCnt, int sellCnt)
                    StringFormat("SIDEWAYS BOX | Top=%.2f Bot=%.2f Width=$%.0f | Touches T=%d B=%d | Inside=%.0f%%",
                                 g_sdwTop, g_sdwBot, g_sdwWidth, g_sdwTopTouches, g_sdwBotTouches, g_sdwInsidePct));
 
-   SidewaysDrawHLine(SDW_OBJ_PREFIX + "TOP", t1, t2, g_sdwTop, clrTomato,    STYLE_SOLID, 2,
-                     StringFormat("SIDEWAYS TOP (SELL Zone) @ %.2f", g_sdwTop));
-   SidewaysDrawHLine(SDW_OBJ_PREFIX + "BOT", t1, t2, g_sdwBot, clrLime,      STYLE_SOLID, 2,
-                     StringFormat("SIDEWAYS BOT (BUY Zone) @ %.2f", g_sdwBot));
-   SidewaysDrawHLine(SDW_OBJ_PREFIX + "MID", t1, t2, mid,      clrSlateGray, STYLE_DOT,   1,
-                     StringFormat("SIDEWAYS MIDLINE @ %.2f", mid));
+   // Dashed box border (width=1 renders crisp dashes in MT4) — Gold TOP / DeepSkyBlue BOT (never Red/Lime EQH-R/EQL-G)
+   string boxTip = StringFormat("SIDEWAYS BOX [%.2f - %.2f | W=$%.0f]", g_sdwBot, g_sdwTop, g_sdwWidth);
+   SidewaysDrawHLine(SDW_OBJ_PREFIX + "TOP",   t1, t2, g_sdwTop, clrGold,        STYLE_DASH, 1,
+                     StringFormat("BOX TOP (SELL Zone) @ %.2f", g_sdwTop));
+   SidewaysDrawHLine(SDW_OBJ_PREFIX + "BOT",   t1, t2, g_sdwBot, clrDeepSkyBlue, STYLE_DASH, 1,
+                     StringFormat("BOX BOT (BUY Zone) @ %.2f", g_sdwBot));
+   SidewaysDrawHLine(SDW_OBJ_PREFIX + "MID",   t1, t2, mid,      clrSilver,      STYLE_DOT,  1,
+                     StringFormat("BOX MIDLINE @ %.2f", mid));
+   SidewaysDrawVLine(SDW_OBJ_PREFIX + "LEFT",  t1, g_sdwBot, g_sdwTop, clrSteelBlue, STYLE_DOT, 1, boxTip);
+   SidewaysDrawVLine(SDW_OBJ_PREFIX + "RIGHT", t2, g_sdwBot, g_sdwTop, clrSteelBlue, STYLE_DOT, 1, boxTip);
 
-   string topLbl = StringFormat("SIDEWAYS TOP (SELL) %.2f | W:$%.0f | B:%d/%d S:%d/%d | 0.01L",
+   // Anchor labels at the left start of the box so they stay visible instead of clipping off the right edge
+   string topLbl = StringFormat("BOX TOP (SELL) %.2f | W:$%.0f | B:%d/%d S:%d/%d | 0.01L",
                                 g_sdwTop, g_sdwWidth, buyCnt, InpSidewaysMaxBuyOrders, sellCnt, InpSidewaysMaxSellOrders);
-   string botLbl = StringFormat("SIDEWAYS BOT (BUY) %.2f | Touches T:%d B:%d",
+   string botLbl = StringFormat("BOX BOT (BUY) %.2f | T:%d B:%d",
                                 g_sdwBot, g_sdwTopTouches, g_sdwBotTouches);
-   SidewaysDrawText(SDW_OBJ_PREFIX + "TOP_TXT", Time[0], g_sdwTop + pad, topLbl, clrTomato, false);
-   SidewaysDrawText(SDW_OBJ_PREFIX + "BOT_TXT", Time[0], g_sdwBot - pad, botLbl, clrLime,   true);
+   SidewaysDrawText(SDW_OBJ_PREFIX + "TOP_TXT", t1, g_sdwTop + pad, topLbl, clrGold,        false);
+   SidewaysDrawText(SDW_OBJ_PREFIX + "BOT_TXT", t1, g_sdwBot - pad, botLbl, clrDeepSkyBlue, true);
   }
 
 void DetectSidewaysBoxOnNewBar()

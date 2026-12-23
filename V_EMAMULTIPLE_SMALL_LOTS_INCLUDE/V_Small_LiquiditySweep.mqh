@@ -88,6 +88,7 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
    bool isSslBuyForNearLineGate = (isRegularSslBuy || isSslProfitReentryBuy);
    bool isSslSellForNearLineGate = (isRegularSslSell || isSslProfitReentrySell);
    bool isRecoveryOrder = (StringFind(normalizedComment, "RECOVERY_", 0) == 0);
+   bool isSidewaysBoxOrder = (StringFind(normalizedComment, "SDW_", 0) == 0);
    bool isHorizontalOrder = (StringFind(normalizedComment, "EQH", 0) >= 0 ||
                              StringFind(normalizedComment, "EQL", 0) >= 0 ||
                              StringFind(normalizedComment, "HLINE", 0) >= 0 ||
@@ -104,6 +105,23 @@ bool IsBlockedByActiveHorizontalLines(int orderType, double reqPrice, string ord
       string side = type1BuyBlockedByRed ? "BUY" : "SELL";
       string lineName = type1BuyBlockedByRed ? "RED EQH" : "GREEN EQL";
       double linePrice = type1BuyBlockedByRed ? g_lastEqHighPrice : g_lastEqLowPrice;
+      if(isSidewaysBoxOrder)
+        {
+         int sideOpType = type1BuyBlockedByRed ? OP_BUY : OP_SELL;
+         int openCnt    = CountOrdersByType(sideOpType); // refreshes g_orderCache + GlobalBuyPL/GlobalSellPL
+         double sidePL  = GetOpenPL(sideOpType);
+         if(openCnt > 0 || sidePL < 0.0)
+           {
+            PrintFormat(">>> [ACTIVE H-LINE SIDEWAYS OVERRIDE] %s '%s' allowed despite active %s line at %.2f | Open%s=%d BasketPL=$%.2f",
+                        side, orderComment, lineName, linePrice, side, openCnt, sidePL);
+            return false;
+           }
+         string sdwReason = StringFormat("SIDEWAYS %s blocked by active %s line at %.2f (Open%s=0, BasketPL=$%.2f)",
+                                         side, lineName, linePrice, side, sidePL);
+         RecordLastOrderCreationBlock(side + " SIDEWAYS BLOCKED | ACTIVE H-LINE", sdwReason, orderType, orderComment);
+         PrintFormat(">>> [ACTIVE H-LINE SIDEWAYS BLOCK] %s '%s' | %s.", side, orderComment, sdwReason);
+         return true;
+        }
       string reason = StringFormat("TYPE 1 %s blocked by active %s line at %.2f", side, lineName, linePrice);
       RecordLastOrderCreationBlock(side + " TYPE 1 BLOCKED | ACTIVE H-LINE", reason, orderType, orderComment);
       PrintFormat(">>> [ACTIVE H-LINE TYPE 1 BLOCK] %s '%s' | active %s line at %.2f.",
