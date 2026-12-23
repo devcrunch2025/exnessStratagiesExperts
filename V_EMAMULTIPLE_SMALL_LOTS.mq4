@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.09"
+#property version     "41.11"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7049 100GAP (41.09) SdwNoOpp";
+string glbVersion      = "LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7051 100GAP (41.11) ReNoHLHL";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -87,6 +87,7 @@ double PatternOrderFixedLot = 0.01;
 
 // PAT_* independent minimum order gap
 double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
+bool   InpDisablePatternTriBuyOrders = true; // Disable PAT_TRI_BUY entries (keeps PAT_TRI_SELL, PAT_W_BUY, PAT_M_SELL active)
 
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
 bool   InpEnableSSL30MinBothSides = true;
@@ -1232,6 +1233,7 @@ void     CancelPendingReEntryOnLoss(int checkDirection = 0);
 void     CancelPendingProfitReEntryOnEmaMismatch();
 void     ActivateProfitReEntrySpikeBlock(string reasonText);
 void     ResetProfitReEntrySpikeBlock(string reasonText = "");
+bool     IsProfitReEntryBlockedByHLineOrHighLow(string &outGateTag, string &outReason);
 
 
 // ===== CUSTOM USER RULES SETTINGS =====
@@ -1819,6 +1821,8 @@ bool   InpBlockReEntryOnSslLoss       = false; // Block Profit ReEntry orders wh
 double InpReEntryMaxAllowedLossUSD    = 0.0;  // Maximum allowed loss in USD before blocking ReEntry ($0.0 = strict profit only)
 bool     InpCancelPendingReEntryOnLoss                 = true;  // Cancel existing pending ReEntry stop orders if active position turns into loss
 bool     InpDisableProfitReEntryAfterSpikeUntilEmaFlip = true;  // Disable SSL Profit ReEntry orders after spike detected until EMADirection flips
+bool     InpDisableProfitReEntryOnActiveHLine          = true;  // Disable SSL Profit ReEntry orders while any Horizontal Line (EQH-R / EQL-G) is active
+bool     InpDisableProfitReEntryOnHighLowSignal        = true;  // Disable SSL Profit ReEntry orders while E-HIGH/H-HIGH or E-LOW/L-LOW signal is active
 bool     g_blockProfitReEntryAfterSpikeUntilEmaFlip    = false; // Active lock set on spike detection; cleared only when EMADirection flips
 datetime g_profitReEntrySpikeBlockTime                 = 0;     // Timestamp when spike lock engaged
 int      g_profitReEntrySpikeBlockEmaDir               = 0;     // EMADirection when spike lock engaged
@@ -21349,12 +21353,70 @@ void CancelPendingReEntryOnLoss(int checkDirection = 0)
   }
 
 //+------------------------------------------------------------------+
+//| Check if SSL Profit ReEntry is disabled by active Horizontal Line|
+//| (EQH-R / EQL-G) or active Highest/Lowest (E-HIGH/H-HIGH/E-LOW/   |
+//| L-LOW) revisit signal detection                                  |
+//+------------------------------------------------------------------+
+bool IsProfitReEntryBlockedByHLineOrHighLow(string &outGateTag, string &outReason)
+  {
+   outGateTag = "";
+   outReason  = "";
+
+   if(InpDisableProfitReEntryOnActiveHLine)
+     {
+      bool hasActiveRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 &&
+                             g_endedEqHighStart != g_lastEqHighLineStart);
+      bool hasActiveGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 &&
+                             g_endedEqLowStart != g_lastEqLowLineStart);
+      if(hasActiveRed || hasActiveGreen)
+        {
+         string lineTxt = (hasActiveRed && hasActiveGreen)
+                          ? StringFormat("RED EQH (%.2f) & GREEN EQL (%.2f)", g_lastEqHighPrice, g_lastEqLowPrice)
+                          : (hasActiveRed
+                             ? StringFormat("RED EQH (%.2f)", g_lastEqHighPrice)
+                             : StringFormat("GREEN EQL (%.2f)", g_lastEqLowPrice));
+         outGateTag = "ACTIVE H-LINE";
+         outReason  = "SSL Profit ReEntry disabled while horizontal line active: " + lineTxt;
+         return true;
+        }
+     }
+
+   if(InpDisableProfitReEntryOnHighLowSignal)
+     {
+      datetime nowT   = TimeCurrent();
+      bool lowActive  = (g_rngRevLowBlockUntil > nowT);
+      bool highActive = (g_rngRevHighBlockUntil > nowT);
+      if(lowActive || highActive)
+        {
+         string sigTxt = "";
+         if(lowActive)
+            sigTxt += StringFormat("%s (%.2f, %dm left)", (g_rngRevLowIsSweep ? "L-LOW" : "E-LOW"),
+                                   g_rngRevLowLevel, (int)MathCeil((double)(g_rngRevLowBlockUntil - nowT) / 60.0));
+         if(highActive)
+           {
+            if(sigTxt != "")
+               sigTxt += " & ";
+            sigTxt += StringFormat("%s (%.2f, %dm left)", (g_rngRevHighIsSweep ? "H-HIGH" : "E-HIGH"),
+                                   g_rngRevHighLevel, (int)MathCeil((double)(g_rngRevHighBlockUntil - nowT) / 60.0));
+           }
+         outGateTag = "HIGH/LOW SIGNAL";
+         outReason  = "SSL Profit ReEntry disabled during High/Low signal: " + sigTxt;
+         return true;
+        }
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
 //| Remove unfilled SSL Profit ReEntry orders if EMA flips or locked |
-//| after a detected spike until the next EMA direction flip         |
+//| after a detected spike, active H-Line, or High/Low signal        |
 //+------------------------------------------------------------------+
 void CancelPendingProfitReEntryOnEmaMismatch()
   {
    bool spikeLocked = (InpDisableProfitReEntryAfterSpikeUntilEmaFlip && g_blockProfitReEntryAfterSpikeUntilEmaFlip);
+   string hlGateTag = "", hlReason = "";
+   bool hlBlocked = (!spikeLocked && IsProfitReEntryBlockedByHLineOrHighLow(hlGateTag, hlReason));
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -21378,6 +21440,14 @@ void CancelPendingProfitReEntryOnEmaMismatch()
                             StringFormat("Spike detected - disabled until EMA flip (EMADir=%+d)", EMADirection)))
             PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | Spike lock active until EMA flip (EMADir=%+d)",
                         side, ticket, EMADirection);
+         continue;
+        }
+
+      if(hlBlocked)
+        {
+         if(SafeOrderDelete(ticket, clrOrange, "CancelPendingProfitReEntryOnHLineOrHighLow", hlReason))
+            PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | %s",
+                        side, ticket, hlReason);
          continue;
         }
 
@@ -25627,6 +25697,20 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
      }
 
+// SSL Profit ReEntry orders are disabled while any Horizontal Line or Highest/Lowest signal is active.
+   if(isSslProfitReEntry)
+     {
+      string reHlGate = "", reHlReason = "";
+      if(IsProfitReEntryBlockedByHLineOrHighLow(reHlGate, reHlReason))
+        {
+         string reEntrySide = isBuyOrder ? "BUY" : (isSellOrder ? "SELL" : "ORDER");
+         RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | " + reHlGate,
+                                      reHlReason, orderType, comment);
+         PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reHlReason);
+         return -1;
+        }
+     }
+
 // SSL Profit ReEntry orders must always match the current EMA direction.
 // This shared gate also covers pending orders and deferred/retried sends.
    int reEntryDirection = isBuyOrder ? 1 : (isSellOrder ? -1 : 0);
@@ -29628,10 +29712,8 @@ bool IsBlockedByRangeRevisit(int orderType, string comment)
    if(InpRngRevExemptTrendAlignedSsl)
      {
       bool isCema     = (StringFind(comment, "CEMA", 0) >= 0);
-      bool isSslShort = (StringFind(comment, "SSL Short", 0) == 0 ||
-                         (StringFind(comment, "SSL Profit ReEntry", 0) == 0 && isSell));
-      bool isSslLong  = (StringFind(comment, "SSL Long", 0) == 0 ||
-                         (StringFind(comment, "SSL Profit ReEntry", 0) == 0 && isBuy));
+      bool isSslShort = (StringFind(comment, "SSL Short", 0) == 0);
+      bool isSslLong  = (StringFind(comment, "SSL Long", 0) == 0);
       if(!isCema && ((isSell && isSslShort && EMADirection == -1) ||
                      (isBuy  && isSslLong  && EMADirection == 1)))
          return false;
@@ -30009,6 +30091,14 @@ int CreateNamedPatternOrder(
       signalShift < 1 ||
       signalShift >= Bars)
       return -1;
+
+   if(InpDisablePatternTriBuyOrders && pattern == "TRIANGLE" && direction == 1)
+     {
+      RecordLastOrderCreationBlock("PAT_TRI_BUY BLOCKED | DISABLED",
+                                   "InpDisablePatternTriBuyOrders=true (PAT_TRI_SELL, PAT_W_BUY, PAT_M_SELL remain active)",
+                                   OP_BUY, "PAT_TRI_BUY");
+      return -1;
+     }
 
    if(InpResumeDayTradingOnAllPatternSignals)
      {
@@ -35401,6 +35491,18 @@ void CheckForProfitableClosedOrder(DailyProtectionState &state)
             Print("REENTRY BLOCKED | CheckForProfitableClosedOrder: ", reSide, " ReEntry disabled after spike until EMA flip");
             return;
            }
+         string reHlGateChk = "", reHlReasonChk = "";
+         if(IsProfitReEntryBlockedByHLineOrHighLow(reHlGateChk, reHlReasonChk))
+           {
+            ReEntryRetryPending = false;
+            string reSide = (latestType == OP_BUY ? "BUY" : "SELL");
+            int rePendingType = (latestType == OP_BUY ? OP_BUYSTOP : OP_SELLSTOP);
+            string reComment = (latestType == OP_BUY ? "SSL Profit ReEntry Buy Stop" : "SSL Profit ReEntry Sell Stop");
+            RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reSide + " BLOCKED | " + reHlGateChk,
+                                         reHlReasonChk, rePendingType, reComment);
+            Print("REENTRY BLOCKED | CheckForProfitableClosedOrder: ", reSide, " ", reHlReasonChk);
+            return;
+           }
          if(InpBlockReEntryOnSslLoss && IsSslOrderInLoss(latestType, InpReEntryMaxAllowedLossUSD))
            {
             Print("REENTRY BLOCKED | CheckForProfitableClosedOrder: ", (latestType == OP_BUY ? "BUY" : "SELL"),
@@ -35470,6 +35572,20 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
       RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reSide + " BLOCKED | SPIKE UNTIL EMA FLIP",
                                    reReason, rePendingType, reComment);
       Print("REENTRY BLOCKED | CreateProfitReEntryStop: ", reSide, " ReEntry disabled after spike until EMA flip");
+      return;
+     }
+
+// Block SSL Profit ReEntry orders while any Horizontal Line or Highest/Lowest signal is active
+   string reHlGateCr = "", reHlReasonCr = "";
+   if(IsProfitReEntryBlockedByHLineOrHighLow(reHlGateCr, reHlReasonCr))
+     {
+      ReEntryRetryPending = false;
+      string reSide = (closedOrderType == OP_BUY ? "BUY" : "SELL");
+      int rePendingType = (closedOrderType == OP_BUY ? OP_BUYSTOP : OP_SELLSTOP);
+      string reComment = (closedOrderType == OP_BUY ? "SSL Profit ReEntry Buy Stop" : "SSL Profit ReEntry Sell Stop");
+      RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reSide + " BLOCKED | " + reHlGateCr,
+                                   reHlReasonCr, rePendingType, reComment);
+      Print("REENTRY BLOCKED | CreateProfitReEntryStop: ", reSide, " ", reHlReasonCr);
       return;
      }
 
