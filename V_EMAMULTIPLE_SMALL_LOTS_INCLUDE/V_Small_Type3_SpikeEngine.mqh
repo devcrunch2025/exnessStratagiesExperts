@@ -946,6 +946,7 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       g_spikeLadderExtendedCoverageActive = true;
       g_spikeLadderPostEndTime            = 0;
       CaptureType3SpikeStartSpeed(dir, (dir >= 0 ? g_spike5mCacheDeltaAbove : g_spike5mCacheDeltaBelow));
+      ActivateProfitReEntrySpikeBlock(StringFormat("SPIKE_START dir=%+d", dir));
 
       datetime lockSince = MathMax(MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime),
                                    MathMax(g_riseOrdersBlockedSinceEndTime, g_fallOrdersBlockedSinceEndTime));

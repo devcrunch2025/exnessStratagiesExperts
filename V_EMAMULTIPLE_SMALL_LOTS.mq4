@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.01"
+#property version     "41.06"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7040 100GAP (41.01) MomFix";
+string glbVersion      = "LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7045 100GAP (41.06) SdwTP";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -646,6 +646,27 @@ int    InpStaircaseLotCapMinLevels      = 2;     // Cap new orders to InpStairca
 double InpStaircaseMaxLotFromN2         = 0.01;  // Strict max lot size per new order from N2 onwards (22:00-14:00 GST; 0=off)
 double InpStaircaseGapMultFromN2        = 2.0;   // Counter-trend 2x gap floor from N>=2: UP(HIGH>=2)->SELL, DOWN(LOW>=2)->BUY (1.0=off)
 bool   InpStaircaseEnableN2BlockAndSLLock = false; // Step 5: Block entries & lock winner SL ($100) on N-2 reclaim (FALSE = disabled)
+
+// ===== SIDEWAYS BOX SCALPER & PROFIT MONITOR (0.01L, MAX 1 BUY / 1 SELL) =====
+bool   InpEnableSidewaysBoxEngine        = true;   // Detect sideways box, draw lines, trade top SELL / bottom BUY
+int    InpSidewaysLookbackBars           = 45;     // Closed bars scanned to detect sideways box
+double InpSidewaysMinWidthRaw            = 180.0;  // Min box height ($180 raw)
+double InpSidewaysMaxWidthRaw            = 650.0;  // Max box height ($650 raw)
+double InpSidewaysMaxEmaAngleDeg         = 2.0;    // Max |EMA200 angle| for flat sideways market
+int    InpSidewaysMinEdgeTouches         = 2;      // Min touches near top AND near bottom to confirm box
+double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box height (top SELL / bottom BUY)
+double InpSidewaysLotSize                = 0.01;   // Strict max lot size (always unscaled 0.01L)
+int    InpSidewaysMaxBuyOrders           = 1;      // Strict max active SDW_BUY orders (open + pending)
+int    InpSidewaysMaxSellOrders          = 1;      // Strict max active SDW_SELL orders (open + pending)
+double InpSidewaysTPFillPct              = 0.72;   // Unused: SDW_ TP now uses default TakeProfitRawPriceGap (like SSL orders)
+double InpSidewaysSLBreakoutBufferRaw    = 250.0;  // Box breakout invalidation / edge zone buffer ($250 raw); initial SL uses StopLossRawPriceGap
+double InpSidewaysLockBETriggerPct       = 0.45;   // Lock BE+$30 SL once price travels 45% of box width
+double InpSidewaysBELockOffsetRaw        = 30.0;   // Raw profit locked at BE ($30 raw)
+double InpSidewaysTrailStartPct          = 0.60;   // Start tight trailing SL at 60% of box width
+double InpSidewaysTrailGapRaw            = 80.0;   // Raw trailing SL gap behind live price ($80 raw)
+double InpSidewaysQuickCollectMinUSD     = 1.20;   // Special monitor: quick-collect on stall/reversal >= $1.20
+int    InpSidewaysCooldownMin            = 5;      // Wait minutes after an SDW_ close before re-entering same side
+bool   InpSidewaysShowVisuals            = true;   // Draw Top (Red), Bottom (Lime), Midline & shaded zone on chart
 int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
 double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
 bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
@@ -1209,6 +1230,8 @@ void     InvalidateOrderCache();
 bool     IsSslOrderInLoss(int orderType, double lossThresholdUSD = 0.0);
 void     CancelPendingReEntryOnLoss(int checkDirection = 0);
 void     CancelPendingProfitReEntryOnEmaMismatch();
+void     ActivateProfitReEntrySpikeBlock(string reasonText);
+void     ResetProfitReEntrySpikeBlock(string reasonText = "");
 
 
 // ===== CUSTOM USER RULES SETTINGS =====
@@ -1794,7 +1817,11 @@ bool EnableReEntryNOnMatchingSignal=true;
 // ===== SSL PROFIT RE-ENTRY LOSS LOCK =====
 bool   InpBlockReEntryOnSslLoss       = false; // Block Profit ReEntry orders when SSL order or basket is in loss
 double InpReEntryMaxAllowedLossUSD    = 0.0;  // Maximum allowed loss in USD before blocking ReEntry ($0.0 = strict profit only)
-bool   InpCancelPendingReEntryOnLoss  = true; // Cancel existing pending ReEntry stop orders if active position turns into loss
+bool     InpCancelPendingReEntryOnLoss                 = true;  // Cancel existing pending ReEntry stop orders if active position turns into loss
+bool     InpDisableProfitReEntryAfterSpikeUntilEmaFlip = true;  // Disable SSL Profit ReEntry orders after spike detected until EMADirection flips
+bool     g_blockProfitReEntryAfterSpikeUntilEmaFlip    = false; // Active lock set on spike detection; cleared only when EMADirection flips
+datetime g_profitReEntrySpikeBlockTime                 = 0;     // Timestamp when spike lock engaged
+int      g_profitReEntrySpikeBlockEmaDir               = 0;     // EMADirection when spike lock engaged
 
 double angleBlockAboveRule = 3;//1.0; no opposite order above 3 angle
 double plBlockAboveRule = 10.0;
@@ -13234,6 +13261,8 @@ void TrackEmaFlip()
 
       TradingHaltedUntilNextFlip = false;
       LadderHaltStartTime = 0; // Clear timer on flip
+      if(g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+         ResetProfitReEntrySpikeBlock(StringFormat("EMA direction flipped (%+d -> %+d)", prevDir, currentDirection));
       if(ResumeDayTradingOnEmaDirectionChange)
         {
          if(g_dailyEquityTradingBlocked || DayProfitLadderTradingStopped)
@@ -13893,6 +13922,7 @@ void ResetAllRuntimeVariablesOnFreshStart(bool loadDailyTargetState)
    g_sslCircleGateEmaDirection    = 0;
    g_sslBuyBlockedUntilEmaFlip    = false;
    g_sslSellBlockedUntilEmaFlip   = false;
+   ResetProfitReEntrySpikeBlock();
    g_sslBuyBlockedByActiveRedLine   = false;
    g_sslSellBlockedByActiveGreenLine = false;
    g_sslCircleEntryTrackingInitialized = false;
@@ -14138,6 +14168,7 @@ int OnInit()
    g_rngRevHighRevOrderUsed = false;
    g_rngRevHighTriggeredAt  = 0;
    ResetOvernightStaircaseState(true);
+   ResetSidewaysBoxState(true);
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
    DrawHistoricalRangeRevisitIcons();
@@ -14363,6 +14394,7 @@ int OnInit()
    g_sslCircleGateEmaDirection    = 0;
    g_sslBuyBlockedUntilEmaFlip    = false;
    g_sslSellBlockedUntilEmaFlip   = false;
+   ResetProfitReEntrySpikeBlock();
    g_sslBuyBlockedByActiveRedLine   = false;
    g_sslSellBlockedByActiveGreenLine = false;
    g_sslCircleEntryTrackingInitialized = false;
@@ -18288,6 +18320,19 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType 
    if(lots <= 0.0)
       return lots;
 
+   // Dedicated Sideways Box orders: strict unscaled max 0.01L
+   if(StringFind(orderComment, "SDW_", 0) == 0)
+     {
+      double sdwMax = NormalizeLots((InpSidewaysLotSize > 0.0) ? MathMin(0.01, InpSidewaysLotSize) : 0.01);
+      if(sdwMax > 0.0 && lots > (sdwMax + 1e-8))
+        {
+         PrintFormat(">>> [SIDEWAYS MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f",
+                     sdwMax, orderComment, lots, sdwMax);
+         return sdwMax;
+        }
+      return lots;
+     }
+
 // Identify V-Shape orders
    bool isVShapeOrder =
       (StringFind(orderComment, "V_BUY_") == 0 ||
@@ -18933,6 +18978,7 @@ void OnTick()
    _mpUs = MP_Begin();
    ManageRangeRevisitReversalOrders();
    UpdateOvernightStaircaseGuard();
+   UpdateSidewaysBoxEngine();
    MP_End(MP_RNGREV_MANAGE, _mpUs);
    if(!IsOptimization())
      {
@@ -20344,6 +20390,8 @@ void OnTickCore()
    CheckLadderHaltResume(); // <-- ADD THIS LINE HERE
 
    TrackEmaFlip();
+   if(InpDisableProfitReEntryAfterSpikeUntilEmaFlip && IsType3SpikeActive(false))
+      ActivateProfitReEntrySpikeBlock("TYPE3_SPIKE_ACTIVE");
    ManagePriceGap1000DayProfit5PctCloseAll();
    CheckFlipProfitTarget(); // Add this line
 
@@ -21298,10 +21346,12 @@ void CancelPendingReEntryOnLoss(int checkDirection = 0)
   }
 
 //+------------------------------------------------------------------+
-//| Remove unfilled SSL Profit ReEntry orders if EMA direction flips |
+//| Remove unfilled SSL Profit ReEntry orders if EMA flips or locked |
+//| after a detected spike until the next EMA direction flip         |
 //+------------------------------------------------------------------+
 void CancelPendingProfitReEntryOnEmaMismatch()
   {
+   bool spikeLocked = (InpDisableProfitReEntryAfterSpikeUntilEmaFlip && g_blockProfitReEntryAfterSpikeUntilEmaFlip);
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -21317,17 +21367,59 @@ void CancelPendingProfitReEntryOnEmaMismatch()
       if(StringFind(OrderComment(), "SSL Profit ReEntry", 0) < 0)
          continue;
 
+      int ticket = OrderTicket();
+      string side = isBuyPending ? "BUY" : "SELL";
+      if(spikeLocked)
+        {
+         if(SafeOrderDelete(ticket, clrOrange, "CancelPendingProfitReEntryOnSpike",
+                            StringFormat("Spike detected - disabled until EMA flip (EMADir=%+d)", EMADirection)))
+            PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | Spike lock active until EMA flip (EMADir=%+d)",
+                        side, ticket, EMADirection);
+         continue;
+        }
+
       bool directionMatches = (isBuyPending && EMADirection == 1) ||
                               (isSellPending && EMADirection == -1);
       if(directionMatches)
          continue;
 
-      int ticket = OrderTicket();
-      string side = isBuyPending ? "BUY" : "SELL";
       if(SafeOrderDelete(ticket, clrOrange, "CancelPendingProfitReEntryOnEmaMismatch", StringFormat("Pending ReEntry vs EMADir=%+d", EMADirection)))
          PrintFormat(">>> [SSL PROFIT REENTRY CANCELLED] %s pending ticket #%d | EMADirection=%+d",
                      side, ticket, EMADirection);
      }
+  }
+
+//+------------------------------------------------------------------+
+//| Lock SSL Profit ReEntry orders after spike until EMA flips       |
+//+------------------------------------------------------------------+
+void ActivateProfitReEntrySpikeBlock(string reasonText)
+  {
+   if(!InpDisableProfitReEntryAfterSpikeUntilEmaFlip)
+      return;
+
+   ReEntryRetryPending = false;
+   if(!g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+     {
+      g_blockProfitReEntryAfterSpikeUntilEmaFlip = true;
+      g_profitReEntrySpikeBlockTime              = TimeCurrent();
+      g_profitReEntrySpikeBlockEmaDir            = EMADirection;
+      PrintFormat(">>> [SSL PROFIT REENTRY LOCKED] Spike detected (%s) | EMADir=%+d -> Disabled until EMA direction flips.",
+                  reasonText, EMADirection);
+      CancelPendingProfitReEntryOnEmaMismatch();
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Clear SSL Profit ReEntry spike lock (on EMA flip or reset)       |
+//+------------------------------------------------------------------+
+void ResetProfitReEntrySpikeBlock(string reasonText = "")
+  {
+   bool wasLocked = g_blockProfitReEntryAfterSpikeUntilEmaFlip;
+   g_blockProfitReEntryAfterSpikeUntilEmaFlip = false;
+   g_profitReEntrySpikeBlockTime              = 0;
+   g_profitReEntrySpikeBlockEmaDir            = 0;
+   if(wasLocked && reasonText != "")
+      PrintFormat(">>> [SSL PROFIT REENTRY UNLOCKED] %s. Profit ReEntry re-enabled.", reasonText);
   }
 
 //+------------------------------------------------------------------+
@@ -25462,7 +25554,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
         }
      }
    bool isSslIntervalOrder = IsSslIntervalPendingComment(comment);
-   if(!isSslIntervalOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
+   bool isSidewaysOrder    = (StringFind(comment, "SDW_", 0) == 0);
+   if(!isSslIntervalOrder && !isSidewaysOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
@@ -25474,13 +25567,13 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isMomOrder             = (IsMomOrderComment(comment) || StringFind(comment, "MOM", 0) >= 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
    bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
-   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder);
-   if(!isDirectProfitOrder && !isSslIntervalOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder);
+   if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
    lots = ClampNewOrderMaxLot(lots, comment, orderType);
-   if(!isDirectProfitOrder && !isSslIntervalOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
+   if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
 // Directional EMA-angle vetoes for SSL orders:
@@ -25514,6 +25607,20 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
                                    cemaReason, orderType, comment);
       PrintFormat(">>> [SAFEORDERSEND BLOCKED] %s '%s' | required matching %s signal not present",
                   cemaSide, comment, requiredMom);
+      return -1;
+     }
+
+// SSL Profit ReEntry orders are disabled after a spike is detected until EMADirection flips.
+   if(isSslProfitReEntry && InpDisableProfitReEntryAfterSpikeUntilEmaFlip && g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+     {
+      string reEntrySide = isBuyOrder ? "BUY" : (isSellOrder ? "SELL" : "ORDER");
+      string reEntryReason = StringFormat("SSL Profit ReEntry %s blocked: spike detected at %s (LockEMADir=%+d, CurEMADir=%+d) - waits for EMA flip",
+                                          reEntrySide,
+                                          (g_profitReEntrySpikeBlockTime > 0 ? TimeToString(g_profitReEntrySpikeBlockTime, TIME_DATE|TIME_MINUTES) : "N/A"),
+                                          g_profitReEntrySpikeBlockEmaDir, EMADirection);
+      RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reEntrySide + " BLOCKED | SPIKE UNTIL EMA FLIP",
+                                   reEntryReason, orderType, comment);
+      PrintFormat(">>> [SAFEORDERSEND BLOCKED] SSL Profit ReEntry '%s' | %s", comment, reEntryReason);
       return -1;
      }
 
@@ -25610,12 +25717,12 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(!isDirectHLineStart && !isSslIntervalOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
    UpdateRangeRevisitBlockState();
-   if(!isSslIntervalOrder && IsBlockedByRangeRevisit(orderType, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && IsBlockedByRangeRevisit(orderType, comment))
       return -1;
-   if(!isSslIntervalOrder && IsBlockedByOvernightStaircase(orderType, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -35277,6 +35384,20 @@ void CheckForProfitableClosedOrder(DailyProtectionState &state)
       int orderDurationSeconds = (int)(latestCloseTime - latestOpenTime);
       if(batchProfit >=-1)// 0.0) //|| orderDurationSeconds < 60 * 30 * 1)
         {
+         if(InpDisableProfitReEntryAfterSpikeUntilEmaFlip && g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+           {
+            ReEntryRetryPending = false;
+            string reSide = (latestType == OP_BUY ? "BUY" : "SELL");
+            int rePendingType = (latestType == OP_BUY ? OP_BUYSTOP : OP_SELLSTOP);
+            string reComment = (latestType == OP_BUY ? "SSL Profit ReEntry Buy Stop" : "SSL Profit ReEntry Sell Stop");
+            string reReason = StringFormat("Spike detected at %s (EMADir=%+d) -> Profit ReEntry disabled until EMA direction flips",
+                                           (g_profitReEntrySpikeBlockTime > 0 ? TimeToString(g_profitReEntrySpikeBlockTime, TIME_DATE|TIME_MINUTES) : "N/A"),
+                                           EMADirection);
+            RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reSide + " BLOCKED | SPIKE UNTIL EMA FLIP",
+                                         reReason, rePendingType, reComment);
+            Print("REENTRY BLOCKED | CheckForProfitableClosedOrder: ", reSide, " ReEntry disabled after spike until EMA flip");
+            return;
+           }
          if(InpBlockReEntryOnSslLoss && IsSslOrderInLoss(latestType, InpReEntryMaxAllowedLossUSD))
            {
             Print("REENTRY BLOCKED | CheckForProfitableClosedOrder: ", (latestType == OP_BUY ? "BUY" : "SELL"),
@@ -35332,6 +35453,22 @@ void CreateProfitReEntryStop(int closedOrderType, double closedPrice, DailyProte
 // ADD THIS LINE: Block re-entry orders if EMA Ladder is halted
    if(TradingHaltedUntilNextFlip)
       return;
+
+// Block SSL Profit ReEntry orders after spike detection until EMADirection flips
+   if(InpDisableProfitReEntryAfterSpikeUntilEmaFlip && g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+     {
+      ReEntryRetryPending = false;
+      string reSide = (closedOrderType == OP_BUY ? "BUY" : "SELL");
+      int rePendingType = (closedOrderType == OP_BUY ? OP_BUYSTOP : OP_SELLSTOP);
+      string reComment = (closedOrderType == OP_BUY ? "SSL Profit ReEntry Buy Stop" : "SSL Profit ReEntry Sell Stop");
+      string reReason = StringFormat("Spike detected at %s (EMADir=%+d) -> Profit ReEntry disabled until EMA direction flips",
+                                     (g_profitReEntrySpikeBlockTime > 0 ? TimeToString(g_profitReEntrySpikeBlockTime, TIME_DATE|TIME_MINUTES) : "N/A"),
+                                     EMADirection);
+      RecordLastOrderCreationBlock("SSL PROFIT REENTRY " + reSide + " BLOCKED | SPIKE UNTIL EMA FLIP",
+                                   reReason, rePendingType, reComment);
+      Print("REENTRY BLOCKED | CreateProfitReEntryStop: ", reSide, " ReEntry disabled after spike until EMA flip");
+      return;
+     }
 
 // Block ReEntry if active SSL order or directional basket is in loss
    if(InpBlockReEntryOnSslLoss && IsSslOrderInLoss(closedOrderType, InpReEntryMaxAllowedLossUSD))
@@ -38038,6 +38175,7 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/logger_engine.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_MethodProfiler.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_OvernightStaircase.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_SidewaysBox.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+
