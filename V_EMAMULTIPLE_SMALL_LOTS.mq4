@@ -671,7 +671,7 @@ int    InpSidewaysCooldownMin            = 5;      // Wait minutes after an SDW_
 bool   InpSidewaysShowVisuals            = true;   // Draw Top (Red), Bottom (Lime), Midline & shaded zone on chart
 
 // ===== 3-LAYER STALLED ORDER ZERO-LOSS RESCUE (ALL ORDER TYPES INCL. SSL) =====
-bool   InpEnableStalledOrderRescue        = true;   // Master switch: monitor ALL open orders whose SL is still on loss side & maxFav < $200
+bool   InpEnableStalledOrderRescue        = false;//true;   // Master switch: monitor ALL open orders whose SL is still on loss side & maxFav < $200
 bool   InpStalledRescueEnableLayer1       = true;   // Layer 1: Bounce-to-BE small-profit close (never closes solo order < $0)
 bool   InpStalledRescueEnableLayer2       = true;   // Layer 2: Half-step BE lock at +$100 raw -> SL = Open +/- $15 raw
 bool   InpStalledRescueEnableLayer3       = true;   // Layer 3: Pair oldest stalled loser with winner(s) when combined net >= +$0.50 * mult
