@@ -8,7 +8,7 @@ const { ReportEngine, listCanonicalFiles, resolveSafeFile } = require("./EA_Log_
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 1234;
-const TERMINAL_ROOT = path.resolve(__dirname, "..", "..");
+const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");

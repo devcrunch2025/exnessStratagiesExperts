@@ -1377,6 +1377,7 @@ body {
       <button type="button" role="tab" id="tab-chart" aria-selected="false">Order Lifecycle Chart</button>
       <button type="button" role="tab" id="tab-blocked" aria-selected="false">Blocked, Errors &amp; Protections</button>
       <button type="button" role="tab" id="tab-forensics" aria-selected="false">SL Audit &amp; EMA / Regime</button>
+      <button type="button" role="tab" id="tab-rescue" aria-selected="false">Stalled Rescue</button>
       <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
     </div>
 
@@ -1390,6 +1391,7 @@ body {
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" hidden="until-found"></div>
     <div id="panel-blocked" role="tabpanel" aria-labelledby="tab-blocked" hidden="until-found"></div>
     <div id="panel-forensics" role="tabpanel" aria-labelledby="tab-forensics" hidden="until-found"></div>
+    <div id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden="until-found"></div>
     <div id="panel-cpu" role="tabpanel" aria-labelledby="tab-cpu" hidden="until-found"></div>
   </section>
 
@@ -1527,6 +1529,8 @@ body {
     cpuPerfMode: "single",
     cpuPerfSearch: "",
     cpuPerfHideContainers: false,
+    rescueLayerFilter: "ALL",
+    rescueSearch: "",
     olc: {
       tf: 5,
       dirFilter: "ALL",
@@ -1537,6 +1541,7 @@ body {
       showEma: true,
       showEqPane: true,
       showPending: false,
+      showDayLines: true,
       onlyVisibleLedger: false,
       fullscreen: false,
       selectedTicket: null,
@@ -1680,6 +1685,7 @@ body {
       $("tab-runs").hidden = !isTester;
       const showCpu = route === "tester" || route === "demo";
       $("tab-cpu").hidden = !showCpu;
+      $("tab-rescue").hidden = !showCpu;
       if (isTester && !state.userSelectedTesterRun && !state.offlineFilesMap) {
         state.meta = null;
         state.files = [];
@@ -1691,9 +1697,10 @@ body {
       }
       if (!showCpu) {
         $("panel-cpu").setAttribute("hidden", "");
-        if (state.subTab === "cpu") selectSubTab("overview");
+        $("panel-rescue").setAttribute("hidden", "");
+        if (state.subTab === "cpu" || state.subTab === "rescue") selectSubTab("overview");
       }
-      if (isTester || (showCpu && state.subTab === "cpu")) {
+      if (isTester || (showCpu && (state.subTab === "cpu" || state.subTab === "rescue"))) {
         selectSubTab(state.subTab || "overview");
       }
       loadActiveReport();
@@ -1719,6 +1726,7 @@ body {
   function selectSubTab(tabKey, focusTab = false) {
     if (tabKey === "runs" && state.route !== "tester") tabKey = "overview";
     if (tabKey === "cpu" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
+    if (tabKey === "rescue" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     state.subTab = tabKey;
     for (const btn of tabBtns) {
       const key = btn.id.replace("tab-", "");
@@ -1751,6 +1759,8 @@ body {
       loadTesterRunsBreakdown();
     } else if (tabKey === "cpu" && ["tester", "demo"].includes(state.route)) {
       loadCpuPerfPanel();
+    } else if (tabKey === "rescue" && ["tester", "demo"].includes(state.route)) {
+      renderStalledRescuePanel(state.report);
     } else if (tabKey === "chart" && ["tester", "demo", "live"].includes(state.route)) {
       ensureOrderLifecycleChart(false);
     }
@@ -2704,6 +2714,8 @@ body {
       loadTesterRunsBreakdown();
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "cpu") {
       loadCpuPerfPanel(true);
+    } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "rescue") {
+      renderStalledRescuePanel(data);
     } else if (state.subTab === "chart") {
       ensureOrderLifecycleChart(true);
     }
@@ -3548,6 +3560,274 @@ body {
     ], r.regimeStats);
 
     $("panel-forensics").innerHTML = `${slTbl}<div class="two-col">${emaTbl}${durTbl}</div>${regTbl}`;
+    if (r.env === "TESTER" || r.env === "DEMO") {
+      renderStalledRescuePanel(r);
+    }
+  }
+
+  function classifyStalledRescueOrder(o) {
+    const fn = String(o.closingFunction || "");
+    const cc = String(o.closeCaller || "");
+    const er = String(o.exitReason || "");
+    const mc = String(o.lastModifyCaller || "");
+    const ln = String(o.lifecycleNote || "");
+    const closeTxt = `${fn} ${cc} ${er}`;
+    const allTxt = `${closeTxt} ${mc} ${ln}`;
+
+    let layer = null;
+    if (fn === "StalledRescueL1BounceBE" || /StalledRescueL1BounceBE/i.test(closeTxt)) {
+      layer = "L1_CLOSE";
+    } else if (fn === "StalledRescueL3PairWin" || /StalledRescueL3PairWin/i.test(closeTxt)) {
+      layer = "L3_WIN";
+    } else if (fn === "StalledRescueL3PairLoser" || /StalledRescueL3PairLoser/i.test(closeTxt)) {
+      layer = "L3_LOSER";
+    } else if (/StalledRescueL2BELock/i.test(closeTxt)) {
+      layer = "L2_CLOSED";
+    } else if (/StalledRescueL2BELock/i.test(allTxt)) {
+      layer = "L2_HANDOFF";
+    }
+    if (!layer) return null;
+
+    const dipM = er.match(/MaxDip=\$([0-9.,]+)/i);
+    const favM = er.match(/Fav=\$([0-9.,]+)/i);
+    const ageM = er.match(/Age=(\d+)m/i);
+    const pairForM = er.match(/for loser (#\d+\s*\([^)]+\))/i);
+    const pairVsM = er.match(/vs\s+(.+?)\s*->\s*Net/i);
+
+    const maxDipRaw = dipM ? Number(dipM[1].replace(/,/g, "")) : null;
+    const favRaw = favM ? Number(favM[1].replace(/,/g, "")) : null;
+    const triggerAgeMin = ageM ? Number(ageM[1]) : null;
+    const pairRef = pairForM ? `Loser ${pairForM[1]}` : (pairVsM ? `Winners ${pairVsM[1]}` : "");
+    const normComment = String(o.normalizedComment || o.orderComment || "(no comment)").replace(/\[(sl|tp)\]/gi, "").trim() || "(no comment)";
+
+    return {
+      order: o,
+      layer,
+      maxDipRaw: Number.isFinite(maxDipRaw) ? maxDipRaw : null,
+      favRaw: Number.isFinite(favRaw) ? favRaw : null,
+      triggerAgeMin: Number.isFinite(triggerAgeMin) ? triggerAgeMin : null,
+      pairRef,
+      normComment,
+      directClosed: layer !== "L2_HANDOFF",
+      ticket: o.ticket,
+      type: o.type,
+      lots: Number(o.lots) || 0,
+      durationMin: Number(o.durationMin) || 0,
+      netProfit: Number(o.netProfit) || 0,
+      closeTimeGst: o.closeTimeGst || "",
+      closeTimeSrv: o.closeTimeSrv || "",
+      closingFunction: fn,
+      lastModifyCaller: mc
+    };
+  }
+
+  function renderStalledRescuePanel(r) {
+    const panel = $("panel-rescue");
+    if (!panel) return;
+    if (!r || !Array.isArray(r.orders)) {
+      panel.innerHTML = `<div class="banner info"><span>Loading report orders for Stalled Rescue breakdown...</span></div>`;
+      return;
+    }
+
+    const items = [];
+    for (const o of r.orders) {
+      const rec = classifyStalledRescueOrder(o);
+      if (rec) items.push(rec);
+    }
+
+    const labelMap = {
+      L1_CLOSE: { text: "L1 Bounce BE", short: "L1 BOUNCE", cls: "good" },
+      L2_CLOSED: { text: "L2 BE SL Hit", short: "L2 SL HIT", cls: "warn" },
+      L2_HANDOFF: { text: "L2 → Handoff", short: "L2 HANDOFF", cls: "info" },
+      L3_WIN: { text: "L3 Pair Win", short: "L3 WIN", cls: "info" },
+      L3_LOSER: { text: "L3 Pair Loser", short: "L3 LOSER", cls: "bad" }
+    };
+
+    const byLayer = new Map();
+    for (const k of ["L1_CLOSE", "L2_CLOSED", "L2_HANDOFF", "L3_WIN", "L3_LOSER"]) {
+      byLayer.set(k, { key: k, label: labelMap[k].text, trades: 0, wins: 0, losses: 0, netProfit: 0, durSum: 0, dipSum: 0, dipCnt: 0, maxDip: 0 });
+    }
+    const byCmt = new Map();
+    let directNet = 0, directCount = 0, directWins = 0, directLosses = 0;
+    let savedDip250 = 0, biggestDip = 0, biggestDipTkt = null;
+    let l1Sum = 0, l1Cnt = 0, l2ClosedCnt = 0, l2HandoffCnt = 0, l2Sum = 0;
+    let l3WinCnt = 0, l3WinSum = 0, l3LoserCnt = 0, l3LoserSum = 0;
+    let l1EarlyLowDip = 0;
+
+    for (const it of items) {
+      const lr = byLayer.get(it.layer);
+      lr.trades++;
+      if (it.netProfit >= 0) lr.wins++; else lr.losses++;
+      lr.netProfit += it.netProfit;
+      lr.durSum += it.durationMin;
+      if (it.maxDipRaw != null) { lr.dipSum += it.maxDipRaw; lr.dipCnt++; if (it.maxDipRaw > lr.maxDip) lr.maxDip = it.maxDipRaw; }
+
+      if (!byCmt.has(it.normComment)) {
+        byCmt.set(it.normComment, { comment: it.normComment, trades: 0, l1: 0, l2: 0, l3w: 0, l3l: 0, dipSum: 0, dipCnt: 0, maxDip: 0, netProfit: 0 });
+      }
+      const cr = byCmt.get(it.normComment);
+      cr.trades++;
+      cr.netProfit += it.netProfit;
+      if (it.layer === "L1_CLOSE") cr.l1++;
+      else if (it.layer === "L2_CLOSED" || it.layer === "L2_HANDOFF") cr.l2++;
+      else if (it.layer === "L3_WIN") cr.l3w++;
+      else if (it.layer === "L3_LOSER") cr.l3l++;
+      if (it.maxDipRaw != null) { cr.dipSum += it.maxDipRaw; cr.dipCnt++; if (it.maxDipRaw > cr.maxDip) cr.maxDip = it.maxDipRaw; }
+
+      if (it.directClosed) {
+        directCount++;
+        directNet += it.netProfit;
+        if (it.netProfit >= 0) directWins++; else directLosses++;
+      }
+      if (it.layer === "L1_CLOSE") {
+        l1Cnt++; l1Sum += it.netProfit;
+        if (it.maxDipRaw != null && it.maxDipRaw >= 250) savedDip250++;
+        if (it.maxDipRaw != null && it.maxDipRaw < 100) l1EarlyLowDip++;
+        if (it.maxDipRaw != null && it.maxDipRaw > biggestDip) { biggestDip = it.maxDipRaw; biggestDipTkt = it.ticket; }
+      } else if (it.layer === "L2_CLOSED") {
+        l2ClosedCnt++; l2Sum += it.netProfit;
+      } else if (it.layer === "L2_HANDOFF") {
+        l2HandoffCnt++; l2Sum += it.netProfit;
+      } else if (it.layer === "L3_WIN") {
+        l3WinCnt++; l3WinSum += it.netProfit;
+      } else if (it.layer === "L3_LOSER") {
+        l3LoserCnt++; l3LoserSum += it.netProfit;
+      }
+    }
+
+    const truncNote = (r.totalMatchingOrders && r.orders.length < r.totalMatchingOrders)
+      ? `<div class="banner warn"><span>Showing rescue orders found inside ${r.orders.length} loaded orders (out of ${r.totalMatchingOrders} total matching). Narrow date filters to inspect older slices.</span></div>`
+      : "";
+
+    const infoBanner = `<div class="banner info"><span><strong>InpEnableStalledOrderRescue</strong> (LIVE 7053+): Monitors stalled orders (&gt;5 open market orders, SL on loss side, MaxFav &lt;$200; spike family excluded in LIVE 7055+). Click any ticket for its full Forensic Journey.</span><span class="pill info">${items.length} order${items.length === 1 ? "" : "s"} touched</span></div>`;
+
+    if (!items.length) {
+      panel.innerHTML = `${infoBanner}${truncNote}<div class="card"><h3>No Stalled Rescue Orders Found</h3><p class="kpi-sub">No closed orders in the current ${esc(r.env)} selection were closed or BE-locked by <code>StalledRescueL1BounceBE</code>, <code>StalledRescueL2BELock</code>, <code>StalledRescueL3PairWin</code>, or <code>StalledRescueL3PairLoser</code>. (LIVE 7053+ runs when open market orders &gt; 5.)</p></div>`;
+      return;
+    }
+
+    const l3Net = l3WinSum + l3LoserSum;
+    const kpiHtml = `<div class="kpi-grid">
+      <div class="kpi-card"><span class="kpi-label">Closed by Rescue</span><span class="kpi-val">${directCount}</span><span class="kpi-sub">${directWins}W / ${directLosses}L (+ ${l2HandoffCnt} L2 handoff)</span></div>
+      <div class="kpi-card"><span class="kpi-label">Direct Rescue Net P&amp;L</span><span class="kpi-val ${usdCls(directNet)}">${fmtUSD(directNet)}</span><span class="kpi-sub">L1 + L2 SL Hit + L3 Pair</span></div>
+      <div class="kpi-card"><span class="kpi-label">L1 Bounce BE</span><span class="kpi-val good">${l1Cnt}</span><span class="kpi-sub">${fmtUSD(l1Sum)} · ${l1EarlyLowDip} low-dip (&lt;$100)</span></div>
+      <div class="kpi-card"><span class="kpi-label">Dips &gt;= $250 Saved</span><span class="kpi-val good">${savedDip250}</span><span class="kpi-sub">${biggestDipTkt ? `Max: $${biggestDip.toFixed(0)} (#${biggestDipTkt})` : "—"}</span></div>
+      <div class="kpi-card"><span class="kpi-label">L2 BE Lock Touched</span><span class="kpi-val">${l2ClosedCnt + l2HandoffCnt}</span><span class="kpi-sub">${l2ClosedCnt} SL hit · ${l2HandoffCnt} → Ladder/M6 · ${fmtUSD(l2Sum)}</span></div>
+      <div class="kpi-card"><span class="kpi-label">L3 Pair Offset</span><span class="kpi-val ${usdCls(l3Net)}">${fmtUSD(l3Net)}</span><span class="kpi-sub">${l3WinCnt} win (${fmtUSD(l3WinSum)}) / ${l3LoserCnt} loser (${fmtUSD(l3LoserSum)})</span></div>
+    </div>`;
+
+    const layerRows = Array.from(byLayer.values()).filter(x => x.trades > 0).map(x => ({
+      ...x,
+      winRate: x.trades ? Number(((x.wins / x.trades) * 100).toFixed(1)) : 0,
+      avgHold: x.trades ? Number((x.durSum / x.trades).toFixed(1)) : 0,
+      avgDip: x.dipCnt ? Number((x.dipSum / x.dipCnt).toFixed(0)) : null,
+      netProfit: Number(x.netProfit.toFixed(2))
+    }));
+    const layerTbl = buildSortableTable("tbl-rescue-layers", "Summary by Rescue Layer", [
+      { key: "label", label: "Layer", render: x => `<span class="pill ${labelMap[x.key].cls}">${esc(x.label)}</span>` },
+      { key: "trades", label: "Orders", type: "number", cls: "num" },
+      { key: "wins", label: "Wins", type: "number", cls: "num" },
+      { key: "losses", label: "Losses", type: "number", cls: "num" },
+      { key: "winRate", label: "Win %", type: "number", cls: "num", render: x => `${x.winRate}%` },
+      { key: "avgHold", label: "Avg Hold", type: "number", cls: "num", render: x => x.avgHold >= 120 ? `${(x.avgHold / 60).toFixed(1)}h` : `${x.avgHold}m` },
+      { key: "avgDip", label: "Avg Dip $", type: "number", cls: "num", render: x => x.avgDip == null ? "-" : `$${x.avgDip}` },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: x => `num ${usdCls(x.netProfit)}`, render: x => fmtUSD(x.netProfit) }
+    ], layerRows);
+
+    const cmtRows = Array.from(byCmt.values()).map(x => ({
+      ...x,
+      avgDip: x.dipCnt ? Number((x.dipSum / x.dipCnt).toFixed(0)) : null,
+      netProfit: Number(x.netProfit.toFixed(2))
+    })).sort((a, b) => b.trades - a.trades || b.netProfit - a.netProfit);
+    const cmtTbl = buildSortableTable("tbl-rescue-comments", "Breakdown by Order Comment", [
+      { key: "comment", label: "Order Comment" },
+      { key: "trades", label: "Total", type: "number", cls: "num" },
+      { key: "l1", label: "L1", type: "number", cls: "num" },
+      { key: "l2", label: "L2", type: "number", cls: "num" },
+      { key: "l3w", label: "L3W", type: "number", cls: "num" },
+      { key: "l3l", label: "L3L", type: "number", cls: "num" },
+      { key: "maxDip", label: "Max Dip $", type: "number", cls: "num", render: x => x.maxDip > 0 ? `$${x.maxDip.toFixed(0)}` : "-" },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: x => `num ${usdCls(x.netProfit)}`, render: x => fmtUSD(x.netProfit) }
+    ], cmtRows);
+
+    const layerFilter = state.rescueLayerFilter || "ALL";
+    const q = (state.rescueSearch || "").trim().toLowerCase();
+    const filtered = items.filter(it => {
+      if (layerFilter !== "ALL" && it.layer !== layerFilter) return false;
+      if (q) {
+        const hay = `${it.ticket} ${it.normComment} ${it.type} ${it.closingFunction} ${it.lastModifyCaller} ${it.order.exitReason || ""} ${it.pairRef}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const chipBtn = (key, text, cnt) => `<button type="button" class="btn btn-sm${layerFilter === key ? " primary" : ""}" data-rescue-filter="${key}">${esc(text)} (${cnt})</button>`;
+    const toolbar = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.7rem 0.9rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+        ${chipBtn("ALL", "All", items.length)}
+        ${chipBtn("L1_CLOSE", "L1 Bounce BE", l1Cnt)}
+        ${chipBtn("L2_CLOSED", "L2 BE SL Hit", l2ClosedCnt)}
+        ${chipBtn("L2_HANDOFF", "L2 → Handoff", l2HandoffCnt)}
+        ${chipBtn("L3_WIN", "L3 Pair Win", l3WinCnt)}
+        ${chipBtn("L3_LOSER", "L3 Pair Loser", l3LoserCnt)}
+      </div>
+      <div style="display:flex;align-items:center;gap:0.4rem;">
+        <input type="search" id="rescue-search-input" placeholder="Ticket, comment, reason..." value="${esc(state.rescueSearch || "")}" style="min-width:210px;">
+        <button type="button" class="btn btn-sm" id="btn-rescue-reset">Reset</button>
+      </div>
+    </div>`;
+
+    const detailTbl = buildSortableTable("tbl-rescue-orders", `Orders Closed / BE-Locked by StalledOrderRescue (${filtered.length} of ${items.length})`, [
+      { key: "ticket", label: "Ticket", type: "number", render: it => `<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">${ticketLink(it.ticket, r.env, r.runId)}<button type="button" class="olc-chip" data-focus-chart-ticket="${it.ticket}" title="Focus #${it.ticket} on candle chart">Chart</button></div>` },
+      { key: "layer", label: "Layer", render: it => `<span class="pill ${labelMap[it.layer].cls}">${esc(labelMap[it.layer].short)}</span>` },
+      { key: "normComment", label: "Dir / Lot / Comment", render: it => `<div><span class="pill ${it.type === "BUY" ? "info" : "warn"}">${esc(it.type)}</span> <span class="mono">${it.lots.toFixed(2)}</span></div><div class="kpi-sub">${esc(it.normComment)}</div>` },
+      { key: "closeTimeGst", label: `Open → Close (${r.tz.toUpperCase()})`, render: it => {
+        const o = it.order;
+        const ot = r.tz === "server" ? o.openTimeSrv : o.openTimeGst;
+        const ct = r.tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
+        const durTxt = it.durationMin >= 120 ? `${(it.durationMin / 60).toFixed(1)}h` : `${it.durationMin}m`;
+        return `<div class="mono">${esc(ot)}</div><div class="mono neu">→ ${esc(ct)} (${durTxt})</div>`;
+      }},
+      { key: "maxDipRaw", label: "Max Dip / Fav", type: "number", cls: "num", render: it => {
+        if (it.maxDipRaw == null && it.favRaw == null) return `<span class="neu">-</span>`;
+        const dipCls = it.maxDipRaw != null && it.maxDipRaw >= 250 ? "bad" : (it.maxDipRaw != null && it.maxDipRaw < 100 ? "warn" : "");
+        return `<div class="mono ${dipCls}">${it.maxDipRaw == null ? "-" : `$${it.maxDipRaw.toFixed(0)}`}</div><div class="kpi-sub">Fav ${it.favRaw == null ? "-" : `$${it.favRaw.toFixed(0)}`}</div>`;
+      }},
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: it => `num ${usdCls(it.netProfit)}`, render: it => fmtUSD(it.netProfit) },
+      { key: "closingFunction", label: "Close / Lock Details", render: it => {
+        const o = it.order;
+        const extra = it.pairRef ? `<div class="kpi-sub"><strong>Pair:</strong> ${esc(it.pairRef)}</div>` : "";
+        const handoff = it.layer === "L2_HANDOFF" ? `<div class="kpi-sub"><strong>Locked by:</strong> StalledRescueL2BELock → closed by ${esc(o.closingFunction)}</div>` : "";
+        return `<div><strong>${esc(o.closingFunction)}</strong></div>${handoff}${extra}<div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
+      }}
+    ], filtered, "No rescue orders match the selected filter.");
+
+    panel.innerHTML = `${infoBanner}${truncNote}${kpiHtml}<div class="two-col">${layerTbl}${cmtTbl}</div>${toolbar}${detailTbl}`;
+
+    panel.querySelectorAll("[data-rescue-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.rescueLayerFilter = btn.dataset.rescueFilter || "ALL";
+        renderStalledRescuePanel(state.report);
+      });
+    });
+    const srch = $("rescue-search-input");
+    if (srch) {
+      srch.addEventListener("input", e => {
+        state.rescueSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderStalledRescuePanel(state.report);
+        const nextSrch = $("rescue-search-input");
+        if (nextSrch) {
+          nextSrch.focus();
+          try { nextSrch.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      });
+    }
+    $("btn-rescue-reset")?.addEventListener("click", () => {
+      state.rescueLayerFilter = "ALL";
+      state.rescueSearch = "";
+      renderStalledRescuePanel(state.report);
+    });
   }
 
   async function buildClientTesterRunsBreakdown(execDate, testStartDate, includeEmpty, limit = 80) {
@@ -5509,6 +5789,92 @@ body {
     return Math.max(0, Math.min(candles.length - 1, ans));
   }
 
+  function getOlcDayMilestoneLines() {
+    const rep = state.report;
+    if (!rep) return [];
+    const out = [];
+    const pushUnique = (item) => {
+      if (!item.sec || !Number.isFinite(item.sec)) return;
+      const dup = out.find(e => e.kind === item.kind && Math.abs(e.sec - item.sec) <= 90);
+      if (dup) return;
+      out.push(item);
+    };
+
+    // Primary source: exact protectionEvents logged by EA (.log)
+    if (Array.isArray(rep.protectionEvents)) {
+      for (const ev of rep.protectionEvents) {
+        const tag = String(ev.tag || "");
+        const msg = String(ev.message || "");
+        let kind = null, title = "", shortLabel = "";
+        if (tag === "DAILY_EQUITY_TARGET_HIT") {
+          kind = "DAY_PROFIT";
+          title = "DAY PROFIT HIT";
+          shortLabel = ev.targetUSD != null ? `PROFIT $${ev.targetUSD.toFixed(0)}` : "PROFIT HIT";
+        } else if (tag === "DAILY_EQUITY_STEP_HIT" || tag === "DAILY_EQUITY_RESUMED_STEP_HIT") {
+          kind = "DAY_STEP";
+          const isRes = tag === "DAILY_EQUITY_RESUMED_STEP_HIT";
+          const sm = msg.match(/Step\s*#?(\d+)/i);
+          title = isRes ? "RESUMED DAY STEP HIT" : "DAY STEP EQUITY TARGET";
+          shortLabel = sm ? `${isRes ? "R-" : ""}STEP #${sm[1]}` : (isRes ? "R-STEP" : "DAY STEP");
+        }
+        if (!kind) continue;
+        pushUnique({
+          kind,
+          title,
+          shortLabel,
+          sec: parseMt4SrvSec(ev.timeSrv || ev.timeGst),
+          timeGst: ev.timeGst || "",
+          timeSrv: ev.timeSrv || "",
+          targetUSD: ev.targetUSD ?? null,
+          equityUSD: ev.equityUSD ?? null,
+          balanceUSD: ev.balanceUSD ?? null,
+          message: msg,
+          source: "LOG"
+        });
+      }
+    }
+
+    // Fallback: CSV-only closes (offline uploads or events past 600-cap)
+    if (Array.isArray(rep.orders)) {
+      for (const o of rep.orders) {
+        const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""}`;
+        let kind = null, title = "", shortLabel = "";
+        if (/DailyEquityTargetHit|Daily Equity Target Hit|ManageDayProfit/i.test(txt)) {
+          kind = "DAY_PROFIT";
+          title = "DAY PROFIT HIT";
+          shortLabel = "PROFIT HIT";
+        } else if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) {
+          kind = "DAY_STEP";
+          const sm = txt.match(/Step\s*#?(\d+)/i);
+          title = "RESUMED DAY STEP HIT";
+          shortLabel = sm ? `R-STEP #${sm[1]}` : "R-STEP";
+        } else if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) {
+          kind = "DAY_STEP";
+          const sm = txt.match(/Step\s*#?(\d+)/i);
+          title = "DAY STEP EQUITY TARGET";
+          shortLabel = sm ? `STEP #${sm[1]}` : "DAY STEP";
+        }
+        if (!kind) continue;
+        pushUnique({
+          kind,
+          title,
+          shortLabel,
+          sec: parseMt4SrvSec(o.closeTimeSrv || o.closeTimeGst),
+          timeGst: o.closeTimeGst || "",
+          timeSrv: o.closeTimeSrv || "",
+          targetUSD: null,
+          equityUSD: null,
+          balanceUSD: null,
+          message: o.exitReason || o.closingFunction || "",
+          source: "ORDER"
+        });
+      }
+    }
+
+    out.sort((a, b) => a.sec - b.sec);
+    return out;
+  }
+
   function getOlcTheme() {
     const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
     const isDark = scheme === "dark" ||
@@ -5540,12 +5906,15 @@ body {
       accent: isDark ? "#60a5fa" : "#1d4ed8",
       eqBgPos: isDark ? "rgba(34,197,94,0.18)" : "rgba(21,128,61,0.14)",
       eqBgNeg: isDark ? "rgba(239,68,68,0.18)" : "rgba(185,28,28,0.14)",
-      cross: isDark ? "rgba(226,232,240,0.5)" : "rgba(15,23,42,0.38)"
+      cross: isDark ? "rgba(226,232,240,0.5)" : "rgba(15,23,42,0.38)",
+      dayProfit: isDark ? "#f59e0b" : "#b45309",
+      dayStep: isDark ? "#d946ef" : "#86198f"
     };
   }
 
   let olcCtxState = {
     hitTargets: [],
+    dayLineTargets: [],
     hoverCandleIdx: -1,
     hoverX: -1,
     hoverY: -1,
@@ -5653,6 +6022,7 @@ body {
           <button type="button" class="olc-chip${olc.showEma ? " active" : ""}" data-olc-toggle="showEma" title="Toggle EMA 30 & EMA 200">EMA</button>
           <button type="button" class="olc-chip${olc.showEqPane ? " active" : ""}" data-olc-toggle="showEqPane" title="Toggle aligned cumulative P/L equity sub-pane">Eq Pane</button>
           <button type="button" class="olc-chip${olc.showPending ? " active" : ""}" data-olc-toggle="showPending" title="Toggle unclosed/cancelled pending placements">Pending</button>
+          <button type="button" class="olc-chip${olc.showDayLines ? " active" : ""}" data-olc-toggle="showDayLines" title="Toggle vertical Day Profit Hit (Gold) &amp; Day Step Equity Target (Magenta) lines">Day Tgt/Step</button>
           <span class="olc-sep"></span>
           <button type="button" class="olc-chip" data-olc-act="zoom-in" title="Zoom in (+)">+</button>
           <button type="button" class="olc-chip" data-olc-act="zoom-out" title="Zoom out (-)">−</button>
@@ -5748,6 +6118,9 @@ body {
     }
     const pf = gl > 0 ? (gp / gl).toFixed(2) : (gp > 0 ? "∞" : "0.00");
     const wr = filtered.length ? ((w / filtered.length) * 100).toFixed(1) : "0.0";
+    const dayLines = getOlcDayMilestoneLines();
+    const dayProfitCnt = dayLines.filter(d => d.kind === "DAY_PROFIT").length;
+    const dayStepCnt = dayLines.filter(d => d.kind === "DAY_STEP").length;
     statsEl.innerHTML = [
       ["Trades", filtered.length.toLocaleString(), ""],
       ["W / L", `${w} / ${l}`, ""],
@@ -5757,7 +6130,9 @@ body {
       ["Net P/L", fmtUSD(net), usdCls(net)],
       ["Profit Factor", pf, ""],
       ["Best Trade", best ? fmtUSD(best.netProfit) : "$0.00", best ? usdCls(best.netProfit) : ""],
-      ["Worst Trade", worst ? fmtUSD(worst.netProfit) : "$0.00", worst ? usdCls(worst.netProfit) : ""]
+      ["Worst Trade", worst ? fmtUSD(worst.netProfit) : "$0.00", worst ? usdCls(worst.netProfit) : ""],
+      ["Day Profit Hits", String(dayProfitCnt), dayProfitCnt ? "warn" : ""],
+      ["Day Step Hits", String(dayStepCnt), dayStepCnt ? "info" : ""]
     ].map(([k, v, cls]) => `<div class="olc-stat"><div class="olc-stat-k">${esc(k)}</div><div class="olc-stat-v ${cls}">${esc(v)}</div></div>`).join("");
 
     const sel = state.olc.selectedTicket ? all.find(x => x.ticket === state.olc.selectedTicket) : null;
@@ -5995,6 +6370,55 @@ body {
       };
       drawEma(computeEmaSeries(candles, 30), th.ema30, 1.4);
       drawEma(computeEmaSeries(candles, 200), th.ema200, 1.6);
+    }
+
+    // Vertical Day Profit Hit & Day Step Equity Target milestone lines
+    const visDayLines = [];
+    olcCtxState.dayLineTargets = [];
+    if (olc.showDayLines) {
+      const allDayLines = getOlcDayMilestoneLines();
+      const placedTagRanges = [];
+      for (const dl of allDayLines) {
+        if (dl.sec < startSec || dl.sec > endSec) continue;
+        const x = Math.round(xOfIdx(olcLowerBound(candles, dl.sec))) + 0.5;
+        const col = dl.kind === "DAY_PROFIT" ? th.dayProfit : th.dayStep;
+        visDayLines.push({ x, col, dl });
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = dl.kind === "DAY_PROFIT" ? 1.6 : 1.35;
+        ctx.globalAlpha = 0.82;
+        ctx.setLineDash(dl.kind === "DAY_PROFIT" ? [7, 4] : [5, 3, 1.5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, mainT);
+        ctx.lineTo(x, mainB);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Stagger top pill badges across up to 3 rows to prevent overlaps
+        ctx.font = "bold 9.5px ui-monospace, Menlo, monospace";
+        const tw = ctx.measureText(dl.shortLabel).width + 8;
+        const thPx = 14;
+        const bx = Math.max(plotL + 2, Math.min(plotR - tw - 2, x - tw / 2));
+        let row = -1;
+        for (let rIdx = 0; rIdx < 3; rIdx++) {
+          const hit = placedTagRanges.some(p => p.row === rIdx && !(bx + tw + 2 < p.x || bx > p.x + p.w + 2));
+          if (!hit) { row = rIdx; break; }
+        }
+        let badgeY = mainT + 4;
+        if (row >= 0) {
+          badgeY = mainT + 4 + row * (thPx + 3);
+          placedTagRanges.push({ row, x: bx, w: tw });
+          ctx.globalAlpha = 0.94;
+          ctx.fillStyle = col;
+          ctx.fillRect(bx, badgeY, tw, thPx);
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(dl.shortLabel, bx + tw / 2, badgeY + thPx / 2 + 0.5);
+        }
+        ctx.restore();
+        olcCtxState.dayLineTargets.push({ x, bx, by: badgeY, bw: row >= 0 ? tw : 0, bh: row >= 0 ? thPx : 0, dl });
+      }
     }
 
     // Selected trade SL/TP/Entry/Exit horizontal guides (merged & vertically de-collided)
@@ -6280,6 +6704,22 @@ body {
       ctx.closePath();
       ctx.fillStyle = finalRel >= 0 ? th.eqBgPos : th.eqBgNeg;
       ctx.fill();
+
+      // Continue vertical Day Profit Hit & Day Step Equity Target lines across equity sub-pane
+      if (visDayLines.length) {
+        for (const v of visDayLines) {
+          ctx.strokeStyle = v.col;
+          ctx.lineWidth = v.dl.kind === "DAY_PROFIT" ? 1.4 : 1.2;
+          ctx.globalAlpha = 0.72;
+          ctx.setLineDash(v.dl.kind === "DAY_PROFIT" ? [7, 4] : [5, 3, 1.5, 3]);
+          ctx.beginPath();
+          ctx.moveTo(v.x, eqT);
+          ctx.lineTo(v.x, eqB);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
+      }
       ctx.restore();
 
       ctx.fillStyle = th.muted;
@@ -6311,6 +6751,7 @@ body {
         <span>C <strong style="color:${hc[4] >= hc[1] ? th.up : th.down}">${hc[4].toFixed(2)}</strong> (${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%)</span>
         <span style="color:${th.muted}">Vol ${hc[5]}</span>
         ${olc.showEma ? `<span style="color:${th.ema30}">EMA30</span> <span style="color:${th.ema200}">EMA200</span>` : ""}
+        ${olc.showDayLines ? `<span style="color:${th.dayProfit}">┆DayProfit</span> <span style="color:${th.dayStep}">┆DayStep</span>` : ""}
         <span style="color:${th.muted}">Visible Orders: ${visOrders.length}</span>`;
     }
 
@@ -6490,6 +6931,11 @@ body {
       }
       const hit = findHit(mx, my);
       state.olc.hoveredTicket = hit ? hit.order.ticket : null;
+      const dayHit = (!hit && state.olc.showDayLines && pr && my >= pr.mainT && my <= (state.olc.showEqPane ? pr.eqB : pr.mainB))
+        ? (olcCtxState.dayLineTargets || []).find(t =>
+            (t.bw > 0 && mx >= t.bx && mx <= t.bx + t.bw && my >= t.by && my <= t.by + t.bh) ||
+            Math.abs(mx - t.x) <= 6)
+        : null;
       if (hit && tip) {
         const o = hit.order;
         const tz = $("f-tz")?.value || "gst";
@@ -6503,6 +6949,19 @@ body {
           <div class="kpi-sub" style="margin-top:2px;">Click to lock · Double-click for Journey</div>`;
         tip.style.left = `${Math.min(window.innerWidth - 335, e.clientX + 14)}px`;
         tip.style.top = `${Math.min(window.innerHeight - 150, e.clientY + 14)}px`;
+        tip.hidden = false;
+      } else if (dayHit && tip) {
+        const dl = dayHit.dl;
+        const tz = $("f-tz")?.value || "gst";
+        const ts = tz === "server" ? (dl.timeSrv || dl.timeGst) : (dl.timeGst || dl.timeSrv);
+        const col = dl.kind === "DAY_PROFIT" ? "#f59e0b" : "#d946ef";
+        tip.innerHTML = `<div style="display:flex;justify-content:space-between;gap:0.6rem;margin-bottom:2px;"><strong style="color:${col};">${esc(dl.title)}</strong><span class="mono">${esc(dl.source === "ORDER" ? "CSV" : "LOG")}</span></div>
+          <div class="kpi-sub">${esc(ts)} (${tz.toUpperCase()})</div>
+          ${dl.targetUSD != null ? `<div class="mono">Target: $${dl.targetUSD.toFixed(2)}</div>` : ""}
+          ${dl.equityUSD != null || dl.balanceUSD != null ? `<div class="mono">${dl.balanceUSD != null ? `Bal $${dl.balanceUSD.toFixed(2)}` : ""}${dl.balanceUSD != null && dl.equityUSD != null ? " · " : ""}${dl.equityUSD != null ? `Eq $${dl.equityUSD.toFixed(2)}` : ""}</div>` : ""}
+          <div class="kpi-sub" style="margin-top:2px;white-space:normal;">${esc(dl.message || "")}</div>`;
+        tip.style.left = `${Math.min(window.innerWidth - 340, e.clientX + 14)}px`;
+        tip.style.top = `${Math.min(window.innerHeight - 160, e.clientY + 14)}px`;
         tip.hidden = false;
       } else if (tip) {
         tip.hidden = true;
