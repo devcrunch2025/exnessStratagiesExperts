@@ -50,7 +50,7 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7056 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersion      = "LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
 string glbVersionShort = "V-SMALL-7056 100GAP (41.16) HtmlDir";
 
 
@@ -92,7 +92,7 @@ bool   InpDisablePatternTriBuyOrders = true; // Disable PAT_TRI_BUY entries (kee
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
 bool   InpEnableSSL30MinBothSides = true;
 int    InpSSL30MinIntervalMinutes = 30;//5;//30;//60;
-double InpSSL30MinRawGapUSD       = 500.0;
+double InpSSL30MinRawGapUSD       = 1000;//500.0;
 double InpSSL30MinLots            = 0.01;
 bool   InpSSL30MinExpirePendings  = false; // false = keep unfilled SSL interval pendings alive (no 30m expiry; OCO / Day Target still delete)
 
@@ -651,15 +651,15 @@ bool   InpStaircaseEnableN2BlockAndSLLock = false; // Step 5: Block entries & lo
 // ===== SIDEWAYS BOX SCALPER & PROFIT MONITOR (0.01L, MAX 1 BUY / 1 SELL) =====
 bool   InpEnableSidewaysBoxEngine        = true;   // Detect sideways box, draw lines, trade top SELL / bottom BUY
 int    InpSidewaysLookbackBars           = 45;     // Closed bars scanned to detect sideways box
-double InpSidewaysMinWidthRaw            = 180.0;  // Min box height ($180 raw)
-double InpSidewaysMaxWidthRaw            = 650.0;  // Max box height ($650 raw)
+double InpSidewaysMinWidthRaw            = 300;//180.0;  // Min box height ($180 raw)
+double InpSidewaysMaxWidthRaw            = 1000;//650.0;  // Max box height ($650 raw)
 double InpSidewaysMaxEmaAngleDeg         = 2.0;    // Max |EMA200 angle| for flat sideways market
 int    InpSidewaysMinEdgeTouches         = 2;      // Min touches near top AND near bottom to confirm box
 double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box height (top SELL / bottom BUY)
 double InpSidewaysLotSize                = 0.01;   // Strict max lot size (always unscaled 0.01L)
 int    InpSidewaysMaxBuyOrders           = 10;      // Strict max active SDW_BUY orders (open + pending)
 int    InpSidewaysMaxSellOrders          = 10;      // Strict max active SDW_SELL orders (open + pending)
-double InpSidewaysMinOrderGapRaw         = 100.0;   // Minimum raw price gap ($100) between same-side SDW_ orders
+double InpSidewaysMinOrderGapRaw         = 300;//100.0;   // Minimum raw price gap ($100) between same-side SDW_ orders
 double InpSidewaysTPFillPct              = 0.72;   // Unused: SDW_ TP now uses default TakeProfitRawPriceGap (like SSL orders)
 double InpSidewaysSLBreakoutBufferRaw    = 250.0;  // Box breakout invalidation / edge zone buffer ($250 raw); initial SL uses StopLossRawPriceGap
 double InpSidewaysLockBETriggerPct       = 0.45;   // Lock BE+$30 SL once price travels 45% of box width
@@ -35899,7 +35899,7 @@ void OpenBuy(string MOMorder="")
       else
          Lots = 0.01;
 
-      Lots = Lots * 2;
+      Lots = (Lots * 2)+0.01;
       Lots = Lots * balancelomultipler;
      }
 
