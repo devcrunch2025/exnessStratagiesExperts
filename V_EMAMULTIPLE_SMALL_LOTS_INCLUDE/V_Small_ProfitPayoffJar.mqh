@@ -371,6 +371,8 @@ void ManageProfitPayoffJar()
    // Pass 2: Ingest newly closed winning trades into PayoffPool (100% in deep trap >= 3 stuck)
    PayoffJarScanClosedHistory(stuckCount);
 
+   if(InpPayoffJarPauseCloseDuringSpike && (IsType3SpikeActive(false) || s_spikeLifecycleState == 1))
+      return;
    if(stuckCount <= 0 || g_pjPoolUSD <= bufferUSD)
       return;
    if(g_pjLastClearTime > 0 && (nowT - g_pjLastClearTime) < 3 && nowT >= g_pjLastClearTime)

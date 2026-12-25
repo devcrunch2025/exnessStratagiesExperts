@@ -39,6 +39,7 @@ double   g_soLastBuyOpenPx     = 0.0;
 double   g_soLastSellOpenPx    = 0.0;
 datetime g_soLastGapLogT       = 0;
 datetime g_soLastSslLogT       = 0;
+datetime g_soLastSpikeLogT     = 0;
 bool     g_soStartupCaptured   = false;
 int      g_soPrevSslDir        = 0;
 bool     g_soPrevBuyMom        = false;
@@ -86,6 +87,7 @@ void ResetStuckOrderOppositeState()
    g_soPairCloseCount   = 0;
    g_soLastGapLogT      = 0;
    g_soLastSslLogT      = 0;
+   g_soLastSpikeLogT    = 0;
    g_soStartupCaptured  = false;
    g_soPrevSslDir       = 0;
    g_soPrevBuyMom       = false;
@@ -428,6 +430,12 @@ void ManageStuckOrderOpposite()
      }
 
    int cnt = ArraySize(tkts);
+   bool spikeSignalActive = (InpStuckOppPauseDuringSpike && (IsType3SpikeActive(false) || s_spikeLifecycleState == 1));
+   if(spikeSignalActive && (g_soLastSpikeLogT == 0 || (nowT - g_soLastSpikeLogT) >= 60 || nowT < g_soLastSpikeLogT))
+     {
+      g_soLastSpikeLogT = nowT;
+      Print(">>> [STUCK OPP SPIKE PAUSE] Spike signal active -> skipping STKOPP create & pair-close");
+     }
 
    // Pass 1: Manage existing STKOPP_* hedges (paired exit or orphan BE+/trail)
    for(int i = 0; i < cnt; i++)
@@ -461,9 +469,11 @@ void ManageStuckOrderOpposite()
            }
         }
 
-      // Case 1: Parent still open -> close pair when combined net >= minPairNet
+      // Case 1: Parent still open -> close pair when combined net >= minPairNet (paused during active Spike signal)
       if(pIdx >= 0)
         {
+         if(spikeSignalActive)
+            continue;
          double pairNet = pls[pIdx] + hPL;
          if(pairNet >= minPairNet && (g_soLastPairTime == 0 || (nowT - g_soLastPairTime) >= 3 || nowT < g_soLastPairTime))
            {
@@ -536,6 +546,8 @@ void ManageStuckOrderOpposite()
      }
 
    // Pass 2: Open at most 1 opposite STKOPP_* order per tick when a parent hits >= TriggerRawGap
+   if(spikeSignalActive)
+      return;
    if(InpStuckOppRequireNewSignal && !startupReady)
       return;
    if(InpStuckOppMaxActiveTotal > 0 && activeSOCnt >= InpStuckOppMaxActiveTotal)

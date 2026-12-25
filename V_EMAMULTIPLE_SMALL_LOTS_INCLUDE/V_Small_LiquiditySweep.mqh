@@ -1730,6 +1730,8 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
    RefreshRates();
    if(IsBlockedByActiveHorizontalLines(OP_SELL, Bid, "EQH-R Short"))
       return -1;
+   if(IsBlockedNonSpikeDuringActiveSpike(OP_SELL, "EQH-R Short", true))
+      return -1;
    if(!HasMinimumHorizontalOrderGap(OP_SELL, Bid, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
    double slDistance  = GetDynamicStopLossRawPriceGap("EQH-R Short");
@@ -1924,6 +1926,8 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    ResetLastError();
    int recErr = 0;
    recLots = ClampNewOrderMaxLot(recLots, recComment);
+   if(IsBlockedNonSpikeDuringActiveSpike(orderType, recComment, true))
+      return -1;
    int recTicket = OrderSend(Symbol(), orderType, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, 0, arrowColor);
    if(recTicket < 0)
      {
@@ -2530,6 +2534,8 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
 
    RefreshRates();
    if(IsBlockedByActiveHorizontalLines(OP_BUY, Ask, "EQH-G Long"))
+      return -1;
+   if(IsBlockedNonSpikeDuringActiveSpike(OP_BUY, "EQH-G Long", true))
       return -1;
    if(!HasMinimumHorizontalOrderGap(OP_BUY, Ask, InpHorizontalOrderSameTypeMinGapUSD))
       return -1;
@@ -3278,6 +3284,8 @@ void Check1HourHorizontalLinePendingOrders()
 
                double baseLot = (InpHLine1HourSellLotBase > 0.0) ? InpHLine1HourSellLotBase : 0.03;
                double sellLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-R 1h Pending");
+               if(IsBlockedNonSpikeDuringActiveSpike(pendingType, "EQH-R 1h Pending", true))
+                  return;
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3383,6 +3391,8 @@ void Check1HourHorizontalLinePendingOrders()
 
                double baseLot = (InpHLine1HourBuyLotBase > 0.0) ? InpHLine1HourBuyLotBase : 0.03;
                double buyLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-G 1h Pending");
+               if(IsBlockedNonSpikeDuringActiveSpike(pendingType, "EQH-G 1h Pending", true))
+                  return;
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);
