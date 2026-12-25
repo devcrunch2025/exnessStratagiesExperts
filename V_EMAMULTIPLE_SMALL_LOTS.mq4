@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.38"
+#property version     "41.42"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -51,8 +51,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
   bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block ALL non-SPIKE order creation
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7078 100GAP (41.38) OnlySpkAct";
+string glbVersion      = "LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7082 100GAP (41.42) Sr24hScan";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -337,9 +337,9 @@ bool     g_dailyEquityPauseNeedsFreshSpike          = false; // Anti-loop guard:
 datetime g_dailyEquityPauseBaselineRedCircleStart   = 0;     // Snapshot of active Red EQH circle start when pause began
 datetime g_dailyEquityPauseBaselineGreenCircleStart = 0;     // Snapshot of active Green EQL circle start when pause began
 bool     g_directHLineOrdersInitialized             = false; // True once startup chart H-Lines have been seeded
-datetime g_directHLineRedSeenStarts[64];                     // Tracked Red H-Line starts (strictly 1 order per 1 line)
+datetime g_directHLineRedSeenStarts[256];                    // Tracked Red H-Line starts (strictly 1 order per 1 line)
 int      g_directHLineRedSeenCount                  = 0;
-datetime g_directHLineGreenSeenStarts[64];                   // Tracked Green H-Line starts (strictly 1 order per 1 line)
+datetime g_directHLineGreenSeenStarts[256];                  // Tracked Green H-Line starts (strictly 1 order per 1 line)
 int      g_directHLineGreenSeenCount                = 0;
 datetime g_pendingRedHLineStarts[32];                        // Pending queue of newly started Red H-Lines awaiting order send
 double   g_pendingRedHLinePrices[32];
@@ -608,7 +608,17 @@ datetime g_lastRngRevLowTime           = 0;
 datetime g_lastRngRevHighTime          = 0;
 //--- Range Revisit Stage 1: Block Chasing & Tighten Profit SL (ON) ---
 bool     InpRngRevEnableChasingBlock   = true;   // Stage 1: E-LOW/L-LOW blocks SELLs, E-HIGH/H-HIGH blocks BUYs
-bool     InpRngRevExemptTrendAlignedSsl = true;  // Allow trend-aligned SSL Long (EMA=+1) / SSL Short (EMA=-1) through E-LOW/E-HIGH block
+bool     InpRngRevExemptTrendAlignedSsl = false; // LIVE 7079: Do NOT exempt trend-aligned SSL/MOM through E-LOW/E-HIGH blocks
+// ===== PRIOR E-LOW/E-HIGH & EQL-G/EQH-R WAIT GUARD (LIVE 7079, SPIKE EXEMPT) =====
+bool     InpEnablePriorSrWaitGuard      = true;   // Block SSL/MOM/ReEntry pushing into recent E-LOW/E-HIGH/EQL-G/EQH-R levels (SPIKE exempt)
+double   InpPriorSrZoneRaw              = 200.0;  // Danger zone (+/-$200 raw) around prior support/resistance level
+double   InpPriorSrBreakoutRaw          = 250.0;  // Strong single M1 close ($250 raw) past level unlocks immediately
+int      InpPriorSrConfirmCloses        = 2;      // OR consecutive closed M1 candles past the level to unlock
+int      InpPriorSrLookbackHours        = 24;     // Look back 24 hours for prior E-LOW/E-HIGH/EQL-G/EQH-R levels
+bool     InpEnablePriorSrProfitSL       = true;   // LIVE 7080: Lock profitable order SL at E-HIGH/E-LOW/EQL-G/EQH-R level
+bool     InpPriorSrProfitSLIncludeVLines = true;  // LIVE 7081: Also lock profitable order SL at V / V-R signal lines (profit-SL only; no entry block)
+double   InpPriorSrProfitSLMinUSD       = 0.50;   // Minimum net floating profit ($0.50 * mult) to engage E-HIGH/E-LOW/V SL lock
+double   InpPriorSrProfitSLMinLiveGapRaw = 50.0;  // Minimum raw clearance ($50) between locked level and live Bid/Ask
 int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
 double   InpRngRevBreakoutUnlockRaw    = 350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
 bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on opposite profitable orders on revisit
@@ -14222,6 +14232,7 @@ int OnInit()
    OriginalStopLossUSD = StopLossUSD;
 
    DeleteOurObjects();
+   ResetPriorSrWaitGuardState();
    g_rngRevHistoryScanned   = false;
    g_lastRngRevLowTime      = 0;
    g_lastRngRevHighTime     = 0;
@@ -18874,8 +18885,8 @@ bool HasSeenHLineStart(datetime lineStart, bool isRedLine)
    if(lineStart <= 0)
       return true;
    int cnt = isRedLine ? g_directHLineRedSeenCount : g_directHLineGreenSeenCount;
-   if(cnt > 64)
-      cnt = 64;
+   if(cnt > 256)
+      cnt = 256;
    for(int i = 0; i < cnt; i++)
      {
       datetime seen = isRedLine ? g_directHLineRedSeenStarts[i] : g_directHLineGreenSeenStarts[i];
@@ -18894,21 +18905,21 @@ void RecordSeenHLineStart(datetime lineStart, bool isRedLine)
       return;
    if(isRedLine)
      {
-      if(g_directHLineRedSeenCount >= 64)
+      if(g_directHLineRedSeenCount >= 256)
         {
-         for(int i = 0; i < 63; i++)
+         for(int i = 0; i < 255; i++)
             g_directHLineRedSeenStarts[i] = g_directHLineRedSeenStarts[i + 1];
-         g_directHLineRedSeenCount = 63;
+         g_directHLineRedSeenCount = 255;
         }
       g_directHLineRedSeenStarts[g_directHLineRedSeenCount++] = lineStart;
      }
    else
      {
-      if(g_directHLineGreenSeenCount >= 64)
+      if(g_directHLineGreenSeenCount >= 256)
         {
-         for(int i = 0; i < 63; i++)
+         for(int i = 0; i < 255; i++)
             g_directHLineGreenSeenStarts[i] = g_directHLineGreenSeenStarts[i + 1];
-         g_directHLineGreenSeenCount = 63;
+         g_directHLineGreenSeenCount = 255;
         }
       g_directHLineGreenSeenStarts[g_directHLineGreenSeenCount++] = lineStart;
      }
@@ -18926,6 +18937,7 @@ void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLi
       return;
 
    RecordSeenHLineStart(lineStart, isRedLine);
+   RecordPriorSrLevel(linePrice, lineStart, !isRedLine, (isRedLine ? "EQH-R" : "EQL-G"));
 
 // Seed pre-existing historical lines during the initial startup scan without firing orders
    if(!g_directHLineOrdersInitialized || !EAStartupComplete)
@@ -19984,6 +19996,9 @@ void OnTick()
 
             double vBuySignalPrice = Low[pivotShift];
 
+            if(InpPriorSrProfitSLIncludeVLines && bullIconOk)
+               RecordPriorSrLevel(vBuySignalPrice, pivotTime, true, "V", false);
+
             bool vBuyGapOK =
                HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
 
@@ -20024,6 +20039,9 @@ void OnTick()
                                (pivotTime - g_lastVShapeSellIconTime) >= cooldownSec ||
                                ObjectFind(0, "VSHAPE_REVERSE_SELL_" + IntegerToString((int)pivotTime)) >= 0);
             double vSellSignalPrice = High[pivotShift];
+
+            if(InpPriorSrProfitSLIncludeVLines && bearIconOk)
+               RecordPriorSrLevel(vSellSignalPrice, pivotTime, false, "V-R", false);
 
             bool vSellGapOK =
                HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
@@ -20948,6 +20966,7 @@ void OnTickCore()
      {
       ManageProfitPayoffJar();
       ManageStuckOrderOpposite();
+      ManagePriorSrProfitStopLoss();
      }
 
    if(TradeOperationFailedThisTick)
@@ -26119,6 +26138,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    UpdateRangeRevisitBlockState();
    if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByRangeRevisit(orderType, comment))
       return -1;
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByPriorSrWaitGuard(orderType, price, comment))
+      return -1;
    if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
 
@@ -28689,11 +28710,12 @@ void DrawHistoricalVShapeReversePoints()
   {
    static bool historyScanned = false;
 
-   if(historyScanned || !InpShowVShapeReverseIcons ||
+   if(historyScanned || (!InpShowVShapeReverseIcons && !InpPriorSrProfitSLIncludeVLines) ||
       Bars <= MathMax(VShapeReverseConfirmBars, 14) + 8)
       return;
 
-   int lookback = MathMin(1000, Bars - 16);
+   int minSrBars = (Period() > 0) ? (int)MathCeil((MathMax(1, InpPriorSrLookbackHours) * 60.0) / Period()) : 1440;
+   int lookback = MathMin(MathMax(1000, minSrBars), Bars - 16);
 
    if(lookback < VShapeReverseConfirmBars + 1)
       return;
@@ -28712,9 +28734,15 @@ void DrawHistoricalVShapeReversePoints()
           g_lastVShapeBuyIconTime == 0 ||
           (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
         {
-         if(HasVShapeMinimumOrderGapIcon(1, Low[i]))
+         if(InpPriorSrProfitSLIncludeVLines)
+            RecordPriorSrLevel(Low[i], barTime, true, "V", false);
+         if(InpShowVShapeReverseIcons && HasVShapeMinimumOrderGapIcon(1, Low[i]))
            {
             DrawVShapeReverseIcon(i, 1, gapRaw);
+            g_lastVShapeBuyIconTime = barTime;
+           }
+         else if(!InpShowVShapeReverseIcons)
+           {
             g_lastVShapeBuyIconTime = barTime;
            }
         }
@@ -28725,9 +28753,15 @@ void DrawHistoricalVShapeReversePoints()
           g_lastVShapeSellIconTime == 0 ||
           (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
         {
-         if(HasVShapeMinimumOrderGapIcon(-1, High[i]))
+         if(InpPriorSrProfitSLIncludeVLines)
+            RecordPriorSrLevel(High[i], barTime, false, "V-R", false);
+         if(InpShowVShapeReverseIcons && HasVShapeMinimumOrderGapIcon(-1, High[i]))
            {
             DrawVShapeReverseIcon(i, -1, gapRaw);
+            g_lastVShapeSellIconTime = barTime;
+           }
+         else if(!InpShowVShapeReverseIcons)
+           {
             g_lastVShapeSellIconTime = barTime;
            }
         }
@@ -29685,7 +29719,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
 
    int pivLen    = MathMax(2, InpRangeRevisitPivotStrength);
    int minApart  = MathMax(pivLen + 2, InpRangeRevisitMinBarsApart);
-   int maxLook   = MathMin(MathMax(minApart + 10, InpRangeRevisitLookbackBars), Bars - pivLen - 2);
+   int maxLook   = MathMin(shift + MathMax(minApart + 10, InpRangeRevisitLookbackBars), Bars - pivLen - 2);
    if(shift < 0 || shift + minApart + pivLen >= Bars || maxLook <= shift + minApart)
       return;
 
@@ -29754,6 +29788,8 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
          bool isSweep   = ((curLow - prevLow) < -eqTol);
          if(!suppressRngRevDraw)
             DrawRangeRevisitMarker(true, isSweep, isLive, shift, Time[bestPivotIdx], prevLow, curLow, bestBounceHi, lowTouches);
+         if(!isLive)
+            RecordPriorSrLevel(prevLow, curT, true, (isSweep ? "L-LOW" : "E-LOW"));
          if(!isLive)
            {
             g_lastRngRevLowTime = curT;
@@ -29844,6 +29880,8 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
          if(!suppressRngRevDraw)
             DrawRangeRevisitMarker(false, isSweep, isLive, shift, Time[bestPivotIdx], prevHigh, curHigh, bestBounceLo, highTouches);
          if(!isLive)
+            RecordPriorSrLevel(prevHigh, curT, false, (isSweep ? "H-HIGH" : "E-HIGH"));
+         if(!isLive)
            {
             g_lastRngRevHighTime = curT;
             if(allowTrading)
@@ -29887,7 +29925,9 @@ void DrawHistoricalRangeRevisitIcons()
    if(Bars <= pivLen + 30)
       return;
 
-   int lookback = MathMin(MathMax(50, InpRangeRevisitHistoryBars), Bars - pivLen - 20);
+   int minSrBars = (Period() > 0) ? (int)MathCeil((MathMax(1, InpPriorSrLookbackHours) * 60.0) / Period()) : 1440;
+   int targetBars = MathMax(MathMax(50, InpRangeRevisitHistoryBars), minSrBars);
+   int lookback = MathMin(targetBars, Bars - pivLen - 20);
    g_lastRngRevLowTime  = 0;
    g_lastRngRevHighTime = 0;
    for(int shift = lookback; shift >= 1; shift--)
@@ -38611,6 +38651,7 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_StalledOrderRescue.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_ProfitPayoffJar.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_StuckOrderOpposite.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_PriorSrWaitGuard.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+

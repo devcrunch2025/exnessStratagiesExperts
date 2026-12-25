@@ -4617,7 +4617,8 @@ void UpdateLiquiditySweepDetectorOnChart()
    lastSweepCalcMs = nowMs;
    lastSweepBar = Time[0];
 
-   int maxLookbackBars = 1000;
+   int minSrBars = (Period() > 0) ? (int)MathCeil((MathMax(1, InpPriorSrLookbackHours) * 60.0) / Period()) : 1440;
+   int maxLookbackBars = MathMax(1000, minSrBars);
    int limit = Bars - (InpSweepPivotLen * 2 + 2);
    if(limit > maxLookbackBars)
       limit = maxLookbackBars;
