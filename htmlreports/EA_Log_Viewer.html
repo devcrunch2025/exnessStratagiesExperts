@@ -1378,6 +1378,7 @@ body {
       <button type="button" role="tab" id="tab-blocked" aria-selected="false">Blocked, Errors &amp; Protections</button>
       <button type="button" role="tab" id="tab-forensics" aria-selected="false">SL Audit &amp; EMA / Regime</button>
       <button type="button" role="tab" id="tab-rescue" aria-selected="false">Stalled Rescue</button>
+      <button type="button" role="tab" id="tab-payoff" aria-selected="false">Payoff Jar</button>
       <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
     </div>
 
@@ -1392,6 +1393,7 @@ body {
     <div id="panel-blocked" role="tabpanel" aria-labelledby="tab-blocked" hidden="until-found"></div>
     <div id="panel-forensics" role="tabpanel" aria-labelledby="tab-forensics" hidden="until-found"></div>
     <div id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden="until-found"></div>
+    <div id="panel-payoff" role="tabpanel" aria-labelledby="tab-payoff" hidden="until-found"></div>
     <div id="panel-cpu" role="tabpanel" aria-labelledby="tab-cpu" hidden="until-found"></div>
   </section>
 
@@ -1531,6 +1533,8 @@ body {
     cpuPerfHideContainers: false,
     rescueLayerFilter: "ALL",
     rescueSearch: "",
+    payoffModeFilter: "ALL",
+    payoffSearch: "",
     olc: {
       tf: 5,
       dirFilter: "ALL",
@@ -1686,6 +1690,7 @@ body {
       const showCpu = route === "tester" || route === "demo";
       $("tab-cpu").hidden = !showCpu;
       $("tab-rescue").hidden = !showCpu;
+      $("tab-payoff").hidden = !showCpu;
       if (isTester && !state.userSelectedTesterRun && !state.offlineFilesMap) {
         state.meta = null;
         state.files = [];
@@ -1698,9 +1703,10 @@ body {
       if (!showCpu) {
         $("panel-cpu").setAttribute("hidden", "");
         $("panel-rescue").setAttribute("hidden", "");
-        if (state.subTab === "cpu" || state.subTab === "rescue") selectSubTab("overview");
+        $("panel-payoff").setAttribute("hidden", "");
+        if (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff") selectSubTab("overview");
       }
-      if (isTester || (showCpu && (state.subTab === "cpu" || state.subTab === "rescue"))) {
+      if (isTester || (showCpu && (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff"))) {
         selectSubTab(state.subTab || "overview");
       }
       loadActiveReport();
@@ -1727,6 +1733,7 @@ body {
     if (tabKey === "runs" && state.route !== "tester") tabKey = "overview";
     if (tabKey === "cpu" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     if (tabKey === "rescue" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
+    if (tabKey === "payoff" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     state.subTab = tabKey;
     for (const btn of tabBtns) {
       const key = btn.id.replace("tab-", "");
@@ -1761,6 +1768,8 @@ body {
       loadCpuPerfPanel();
     } else if (tabKey === "rescue" && ["tester", "demo"].includes(state.route)) {
       renderStalledRescuePanel(state.report);
+    } else if (tabKey === "payoff" && ["tester", "demo"].includes(state.route)) {
+      renderPayoffJarPanel(state.report);
     } else if (tabKey === "chart" && ["tester", "demo", "live"].includes(state.route)) {
       ensureOrderLifecycleChart(false);
     }
@@ -2716,6 +2725,8 @@ body {
       loadCpuPerfPanel(true);
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "rescue") {
       renderStalledRescuePanel(data);
+    } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "payoff") {
+      renderPayoffJarPanel(data);
     } else if (state.subTab === "chart") {
       ensureOrderLifecycleChart(true);
     }
@@ -3562,6 +3573,7 @@ body {
     $("panel-forensics").innerHTML = `${slTbl}<div class="two-col">${emaTbl}${durTbl}</div>${regTbl}`;
     if (r.env === "TESTER" || r.env === "DEMO") {
       renderStalledRescuePanel(r);
+      renderPayoffJarPanel(r);
     }
   }
 
@@ -3827,6 +3839,221 @@ body {
       state.rescueLayerFilter = "ALL";
       state.rescueSearch = "";
       renderStalledRescuePanel(state.report);
+    });
+  }
+
+  function classifyPayoffJarOrder(o) {
+    const fn = String(o.closingFunction || "");
+    const cc = String(o.closeCaller || "");
+    const er = String(o.exitReason || "");
+    const closeTxt = `${fn} ${cc} ${er}`;
+
+    let mode = null;
+    if (fn === "PayoffJarRetraceClear" || /PayoffJarRetraceClear|PayoffJar RETRACE clear/i.test(closeTxt)) {
+      mode = "RETRACE";
+    } else if (fn === "PayoffJarDirectClear" || /PayoffJarDirectClear|PayoffJar DIRECT clear/i.test(closeTxt)) {
+      mode = "DIRECT";
+    }
+    if (!mode) return null;
+
+    const maxAdvM = er.match(/MaxAdv=\$([0-9.,]+)/i);
+    const curAdvM = er.match(/CurAdv=\$([0-9.,]+)/i);
+    const retM = er.match(/Retrace=([0-9.,]+)%/i);
+    const poolM = er.match(/Pool=\$([0-9.,]+)->\$([0-9.,]+)/i);
+    const sliceM = er.match(/clear\s+([0-9.]+)\/([0-9.]+)L/i);
+
+    const maxAdvRaw = maxAdvM ? Number(maxAdvM[1].replace(/,/g, "")) : null;
+    const curAdvRaw = curAdvM ? Number(curAdvM[1].replace(/,/g, "")) : null;
+    const retracePct = retM ? Number(retM[1].replace(/,/g, "")) : null;
+    const poolBefore = poolM ? Number(poolM[1].replace(/,/g, "")) : null;
+    const poolAfter = poolM ? Number(poolM[2].replace(/,/g, "")) : null;
+    const normComment = String(o.normalizedComment || o.orderComment || "(no comment)").replace(/\[(sl|tp)\]/gi, "").trim() || "(no comment)";
+
+    return {
+      order: o,
+      mode,
+      maxAdvRaw: Number.isFinite(maxAdvRaw) ? maxAdvRaw : null,
+      curAdvRaw: Number.isFinite(curAdvRaw) ? curAdvRaw : null,
+      retracePct: Number.isFinite(retracePct) ? retracePct : null,
+      poolBefore: Number.isFinite(poolBefore) ? poolBefore : null,
+      poolAfter: Number.isFinite(poolAfter) ? poolAfter : null,
+      sliceTxt: sliceM ? `${sliceM[1]}/${sliceM[2]}L` : `${(Number(o.lots) || 0).toFixed(2)}L`,
+      normComment,
+      ticket: o.ticket,
+      type: o.type,
+      lots: Number(o.lots) || 0,
+      durationMin: Number(o.durationMin) || 0,
+      netProfit: Number(o.netProfit) || 0,
+      closeTimeGst: o.closeTimeGst || "",
+      closeTimeSrv: o.closeTimeSrv || "",
+      closingFunction: fn
+    };
+  }
+
+  function renderPayoffJarPanel(r) {
+    const panel = $("panel-payoff");
+    if (!panel) return;
+    if (!r || !Array.isArray(r.orders)) {
+      panel.innerHTML = `<div class="banner info"><span>Loading report orders for Payoff Jar breakdown...</span></div>`;
+      return;
+    }
+
+    const items = [];
+    for (const o of r.orders) {
+      const rec = classifyPayoffJarOrder(o);
+      if (rec) items.push(rec);
+    }
+
+    const infoBanner = `<div class="banner info"><span><strong>InpEnableProfitPayoffJar</strong> (LIVE 7064+): Banks 60% of closed winning trades (<strong>100%</strong> when &gt;=3 stuck orders in LIVE 7065+) while any order is stuck &gt;=$2,000 raw, and auto-clears (or trims 0.01L) stuck orders — prioritizing 40%-50% retrace bounces first. Click any ticket for its Forensic Journey.</span><span class="pill info">${items.length} clear${items.length === 1 ? "" : "s"}</span></div>`;
+
+    if (!items.length) {
+      panel.innerHTML = `${infoBanner}<div class="card"><h3>No Payoff Jar Clears Found</h3><p class="kpi-sub">No closed orders in the current ${esc(r.env)} selection were closed by <code>PayoffJarRetraceClear</code> or <code>PayoffJarDirectClear</code>. Re-run Strategy Tester on <strong>LIVE 7064+</strong> to measure payoff clears.</p></div>`;
+      return;
+    }
+
+    let retCnt = 0, retSum = 0, dirCnt = 0, dirSum = 0, totalClearedLoss = 0;
+    let maxAdvSeen = 0, maxAdvTkt = null, lastPoolAfter = null, lastCloseTime = "";
+    const byCmt = new Map();
+    const byMode = {
+      RETRACE: { key: "RETRACE", label: "Retrace Escape Clear (40-50%)", trades: 0, netProfit: 0, advSum: 0, advCnt: 0, retSum: 0, retCnt: 0, durSum: 0 },
+      DIRECT: { key: "DIRECT", label: "Direct Payoff Clear", trades: 0, netProfit: 0, advSum: 0, advCnt: 0, retSum: 0, retCnt: 0, durSum: 0 }
+    };
+
+    for (const it of items) {
+      totalClearedLoss += it.netProfit;
+      const m = byMode[it.mode];
+      m.trades++;
+      m.netProfit += it.netProfit;
+      m.durSum += it.durationMin;
+      if (it.maxAdvRaw != null) {
+        m.advSum += it.maxAdvRaw; m.advCnt++;
+        if (it.maxAdvRaw > maxAdvSeen) { maxAdvSeen = it.maxAdvRaw; maxAdvTkt = it.ticket; }
+      }
+      if (it.retracePct != null) { m.retSum += it.retracePct; m.retCnt++; }
+      if (it.mode === "RETRACE") { retCnt++; retSum += it.netProfit; }
+      else { dirCnt++; dirSum += it.netProfit; }
+      if (it.poolAfter != null && it.closeTimeGst >= lastCloseTime) {
+        lastCloseTime = it.closeTimeGst;
+        lastPoolAfter = it.poolAfter;
+      }
+
+      if (!byCmt.has(it.normComment)) {
+        byCmt.set(it.normComment, { comment: it.normComment, trades: 0, retrace: 0, direct: 0, maxAdv: 0, netProfit: 0 });
+      }
+      const cr = byCmt.get(it.normComment);
+      cr.trades++;
+      cr.netProfit += it.netProfit;
+      if (it.mode === "RETRACE") cr.retrace++; else cr.direct++;
+      if (it.maxAdvRaw != null && it.maxAdvRaw > cr.maxAdv) cr.maxAdv = it.maxAdvRaw;
+    }
+
+    const kpiHtml = `<div class="kpi-grid">
+      <div class="kpi-card"><span class="kpi-label">Orders / Slices Cleared</span><span class="kpi-val">${items.length}</span><span class="kpi-sub">${retCnt} retrace · ${dirCnt} direct</span></div>
+      <div class="kpi-card"><span class="kpi-label">Stuck Loss Absorbed</span><span class="kpi-val warn">${fmtUSD(totalClearedLoss)}</span><span class="kpi-sub">Funded by banked closed wins</span></div>
+      <div class="kpi-card"><span class="kpi-label">Retrace Clears</span><span class="kpi-val good">${retCnt}</span><span class="kpi-sub">${fmtUSD(retSum)} cleared on bounce</span></div>
+      <div class="kpi-card"><span class="kpi-label">Direct Clears</span><span class="kpi-val info">${dirCnt}</span><span class="kpi-sub">${fmtUSD(dirSum)} cleared immediately</span></div>
+      <div class="kpi-card"><span class="kpi-label">Deepest Adverse Cleared</span><span class="kpi-val">${maxAdvTkt ? `$${maxAdvSeen.toFixed(0)}` : "—"}</span><span class="kpi-sub">${maxAdvTkt ? `Ticket #${maxAdvTkt}` : "No MaxAdv tag"}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Last Pool Snapshot</span><span class="kpi-val">${lastPoolAfter != null ? `$${lastPoolAfter.toFixed(2)}` : "—"}</span><span class="kpi-sub">${lastCloseTime ? `After ${lastCloseTime}` : "—"}</span></div>
+    </div>`;
+
+    const modeRows = Object.values(byMode).filter(x => x.trades > 0).map(x => ({
+      label: x.label,
+      trades: x.trades,
+      avgAdv: x.advCnt > 0 ? x.advSum / x.advCnt : 0,
+      avgRet: x.retCnt > 0 ? x.retSum / x.retCnt : 0,
+      avgDur: x.trades > 0 ? x.durSum / x.trades : 0,
+      netProfit: Number(x.netProfit.toFixed(2))
+    }));
+    const modeTbl = buildSortableTable("tbl-payoff-modes", "Summary by Clear Mode", [
+      { key: "label", label: "Mode" },
+      { key: "trades", label: "Clears", type: "number", cls: "num" },
+      { key: "avgAdv", label: "Avg MaxAdv $", type: "number", cls: "num", render: x => x.avgAdv > 0 ? `$${x.avgAdv.toFixed(0)}` : "-" },
+      { key: "avgRet", label: "Avg Retrace %", type: "number", cls: "num", render: x => x.avgRet > 0 ? `${x.avgRet.toFixed(0)}%` : "-" },
+      { key: "avgDur", label: "Avg Age (m)", type: "number", cls: "num", render: x => x.avgDur.toFixed(0) },
+      { key: "netProfit", label: "Loss Absorbed $", type: "number", cls: x => `num ${usdCls(x.netProfit)}`, render: x => fmtUSD(x.netProfit) }
+    ], modeRows);
+
+    const cmtRows = Array.from(byCmt.values()).sort((a, b) => b.trades - a.trades || a.netProfit - b.netProfit);
+    const cmtTbl = buildSortableTable("tbl-payoff-comments", "Breakdown by Order Comment", [
+      { key: "comment", label: "Order Comment" },
+      { key: "trades", label: "Total", type: "number", cls: "num" },
+      { key: "retrace", label: "Retrace", type: "number", cls: "num" },
+      { key: "direct", label: "Direct", type: "number", cls: "num" },
+      { key: "maxAdv", label: "MaxAdv $", type: "number", cls: "num", render: x => x.maxAdv > 0 ? `$${x.maxAdv.toFixed(0)}` : "-" },
+      { key: "netProfit", label: "Loss Absorbed $", type: "number", cls: x => `num ${usdCls(x.netProfit)}`, render: x => fmtUSD(x.netProfit) }
+    ], cmtRows);
+
+    const modeFilter = state.payoffModeFilter || "ALL";
+    const q = (state.payoffSearch || "").trim().toLowerCase();
+    const filtered = items.filter(it => {
+      if (modeFilter !== "ALL" && it.mode !== modeFilter) return false;
+      if (q) {
+        const hay = `${it.ticket} ${it.normComment} ${it.type} ${it.closingFunction} ${it.order.exitReason || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const chipBtn = (key, text, cnt) => `<button type="button" class="btn btn-sm${modeFilter === key ? " primary" : ""}" data-payoff-filter="${key}">${esc(text)} (${cnt})</button>`;
+    const toolbar = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.6rem;padding:0.7rem 0.9rem;">
+      <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+        ${chipBtn("ALL", "All", items.length)}
+        ${chipBtn("RETRACE", "Retrace Clear", retCnt)}
+        ${chipBtn("DIRECT", "Direct Clear", dirCnt)}
+      </div>
+      <div style="display:flex;align-items:center;gap:0.4rem;">
+        <input type="search" id="payoff-search-input" placeholder="Ticket, comment, reason..." value="${esc(state.payoffSearch || "")}" style="min-width:210px;">
+        <button type="button" class="btn btn-sm" id="btn-payoff-reset">Reset</button>
+      </div>
+    </div>`;
+
+    const detailTbl = buildSortableTable("tbl-payoff-orders", `Orders Cleared by Profit-Payoff Jar (${filtered.length} of ${items.length})`, [
+      { key: "ticket", label: "Ticket", type: "number", render: it => `<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">${ticketLink(it.ticket, r.env, r.runId)}<button type="button" class="olc-chip" data-focus-chart-ticket="${it.ticket}" title="Focus #${it.ticket} on candle chart">Chart</button></div>` },
+      { key: "mode", label: "Mode", render: it => `<span class="pill ${it.mode === "RETRACE" ? "good" : "info"}">${it.mode === "RETRACE" ? "RETRACE" : "DIRECT"}</span>` },
+      { key: "normComment", label: "Dir / Slice / Comment", render: it => `<div><span class="pill ${it.type === "BUY" ? "info" : "warn"}">${esc(it.type)}</span> <span class="mono">${esc(it.sliceTxt)}</span></div><div class="kpi-sub">${esc(it.normComment)}</div>` },
+      { key: "closeTimeGst", label: `Open → Close (${r.tz.toUpperCase()})`, render: it => {
+        const o = it.order;
+        const ot = r.tz === "server" ? o.openTimeSrv : o.openTimeGst;
+        const ct = r.tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
+        const durTxt = it.durationMin >= 120 ? `${(it.durationMin / 60).toFixed(1)}h` : `${it.durationMin}m`;
+        return `<div class="mono">${esc(ot)}</div><div class="mono neu">→ ${esc(ct)} (${durTxt})</div>`;
+      }},
+      { key: "maxAdvRaw", label: "MaxAdv / Retrace", type: "number", cls: "num", render: it => {
+        if (it.maxAdvRaw == null) return `<span class="neu">-</span>`;
+        return `<div class="mono bad">$${it.maxAdvRaw.toFixed(0)}</div><div class="kpi-sub">${it.curAdvRaw != null ? `Now $${it.curAdvRaw.toFixed(0)}` : ""}${it.retracePct != null ? ` · ${it.retracePct.toFixed(0)}% back` : ""}</div>`;
+      }},
+      { key: "netProfit", label: "Absorbed $", type: "number", cls: it => `num ${usdCls(it.netProfit)}`, render: it => fmtUSD(it.netProfit) },
+      { key: "closingFunction", label: "Pool Deduction & Details", render: it => {
+        const poolTxt = (it.poolBefore != null && it.poolAfter != null) ? `Pool $${it.poolBefore.toFixed(2)} → $${it.poolAfter.toFixed(2)}` : "";
+        return `<div><strong>${esc(it.closingFunction)}</strong></div>${poolTxt ? `<div class="kpi-sub">${esc(poolTxt)}</div>` : ""}<div class="kpi-sub">${esc(it.order.exitReason || "")}</div>`;
+      }}
+    ], filtered, "No payoff clears match the selected filter.");
+
+    panel.innerHTML = `${infoBanner}${kpiHtml}<div class="two-col">${modeTbl}${cmtTbl}</div>${toolbar}${detailTbl}`;
+
+    panel.querySelectorAll("[data-payoff-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.payoffModeFilter = btn.dataset.payoffFilter || "ALL";
+        renderPayoffJarPanel(state.report);
+      });
+    });
+    const srch = $("payoff-search-input");
+    if (srch) {
+      srch.addEventListener("input", e => {
+        state.payoffSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderPayoffJarPanel(state.report);
+        const nextSrch = $("payoff-search-input");
+        if (nextSrch) {
+          nextSrch.focus();
+          try { nextSrch.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      });
+    }
+    $("btn-payoff-reset")?.addEventListener("click", () => {
+      state.payoffModeFilter = "ALL";
+      state.payoffSearch = "";
+      renderPayoffJarPanel(state.report);
     });
   }
 

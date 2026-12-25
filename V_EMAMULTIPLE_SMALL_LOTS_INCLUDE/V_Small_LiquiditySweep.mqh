@@ -1748,7 +1748,9 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
 
    ResetLastError();
    int finalErr = 0;
-   sellLot = ClampNewOrderMaxLot(sellLot, "EQH-R Short");
+   sellLot = ClampNewOrderMaxLot(sellLot, "EQH-R Short", OP_SELL);
+   if(IsBlockedBySameSideLosingCap(OP_SELL, sellLot, "EQH-R Short", true))
+      return -1;
    int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, "EQH-R Short", MagicNumber, 0, SellColor);
    if(ticket < 0)
      {
@@ -2547,7 +2549,9 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
 
    ResetLastError();
    int finalErr = 0;
-   buyLot = ClampNewOrderMaxLot(buyLot, "EQH-G Long");
+   buyLot = ClampNewOrderMaxLot(buyLot, "EQH-G Long", OP_BUY);
+   if(IsBlockedBySameSideLosingCap(OP_BUY, buyLot, "EQH-G Long", true))
+      return -1;
    int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, "EQH-G Long", MagicNumber, 0, BuyColor);
    if(ticket < 0)
      {

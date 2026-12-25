@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.23"
+#property version     "41.27"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7063 100GAP (41.23) PL50Fix";
+string glbVersion      = "LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7067 100GAP (41.27) StuckOpp2k";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -689,6 +689,34 @@ double InpStalledRescueBELockOffsetRaw    = 15.0;   // Raw profit cushion ($15) 
 double InpStalledRescueMinBounceProfitUSD = 0.05;   // Minimum individual net profit ($0.05) for Layer 1 close & Layer 2 lock
 int    InpStalledRescueL3MinAgeMin        = 60;     // Layer 3: Age threshold (minutes) before stalled loser can be offset-paired
 double InpStalledRescueL3PairMinNetUSD    = 0.50;   // Layer 3: Minimum combined Winner(s) + Loser net profit ($0.50 * mult)
+
+// ===== PROFIT-PAYOFF JAR + 50% RETRACE AUTO-CLEAR (LIVE 7064) =====
+bool   InpEnableProfitPayoffJar         = true;   // Bank % of closed winning trades into PayoffPool to clear stuck orders
+double InpPayoffJarAllocPct             = 60.0;   // % of each new closed win diverted into PayoffPool (1..100%)
+int    InpPayoffJarDeepTrapStuckCount   = 3;      // Switch to DeepTrapAllocPct when open stuck orders >= 3 (0 = disabled)
+double InpPayoffJarDeepTrapAllocPct     = 100.0;  // % of closed wins banked into PayoffPool during deep traps (1..100%)
+double InpPayoffJarStuckRawGap          = 2000.0; // Raw adverse move ($2000) from OpenPrice to treat an order as stuck
+double InpPayoffJarRetracePct           = 40.0;   // Retrace % from worst adverse move (40-50%) prioritized for escape clear
+double InpPayoffJarMinBufferUSD         = 0.25;   // Extra cushion ($0.25 * mult) required in pool above loss before closing
+bool   InpPayoffJarAllowPartial001      = true;   // Trim 0.01L slice from >0.01L stuck orders when pool covers slice + buffer
+bool   InpPayoffJarOnlyWhenStuckOpen    = true;   // Only bank wins while at least 1 order is stuck >= StuckRawGap
+bool   InpPayoffJarClearWithoutRetrace  = true;   // Also allow direct clear anytime Pool >= loss + buffer (no retrace needed)
+
+// ===== SAME-SIDE LOSING EXPOSURE & CLIMAX STRETCH GUARDS (LIVE 7065) =====
+bool   InpEnableSameSideLosingCap       = true;   // Block adding onto a side once losing market orders/lots hit cap (ALL types)
+int    InpMaxSameSideLosingOrders       = 3;      // Max open losing market orders on same side (0 = disabled)
+double InpMaxSameSideLosingLotsBase     = 0.04;   // Max open losing lots * mult on same side (0 = disabled; checked once >=1 loser)
+bool   InpEnableClimaxStretchLotCap     = true;   // Cap chasing lot to 0.01 * mult when stretched far from live EMA200
+double InpClimaxStretchEmaGapRaw        = 1200.0; // Raw EMA200 stretch ($1200) engaging directional 0.01 * mult cap
+
+// ===== STUCK-ORDER OPPOSITE RECOVERY HEDGE (LIVE 7067) =====
+bool   InpEnableStuckOppRecovery        = true;   // Open 1 opposite order when a single order goes >= $2000 raw against entry
+double InpStuckOppTriggerRawGap         = 2000.0; // Raw adverse move ($2000) from OrderOpenPrice() to trigger opposite order
+double InpStuckOppLotBase               = 0.01;   // Lot size (0.01 * balancelomultipler) for STKOPP_* hedge order
+int    InpStuckOppMaxPerParent          = 1;      // Strict max opposite orders per stuck parent root ticket
+int    InpStuckOppMaxActiveTotal        = 3;      // Max simultaneous active STKOPP_* orders total (0 = unlimited)
+double InpStuckOppPairCloseNetUSD       = 0.50;   // Close Parent + STKOPP pair when combined net >= +$0.50 * mult
+bool   InpStuckOppAutoTrailHedge        = true;   // Protect orphan STKOPP winner if parent closes first (BE+$15 / trail $100)
 int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
 double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
 bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
@@ -1795,7 +1823,7 @@ double InpSpikeStepLiveSLBufferRaw            = 60.0;  // Server-safe raw buffer
 double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump between Spike OrderModify calls (kills Off quotes/Err 130)
 bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
 double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
-bool   InpSpikeEnableMaxHoldClose             =false;// true;  // Close un-locked dead Spike orders after max hold time
+bool   InpSpikeEnableMaxHoldClose             = true;  // Close un-locked dead Spike orders after max hold time
 int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
 double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
 bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
@@ -1806,7 +1834,7 @@ double InpSpikeTier3ProtectPct                = 90.0;  // Spike Ladder Tier 3 pr
 double InpSpikeTier4ProfitUSD                 = 0.0;   // Disabled; Tier 3 covers $40 * multiplier and above
 double InpSpikeTier4ProtectPct                = 90.0;  // Unused while Tier 4 threshold is 0
 int    InpSpikeLadderPostEndMinutes            = 30;    // Continue ladder at least this long after SPIKE END; continue beyond while covered orders remain
-bool   InpEnableSpikePostEndCleanup          = false;//true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
+bool   InpEnableSpikePostEndCleanup          = true;  // Post-Spike End: protect small peaks ($1+) and cut dead/losing spike buckets
 double InpSpikePostEndSmallPeakMinUSD        = 1.0;   // Post-Spike End: Min peak ($1 * mult) to arm 50% retrace protection when < min protect
 double InpSpikePostEndMaxLossUSD             = 2.5;   // Post-Spike End: Cut dead spike bucket if floating loss reaches -$2.50 * mult (was $5.00)
 bool   InpSpikeCloseOnOppositeHLineAt50       = false; // False = wait for 50% retrace instead of closing on opposite HLine
@@ -11105,17 +11133,17 @@ bool IsAnyRecoveryOrder(int ticket, string comment = "")
                curComment = OrderComment();
      }
 
-   if(StringFind(curComment, "RECOVERY_") >= 0)
+   if(StringFind(curComment, "RECOVERY_") >= 0 || StringFind(curComment, "STKOPP_") >= 0)
       return true;
 
    string effComment = GetEffectiveOrderComment(ticket, curComment);
-   if(StringFind(effComment, "RECOVERY_") >= 0)
+   if(StringFind(effComment, "RECOVERY_") >= 0 || StringFind(effComment, "STKOPP_") >= 0)
       return true;
 
    if(StringFind(curComment, "from #") >= 0)
      {
       string rootCmt = GetRootOrderComment(ticket, curComment);
-      if(StringFind(rootCmt, "RECOVERY_") >= 0)
+      if(StringFind(rootCmt, "RECOVERY_") >= 0 || StringFind(rootCmt, "STKOPP_") >= 0)
          return true;
      }
 
@@ -14199,6 +14227,8 @@ int OnInit()
    ResetOvernightStaircaseState(true);
    ResetSidewaysBoxState(true);
    ResetStalledOrderRescueState();
+   ResetProfitPayoffJarState();
+   ResetStuckOrderOppositeState();
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
    DrawHistoricalRangeRevisitIcons();
@@ -18390,6 +18420,72 @@ double ApplySslFloatingLossLotBoost(double lots, string orderComment)
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+bool IsBlockedBySameSideLosingCap(int orderType, double proposedLots, string comment = "", bool recordBlock = true)
+  {
+   if(!InpEnableSameSideLosingCap)
+      return false;
+   if(IsAnyRecoveryOrder(0, comment))
+      return false;
+
+   bool isBuySide  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSellSide = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuySide && !isSellSide)
+      return false;
+
+   string sideStr    = isBuySide ? "BUY" : "SELL";
+   int    targetType = isBuySide ? OP_BUY : OP_SELL;
+   int    losingCnt  = 0;
+   double losingLots = 0.0;
+   double losingPL   = 0.0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != targetType)
+         continue;
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL < 0.0)
+        {
+         losingCnt++;
+         losingLots += OrderLots();
+         losingPL   += netPL;
+        }
+     }
+
+   if(losingCnt <= 0)
+      return false;
+
+   double mult        = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double maxLossLots = (InpMaxSameSideLosingLotsBase > 0.0) ? NormalizeLots(InpMaxSameSideLosingLotsBase * mult) : 0.0;
+   double addLot      = (proposedLots > 0.0) ? proposedLots : NormalizeLots(0.01 * mult);
+
+   if(InpMaxSameSideLosingOrders > 0 && losingCnt >= InpMaxSameSideLosingOrders)
+     {
+      if(recordBlock)
+         RecordLastOrderCreationBlock(sideStr + " BLOCKED | LOSING SIDE CAP",
+                                      StringFormat("%s already has %d losing orders (%.2fL, $%.2f) >= Max %d",
+                                            sideStr, losingCnt, losingLots, losingPL, InpMaxSameSideLosingOrders),
+                                      orderType, comment);
+      return true;
+     }
+
+   if(maxLossLots > 0.0 && (losingLots + addLot) > (maxLossLots + 1e-6))
+     {
+      if(recordBlock)
+         RecordLastOrderCreationBlock(sideStr + " BLOCKED | LOSING LOT CAP",
+                                      StringFormat("%s losing %.2fL + %.2fL = %.2fL > Max %.2fL (%d losers, $%.2f)",
+                                            sideStr, losingLots, addLot, losingLots + addLot, maxLossLots, losingCnt, losingPL),
+                                      orderType, comment);
+      return true;
+     }
+
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType = -1)
   {
    if(lots <= 0.0)
@@ -18462,11 +18558,52 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType 
         }
      }
 
+   // LIVE 7065: Climax Stretch Guard - cap directional chasing entries to 0.01 * mult when >= $1200 past EMA200
+   // (overrides float-loss boost so climax bottoms/tops never open 0.02L-0.04L chases)
+   bool climaxCapped = false;
+   if(InpEnableClimaxStretchLotCap && InpClimaxStretchEmaGapRaw > 0.0)
+     {
+      bool isBuyDir  = false;
+      bool isSellDir = false;
+      if(orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT)
+         isBuyDir = true;
+      else if(orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT)
+         isSellDir = true;
+      else
+        {
+         string uc = orderComment;
+         StringToUpper(uc);
+         if(StringFind(uc, "BUY") >= 0 || StringFind(uc, "LONG") >= 0)
+            isBuyDir = true;
+         else if(StringFind(uc, "SELL") >= 0 || StringFind(uc, "SHORT") >= 0)
+            isSellDir = true;
+        }
+
+      if(isBuyDir || isSellDir)
+        {
+         double ema200 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
+         if(ema200 > 0.0)
+           {
+            double stretchRaw = isBuyDir ? (Ask - ema200) : (ema200 - Bid);
+            if(stretchRaw >= InpClimaxStretchEmaGapRaw)
+              {
+               double cMult    = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+               double climaxCap = NormalizeLots(0.01 * cMult);
+               if(climaxCap > 0.0 && (maxCap <= 0.0 || climaxCap < maxCap))
+                 {
+                  maxCap       = climaxCap;
+                  climaxCapped = true;
+                 }
+              }
+           }
+        }
+     }
+
    if(maxCap > 0.0 && lots > (maxCap + 1e-8))
      {
       PrintFormat(
          ">>> [%s MAX LOT CAP %.2fL] Clamped '%s' lot %.2f -> %.2f",
-         stairCapped ? "STAIRCASE N>=2" : (isVShapeOrder ? "V-SHAPE" : "GLOBAL"),
+         climaxCapped ? "CLIMAX STRETCH" : (stairCapped ? "STAIRCASE N>=2" : (isVShapeOrder ? "V-SHAPE" : "GLOBAL")),
          maxCap,
          orderComment,
          lots,
@@ -20727,6 +20864,12 @@ void OnTickCore()
    if(InpEnablePartialLossAbove50)
       ManagePartialClosesLossAbove50();
    MP_End(MP_CORE_PARTIAL_LOSS_CUTS, _mpCoreUs);
+
+   if(!TradeOperationFailedThisTick)
+     {
+      ManageProfitPayoffJar();
+      ManageStuckOrderOpposite();
+     }
 
    if(TradeOperationFailedThisTick)
      {
@@ -25718,7 +25861,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isRsbOrder             = (StringFind(comment, "RSB_BUY_") == 0 || StringFind(comment, "RSB_SELL_") == 0);
    bool isTrendExhaustionOrder = (StringFind(comment, "T3_TREND_EXHAUSTION_") == 0 || StringFind(comment, "T3_REVERSAL_") == 0);
    bool isMomOrder             = (IsMomOrderComment(comment) || StringFind(comment, "MOM", 0) >= 0);
-   bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder);
+   bool isStuckOppOrder        = (StringFind(comment, "STKOPP_", 0) == 0);
+   bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder || isStuckOppOrder);
    bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
    bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder);
    if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
@@ -25727,6 +25871,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    lots = ApplySslFloatingLossLotBoost(lots, comment);
    lots = ClampNewOrderMaxLot(lots, comment, orderType);
+   if(IsBlockedBySameSideLosingCap(orderType, lots, comment, true))
+      return -1;
    if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
 
@@ -25879,18 +26025,18 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }*/
 
    bool isFlipBasketSupport = IsFLIPBasketSupportOrder(-1, comment);
-   bool isReverse100Order   = (StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0);
+   bool isReverse100Order   = ((StringFind(comment, "RECOVERY_") == 0 && StringFind(comment, "_REV") >= 0) || isStuckOppOrder);
    bool isSpikeOrder        = (StringFind(comment, "SPIKE") >= 0);
    bool isTwoWayOrder       = (StringFind(comment, "M7_") == 0);
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
    UpdateRangeRevisitBlockState();
-   if(!isSslIntervalOrder && !isSidewaysOrder && IsBlockedByRangeRevisit(orderType, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByRangeRevisit(orderType, comment))
       return -1;
-   if(!isSslIntervalOrder && !isSidewaysOrder && IsBlockedByOvernightStaircase(orderType, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -38380,6 +38526,8 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_OvernightStaircase.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_SidewaysBox.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_StalledOrderRescue.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_ProfitPayoffJar.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_StuckOrderOpposite.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+

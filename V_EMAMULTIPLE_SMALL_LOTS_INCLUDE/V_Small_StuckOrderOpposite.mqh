@@ -1,0 +1,360 @@
+//+------------------------------------------------------------------+
+//| V_Small_StuckOrderOpposite.mqh                                   |
+//| Automatic 1-Per-Parent Opposite Recovery Hedge (LIVE 7067)       |
+//|                                                                  |
+//| When any single open market order moves >= InpStuckOppTriggerRaw |
+//| ($2,000) against entry (and is in net loss), opens strictly 1    |
+//| opposite market order (0.01 * mult) tagged:                      |
+//|   - Parent BUY  -> STKOPP_S_<parentRoot> (OP_SELL)               |
+//|   - Parent SELL -> STKOPP_B_<parentRoot> (OP_BUY)                |
+//|                                                                  |
+//| Behavior:                                                        |
+//|   - Delta-freezes the losing parent near -$20 (for 0.01L @ 1X)   |
+//|     regardless of further adverse trend moves.                   |
+//|   - Recognized by IsAnyRecoveryOrder(), so profit ladders,       |
+//|     generic scalps, PL50, and StalledRescue never prematurely    |
+//|     strip the hedge or spawn recursive hedges on STKOPP_*.       |
+//|   - Closes Parent + STKOPP pair when combined net >= pairTarget. |
+//|   - If Parent closes separately, trails/locks an orphan STKOPP   |
+//|     winner (BE+$15 at Fav>=$50, trail $100 past Fav>=$200).      |
+//+------------------------------------------------------------------+
+#ifndef __V_SMALL_STUCK_ORDER_OPPOSITE_MQH__
+#define __V_SMALL_STUCK_ORDER_OPPOSITE_MQH__
+
+int      g_soUsedParents[];
+datetime g_soLastOpenTime    = 0;
+datetime g_soLastPairTime    = 0;
+int      g_soOpenCount       = 0;
+int      g_soPairCloseCount  = 0;
+
+string StuckOppGvKey(int parentRoot)
+  {
+   return StringFormat("STKOPP_P_%d_%d_%d", AccountNumber(), MagicNumber, parentRoot);
+  }
+
+void ResetStuckOrderOppositeState()
+  {
+   ArrayResize(g_soUsedParents, 0);
+   g_soLastOpenTime   = 0;
+   g_soLastPairTime   = 0;
+   g_soOpenCount      = 0;
+   g_soPairCloseCount = 0;
+  }
+
+bool StuckOppIsParentUsed(int parentRoot)
+  {
+   if(parentRoot <= 0)
+      return true;
+   int n = ArraySize(g_soUsedParents);
+   for(int i = 0; i < n; i++)
+     {
+      if(g_soUsedParents[i] == parentRoot)
+         return true;
+     }
+   if(!IsTesting() && GlobalVariableCheck(StuckOppGvKey(parentRoot)))
+     {
+      ArrayResize(g_soUsedParents, n + 1);
+      g_soUsedParents[n] = parentRoot;
+      return true;
+     }
+   return false;
+  }
+
+void StuckOppMarkParentUsed(int parentRoot)
+  {
+   if(parentRoot <= 0)
+      return;
+   if(!StuckOppIsParentUsed(parentRoot))
+     {
+      int n = ArraySize(g_soUsedParents);
+      ArrayResize(g_soUsedParents, n + 1);
+      g_soUsedParents[n] = parentRoot;
+     }
+   if(!IsTesting())
+      GlobalVariableSet(StuckOppGvKey(parentRoot), (double)TimeCurrent());
+  }
+
+int StuckOppExtractParentRoot(string cmt)
+  {
+   int pos = StringFind(cmt, "STKOPP_B_", 0);
+   if(pos < 0)
+      pos = StringFind(cmt, "STKOPP_S_", 0);
+   if(pos < 0)
+      return -1;
+   string tail = StringSubstr(cmt, pos + 9);
+   int sp = StringFind(tail, " ", 0);
+   if(sp > 0)
+      tail = StringSubstr(tail, 0, sp);
+   int br = StringFind(tail, "[", 0);
+   if(br > 0)
+      tail = StringSubstr(tail, 0, br);
+   return (int)StringToInteger(tail);
+  }
+
+bool IsStuckOppOrderComment(string cmt)
+  {
+   return (StringFind(cmt, "STKOPP_B_", 0) == 0 || StringFind(cmt, "STKOPP_S_", 0) == 0);
+  }
+
+int StuckOppCountActiveByParent(int parentRoot)
+  {
+   int cnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      if(t != OP_BUY && t != OP_SELL)
+         continue;
+      string eff = GetEffectiveOrderComment(OrderTicket(), OrderComment());
+      if(!IsStuckOppOrderComment(eff))
+         continue;
+      if(parentRoot <= 0 || StuckOppExtractParentRoot(eff) == parentRoot)
+         cnt++;
+     }
+   return cnt;
+  }
+
+void ManageStuckOrderOpposite()
+  {
+   if(!InpEnableStuckOppRecovery)
+      return;
+   if(!IsConnected() || TradeOperationFailedThisTick)
+      return;
+
+   int totalEA = GetTotalEAOrders();
+   if(totalEA <= 0)
+      return;
+
+   RefreshRates();
+   datetime nowT       = TimeCurrent();
+   double   mult       = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double   trigGap    = MathMax(200.0, InpStuckOppTriggerRawGap);
+   double   minPairNet = MathMax(0.10, InpStuckOppPairCloseNetUSD) * mult;
+   double   minStop    = MathMax(Point * 10.0, GetRequiredStopDistance());
+   double   slGapMin   = GetEffectiveMinSLModifyGap();
+
+   // Snapshot open market orders safely
+   int    tkts[];
+   int    roots[];
+   int    types[];
+   double lots[];
+   double opens[];
+   double sls[];
+   double tps[];
+   double pls[];
+   string cmts[];
+   bool   isSO[];
+   int    activeSOCnt = 0;
+
+   int total = OrdersTotal();
+   for(int i = 0; i < total; i++)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+
+      int    tkt   = OrderTicket();
+      string cmt   = OrderComment();
+      string eff   = GetEffectiveOrderComment(tkt, cmt);
+      bool   flagSO = IsStuckOppOrderComment(eff);
+      int    root  = flagSO ? StuckOppExtractParentRoot(eff) : PayoffJarResolveRoot(tkt, cmt);
+      int    n     = ArraySize(tkts);
+
+      ArrayResize(tkts,  n + 1);
+      ArrayResize(roots, n + 1);
+      ArrayResize(types, n + 1);
+      ArrayResize(lots,  n + 1);
+      ArrayResize(opens, n + 1);
+      ArrayResize(sls,   n + 1);
+      ArrayResize(tps,   n + 1);
+      ArrayResize(pls,   n + 1);
+      ArrayResize(cmts,  n + 1);
+      ArrayResize(isSO,  n + 1);
+
+      tkts[n]  = tkt;
+      roots[n] = root;
+      types[n] = oType;
+      lots[n]  = OrderLots();
+      opens[n] = OrderOpenPrice();
+      sls[n]   = OrderStopLoss();
+      tps[n]   = OrderTakeProfit();
+      pls[n]   = OrderProfit() + OrderSwap() + OrderCommission();
+      cmts[n]  = eff;
+      isSO[n]  = flagSO;
+      if(flagSO)
+         activeSOCnt++;
+     }
+
+   int cnt = ArraySize(tkts);
+
+   // Pass 1: Manage existing STKOPP_* hedges (paired exit or orphan BE+/trail)
+   for(int i = 0; i < cnt; i++)
+     {
+      if(!isSO[i])
+         continue;
+
+      int    hTkt    = tkts[i];
+      int    pRoot   = roots[i];
+      int    hType   = types[i];
+      double hOpen   = opens[i];
+      double hSL     = sls[i];
+      double hTP     = tps[i];
+      double hPL     = pls[i];
+      bool   hIsBuy  = (hType == OP_BUY);
+
+      int    pIdx    = -1;
+      for(int j = 0; j < cnt; j++)
+        {
+         if(isSO[j])
+            continue;
+         if(roots[j] == pRoot && pRoot > 0)
+           {
+            pIdx = j;
+            break;
+           }
+        }
+
+      // Case 1: Parent still open -> close pair when combined net >= minPairNet
+      if(pIdx >= 0)
+        {
+         double pairNet = pls[pIdx] + hPL;
+         if(pairNet >= minPairNet && (g_soLastPairTime == 0 || (nowT - g_soLastPairTime) >= 3 || nowT < g_soLastPairTime))
+           {
+            int pTkt = tkts[pIdx];
+            string hReason = StringFormat("StuckOpp pair close vs #%d (HedgePL=$%.2f ParentPL=$%.2f PairNet=$%.2f >= $%.2f)",
+                                          pTkt, hPL, pls[pIdx], pairNet, minPairNet);
+            if(SafeOrderCloseMarket(hTkt, lots[i], Slippage, clrGold, "StuckOppPairHedge", hReason))
+              {
+               double realH = GetOrderRealizedNetPLFromHistory(hTkt, hPL);
+               double liveP = pls[pIdx];
+               if(OrderSelect(pTkt, SELECT_BY_TICKET, MODE_TRADES))
+                  liveP = OrderProfit() + OrderSwap() + OrderCommission();
+               if((realH + liveP) >= (minPairNet - 0.50 * mult))
+                 {
+                  string pReason = StringFormat("StuckOpp pair close with #%d (RealHedge=$%.2f ParentPL=$%.2f Net=$%.2f)",
+                                                hTkt, realH, liveP, realH + liveP);
+                  if(SafeOrderCloseMarket(pTkt, lots[pIdx], Slippage, clrOrange, "StuckOppPairParent", pReason))
+                     g_soPairCloseCount++;
+                 }
+               g_soLastPairTime = TimeCurrent();
+               LogEAEvent("INFO", "STUCK_OPP_PAIR_CLOSE",
+                          StringFormat("Hedge=#%d Parent=#%d | RealHedge=$%.2f ParentPL=$%.2f Net=$%.2f",
+                                       hTkt, pTkt, realH, liveP, realH + liveP));
+               return;
+              }
+           }
+         continue;
+        }
+
+      // Case 2: Parent already closed -> protect orphan STKOPP profit via BE+ / trail
+      if(!InpStuckOppAutoTrailHedge)
+         continue;
+
+      double favRaw = hIsBuy ? (Bid - hOpen) : (hOpen - Ask);
+      if(favRaw < 50.0 || hPL < (0.25 * mult))
+         continue;
+
+      double targetSL = 0.0;
+      if(favRaw >= 200.0)
+         targetSL = hIsBuy ? NormalizeDouble(Bid - 100.0, Digits) : NormalizeDouble(Ask + 100.0, Digits);
+      else
+         targetSL = hIsBuy ? NormalizeDouble(hOpen + 15.0, Digits) : NormalizeDouble(hOpen - 15.0, Digits);
+
+      if(hIsBuy)
+        {
+         double maxValid = NormalizeDouble(Bid - minStop, Digits);
+         if(targetSL > maxValid)
+            targetSL = maxValid;
+         if(targetSL <= hOpen + Point * 0.5)
+            continue;
+         if(hSL > 0.0 && targetSL < hSL + slGapMin)
+            continue;
+        }
+      else
+        {
+         double minValid = NormalizeDouble(Ask + minStop, Digits);
+         if(targetSL < minValid)
+            targetSL = minValid;
+         if(targetSL >= hOpen - Point * 0.5)
+            continue;
+         if(hSL > 0.0 && targetSL > hSL - slGapMin)
+            continue;
+        }
+
+      string trReason = StringFormat("Orphan STKOPP protect (Fav=$%.0f PL=+$%.2f -> SL=%s)",
+                                     favRaw, hPL, DoubleToString(targetSL, Digits));
+      if(SafeOrderModify(hTkt, hOpen, targetSL, hTP, 0, clrAqua, "StuckOppOrphanTrailSL", trReason))
+         PrintFormat(">>> [STUCK OPP ORPHAN TRAIL] #%d SL %s -> %s (%s)",
+                     hTkt, DoubleToString(hSL, Digits), DoubleToString(targetSL, Digits), trReason);
+     }
+
+   // Pass 2: Open at most 1 opposite STKOPP_* order per tick when a parent hits >= TriggerRawGap
+   if(InpStuckOppMaxActiveTotal > 0 && activeSOCnt >= InpStuckOppMaxActiveTotal)
+      return;
+   if(g_soLastOpenTime > 0 && (nowT - g_soLastOpenTime) < 3 && nowT >= g_soLastOpenTime)
+      return;
+
+   for(int i = 0; i < cnt; i++)
+     {
+      if(isSO[i])
+         continue;
+      if(pls[i] >= 0.0)
+         continue;
+      if(IsAnyRecoveryOrder(tkts[i], cmts[i]))
+         continue;
+
+      bool   pIsBuy = (types[i] == OP_BUY);
+      double advRaw = pIsBuy ? (opens[i] - Bid) : (Ask - opens[i]);
+      if(advRaw < trigGap)
+         continue;
+
+      int pRoot = roots[i];
+      if(pRoot <= 0)
+         continue;
+      if(InpStuckOppMaxPerParent > 0 && StuckOppIsParentUsed(pRoot))
+         continue;
+      if(StuckOppCountActiveByParent(pRoot) >= MathMax(1, InpStuckOppMaxPerParent))
+         continue;
+
+      int    oppType = pIsBuy ? OP_SELL : OP_BUY;
+      string hCmt    = StringFormat("STKOPP_%s_%d", (pIsBuy ? "S" : "B"), pRoot);
+      double hLot    = NormalizeLots(((InpStuckOppLotBase > 0.0) ? InpStuckOppLotBase : 0.01) * mult);
+      if(hLot <= 0.0)
+         continue;
+
+      double entryPx = NormalizeDouble(oppType == OP_BUY ? Ask : Bid, Digits);
+      double slDist  = GetDynamicStopLossRawPriceGap(hCmt);
+      double slPx    = (slDist > 0.0) ? NormalizeDouble(oppType == OP_BUY ? (entryPx - slDist) : (entryPx + slDist), Digits) : 0.0;
+      if(slPx > 0.0 && !PrepareStopLossForOrder(oppType, entryPx, slPx))
+         slPx = 0.0;
+
+      string why = StringFormat("Opposite hedge for stuck #%d (Root=#%d Adv=$%.0f ParentPL=$%.2f)",
+                                tkts[i], pRoot, advRaw, pls[i]);
+      int hTicket = SafeOrderSend(Symbol(), oppType, hLot, entryPx, Slippage, slPx, 0.0, hCmt, MagicNumber,
+                                  (oppType == OP_BUY ? clrAqua : clrMagenta), "ManageStuckOrderOpposite", why);
+      if(hTicket > 0)
+        {
+         StuckOppMarkParentUsed(pRoot);
+         g_soLastOpenTime = TimeCurrent();
+         g_soOpenCount++;
+         LogEAEvent("INFO", "STUCK_OPP_OPENED",
+                    StringFormat("#%d %s %.2fL '%s' @ %s | Parent=#%d (Root=#%d) Adv=$%.0f ParentPL=$%.2f | SL=%s | Active=%d",
+                                 hTicket, (oppType == OP_BUY ? "BUY" : "SELL"), hLot, hCmt, DoubleToString(entryPx, Digits),
+                                 tkts[i], pRoot, advRaw, pls[i], DoubleToString(slPx, Digits), activeSOCnt + 1));
+         PrintFormat(">>> [STUCK OPP HEDGE OPENED] #%d %s %.2fL '%s' @ %s | Parent=#%d Adv=$%.0f ParentPL=$%.2f",
+                     hTicket, (oppType == OP_BUY ? "BUY" : "SELL"), hLot, hCmt, DoubleToString(entryPx, Digits),
+                     tkts[i], advRaw, pls[i]);
+         return;
+        }
+     }
+  }
+
+#endif
+//+------------------------------------------------------------------+
