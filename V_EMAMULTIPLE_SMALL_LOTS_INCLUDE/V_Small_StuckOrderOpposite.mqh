@@ -39,6 +39,14 @@ double   g_soLastBuyOpenPx     = 0.0;
 double   g_soLastSellOpenPx    = 0.0;
 datetime g_soLastGapLogT       = 0;
 datetime g_soLastSslLogT       = 0;
+bool     g_soStartupCaptured   = false;
+int      g_soPrevSslDir        = 0;
+bool     g_soPrevBuyMom        = false;
+bool     g_soPrevSellMom       = false;
+bool     g_soPrevBuyV          = false;
+bool     g_soPrevSellV         = false;
+bool     g_soNewBuyReady       = false;
+bool     g_soNewSellReady      = false;
 
 string StuckOppPriceGvKey(int oppType)
   {
@@ -78,6 +86,14 @@ void ResetStuckOrderOppositeState()
    g_soPairCloseCount   = 0;
    g_soLastGapLogT      = 0;
    g_soLastSslLogT      = 0;
+   g_soStartupCaptured  = false;
+   g_soPrevSslDir       = 0;
+   g_soPrevBuyMom       = false;
+   g_soPrevSellMom      = false;
+   g_soPrevBuyV         = false;
+   g_soPrevSellV        = false;
+   g_soNewBuyReady      = false;
+   g_soNewSellReady     = false;
    if(IsTesting())
      {
       g_soLastBuyOpenPx  = 0.0;
@@ -279,12 +295,67 @@ void StuckOppScanClosedProfits()
    g_soLastHistTotal = histTotal;
   }
 
+bool StuckOppUpdateFreshSignals(int curSsl, bool curBuyMom, bool curSellMom, bool curBuyV, bool curSellV)
+  {
+   if(!g_soStartupCaptured)
+     {
+      g_soStartupCaptured = true;
+      g_soPrevSslDir      = curSsl;
+      g_soPrevBuyMom      = curBuyMom;
+      g_soPrevSellMom     = curSellMom;
+      g_soPrevBuyV        = curBuyV;
+      g_soPrevSellV       = curSellV;
+      g_soNewBuyReady     = false;
+      g_soNewSellReady    = false;
+      LogEAEvent("INFO", "STUCK_OPP_WAIT_NEW_SIG",
+                 StringFormat("Startup baseline captured (SSL=%+d BuyMom=%d SellMom=%d BuyV=%d SellV=%d) -> Waiting for NEW signal before opening STKOPP",
+                              curSsl, (curBuyMom ? 1 : 0), (curSellMom ? 1 : 0), (curBuyV ? 1 : 0), (curSellV ? 1 : 0)));
+      return false;
+     }
+
+   bool freshBuySsl  = (curSsl == 1 && g_soPrevSslDir != 1);
+   bool freshSellSsl = (curSsl == -1 && g_soPrevSslDir != -1);
+   bool freshBuyMom  = (InpStuckOppAllowMomSignal && curBuyMom && !g_soPrevBuyMom);
+   bool freshSellMom = (InpStuckOppAllowMomSignal && curSellMom && !g_soPrevSellMom);
+   bool freshBuyV    = (InpStuckOppAllowVSignal && curBuyV && !g_soPrevBuyV);
+   bool freshSellV   = (InpStuckOppAllowVSignal && curSellV && !g_soPrevSellV);
+
+   if(freshBuySsl || freshBuyMom || freshBuyV)
+     {
+      g_soNewBuyReady = true;
+      LogEAEvent("INFO", "STUCK_OPP_NEW_SIGNAL",
+                 StringFormat("NEW BUY signal armed (SSL=%d MOM=%d V=%d)",
+                              (freshBuySsl ? 1 : 0), (freshBuyMom ? 1 : 0), (freshBuyV ? 1 : 0)));
+     }
+   if(freshSellSsl || freshSellMom || freshSellV)
+     {
+      g_soNewSellReady = true;
+      LogEAEvent("INFO", "STUCK_OPP_NEW_SIGNAL",
+                 StringFormat("NEW SELL signal armed (SSL=%d MOM=%d V=%d)",
+                              (freshSellSsl ? 1 : 0), (freshSellMom ? 1 : 0), (freshSellV ? 1 : 0)));
+     }
+
+   g_soPrevSslDir  = curSsl;
+   g_soPrevBuyMom  = curBuyMom;
+   g_soPrevSellMom = curSellMom;
+   g_soPrevBuyV    = curBuyV;
+   g_soPrevSellV   = curSellV;
+   return true;
+  }
+
 void ManageStuckOrderOpposite()
   {
    if(!InpEnableStuckOppRecovery)
       return;
    if(!IsConnected() || TradeOperationFailedThisTick)
       return;
+
+   int  curSslDirAll  = GetCurrentSSLDirection();
+   bool curBuyMomAll  = IsStrongMomentum(OP_BUY, 1);
+   bool curSellMomAll = IsStrongMomentum(OP_SELL, 1);
+   bool curBuyVAll    = GlobalVShapeBuy;
+   bool curSellVAll   = GlobalVShapeSell;
+   bool startupReady  = StuckOppUpdateFreshSignals(curSslDirAll, curBuyMomAll, curSellMomAll, curBuyVAll, curSellVAll);
 
    StuckOppScanClosedProfits();
 
@@ -460,6 +531,8 @@ void ManageStuckOrderOpposite()
      }
 
    // Pass 2: Open at most 1 opposite STKOPP_* order per tick when a parent hits >= TriggerRawGap
+   if(InpStuckOppRequireNewSignal && !startupReady)
+      return;
    if(InpStuckOppMaxActiveTotal > 0 && activeSOCnt >= InpStuckOppMaxActiveTotal)
       return;
    if(g_soLastOpenTime > 0 && (nowT - g_soLastOpenTime) < 3 && nowT >= g_soLastOpenTime)
@@ -499,20 +572,20 @@ void ManageStuckOrderOpposite()
       if(InpStuckOppRequireSslSignal)
         {
          int  reqSslDir  = (oppType == OP_BUY) ? 1 : -1;
-         int  curSslDir  = GetCurrentSSLDirection();
-         bool sslAligned = (curSslDir == reqSslDir);
-         bool momAligned = (InpStuckOppAllowMomSignal && IsStrongMomentum(oppType, 1));
-         bool vAligned   = (InpStuckOppAllowVSignal && ((oppType == OP_BUY && GlobalVShapeBuy) || (oppType == OP_SELL && GlobalVShapeSell)));
-         if(!sslAligned && !momAligned && !vAligned)
+         bool sslAligned = (curSslDirAll == reqSslDir);
+         bool momAligned = (InpStuckOppAllowMomSignal && ((oppType == OP_BUY) ? curBuyMomAll : curSellMomAll));
+         bool vAligned   = (InpStuckOppAllowVSignal && ((oppType == OP_BUY) ? curBuyVAll : curSellVAll));
+         bool newReady   = (!InpStuckOppRequireNewSignal || ((oppType == OP_BUY) ? g_soNewBuyReady : g_soNewSellReady));
+         if((!sslAligned && !momAligned && !vAligned) || !newReady)
            {
             if(g_soLastSslLogT == 0 || (nowT - g_soLastSslLogT) >= 60 || nowT < g_soLastSslLogT)
               {
                g_soLastSslLogT = nowT;
-               PrintFormat(">>> [STUCK OPP SSL/MOM/V SKIP] '%s' waiting for SSL=%+d%s%s (current SSL=%+d | Parent=#%d Adv=$%.0f)",
-                           hCmt, reqSslDir,
+               PrintFormat(">>> [STUCK OPP SSL/MOM/V SKIP] '%s' waiting for %sSSL=%+d%s%s (current SSL=%+d NewReady=%d | Parent=#%d Adv=$%.0f)",
+                           hCmt, (InpStuckOppRequireNewSignal ? "NEW " : ""), reqSslDir,
                            (InpStuckOppAllowMomSignal ? " or MOM" : ""),
                            (InpStuckOppAllowVSignal ? " or V" : ""),
-                           curSslDir, tkts[i], advRaw);
+                           curSslDirAll, (newReady ? 1 : 0), tkts[i], advRaw);
               }
             continue;
            }
@@ -569,6 +642,10 @@ void ManageStuckOrderOpposite()
         {
          StuckOppMarkParentUsed(pRoot);
          StuckOppRecordOpenPrice(oppType, entryPx);
+         if(oppType == OP_BUY)
+            g_soNewBuyReady = false;
+         else
+            g_soNewSellReady = false;
          g_soLastOpenTime = TimeCurrent();
          g_soOpenCount++;
          LogEAEvent("INFO", "STUCK_OPP_OPENED",
