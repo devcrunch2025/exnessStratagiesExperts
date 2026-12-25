@@ -623,7 +623,8 @@ void CheckTwoWayReboundEntries()
          if(!g_resumedByType3SpikeOnly && s_lastTwoWayHandledEqlStart != curEqlStart)
            {
             RefreshRates();
-            double sl = NormalizeDouble(g_lastEqLowPrice - InpTwoWaySLOffsetBeyondLine, Digits);
+            double slDist = GetDynamicStopLossRawPriceGap("M7_EQL_REBOUND");
+            double sl = (slDist > 0.0) ? NormalizeDouble(Ask - slDist, Digits) : 0.0;
             double tp = (InpTwoWayCloseAtEmaTouch) ? 0.0 : NormalizeDouble(liveEma, Digits);
 
             int tkt = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, sl, tp, "M7_EQL_REBOUND", MagicNumber, clrAqua);
@@ -631,8 +632,8 @@ void CheckTwoWayReboundEntries()
               {
                s_lastTwoWayHandledEqlStart = curEqlStart;
                DrawSpikeLifecycleSignal("SPIKE_REV_START", 1, Ask, StringFormat("Climax Floor Rebound BUY #%d (Target: 200 EMA)", tkt));
-               PrintFormat(">>> [TWO-WAY ENGINE] Climax Floor Rebound BUY #%d opened at %.2f | GreenLine=%.2f | SL=%.2f (Cushion=$%.1f) | DistToEMA=$%.2f",
-                           tkt, Ask, g_lastEqLowPrice, sl, InpTwoWaySLOffsetBeyondLine, distBelowEma);
+               PrintFormat(">>> [TWO-WAY ENGINE] Climax Floor Rebound BUY #%d opened at %.2f | GreenLine=%.2f | SL=%.2f (SLGap=$%.1f) | DistToEMA=$%.2f",
+                           tkt, Ask, g_lastEqLowPrice, sl, slDist, distBelowEma);
               }
            }
         }
@@ -666,7 +667,8 @@ void CheckTwoWayReboundEntries()
          if(!g_resumedByType3SpikeOnly && s_lastTwoWayHandledEqhStart != curEqhStart)
            {
             RefreshRates();
-            double sl = NormalizeDouble(g_lastEqHighPrice + InpTwoWaySLOffsetBeyondLine, Digits);
+            double slDist = GetDynamicStopLossRawPriceGap("M7_EQH_REBOUND");
+            double sl = (slDist > 0.0) ? NormalizeDouble(Bid + slDist, Digits) : 0.0;
             double tp = (InpTwoWayCloseAtEmaTouch) ? 0.0 : NormalizeDouble(liveEma, Digits);
 
             int tkt = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, sl, tp, "M7_EQH_REBOUND", MagicNumber, clrMagenta);
@@ -674,8 +676,8 @@ void CheckTwoWayReboundEntries()
               {
                s_lastTwoWayHandledEqhStart = curEqhStart;
                DrawSpikeLifecycleSignal("SPIKE_REV_START", -1, Bid, StringFormat("Climax Ceiling Rebound SELL #%d (Target: 200 EMA)", tkt));
-               PrintFormat(">>> [TWO-WAY ENGINE] Climax Ceiling Rebound SELL #%d opened at %.2f | RedLine=%.2f | SL=%.2f (Cushion=$%.1f) | DistToEMA=$%.2f",
-                           tkt, Bid, g_lastEqHighPrice, sl, InpTwoWaySLOffsetBeyondLine, distAboveEma);
+               PrintFormat(">>> [TWO-WAY ENGINE] Climax Ceiling Rebound SELL #%d opened at %.2f | RedLine=%.2f | SL=%.2f (SLGap=$%.1f) | DistToEMA=$%.2f",
+                           tkt, Bid, g_lastEqHighPrice, sl, slDist, distAboveEma);
               }
            }
         }

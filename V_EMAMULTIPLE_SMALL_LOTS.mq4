@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.16"
+#property version     "41.22"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,21 +50,25 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7056 100GAP (41.16) HtmlDir";
+string glbVersion      = "LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7062 100GAP (41.22) Flt100_800";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
-double StopLossRawPriceGap =10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
-int AccountMultiplierLOT =1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
-double InpMaxOrderLotSize        =0.04;// 0.02;  // Strict max lot size per NEW order across ALL order types (0 = disabled)
+double StopLossRawPriceGap =20000;//10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+int AccountMultiplierLOT =2000;//1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
+double InpMaxOrderLotSize        = 0.02;  // Strict max lot size (0.02 * mult) for ALL non-SSL order types; SSL Long/Short may exceed via float-loss boost
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 
 
-double firstRawGap = 10000;//5000;//2500.0;//5000;// partial close lot 0.01 raw gap starting 
+double firstRawGap =20000;// 10000;//5000;//2500.0;//5000;// partial close lot 0.01 raw gap starting 
 double rawGapStep  = 2500.0;
 
-double InpSSLOrderLotSize = 0.02; // Fixed lot size for regular SSL orders only
+double InpSSLOrderLotSize = 0.01; // Starting lot size (0.01 * balancelomultipler) for regular SSL orders
+bool   InpEnableSslFloatingLossLotBoost = true; // Global floating-loss lot boost for all SSL Long / SSL Short orders
+double InpSslFloatLossAddTier1          = 0.01; // Added lot when (AccountEquity - AccountBalance) < -100 * balancelomultipler
+double InpSslFloatLossAddTier2          = 0.02; // Added lot when (AccountEquity - AccountBalance) < -400 * balancelomultipler
+double InpSslFloatLossAddTier3          = 0.03; // Added lot when (AccountEquity - AccountBalance) < -800 * balancelomultipler
 double InpSpikeEndReverseMinGapRaw =500;// 1000.0;
 
 double InpMaxVOrderLotSize        = 0.02;  // Maximum lot for V-Shape orders only
@@ -449,7 +453,7 @@ double InpTrapFixedLot                           = 0.01;  // Base lot size (0.01
 int    InpTrapConfirmWindowBars                  = 3;     // Closed bars allowed after breakout for close back inside box
 double InpTrapSlBufferRaw                        = 50.0;  // Tight structural SL buffer outside failed-breakout extreme ($50 raw)
 double InpTrapMaxRiskRaw                         = 600.0; // Skip TRAP if structural breakout extreme risk exceeds $600 raw
-double InpTrapMinSLGapRaw                        = 5000.0*2;//5000.0; // Minimum actual initial SL gap ($5000 raw = -$50.00/0.01L) for TRAP_* orders
+double InpTrapMinSLGapRaw                        = 20000.0;//5000.0*2;//5000.0; // Minimum actual initial SL gap ($20000 raw = -$200.00/0.01L) for TRAP_* orders
 double InpTrapMinTpRaw                           = 250.0; // Minimum raw TP distance ($250)
 double InpTrapRiskReward                         = 2.0;   // TP distance = max(MinTpRaw, Risk * RiskReward)
 int    InpTrapMaxActivePerSide                   = 2;     // Max concurrent TRAP orders per side
@@ -475,8 +479,8 @@ bool   g_trendExhaustionPatternWasActive = false; // One entry attempt per conti
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =1000;//10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
-double FlipBaksetOrderStopLossRaw = 1000;//10000;//200.0;   // Alias matching FlipBakset naming
+double FLIPBasketSupportStopLossRaw =20000;//1000;//10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
+double FlipBaksetOrderStopLossRaw = 20000;//1000;//10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   InpEnableFLIPBasketSupportOrders =false;// true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -610,8 +614,8 @@ bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on oppos
 double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind live price for opposite winners ($100)
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
-double   InpRngRevReversalBaseLot      = 0.02;   // Base lot (multiplied by balancelomultipler)
-double   InpRngRevReversalSLGapRaw     = 5000.0*2;//5000.0; // Initial SL distance beyond sweep wick ($5000 raw = -$50.00+/0.01L)
+double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
+double   InpRngRevReversalSLGapRaw     = 20000.0;//5000.0*2;//5000.0; // Initial SL distance beyond sweep wick ($20000 raw = -$200.00+/0.01L)
 double   InpRngRevReversalTPGapRaw     = 2000.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
 bool     InpRngRevUseDynamicOppositeTP = true;   // Target opposite range extreme (bounceHigh-$100 / bounceLow+$100)
 double   InpRngRevOppositeTPBufferRaw  = 100.0;  // Raw price buffer before opposite swing extreme ($100)
@@ -700,7 +704,7 @@ enum ENUM_SWEEP_LINE_ACTION
 
 bool   InpManageSweepTerminalGlobals   = false;  // Disabled: Pure In-Memory EA Variables in RAM
 bool   InpEnableLsdSweepLotAdjustment  = true;   // Enable LSD Sweep Lot Adjustment in ChangeLots
-double InpLsdSweepLotSize              = 0.06/2;//0.03;//0.05;   // LSD Sweep Lot Size (0.05)
+double InpLsdSweepLotSize              = 0.01;   // LSD Sweep starting lot size (0.01 * mult)
 bool   InpLsdSweepMatchDirectionOnly   = true;   // Apply 0.05 only when Order aligns with Sweep Signal
 bool   InpEnableSweepLineSLProtection  = false;  // LSD Sweep Line Order Protection (DISABLED: Sweep lines only create FlipBasketSupport, DO NOT modify/close orders)
 ENUM_SWEEP_LINE_ACTION InpSweepLineAction = SWEEP_LINE_CLOSE_ALL_OPPOSITE; // Sweep Line Action: Close All Opposite or Modify SL
@@ -727,8 +731,8 @@ bool   InpLsdRequireDirectionalRunway             = true;          // Safe-Side:
 bool   InpLsdEnableSweepGapMultiplier             = true;          // Double adverse order gap on BSLS/SSLS detection
 double InpLsdAdverseSweepGapMultiplier            = 2.0;           // Gap multiplier for adverse direction (default 2.0 = double)
 int    InpLsdSweepGapDurationMinutes              = 60;            // Duration of 2X gap in minutes (default 60m, 0 = until EMA flip/new sweep)
-double InpLsdBoosterMinLot                        = 0.02;          // Method 1: Booster min lot (0.02)
-double InpLsdMethod2MinLotBase                    = 0.02;          // Method 2: Base min lot (0.02, scales with multiplier)
+double InpLsdBoosterMinLot                        = 0.01;          // Method 1: Booster starting lot (0.01 * mult)
+double InpLsdMethod2MinLotBase                    = 0.01;          // Method 2: Base min lot (0.01, scales with multiplier)
 bool   InpLsdMethod2BuyUsesMultiplier             = true;          // Method 2: Apply multiplier to BUY lot (true=0.02Xmultiplier)
 bool   InpEnableV1020EmaTrendSupport              = true;//false;          // Mix V1020: Enable EMA Trend-Following FLIP Support orders (Strategy 1) - Default disabled
 bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED circle & horizontal line SSL restrictions to FLIPBasketSupport_EMA orders
@@ -737,7 +741,7 @@ bool InpRestrictFlipEmaSupportOnCirclesAndHLines = true;   // Apply GREEN/RED ci
 bool   InpCloseBuyOnNewEqhRedLine                 =false;// true;          // Legacy master for EQH-R strategy/SSL Short handling; market closes have a separate switch below
 bool   InpCloseBuyMarketOrdersOnNewEqhRedLine     = false;         // Close open BUY market orders on a new red EQH line
 double InpCloseBuyMaxLossUSD                      = 1.0;           // Max loss in USD ($1.00 * multiplier) to close BUY order
-double InpNewEqhSellOrderLotBase                  =0.03;//0.06/3;//0.02;//0.06;// 0.03;//0.06;          // Base lot for immediate SSL Short (0.06 * multiplier)
+double InpNewEqhSellOrderLotBase                  = 0.01;          // Base lot for immediate EQH-R Short (0.01 * multiplier)
 bool   InpCloseSellOnNewEqlGreenLine              =false;// true;          // Legacy master for EQL strategy/SSL Long handling; market closes have a separate switch below
 bool   InpCloseSellMarketOrdersOnNewEqlGreenLine  = false;         // Close open SELL market orders on a new green EQL line
 double InpCloseSellMaxLossUSD                     = 1.0;           // Max loss in USD ($1.00 * multiplier) to close SELL order
@@ -746,7 +750,7 @@ bool   InpEnableDirectHLineStartOrders            =false;// true;   // Directly 
 bool   InpCreateSellOnRedHLineStarted             = true;   // Create SELL order when RED horizontal line (EQH-R) starts
 bool   InpCreateBuyOnGreenHLineStarted            = true;   // Create BUY order when GREEN horizontal line (EQL-G) starts
 double InpDirectHLineOrderLotBase                 = 0.01;   // Base lot (scaled by balancelomultipler) for direct H-Line orders
-double InpDirectHLineStopLossRaw                  = 10000.0; // Direct H-Line orders use centralized StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
+double InpDirectHLineStopLossRaw                  = 20000.0; // Direct H-Line orders use centralized StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
 bool   InpEnableEmaAlignedEqhEqlSslEntries        = true;          // New green EQL + bullish EMA -> normal SSL BUY; new red EQH + bearish EMA -> normal SSL SELL
 bool   InpEnableEqhEqlSslOppositeBlock            = false;//true;          // Horizontal gate: active opposing line blocks aligned SSL near that level
 double InpActiveHLineSslBlockDistanceRaw          = 100.0;         // Block regular SSL when live quote is within this raw-price distance of its opposing active H-Line
@@ -783,8 +787,8 @@ bool   InpEnable1HourHLinePendingOrder            = false;         // EQH 1-hour
 bool   InpHLine1HourIgnoreEmaAngle                = true;          // USER RULE: "if any horizontal line is live more than 1 hour and tick live price is near $50 ->ignore ema angle condition this situvation"
 int    InpHLine1HourMinDurationSeconds            = 3600;          // Minimum line active duration in seconds (3600s = 1 hour)
 double InpHLine1HourNearPriceUSD                  = 50.0;          // Price proximity threshold ($50 raw gap) between live price and horizontal line
-double InpHLine1HourSellLotBase                   = 0.03;          // Base lot for 1-hour Red line Sell pending order (0.03 * multiplier)
-double InpHLine1HourBuyLotBase                    = 0.03;          // Base lot for 1-hour Green line Buy pending order (0.03 * multiplier)
+double InpHLine1HourSellLotBase                   = 0.01;          // Base lot for 1-hour Red line Sell pending order (0.01 * multiplier)
+double InpHLine1HourBuyLotBase                    = 0.01;          // Base lot for 1-hour Green line Buy pending order (0.01 * multiplier)
 double InpHLine1HourSLOffsetUSD                   = 50.0;          // StopLoss offset in USD ($50) from Line price (Red: Line+50, Green: Line-50)
 double InpHLine1HourTPRawUSD                      = 500.0;         // TakeProfit distance in raw USD ($500)
 bool   InpDelete1HourPendingOnLineEnded           = true;          // Delete unfilled 1-hour horizontal pending orders when the line ends
@@ -841,10 +845,10 @@ double InpTwoWayMomentumReduceRatio        = 0.85;     // Reduce lot tier when c
 double InpTwoWayWaterfallStartDist         = 150.0;    // Min EMA distance ($150) to start Waterfall orders
 double InpTwoWayWaterfallStepRaw           = 150.0;    // Step gap ($150) between consecutive falling/rising orders as distance from EMA increases
 int    InpTwoWayMaxWaterfallOrders         = 6;        // Max concurrent Waterfall orders (per direction)
-double InpTwoWayWaterfallInitialSL         = 1000.0;   // Initial StopLoss offset for Fall/Rise Waterfall orders (routed via GetDynamicStopLossRawPriceGap)
+double InpTwoWayWaterfallInitialSL         = 20000.0;   // Initial StopLoss offset for Fall/Rise Waterfall orders (routed via GetDynamicStopLossRawPriceGap)
 double InpTwoWayWaterfallTrailDist         = 100.0;    // Trailing stop gap ($100) behind price to lock profits
 double InpTwoWayClimaxEmaDistance          = 1000.0;   // Min EMA distance ($1000) to qualify for Climax Rebound (minimum $1000)
-double InpTwoWayReboundLotBase             = 0.02;     // Base lot size for Two-Way Rebound orders
+double InpTwoWayReboundLotBase             = 0.01;     // Base lot size for Two-Way Rebound orders (0.01 * mult)
 double InpTwoWaySLOffsetBeyondLine         = 150.0;    // StopLoss offset ($150) beyond horizontal line (Green: Line - 150, Red: Line + 150)
 double InpTwoWayBreakevenTriggerGap        = 100.0;    // Favorable move ($100) to move Rebound SL to Breakeven (+cushion)
 double InpTwoWayTrailStepUSD               = 100.0;    // Favorable move step ($100) to ratchet trailing StopLoss
@@ -866,7 +870,7 @@ int    InpStrategy2ConfirmationCandles     = 1;        // Number of closed candl
 int    InpStrategy2MaxOrdersPerDirection   = 6;        // Maximum active M7_RISE2/FALL2 orders per side
 int    InpStrategy2CooldownSeconds         = 5;        // Minimum seconds between entries for each side
 double InpStrategy2LotBase                 = 0.01;     // Base lot before balance multiplier
-double InpStrategy2InitialSL               = 1000.0;   // Initial stop-loss distance for Strategy 2 Fall/Rise orders (routed via GetDynamicStopLossRawPriceGap)
+double InpStrategy2InitialSL               = 20000.0;   // Initial stop-loss distance for Strategy 2 Fall/Rise orders (routed via GetDynamicStopLossRawPriceGap)
 double InpStrategy2TrailDist               = 100.0;    // Breakeven/trailing distance
 
 // ===== LSD SWEEP (SSLS/BSLS) OPPOSITE-ORDER BLOCK IN SafeOrderSend() =====
@@ -1018,7 +1022,7 @@ double InpLsdRecoveryTriggerLossUSD         = 1.0;   // Min loss in USD (>$1.00)
 double InpLsdRecoveryLevelToleranceRaw      = 50.0;  // Max raw distance ($50) from EQL/EQH line to trigger recovery
 double InpLsdRecoveryLotMultiplier          = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpLsdRecoveryBasketProfitUSD        = 0.50;  // Net profit target in USD (>$0.50) to close parent + recovery basket
-double InpLsdRecoveryStopLossRaw            = 4000;//3000;//300.0; // StopLoss raw points ($300) for Type 2 Recovery order
+double InpLsdRecoveryStopLossRaw            = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 2 Recovery order
 double InpLsdRecoveryTakeProfitRaw          = 4000;//3000;//500.0; // TakeProfit raw points ($500) for Type 2 Recovery order
 int    InpLsdRecoveryMaxActiveOrders        = 1;     // Max simultaneous active Type 2 Recovery orders (default 1)
 
@@ -1036,7 +1040,7 @@ double InpType3MinEmaDistanceRaw            = 100.0; // Min raw distance ($100 r
 double InpType3TriggerLossUSD               = 2.0;   // Min loss in USD (>$2.00) on parent order (Mode 1 trigger)
 double InpType3LotMultiplier                = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpType3BasketProfitUSD              = 1.0;   // Net profit target in USD ($1.00) to close parent + recovery basket
-double InpType3StopLossRaw                  = 4000;//3000;//300.0; // StopLoss raw points ($300) for Type 3 Recovery order
+double InpType3StopLossRaw                  = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 3 Recovery order
 double InpType3TakeProfitRaw                = 10000;; // TakeProfit raw points ($500) for Type 3 Recovery order
 int    InpType3MaxActiveOrders              = 1;     // Max simultaneous active Type 3 Recovery orders (default 1)
 
@@ -1051,7 +1055,7 @@ double InpHedgeRecoveryMinAdverseGap        = 150.0; // Min adverse distance ($1
 int    InpHedgeRecoveryMinElapsedMin        = 15;    // Min elapsed minutes after trend flip confirming new trend
 double InpHedgeRecoveryLotMultiplier        = 2.0;   // Hedge recovery lot multiplier (2.0x parent lot)
 double InpHedgeRecoveryBasketProfitUSD      = 2.0;   // Net profit target in USD ($2.00) to close parent + hedge basket
-double InpHedgeRecoveryStopLossRaw          = 4000;//3000;//300.0; // StopLoss raw points ($300) for Hedge Recovery order
+double InpHedgeRecoveryStopLossRaw          = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Hedge Recovery order
 double InpHedgeRecoveryTakeProfitRaw        = 10000;; // TakeProfit raw points ($500) for Hedge Recovery order
 int    InpHedgeRecoveryMaxActiveOrders      = 1;     // Max simultaneous active Hedge Recovery orders (default 1)
 
@@ -1062,7 +1066,7 @@ double InpReverse100MinLossUSD              = 0.0;   // Minimum floating loss US
 double InpReverse100LotMultiplier           = 2.0;   // Opposite reverse order lot multiplier (2.0 = 2X parent open lot)
 int    InpReverse100MaxActiveOrders         = 2;     // Max simultaneous active _REV reverse orders allowed at a time (1-2 recommended)
 double InpReverse100BasketProfitUSD         = 2.0;   // Combined Parent + 2X Reverse basket net profit target ($2.00) via ManageRecoveryBasket
-double InpReverse100StopLossRaw             = 10000;//4000.0;//3000.0;// Initial StopLoss raw distance ($4000)
+double InpReverse100StopLossRaw             = 20000;//10000;//4000.0;//3000.0;// Initial StopLoss raw distance ($20000)
 double InpReverse100TakeProfitRaw           = 10000;; // Initial TakeProfit raw distance ($500)
 bool   InpReverse100IncludeHorizontal       = true;  // Include Horizontal line orders (EQH / EQL) as qualifying parents
 bool   InpReverse100IncludeFlipSupport      = false; // Exclude internal non-horizontal FLIPBasketSupport orders (default false)
@@ -1588,9 +1592,9 @@ double OriginalStopLossUSD = 30;//0;//6;//4;
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-double SpikeFallHikeStopLossRawPriceGap = 5000.0*2;//5000.0; // Initial raw SL gap ($5000 = -$50.00/0.01L) for Spike/Fall/Hike orders
+double SpikeFallHikeStopLossRawPriceGap = 20000.0;//5000.0*2;//5000.0; // Initial raw SL gap ($20000 = -$200.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
-double InpStopLossLowAngleRawPriceGap      = 10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
+double InpStopLossLowAngleRawPriceGap      = 20000;//10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
 double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($10000 BTC price points) for regular order TakeProfit
 double InpSpikeOrderTakeProfitRawPriceGap = 250.0; // Server-first raw TP gap ($250 = +$2.50/0.01L) for Spike orders (was 1000)
@@ -1674,7 +1678,7 @@ bool EnableProfitReEntryStop = true;
 double MinimumClosedProfitUSD = -9;
 double ProfitReEntryGapRaw =100;//30;//50;//30;//10;// 25;
 double MinimumSameOrderGapRawReEntry =100;//50;//30;//10;//20;// 50;
-double InpProfitReEntryStopLossRaw = 10000.0; // Synchronized to StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
+double InpProfitReEntryStopLossRaw = 20000.0; // Synchronized to StopLossRawPriceGap via GetDynamicStopLossRawPriceGap()
 double SSLLongShortPendingGapRaw =30;//100;//50;// 20.0; // Raw price gap ($20) for SSL Long / Short pending stop orders
 bool   InpEnablePendingGapDoubleOnLoss     = true;  // Double pending order gap when directional basket loss <= -$10 * mult
 double InpPendingGapDoubleLossThresholdUSD = 30;//10.0;  // Basket floating loss threshold ($10 * multiplier) to double pending gap
@@ -1733,7 +1737,7 @@ bool   InpSpikeOrderBypassSameTypeGap         = true; // Spike Orders: Bypass wi
 double InpSpikeOrderPendingGapUSD             = 50.0;  // Spike Orders: Pending stop entry gap ($0 = open market orders without pending, >0 = pending stop gap)
 double InpSpikeOrderMinGapUSD                 = 50.0;  // Spike Orders: Minimal gap between consecutive spike orders ($50 USD)
 double InpSpikeOrderStaleCleanupDistUSD       = 100.0; // Spike Orders: Distance to delete stale pending spike order ($100 USD)
-double InpSpikeOrderStopLossRawPriceGap       = 2000.0;// Fixed StopLoss raw gap ($2000) for Spike/Fall/Hike orders
+double InpSpikeOrderStopLossRawPriceGap       = 20000.0;//2000.0;// Fixed StopLoss raw gap ($20000) for Spike/Fall/Hike orders
 bool   InpSpikeUseAtrStop                      = false; // False: use fixed SpikeFallHikeStopLossRawPriceGap ($1000) via GetDynamicStopLossRawPriceGap()
 int    InpSpikeAtrPeriod                      = 14;
 double InpSpikeAtrMultiplier                  = 1.75;
@@ -1772,7 +1776,7 @@ bool   InpType3SpikeStrict5MinBoundaryOnly    = false; // Strict 5-Min Boundary 
 bool   InpType3CloseWithTrendOnSpikeEnd       = false; // DISABLED: Do NOT close open BUY/SELL orders when SPIKE END fires (kept intact)
 bool   InpCreateReverseOrderOnSpikeEnd       = true;  // Open opposite fixed-lot reverse order (SPK_REV_*) when SPIKE_END fires
 double InpSpikeEndReverseFixedLot            = 0.01;  // Base lot size (0.01 × balancelomultipler) for SPK_REV_* orders
-double InpSpikeEndReverseStopLossRaw         = 5000.0*2;//5000.0; // Initial SL ($5000 raw = -$50.00/0.01L) for SPK_REV_* orders
+double InpSpikeEndReverseStopLossRaw         = 20000.0;//5000.0*2;//5000.0; // Initial SL ($20000 raw = -$200.00/0.01L) for SPK_REV_* orders
 double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
 bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
 int    InpSpikeEndReverseMaxActivePerSide    = 1;//2;     // Max active SPK_REV_* orders per side
@@ -1909,8 +1913,8 @@ double RecoveryLotMultiplier = 2;
 int MaxRecoveryOrders =10;// 5;//1;
 double RecoveryBasketProfitUSD = 1;
 double RecoveryMinDistanceRaw =300;//1000;//1000;//100;//20;// 200.0;
-double RecoveryStopLossDistanceRaw =4000;//3000;//300;// 200.0; // Raw price gap ($200) for Recovery order StopLoss
-double RecoveryStopLossRaw         =4000;//3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
+double RecoveryStopLossDistanceRaw =20000;//4000;//3000;//300;// 200.0; // Raw price gap ($20000) for Recovery order StopLoss
+double RecoveryStopLossRaw         =20000;//4000;//3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
 
 double DayProfitLadder1Amount = 5;
 
@@ -18339,6 +18343,51 @@ bool IsAllowedInOnlySpikeMode(string comment)
   }
 
 //+------------------------------------------------------------------+
+//| Global floating-loss lot boost for all SSL Long / SSL Short      |
+//| orders (case-insensitive prefix match: SSL Long*, SSL Short*).   |
+//+------------------------------------------------------------------+
+bool IsSslLongOrShortOrderComment(string comment)
+  {
+   string upper = comment;
+   StringToUpper(upper);
+   return (StringFind(upper, "SSL LONG", 0) == 0 ||
+           StringFind(upper, "SSL SHORT", 0) == 0);
+  }
+
+double GetSslFloatingLossAddLot()
+  {
+   if(!InpEnableSslFloatingLossLotBoost)
+      return 0.0;
+
+   double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double floatingLoss = AccountEquity() - AccountBalance();
+   if(floatingLoss < -800.0 * mult)
+      return InpSslFloatLossAddTier3;
+   if(floatingLoss < -400.0 * mult)
+      return InpSslFloatLossAddTier2;
+   if(floatingLoss < -100.0 * mult)
+      return InpSslFloatLossAddTier1;
+   return 0.0;
+  }
+
+double ApplySslFloatingLossLotBoost(double lots, string orderComment)
+  {
+   if(!InpEnableSslFloatingLossLotBoost || lots <= 0.0 || !IsSslLongOrShortOrderComment(orderComment))
+      return lots;
+
+   double addLot = GetSslFloatingLossAddLot();
+   if(addLot <= 0.0)
+      return lots;
+
+   double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double floatingLoss = AccountEquity() - AccountBalance();
+   double boosted = NormalizeLots(lots + addLot);
+   PrintFormat(">>> [SSL FLOAT-LOSS LOT BOOST] '%s' | FloatPL=$%.2f (Mult=%.0fX) | Lot %.2f + %.2f -> %.2f",
+               orderComment, floatingLoss, mult, lots, addLot, boosted);
+   return boosted;
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType = -1)
@@ -18389,8 +18438,19 @@ double ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType 
       maxCap = NormalizeLots(configuredMax * mult);
      }
 
-   // Overnight Staircase (22:00-14:00 GST): strict max 0.01L from N >= 2 onwards (per side, unscaled)
-   double stairMax    = GetOvernightStaircaseMaxLot(orderType, orderComment);
+   // SSL Long / SSL Short may exceed the 0.02 * mult cap (and Staircase 0.01L cap) when floating-loss boost is active
+   double sslFloatAdd = 0.0;
+   if(InpEnableSslFloatingLossLotBoost && IsSslLongOrShortOrderComment(orderComment))
+     {
+      double sslMult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+      sslFloatAdd    = GetSslFloatingLossAddLot();
+      double sslCap  = NormalizeLots((0.01 * sslMult) + sslFloatAdd);
+      if(sslCap > maxCap)
+         maxCap = sslCap;
+     }
+
+   // Overnight Staircase (22:00-14:00 GST): strict max 0.01L from N >= 2 onwards (overridden by active SSL float-loss boost)
+   double stairMax    = (sslFloatAdd > 0.0) ? 0.0 : GetOvernightStaircaseMaxLot(orderType, orderComment);
    bool   stairCapped = false;
    if(stairMax > 0.0)
      {
@@ -18430,7 +18490,7 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
    if(IsSpikeFallOrHikeOrderComment(orderComment))
       return GetSpikeStopLossRawDistance();
 
-   double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 10000.0;
+   double regularStopLossRawPriceGap = (StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : 20000.0;
    InpStopLossLowAngleRawPriceGap = regularStopLossRawPriceGap;
 
 
@@ -18482,7 +18542,7 @@ double GetDynamicStopLossRawPriceGap(string orderComment)
 //+------------------------------------------------------------------+
 double GetSpikeStopLossRawDistance()
   {
-   double fixedGap = (SpikeFallHikeStopLossRawPriceGap > 0.0) ? SpikeFallHikeStopLossRawPriceGap : ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 1000.0);
+   double fixedGap = (SpikeFallHikeStopLossRawPriceGap > 0.0) ? SpikeFallHikeStopLossRawPriceGap : ((InpSpikeOrderStopLossRawPriceGap > 0.0) ? InpSpikeOrderStopLossRawPriceGap : 20000.0);
    if(!InpSpikeUseAtrStop)
       return fixedGap;
 
@@ -25665,6 +25725,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
+   lots = ApplySslFloatingLossLotBoost(lots, comment);
    lots = ClampNewOrderMaxLot(lots, comment, orderType);
    if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && IsBlockedBySameSideStacking(orderType, lots, comment, true))
       return -1;
@@ -35892,16 +35953,19 @@ void OpenBuy(string MOMorder="")
 
 //ChangeLots(GlobalSellPL,"SSL Long",OP_BUY,0,MOMorder);
 
-   if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+   /*if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
      {
       if((EmaFlipTime == 0 || (TimeCurrent() - EmaFlipTime < 1800)) && GetOpenPL(OP_BUY) < 0)
          Lots = NormalizeLots(InpSSLOrderLotSize);
       else
          Lots = 0.01;
 
-      Lots = (Lots * 2)+0.01;
+      
+      
+      
+      
       Lots = Lots * balancelomultipler;
-     }
+     }*/
 
 
 // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
@@ -36058,16 +36122,16 @@ void OpenSell(string MOMorder="")
 
    ChangeLots(GlobalBuyPL,"SSL Short",OP_SELL,0,MOMorder);
 
-   if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
+   /*if(!isSpikeOrder && !isReversalOrder && !isTrendExhaustionOrder)
      {
       if((EmaFlipTime == 0 || (TimeCurrent() - EmaFlipTime < 1800)) && GetOpenPL(OP_SELL) < 0)
          Lots = NormalizeLots(InpSSLOrderLotSize);
       else
          Lots = 0.01;
 
-      Lots = Lots * 2;
+      //Lots = Lots * 2;
       Lots = Lots * balancelomultipler;
-     }
+     }*/
 
 // Unified SL/TP routing: regular orders use StopLossRawPriceGap / TakeProfitRawPriceGap; Spike uses $1000 TP
    double slDistance = GetDynamicStopLossRawPriceGap(sellComment);
@@ -36690,7 +36754,7 @@ void ManagePartialClosesLossAbove50()
          partialCloseCount = (int)GlobalVariableGet(countKey);
 
       // 5000, 7500, 10000, 12500, 15000...
-      double requiredRawGap = (firstRawGap/(orderLots*100)) +
+      double requiredRawGap = (StopLossRawPriceGap/(orderLots*100)/balancelomultipler) +
                               (partialCloseCount * rawGapStep);
 
       if(rawAdverseDistance < requiredRawGap)

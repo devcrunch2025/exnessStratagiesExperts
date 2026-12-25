@@ -1739,23 +1739,10 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       minStopDist = Point * 10;
 
    double stopLoss = 0.0;
-   double offset   = (InpLinePriceSLOffsetRaw != 0.0) ? InpLinePriceSLOffsetRaw : 50.0;
 
-// USER RULE: First order after horizontal line is started: SL = Line Price + 50
-   if(linePrice > 0.0)
-     {
-      double lineSL = NormalizeDouble(linePrice + offset, Digits);
-      if(lineSL > (Ask + minStopDist))
-         stopLoss = lineSL;
-      else
-         if(slDistance > 0.0)
-            stopLoss = NormalizeDouble(Bid + slDistance, Digits);
-     }
-   else
-      if(slDistance > 0.0)
-        {
-         stopLoss = NormalizeDouble(Bid + slDistance, Digits);
-        }
+// LIVE 7061: Route initial SL for EQH-R Short through centralized GetDynamicStopLossRawPriceGap() ($20000 raw)
+   if(slDistance > 0.0)
+      stopLoss = NormalizeDouble(Bid + slDistance, Digits);
 
    double takeProfit = (tpDistance > 0.0) ? NormalizeDouble(Bid - tpDistance, Digits) : 0.0;
 
@@ -1792,8 +1779,8 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       LastOrderCandleTime    = Time[0];
       Print(">>> [NEW RED LINE] Successfully opened immediate market SELL order Ticket #", ticket,
             " 'EQH-R Short' Lots=", DoubleToString(sellLot, 2), " OpenPrice=", DoubleToString(Bid, Digits),
-            " SL=", DoubleToString(stopLoss, Digits), " (LinePrice=", DoubleToString(linePrice, Digits),
-            ", Line+50=", DoubleToString(linePrice + offset, Digits), ") TP=", DoubleToString(takeProfit, Digits));
+            " SL=", DoubleToString(stopLoss, Digits), " (SLGap=$", DoubleToString(slDistance, 0),
+            ") TP=", DoubleToString(takeProfit, Digits));
      }
    else
      {
@@ -2551,23 +2538,10 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       minStopDist = Point * 10;
 
    double stopLoss = 0.0;
-   double offset   = (InpLinePriceSLOffsetRaw != 0.0) ? InpLinePriceSLOffsetRaw : 50.0;
 
-// USER RULE: First order after horizontal line is started: SL = Line Price - 50
-   if(linePrice > 0.0)
-     {
-      double lineSL = NormalizeDouble(linePrice - offset, Digits);
-      if(lineSL < (Bid - minStopDist))
-         stopLoss = lineSL;
-      else
-         if(slDistance > 0.0)
-            stopLoss = NormalizeDouble(Ask - slDistance, Digits);
-     }
-   else
-      if(slDistance > 0.0)
-        {
-         stopLoss = NormalizeDouble(Ask - slDistance, Digits);
-        }
+// LIVE 7061: Route initial SL for EQH-G Long through centralized GetDynamicStopLossRawPriceGap() ($20000 raw)
+   if(slDistance > 0.0)
+      stopLoss = NormalizeDouble(Ask - slDistance, Digits);
 
    double takeProfit = (tpDistance > 0.0) ? NormalizeDouble(Ask + tpDistance, Digits) : 0.0;
 
@@ -2604,8 +2578,8 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       LastOrderCandleTime    = Time[0];
       Print(">>> [NEW GREEN LINE] Successfully opened immediate market BUY order Ticket #", ticket,
             " 'EQH-G Long' Lots=", DoubleToString(buyLot, 2), " OpenPrice=", DoubleToString(Ask, Digits),
-            " SL=", DoubleToString(stopLoss, Digits), " (LinePrice=", DoubleToString(linePrice, Digits),
-            ", Line-50=", DoubleToString(linePrice - offset, Digits), ") TP=", DoubleToString(takeProfit, Digits));
+            " SL=", DoubleToString(stopLoss, Digits), " (SLGap=$", DoubleToString(slDistance, 0),
+            ") TP=", DoubleToString(takeProfit, Digits));
      }
    else
      {
@@ -3189,7 +3163,6 @@ void Check1HourHorizontalLinePendingOrders()
    double mult             = (balancelomultipler > 0) ? balancelomultipler : 1.0;
    double nearThresholdUSD = (InpHLine1HourNearPriceUSD > 0.0) ? InpHLine1HourNearPriceUSD : 50.0;
    int    minDurationSec   = (InpHLine1HourMinDurationSeconds > 0) ? InpHLine1HourMinDurationSeconds : 3600;
-   double slOffset         = (InpHLine1HourSLOffsetUSD > 0.0) ? InpHLine1HourSLOffsetUSD : 50.0;
    double tpDist           = (InpHLine1HourTPRawUSD > 0.0) ? InpHLine1HourTPRawUSD : 500.0;
    double defaultSLDist    = GetDynamicStopLossRawPriceGap("EQH-R 1h Pending");
 
@@ -3294,12 +3267,8 @@ void Check1HourHorizontalLinePendingOrders()
                  }
 
                double stopLoss = 0.0;
-               double lineSL = NormalizeDouble(targetPrice + slOffset, Digits);
-               if(lineSL > (Ask + minStopDist))
-                  stopLoss = lineSL;
-               else
-                  if(defaultSLDist > 0.0)
-                     stopLoss = NormalizeDouble(targetPrice + defaultSLDist, Digits);
+               if(defaultSLDist > 0.0)
+                  stopLoss = NormalizeDouble(targetPrice + defaultSLDist, Digits);
 
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice - tpDist, Digits) : 0.0;
 
@@ -3403,12 +3372,8 @@ void Check1HourHorizontalLinePendingOrders()
                  }
 
                double stopLoss = 0.0;
-               double lineSL = NormalizeDouble(targetPrice - slOffset, Digits);
-               if(lineSL < (Bid - minStopDist))
-                  stopLoss = lineSL;
-               else
-                  if(defaultSLDist > 0.0)
-                     stopLoss = NormalizeDouble(targetPrice - defaultSLDist, Digits);
+               if(defaultSLDist > 0.0)
+                  stopLoss = NormalizeDouble(targetPrice - defaultSLDist, Digits);
 
                double takeProfit = (tpDist > 0.0) ? NormalizeDouble(targetPrice + tpDist, Digits) : 0.0;
 
