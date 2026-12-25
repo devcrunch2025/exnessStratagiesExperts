@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.22"
+#property version     "41.23"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7062 100GAP (41.22) Flt100_800";
+string glbVersion      = "LIVE 7063 PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7063 100GAP (41.23) PL50Fix";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -94,7 +94,7 @@ double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
 bool   InpDisablePatternTriBuyOrders = true; // Disable PAT_TRI_BUY entries (keeps PAT_TRI_SELL, PAT_W_BUY, PAT_M_SELL active)
 
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
-bool   InpEnableSSL30MinBothSides = true;
+bool   InpEnableSSL30MinBothSides =false;// true;
 int    InpSSL30MinIntervalMinutes = 30;//5;//30;//60;
 double InpSSL30MinRawGapUSD       = 1000;//500.0;
 double InpSSL30MinLots            = 0.01;
@@ -663,14 +663,14 @@ double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box hei
 double InpSidewaysLotSize                = 0.01;   // Strict max lot size (always unscaled 0.01L)
 int    InpSidewaysMaxBuyOrders           = 10;      // Strict max active SDW_BUY orders (open + pending)
 int    InpSidewaysMaxSellOrders          = 10;      // Strict max active SDW_SELL orders (open + pending)
-double InpSidewaysMinOrderGapRaw         = 300;//100.0;   // Minimum raw price gap ($100) between same-side SDW_ orders
+double InpSidewaysMinOrderGapRaw         = 1000;//300;//100.0;   // Minimum raw price gap ($100) between same-side SDW_ orders
 double InpSidewaysTPFillPct              = 0.72;   // Unused: SDW_ TP now uses default TakeProfitRawPriceGap (like SSL orders)
 double InpSidewaysSLBreakoutBufferRaw    = 250.0;  // Box breakout invalidation / edge zone buffer ($250 raw); initial SL uses StopLossRawPriceGap
 double InpSidewaysLockBETriggerPct       = 0.45;   // Lock BE+$30 SL once price travels 45% of box width
 double InpSidewaysBELockOffsetRaw        = 30.0;   // Raw profit locked at BE ($30 raw)
 double InpSidewaysTrailStartPct          = 0.60;   // Start tight trailing SL at 60% of box width
 double InpSidewaysTrailGapRaw            = 80.0;   // Raw trailing SL gap behind live price ($80 raw)
-double InpSidewaysQuickCollectMinUSD     = 1.20;   // Special monitor: quick-collect on stall/reversal >= $1.20
+double InpSidewaysQuickCollectMinUSD     = 0.50;//1.20;   // Special monitor: quick-collect on stall/reversal >= $1.20
 int    InpSidewaysCooldownMin            = 5;      // Wait minutes after an SDW_ close before re-entering same side
 bool   InpSidewaysShowVisuals            = true;   // Draw Top (Red), Bottom (Lime), Midline & shaded zone on chart
 
@@ -36665,16 +36665,15 @@ double GetTicketLastClosePrice(int ticket)
 //| 5) Recovery and isolated Type 3 orders are excluded.             |
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+
-//| Progressive Partial Loss Close                                   |
+//| Progressive Partial Loss Close (LIVE 7063)                       |
 //|                                                                  |
-//| First partial close       : 5000 raw units                       |
-//| Second partial close      : 7500 raw units                       |
-//| Third partial close       : 10000 raw units                      |
-//| Fourth partial close      : 12500 raw units                      |
-//| Fifth partial close       : 15000 raw units                      |
-//|                                                                  |
-//| Every successful partial close : 0.01 lot                       |
-//| Orders <= 0.01 lot             : Excluded                        |
+//| Measured from OrderOpenPrice(), scaled by balancelomultipler:    |
+//|   requiredRawGap = (StopLossRawPriceGap * mult) / (lots * 100.0) |
+//| Example (SL=20000, mult=1):                                      |
+//|   0.04L -> 5000 raw  (close 0.01L, leaves 0.03L)                 |
+//|   0.03L -> 6667 raw  (close 0.01L, leaves 0.02L)                 |
+//|   0.02L -> 10000 raw (close 0.01L, leaves 0.01L)                 |
+//|   <= 0.01L -> Excluded                                           |
 //+------------------------------------------------------------------+
 void ManagePartialClosesLossAbove50()
   {
@@ -36719,14 +36718,9 @@ void ManagePartialClosesLossAbove50()
       if(baseTicket <= 0)
          baseTicket = currentTicket;
 
-      // Get previous successful partial-close price.
-      double lastClosedPrice = GetTicketLastClosePrice(baseTicket);
-
-      // First close is measured from original open price.
-      // Subsequent closes are measured from previous close price.
-      double referencePrice = (lastClosedPrice > 0.0)
-                              ? lastClosedPrice
-                              : OrderOpenPrice();
+      // Always measure adverse price movement from original OrderOpenPrice()
+      // (MT4 preserves original open price on partial-close remainder tickets).
+      double referencePrice = OrderOpenPrice();
 
       // Calculate adverse price movement.
       RefreshRates();
@@ -36753,9 +36747,10 @@ void ManagePartialClosesLossAbove50()
       if(GlobalVariableCheck(countKey))
          partialCloseCount = (int)GlobalVariableGet(countKey);
 
-      // 5000, 7500, 10000, 12500, 15000...
-      double requiredRawGap = (StopLossRawPriceGap/(orderLots*100)/balancelomultipler) +
-                              (partialCloseCount * rawGapStep);
+      // LIVE 7063 Option A: scale by balancelomultipler (no double-division, no rawGapStep)
+      // so the same base-lot tier triggers at the same BTC raw move across 1X, 2X, 3X...
+      double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+      double requiredRawGap = (StopLossRawPriceGap * mult) / (orderLots * 100.0);
 
       if(rawAdverseDistance < requiredRawGap)
          continue;
@@ -36817,15 +36812,20 @@ void ManagePartialClosesLossAbove50()
          // Increment count only after successful close.
          GlobalVariableSet(countKey, partialCloseCount + 1);
 
+         double nextLots = orderLots - normalizedCloseLots;
+         double nextGap  = (nextLots > 0.010001)
+                           ? ((StopLossRawPriceGap * mult) / (nextLots * 100.0))
+                           : StopLossRawPriceGap;
+
          Print(">>> [PROGRESSIVE PARTIAL LOSS CLOSE SUCCESS]",
                " Ticket #", currentTicket,
                " | Parent #", baseTicket,
                " | Closed: ", DoubleToString(normalizedCloseLots, 2),
-               " | Remaining: ", DoubleToString(orderLots - normalizedCloseLots, 2),
+               " | Remaining: ", DoubleToString(nextLots, 2),
                " | Step: ", partialCloseCount + 1,
                " | Required Gap: ", DoubleToString(requiredRawGap, 1),
                " | Actual Gap: ", DoubleToString(rawAdverseDistance, 1),
-               " | Next Gap: ", DoubleToString(requiredRawGap + rawGapStep, 1));
+               " | Next Gap: ", DoubleToString(nextGap, 1));
 
          return; // Maximum one successful close per method call.
         }
