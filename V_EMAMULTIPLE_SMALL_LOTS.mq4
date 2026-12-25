@@ -18361,9 +18361,9 @@ double GetSslFloatingLossAddLot()
 
    double mult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
    double floatingLoss = AccountEquity() - AccountBalance();
-   if(floatingLoss < -800.0 * mult)
+   if(floatingLoss < -1000.0 * mult)
       return InpSslFloatLossAddTier3;
-   if(floatingLoss < -400.0 * mult)
+   if(floatingLoss < -500.0 * mult)
       return InpSslFloatLossAddTier2;
    if(floatingLoss < -100.0 * mult)
       return InpSslFloatLossAddTier1;
