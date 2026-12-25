@@ -447,9 +447,14 @@ void ManageStuckOrderOpposite()
       int    pIdx    = -1;
       for(int j = 0; j < cnt; j++)
         {
-         if(isSO[j])
+         if(j == i || pRoot <= 0)
             continue;
-         if(roots[j] == pRoot && pRoot > 0)
+         if(!isSO[j] && roots[j] == pRoot)
+           {
+            pIdx = j;
+            break;
+           }
+         if(isSO[j] && tkts[j] == pRoot)
            {
             pIdx = j;
             break;
@@ -543,11 +548,30 @@ void ManageStuckOrderOpposite()
 
    for(int i = 0; i < cnt; i++)
      {
+      bool isOrphanSO = false;
       if(isSO[i])
-         continue;
+        {
+         if(!InpStuckOppAllowOrphanHedge)
+            continue;
+         // Strictly allow only when this STKOPP_* order's parent is ALREADY CLOSED
+         bool parentLive = false;
+         for(int pj = 0; pj < cnt; pj++)
+           {
+            if(pj == i || roots[i] <= 0)
+               continue;
+            if((!isSO[pj] && roots[pj] == roots[i]) || (isSO[pj] && tkts[pj] == roots[i]))
+              {
+               parentLive = true;
+               break;
+              }
+           }
+         if(parentLive)
+            continue;
+         isOrphanSO = true;
+        }
       if(pls[i] >= 0.0)
          continue;
-      if(IsAnyRecoveryOrder(tkts[i], cmts[i]))
+      if(!isOrphanSO && IsAnyRecoveryOrder(tkts[i], cmts[i]))
          continue;
 
       bool   pIsBuy = (types[i] == OP_BUY);
@@ -555,7 +579,7 @@ void ManageStuckOrderOpposite()
       if(advRaw < trigGap)
          continue;
 
-      int pRoot = roots[i];
+      int pRoot = isOrphanSO ? PayoffJarResolveRoot(tkts[i], cmts[i]) : roots[i];
       if(pRoot <= 0)
          continue;
       if(InpStuckOppMaxPerParent > 0 && StuckOppIsParentUsed(pRoot))
@@ -569,29 +593,72 @@ void ManageStuckOrderOpposite()
       if(hLot <= 0.0)
          continue;
 
+      bool newReady = (!InpStuckOppRequireNewSignal || ((oppType == OP_BUY) ? g_soNewBuyReady : g_soNewSellReady));
+      if(!newReady)
+        {
+         if(g_soLastSslLogT == 0 || (nowT - g_soLastSslLogT) >= 60 || nowT < g_soLastSslLogT)
+           {
+            g_soLastSslLogT = nowT;
+            PrintFormat(">>> [STUCK OPP NEW-SIG WAIT] '%s' waiting for NEW signal (current SSL=%+d | Parent=#%d Adv=$%.0f)",
+                        hCmt, curSslDirAll, tkts[i], advRaw);
+           }
+         continue;
+        }
+
       if(InpStuckOppRequireSslSignal)
         {
          int  reqSslDir  = (oppType == OP_BUY) ? 1 : -1;
          bool sslAligned = (curSslDirAll == reqSslDir);
          bool momAligned = (InpStuckOppAllowMomSignal && ((oppType == OP_BUY) ? curBuyMomAll : curSellMomAll));
          bool vAligned   = (InpStuckOppAllowVSignal && ((oppType == OP_BUY) ? curBuyVAll : curSellVAll));
-         bool newReady   = (!InpStuckOppRequireNewSignal || ((oppType == OP_BUY) ? g_soNewBuyReady : g_soNewSellReady));
-         if((!sslAligned && !momAligned && !vAligned) || !newReady)
+         if(!sslAligned && !momAligned && !vAligned)
            {
             if(g_soLastSslLogT == 0 || (nowT - g_soLastSslLogT) >= 60 || nowT < g_soLastSslLogT)
               {
                g_soLastSslLogT = nowT;
-               PrintFormat(">>> [STUCK OPP SSL/MOM/V SKIP] '%s' waiting for %sSSL=%+d%s%s (current SSL=%+d NewReady=%d | Parent=#%d Adv=$%.0f)",
-                           hCmt, (InpStuckOppRequireNewSignal ? "NEW " : ""), reqSslDir,
+               PrintFormat(">>> [STUCK OPP SSL/MOM/V SKIP] '%s' waiting for SSL=%+d%s%s (current SSL=%+d | Parent=#%d Adv=$%.0f)",
+                           hCmt, reqSslDir,
                            (InpStuckOppAllowMomSignal ? " or MOM" : ""),
                            (InpStuckOppAllowVSignal ? " or V" : ""),
-                           curSslDirAll, (newReady ? 1 : 0), tkts[i], advRaw);
+                           curSslDirAll, tkts[i], advRaw);
               }
             continue;
            }
         }
 
       double entryPx = NormalizeDouble(oppType == OP_BUY ? Ask : Bid, Digits);
+      double anyGap  = (InpStuckOppAnySameSideGapRaw > 0.0) ? InpStuckOppAnySameSideGapRaw : 0.0;
+      if(anyGap > 0.0)
+        {
+         bool   nearBlocked = false;
+         double nearRefPx   = 0.0;
+         int    nearTkt     = 0;
+         string nearCmt     = "";
+         for(int k = 0; k < cnt; k++)
+           {
+            if(types[k] != oppType)
+               continue;
+            if(MathAbs(entryPx - opens[k]) < anyGap)
+              {
+               nearBlocked = true;
+               nearRefPx   = opens[k];
+               nearTkt     = tkts[k];
+               nearCmt     = cmts[k];
+               break;
+              }
+           }
+         if(nearBlocked)
+           {
+            if(g_soLastGapLogT == 0 || (nowT - g_soLastGapLogT) >= 60 || nowT < g_soLastGapLogT)
+              {
+               g_soLastGapLogT = nowT;
+               PrintFormat(">>> [STUCK OPP NEARBY GAP SKIP] '%s' @ %s within $%.0f raw of open same-side #%d '%s' @ %s (Gap=$%.1f)",
+                           hCmt, DoubleToString(entryPx, Digits), anyGap, nearTkt, nearCmt,
+                           DoubleToString(nearRefPx, Digits), MathAbs(entryPx - nearRefPx));
+              }
+            continue;
+           }
+        }
       double minGap  = (InpStuckOppMinPriceGapRaw > 0.0) ? InpStuckOppMinPriceGapRaw : 0.0;
       if(minGap > 0.0)
         {
@@ -634,7 +701,8 @@ void ManageStuckOrderOpposite()
       if(slPx > 0.0 && !PrepareStopLossForOrder(oppType, entryPx, slPx))
          slPx = 0.0;
 
-      string why = StringFormat("Opposite hedge for stuck #%d (Root=#%d Adv=$%.0f ParentPL=$%.2f)",
+      string why = StringFormat("%s hedge for stuck #%d (Root=#%d Adv=$%.0f ParentPL=$%.2f)",
+                                (isOrphanSO ? "Orphan STKOPP opposite" : "Opposite"),
                                 tkts[i], pRoot, advRaw, pls[i]);
       int hTicket = SafeOrderSend(Symbol(), oppType, hLot, entryPx, Slippage, slPx, 0.0, hCmt, MagicNumber,
                                   (oppType == OP_BUY ? clrAqua : clrMagenta), "ManageStuckOrderOpposite", why);
@@ -649,8 +717,9 @@ void ManageStuckOrderOpposite()
          g_soLastOpenTime = TimeCurrent();
          g_soOpenCount++;
          LogEAEvent("INFO", "STUCK_OPP_OPENED",
-                    StringFormat("#%d %s %.2fL '%s' @ %s | Parent=#%d (Root=#%d) Adv=$%.0f ParentPL=$%.2f | SL=%s | Active=%d",
+                    StringFormat("#%d %s %.2fL '%s' @ %s | %sParent=#%d (Root=#%d) Adv=$%.0f ParentPL=$%.2f | SL=%s | Active=%d",
                                  hTicket, (oppType == OP_BUY ? "BUY" : "SELL"), hLot, hCmt, DoubleToString(entryPx, Digits),
+                                 (isOrphanSO ? "[ORPHAN] " : ""),
                                  tkts[i], pRoot, advRaw, pls[i], DoubleToString(slPx, Digits), activeSOCnt + 1));
          PrintFormat(">>> [STUCK OPP HEDGE OPENED] #%d %s %.2fL '%s' @ %s | Parent=#%d Adv=$%.0f ParentPL=$%.2f",
                      hTicket, (oppType == OP_BUY ? "BUY" : "SELL"), hLot, hCmt, DoubleToString(entryPx, Digits),

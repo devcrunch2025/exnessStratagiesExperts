@@ -397,6 +397,15 @@ void ManageProfitPayoffJar()
       if(netPL >= 0.0 || lots <= 0.0)
          continue;
 
+      // LIVE 7076: Hold recovering stuck order while EMADirection favors it;
+      // only clear once EMADirection turns against it (BUY -> EMA=-1, SELL -> EMA=+1).
+      if(InpPayoffJarOnlyWhenEmaAgainst)
+        {
+         bool emaAgainst = (oType == OP_BUY) ? (EMADirection == -1) : (EMADirection == 1);
+         if(!emaAgainst)
+            continue;
+        }
+
       double advRaw = (oType == OP_BUY) ? (openPx - Bid) : (Ask - openPx);
       if(advRaw < 0.0)
          advRaw = 0.0;
