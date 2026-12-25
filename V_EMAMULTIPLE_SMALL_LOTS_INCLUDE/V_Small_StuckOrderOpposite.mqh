@@ -21,11 +21,41 @@
 #ifndef __V_SMALL_STUCK_ORDER_OPPOSITE_MQH__
 #define __V_SMALL_STUCK_ORDER_OPPOSITE_MQH__
 
+#define SO_SEEN_BUF_SIZE 1024
+
 int      g_soUsedParents[];
-datetime g_soLastOpenTime    = 0;
-datetime g_soLastPairTime    = 0;
-int      g_soOpenCount       = 0;
-int      g_soPairCloseCount  = 0;
+int      g_soSeenTkts[SO_SEEN_BUF_SIZE];
+int      g_soSeenHead          = 0;
+int      g_soSeenCount         = 0;
+int      g_soLastHistTotal     = -1;
+datetime g_soBaselineTime      = 0;
+datetime g_soLastProfitCloseT  = 0;
+datetime g_soLastOpenTime      = 0;
+datetime g_soLastPairTime      = 0;
+int      g_soOpenCount         = 0;
+int      g_soRearmCount        = 0;
+int      g_soPairCloseCount    = 0;
+double   g_soLastBuyOpenPx     = 0.0;
+double   g_soLastSellOpenPx    = 0.0;
+datetime g_soLastGapLogT       = 0;
+datetime g_soLastSslLogT       = 0;
+
+string StuckOppPriceGvKey(int oppType)
+  {
+   return StringFormat("STKOPP_LPX_%s_%d_%d", (oppType == OP_BUY ? "B" : "S"), AccountNumber(), MagicNumber);
+  }
+
+void StuckOppRecordOpenPrice(int oppType, double openPx)
+  {
+   if(openPx <= 0.0)
+      return;
+   if(oppType == OP_BUY)
+      g_soLastBuyOpenPx = openPx;
+   else if(oppType == OP_SELL)
+      g_soLastSellOpenPx = openPx;
+   if(!IsTesting())
+      GlobalVariableSet(StuckOppPriceGvKey(oppType), openPx);
+  }
 
 string StuckOppGvKey(int parentRoot)
   {
@@ -35,10 +65,76 @@ string StuckOppGvKey(int parentRoot)
 void ResetStuckOrderOppositeState()
   {
    ArrayResize(g_soUsedParents, 0);
-   g_soLastOpenTime   = 0;
-   g_soLastPairTime   = 0;
-   g_soOpenCount      = 0;
-   g_soPairCloseCount = 0;
+   ArrayInitialize(g_soSeenTkts, 0);
+   g_soSeenHead         = 0;
+   g_soSeenCount        = 0;
+   g_soLastHistTotal    = OrdersHistoryTotal();
+   g_soBaselineTime     = IsTesting() ? 0 : TimeCurrent();
+   g_soLastProfitCloseT = 0;
+   g_soLastOpenTime     = 0;
+   g_soLastPairTime     = 0;
+   g_soOpenCount        = 0;
+   g_soRearmCount       = 0;
+   g_soPairCloseCount   = 0;
+   g_soLastGapLogT      = 0;
+   g_soLastSslLogT      = 0;
+   if(IsTesting())
+     {
+      g_soLastBuyOpenPx  = 0.0;
+      g_soLastSellOpenPx = 0.0;
+     }
+   else
+     {
+      g_soLastBuyOpenPx  = GlobalVariableCheck(StuckOppPriceGvKey(OP_BUY))  ? GlobalVariableGet(StuckOppPriceGvKey(OP_BUY))  : 0.0;
+      g_soLastSellOpenPx = GlobalVariableCheck(StuckOppPriceGvKey(OP_SELL)) ? GlobalVariableGet(StuckOppPriceGvKey(OP_SELL)) : 0.0;
+     }
+  }
+
+void StuckOppMarkTicketSeen(int ticket)
+  {
+   if(ticket <= 0)
+      return;
+   for(int i = 0; i < g_soSeenCount; i++)
+     {
+      if(g_soSeenTkts[i] == ticket)
+         return;
+     }
+   g_soSeenTkts[g_soSeenHead] = ticket;
+   g_soSeenHead = (g_soSeenHead + 1) % SO_SEEN_BUF_SIZE;
+   if(g_soSeenCount < SO_SEEN_BUF_SIZE)
+      g_soSeenCount++;
+  }
+
+bool StuckOppIsTicketSeen(int ticket)
+  {
+   if(ticket <= 0)
+      return true;
+   for(int i = 0; i < g_soSeenCount; i++)
+     {
+      if(g_soSeenTkts[i] == ticket)
+         return true;
+     }
+   return false;
+  }
+
+void StuckOppUnmarkParentUsed(int parentRoot)
+  {
+   if(parentRoot <= 0)
+      return;
+   int n = ArraySize(g_soUsedParents);
+   int keep = 0;
+   for(int i = 0; i < n; i++)
+     {
+      if(g_soUsedParents[i] == parentRoot)
+         continue;
+      if(keep != i)
+         g_soUsedParents[keep] = g_soUsedParents[i];
+      keep++;
+     }
+   if(keep != n)
+      ArrayResize(g_soUsedParents, keep);
+   if(!IsTesting() && GlobalVariableCheck(StuckOppGvKey(parentRoot)))
+      GlobalVariableDel(StuckOppGvKey(parentRoot));
   }
 
 bool StuckOppIsParentUsed(int parentRoot)
@@ -117,12 +213,80 @@ int StuckOppCountActiveByParent(int parentRoot)
    return cnt;
   }
 
+void StuckOppScanClosedProfits()
+  {
+   if(!InpStuckOppReopenOnProfit)
+      return;
+
+   int histTotal = OrdersHistoryTotal();
+   if(g_soLastHistTotal < 0)
+     {
+      g_soLastHistTotal = histTotal;
+      return;
+     }
+   if(histTotal == g_soLastHistTotal)
+      return;
+
+   int startIdx = (histTotal > g_soLastHistTotal) ? g_soLastHistTotal : 0;
+   for(int i = startIdx; i < histTotal; i++)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+
+      int tkt = OrderTicket();
+      if(StuckOppIsTicketSeen(tkt))
+         continue;
+
+      datetime closeT = OrderCloseTime();
+      if(g_soBaselineTime > 0 && closeT < g_soBaselineTime)
+        {
+         StuckOppMarkTicketSeen(tkt);
+         continue;
+        }
+
+      string eff = GetEffectiveOrderComment(tkt, OrderComment());
+      StuckOppMarkTicketSeen(tkt);
+
+      if(!IsStuckOppOrderComment(eff))
+         continue;
+
+      StuckOppRecordOpenPrice(oType, OrderOpenPrice());
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      int    pRoot = StuckOppExtractParentRoot(eff);
+      if(pRoot <= 0)
+         continue;
+
+      if(netPL > 0.0)
+        {
+         StuckOppUnmarkParentUsed(pRoot);
+         g_soLastProfitCloseT = TimeCurrent();
+         g_soRearmCount++;
+         LogEAEvent("INFO", "STUCK_OPP_REARMED",
+                    StringFormat("Closed=#%d '%s' Profit=+$%.2f -> Re-armed Parent=#%d for next STKOPP (Rearms=%d)",
+                                 tkt, eff, netPL, pRoot, g_soRearmCount));
+         PrintFormat(">>> [STUCK OPP REARMED] Closed=#%d '%s' Profit=+$%.2f -> Parent=#%d unlocked for new STKOPP order",
+                     tkt, eff, netPL, pRoot);
+        }
+     }
+
+   g_soLastHistTotal = histTotal;
+  }
+
 void ManageStuckOrderOpposite()
   {
    if(!InpEnableStuckOppRecovery)
       return;
    if(!IsConnected() || TradeOperationFailedThisTick)
       return;
+
+   StuckOppScanClosedProfits();
 
    int totalEA = GetTotalEAOrders();
    if(totalEA <= 0)
@@ -300,6 +464,9 @@ void ManageStuckOrderOpposite()
       return;
    if(g_soLastOpenTime > 0 && (nowT - g_soLastOpenTime) < 3 && nowT >= g_soLastOpenTime)
       return;
+   int reopenWait = (InpStuckOppReopenCooldownSec > 0) ? InpStuckOppReopenCooldownSec : 0;
+   if(reopenWait > 0 && g_soLastProfitCloseT > 0 && (nowT - g_soLastProfitCloseT) < reopenWait && nowT >= g_soLastProfitCloseT)
+      return;
 
    for(int i = 0; i < cnt; i++)
      {
@@ -329,7 +496,66 @@ void ManageStuckOrderOpposite()
       if(hLot <= 0.0)
          continue;
 
+      if(InpStuckOppRequireSslSignal)
+        {
+         int  reqSslDir  = (oppType == OP_BUY) ? 1 : -1;
+         int  curSslDir  = GetCurrentSSLDirection();
+         bool sslAligned = (curSslDir == reqSslDir);
+         bool momAligned = (InpStuckOppAllowMomSignal && IsStrongMomentum(oppType, 1));
+         bool vAligned   = (InpStuckOppAllowVSignal && ((oppType == OP_BUY && GlobalVShapeBuy) || (oppType == OP_SELL && GlobalVShapeSell)));
+         if(!sslAligned && !momAligned && !vAligned)
+           {
+            if(g_soLastSslLogT == 0 || (nowT - g_soLastSslLogT) >= 60 || nowT < g_soLastSslLogT)
+              {
+               g_soLastSslLogT = nowT;
+               PrintFormat(">>> [STUCK OPP SSL/MOM/V SKIP] '%s' waiting for SSL=%+d%s%s (current SSL=%+d | Parent=#%d Adv=$%.0f)",
+                           hCmt, reqSslDir,
+                           (InpStuckOppAllowMomSignal ? " or MOM" : ""),
+                           (InpStuckOppAllowVSignal ? " or V" : ""),
+                           curSslDir, tkts[i], advRaw);
+              }
+            continue;
+           }
+        }
+
       double entryPx = NormalizeDouble(oppType == OP_BUY ? Ask : Bid, Digits);
+      double minGap  = (InpStuckOppMinPriceGapRaw > 0.0) ? InpStuckOppMinPriceGapRaw : 0.0;
+      if(minGap > 0.0)
+        {
+         bool   gapBlocked = false;
+         double refPx      = 0.0;
+         for(int k = 0; k < cnt; k++)
+           {
+            if(!isSO[k] || types[k] != oppType)
+               continue;
+            if(MathAbs(entryPx - opens[k]) < minGap)
+              {
+               gapBlocked = true;
+               refPx      = opens[k];
+               break;
+              }
+           }
+         if(!gapBlocked)
+           {
+            double lastPx = (oppType == OP_BUY) ? g_soLastBuyOpenPx : g_soLastSellOpenPx;
+            if(lastPx > 0.0 && MathAbs(entryPx - lastPx) < minGap)
+              {
+               gapBlocked = true;
+               refPx      = lastPx;
+              }
+           }
+         if(gapBlocked)
+           {
+            if(g_soLastGapLogT == 0 || (nowT - g_soLastGapLogT) >= 60 || nowT < g_soLastGapLogT)
+              {
+               g_soLastGapLogT = nowT;
+               PrintFormat(">>> [STUCK OPP GAP SKIP] '%s' @ %s within $%.0f raw of prior/open same-side STKOPP @ %s (Gap=$%.1f)",
+                           hCmt, DoubleToString(entryPx, Digits), minGap, DoubleToString(refPx, Digits), MathAbs(entryPx - refPx));
+              }
+            continue;
+           }
+        }
+
       double slDist  = GetDynamicStopLossRawPriceGap(hCmt);
       double slPx    = (slDist > 0.0) ? NormalizeDouble(oppType == OP_BUY ? (entryPx - slDist) : (entryPx + slDist), Digits) : 0.0;
       if(slPx > 0.0 && !PrepareStopLossForOrder(oppType, entryPx, slPx))
@@ -342,6 +568,7 @@ void ManageStuckOrderOpposite()
       if(hTicket > 0)
         {
          StuckOppMarkParentUsed(pRoot);
+         StuckOppRecordOpenPrice(oppType, entryPx);
          g_soLastOpenTime = TimeCurrent();
          g_soOpenCount++;
          LogEAEvent("INFO", "STUCK_OPP_OPENED",

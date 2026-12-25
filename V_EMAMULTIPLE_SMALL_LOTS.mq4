@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.27"
+#property version     "41.32"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -50,8 +50,8 @@ CheckBasketProfitClose  Total open basket profit
 //+------------------------------------------------------------------+
 input bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
 input bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7067 100GAP (41.27) StuckOpp2k";
+string glbVersion      = "LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7072 100GAP (41.32) StkOppSMV";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -717,6 +717,12 @@ int    InpStuckOppMaxPerParent          = 1;      // Strict max opposite orders 
 int    InpStuckOppMaxActiveTotal        = 3;      // Max simultaneous active STKOPP_* orders total (0 = unlimited)
 double InpStuckOppPairCloseNetUSD       = 0.50;   // Close Parent + STKOPP pair when combined net >= +$0.50 * mult
 bool   InpStuckOppAutoTrailHedge        = true;   // Protect orphan STKOPP winner if parent closes first (BE+$15 / trail $100)
+bool   InpStuckOppReopenOnProfit        = true;   // Re-arm parent to open a new STKOPP_* after previous one closes in profit
+int    InpStuckOppReopenCooldownSec     = 5;      // Cooldown seconds after profitable STKOPP_* close before reopening
+double InpStuckOppMinPriceGapRaw        = 1000.0; // Minimum raw price gap ($1000) between same-side STKOPP_* orders
+bool   InpStuckOppRequireSslSignal      = true;   // Require current SSL signal to align with STKOPP_* (+1=BUY, -1=SELL)
+bool   InpStuckOppAllowMomSignal        = true;   // Also accept matching MOM signal (IsStrongMomentum bar 1) when SSL doesn't align
+bool   InpStuckOppAllowVSignal          = true;   // Also accept matching V signal (GlobalVShapeBuy/GlobalVShapeSell)
 int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
 double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
 bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
