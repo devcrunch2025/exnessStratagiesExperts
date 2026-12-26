@@ -16,6 +16,7 @@
 #define __V_SMALL_PRIOR_SR_WAIT_GUARD_MQH__
 
 #define MAX_PRIOR_SR_LEVELS 512
+#define MAX_P1P2_TRACKED    64
 
 double   g_srLvlPrice[MAX_PRIOR_SR_LEVELS];
 datetime g_srLvlTime[MAX_PRIOR_SR_LEVELS];
@@ -26,6 +27,15 @@ bool     g_srLvlAllowBlock[MAX_PRIOR_SR_LEVELS];
 int      g_srLvlCount    = 0;
 datetime g_srLastLogTime = 0;
 int      g_srProfLockCnt = 0;
+
+// LIVE 8018: Track tickets locked by P1 / P2 / PriorSrProfitSL_Sig so SL close places same-direction pending STOP
+int      g_p1p2Tkt[MAX_P1P2_TRACKED];
+bool     g_p1p2IsBuy[MAX_P1P2_TRACKED];
+double   g_p1p2SL[MAX_P1P2_TRACKED];
+double   g_p1p2Lots[MAX_P1P2_TRACKED];
+string   g_p1p2Tier[MAX_P1P2_TRACKED];
+int      g_p1p2LockEmaDir[MAX_P1P2_TRACKED];
+int      g_p1p2Count     = 0;
 
 void ResetPriorSrWaitGuardState()
   {
@@ -39,6 +49,196 @@ void ResetPriorSrWaitGuardState()
    g_srLvlCount    = 0;
    g_srLastLogTime = 0;
    g_srProfLockCnt = 0;
+
+   ArrayInitialize(g_p1p2Tkt, 0);
+   ArrayInitialize(g_p1p2IsBuy, false);
+   ArrayInitialize(g_p1p2SL, 0.0);
+   ArrayInitialize(g_p1p2Lots, 0.0);
+   ArrayInitialize(g_p1p2LockEmaDir, 0);
+   for(int p = 0; p < MAX_P1P2_TRACKED; p++)
+      g_p1p2Tier[p] = "";
+   g_p1p2Count = 0;
+  }
+
+void TrackPriorSrProfitSLTicket(int tkt, bool isBuy, double newSL, double lots, string tierTag)
+  {
+   if(tkt <= 0 || newSL <= 0.0)
+      return;
+   for(int i = 0; i < g_p1p2Count; i++)
+     {
+      if(g_p1p2Tkt[i] == tkt)
+        {
+         g_p1p2IsBuy[i]      = isBuy;
+         g_p1p2SL[i]         = newSL;
+         g_p1p2Lots[i]       = lots;
+         g_p1p2Tier[i]       = tierTag;
+         g_p1p2LockEmaDir[i] = EMADirection;
+         return;
+        }
+     }
+   if(g_p1p2Count >= MAX_P1P2_TRACKED)
+     {
+      for(int k = 1; k < MAX_P1P2_TRACKED; k++)
+        {
+         g_p1p2Tkt[k - 1]        = g_p1p2Tkt[k];
+         g_p1p2IsBuy[k - 1]      = g_p1p2IsBuy[k];
+         g_p1p2SL[k - 1]         = g_p1p2SL[k];
+         g_p1p2Lots[k - 1]       = g_p1p2Lots[k];
+         g_p1p2Tier[k - 1]       = g_p1p2Tier[k];
+         g_p1p2LockEmaDir[k - 1] = g_p1p2LockEmaDir[k];
+        }
+      g_p1p2Count = MAX_P1P2_TRACKED - 1;
+     }
+   g_p1p2Tkt[g_p1p2Count]        = tkt;
+   g_p1p2IsBuy[g_p1p2Count]      = isBuy;
+   g_p1p2SL[g_p1p2Count]         = newSL;
+   g_p1p2Lots[g_p1p2Count]       = lots;
+   g_p1p2Tier[g_p1p2Count]       = tierTag;
+   g_p1p2LockEmaDir[g_p1p2Count] = EMADirection;
+   g_p1p2Count++;
+  }
+
+int CountActiveP1P2ReEntryPendings(bool wantBuy)
+  {
+   string pfx  = wantBuy ? "P1P2_RE_BUY_" : "P1P2_RE_SELL_";
+   int    type = wantBuy ? OP_BUYSTOP     : OP_SELLSTOP;
+   int    cnt  = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != type)
+         continue;
+      if(StringFind(OrderComment(), pfx, 0) == 0)
+         cnt++;
+     }
+   return cnt;
+  }
+
+void CheckPriorSrReEntryOnClosedOrders()
+  {
+   int curSslDir = (GlobalSSLDirection != 0) ? GlobalSSLDirection : GetCurrentSSLDirection();
+
+   // LIVE 8019: Cancel unfilled P1P2_RE_ pending orders if active SSL signal changed direction
+   if(InpPriorSrReEntryRequireSameSignal && curSslDir != 0 && IsConnected() && IsTradeAllowed())
+     {
+      for(int p = OrdersTotal() - 1; p >= 0; p--)
+        {
+         if(!OrderSelect(p, SELECT_BY_POS, MODE_TRADES))
+            continue;
+         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+            continue;
+         int pt = OrderType();
+         if(pt != OP_BUYSTOP && pt != OP_SELLSTOP)
+            continue;
+         string pcmt = OrderComment();
+         if(StringFind(pcmt, "P1P2_RE_", 0) != 0)
+            continue;
+         int pendDir = (pt == OP_BUYSTOP) ? 1 : -1;
+         if(curSslDir != pendDir)
+            SafeOrderDelete(OrderTicket(), clrOrange, "PriorSrReEntryCancelSigFlip",
+                            StringFormat("Cancelled '%s': active SSL signal changed (%+d -> %+d)", pcmt, pendDir, curSslDir));
+        }
+     }
+
+   if(g_p1p2Count <= 0)
+      return;
+
+   for(int i = g_p1p2Count - 1; i >= 0; i--)
+     {
+      int    tkt        = g_p1p2Tkt[i];
+      bool   isBuy      = g_p1p2IsBuy[i];
+      double trkSL      = g_p1p2SL[i];
+      double trkLot     = g_p1p2Lots[i];
+      string tier       = g_p1p2Tier[i];
+      int    lockEmaDir = g_p1p2LockEmaDir[i];
+
+      if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES) && OrderCloseTime() == 0)
+         continue; // Still open
+
+      // Closed (or gone) — remove from tracking array immediately so it can never fire twice
+      for(int k = i; k < g_p1p2Count - 1; k++)
+        {
+         g_p1p2Tkt[k]        = g_p1p2Tkt[k + 1];
+         g_p1p2IsBuy[k]      = g_p1p2IsBuy[k + 1];
+         g_p1p2SL[k]         = g_p1p2SL[k + 1];
+         g_p1p2Lots[k]       = g_p1p2Lots[k + 1];
+         g_p1p2Tier[k]       = g_p1p2Tier[k + 1];
+         g_p1p2LockEmaDir[k] = g_p1p2LockEmaDir[k + 1];
+        }
+      g_p1p2Count--;
+
+      if(!InpEnablePriorSrReEntryPending)
+         continue;
+      if(!OrderSelect(tkt, SELECT_BY_TICKET, MODE_HISTORY) || OrderCloseTime() <= 0)
+         continue;
+
+      double histSL  = OrderStopLoss();
+      string histCmt = OrderComment();
+      double closePx = OrderClosePrice();
+      bool   slMatch = (histSL > 0.0 && MathAbs(histSL - trkSL) <= Point * 10.0);
+      bool   hitBySL = (StringFind(histCmt, "[sl]") >= 0 ||
+                        (isBuy ? (closePx <= histSL + Point * 25.0) : (closePx >= histSL - Point * 25.0)));
+      if(!slMatch || !hitBySL)
+         continue;
+
+      // LIVE 8019: Require active signal unchanged (SSL still matches trade dir & EMA did not flip since lock)
+      if(InpPriorSrReEntryRequireSameSignal)
+        {
+         int reqDir = isBuy ? 1 : -1;
+         if(curSslDir != reqDir)
+           {
+            PrintFormat(">>> [P1/P2 RE-ENTRY SKIPPED] #%d %s | Signal changed (CurSSL=%+d != %+d)",
+                        tkt, (isBuy ? "BUY" : "SELL"), curSslDir, reqDir);
+            continue;
+           }
+         if(lockEmaDir != 0 && EMADirection != 0 && EMADirection != lockEmaDir)
+           {
+            PrintFormat(">>> [P1/P2 RE-ENTRY SKIPPED] #%d %s | EMA flipped since lock (%+d -> %+d)",
+                        tkt, (isBuy ? "BUY" : "SELL"), lockEmaDir, EMADirection);
+            continue;
+           }
+        }
+
+      if(!EnableTrading || g_dailyEquityTradingBlocked || g_manualTradingPaused ||
+         IsDubaiTradingPauseHour() || InpOnlySpikeOrders ||
+         !IsConnected() || !IsTradeAllowed() || TradeOperationFailedThisTick ||
+         GetTotalEAOrders() >= MaxOpenOrders)
+         continue;
+
+      if(InpPriorSrReEntryMaxPendPerSide > 0 &&
+         CountActiveP1P2ReEntryPendings(isBuy) >= InpPriorSrReEntryMaxPendPerSide)
+         continue;
+
+      RefreshRates();
+      double minStop = GetRequiredStopDistance();
+      double gapRaw  = MathMax(minStop, MathMax(20.0, InpPriorSrReEntryGapRaw));
+      int    pType   = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
+      double pendPx  = NormalizeDouble(isBuy ? (Ask + gapRaw) : (Bid - gapRaw), Digits);
+      string pendCmt = (isBuy ? "P1P2_RE_BUY_" : "P1P2_RE_SELL_") + IntegerToString(tkt);
+
+      int    mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      double lots = ClampNewOrderMaxLot(NormalizeLots(trkLot > 0.0 ? trkLot : (0.01 * mult)), pendCmt, pType);
+      if(lots <= 0.0)
+         continue;
+
+      double slDist = GetDynamicStopLossRawPriceGap(pendCmt);
+      if(slDist <= 0.0 && StopLossRawPriceGap > 0.0)
+         slDist = StopLossRawPriceGap;
+      double tpDist = GetDynamicTakeProfitRawPriceGap(pendCmt);
+      double slPx   = (slDist > 0.0) ? NormalizeDouble(isBuy ? (pendPx - slDist) : (pendPx + slDist), Digits) : 0.0;
+      double tpPx   = (tpDist > 0.0) ? NormalizeDouble(isBuy ? (pendPx + tpDist) : (pendPx - tpDist), Digits) : 0.0;
+
+      string reason = StringFormat("Closed #%d by %s SL @ %s -> %s STOP @ %s (Gap=$%.0f)",
+                                   tkt, tier, DoubleToString(closePx, Digits),
+                                   (isBuy ? "BUY" : "SELL"), DoubleToString(pendPx, Digits), gapRaw);
+      int pTkt = SafeOrderSend(Symbol(), pType, lots, pendPx, Slippage, slPx, tpPx,
+                               pendCmt, MagicNumber, (isBuy ? clrLimeGreen : clrTomato),
+                               "PriorSrReEntryPending", reason);
+      if(pTkt > 0)
+         PrintFormat(">>> [P1/P2 RE-ENTRY PENDING] #%d %s %.2fL @ %s | %s",
+                     pTkt, (isBuy ? "BUY STOP" : "SELL STOP"), lots, DoubleToString(pendPx, Digits), reason);
+     }
   }
 
 void RecordPriorSrLevel(double price, datetime lvlTime, bool isSupport, string tag, bool allowEntryBlock = true)
@@ -342,9 +542,30 @@ double FindBestPriorSrProfitLevel(bool isBuy, double openPx, double liveGapRaw, 
    return bestLvl;
   }
 
+bool IsPriorSrSpikeExemptOrder(string cmt)
+  {
+   return (StringFind(cmt, "SPIKE") >= 0 ||
+           StringFind(cmt, "SPK_REV_", 0) == 0 ||
+           IsSpikeFallOrHikeOrderComment(cmt));
+  }
+
+bool IsPriorSrProfitSLBlockedByEmaAngle()
+  {
+   if(!InpPriorSrProfitSLDisableInAngleBand)
+      return false;
+   // LIVE 8020: Always keep P1 & P2 active when EMA is WEAK, at any angle
+   if(IsEmaWEAKDistanceReduced50PercentFromPeak())
+      return false;
+   double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+   double absAng = MathAbs(curEmaAng);
+   double minA = MathMin(InpPriorSrProfitSLDisableAngleMin, InpPriorSrProfitSLDisableAngleMax);
+   double maxA = MathMax(InpPriorSrProfitSLDisableAngleMin, InpPriorSrProfitSLDisableAngleMax);
+   return (absAng >= minA && absAng <= maxA);
+  }
+
 void ManagePriorSrProfitStopLoss()
   {
-   if(!InpEnablePriorSrProfitSL)
+   if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
       return;
    if(!IsConnected() || TradeOperationFailedThisTick)
       return;
@@ -376,6 +597,9 @@ void ManagePriorSrProfitStopLoss()
 
       int    tkt = OrderTicket();
       string cmt = OrderComment();
+      // LIVE 8015: Exempt Spike orders from ALL PriorSrProfitSL (P1, P2-SR, P2-BE) — Spike uses its own step ladder
+      if(IsPriorSrSpikeExemptOrder(cmt))
+         continue;
       // LIVE 7092/8003: All non-SPIKE orders (incl. Recovery / STKOPP_* / AIPAT_*) included in profit-side SL locking
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
@@ -448,11 +672,13 @@ void ManagePriorSrProfitStopLoss()
             continue;
         }
 
+      double trkLots = OrderLots();
       string reason = StringFormat("PriorSrProfitSL[%s]: %s @ %s (PL=+$%.2f > $%.2f)",
                                    tierTag, bestTag, DoubleToString(targetSL, Digits), netPL, usedThresh);
       if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, (isBuy ? clrLimeGreen : clrTomato), "PriorSrProfitSL", reason))
         {
          g_srProfLockCnt++;
+         TrackPriorSrProfitSLTicket(tkt, isBuy, targetSL, trkLots, tierTag);
          PrintFormat(">>> [PRIOR SR PROFIT SL] #%d %s SL %s -> %s | %s",
                      tkt, (isBuy ? "BUY" : "SELL"),
                      DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits), reason);
@@ -471,7 +697,7 @@ void ManagePriorSrProfitStopLoss()
 void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipGlobalFlag = false)
   {
    RecordSidewaysPatternSignal(sigDir, sigLabel);
-   if(!InpEnablePriorSrProfitSL)
+   if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
       return;
    if(!skipGlobalFlag && !InpPriorSrProfitSLOnAllSignals)
       return;
@@ -498,6 +724,9 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      // LIVE 8015: Exempt Spike orders from signal-flip profit SL tightening too
+      if(IsPriorSrSpikeExemptOrder(OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
@@ -528,11 +757,13 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
             continue;
         }
 
+      double trkLots = OrderLots();
       string reason = StringFormat("PriorSrProfitSL_Sig: %s -> lock profit SL $%.0f from live (PL=+$%.2f > $%.2f)",
                                    sigLabel, minLiveGap, netPL, minProfit);
       if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, (isBuy ? clrLimeGreen : clrTomato), "PriorSrProfitSL_Sig", reason))
         {
          g_srProfLockCnt++;
+         TrackPriorSrProfitSLTicket(tkt, isBuy, targetSL, trkLots, "P1-SIG");
          PrintFormat(">>> [PRIOR SR PROFIT SL - SIGNAL] #%d %s SL %s -> %s | %s",
                      tkt, (isBuy ? "BUY" : "SELL"),
                      DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits), reason);

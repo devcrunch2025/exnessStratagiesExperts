@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.72"
+#property version     "41.80"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -49,10 +49,12 @@ CheckBasketProfitClose  Total open basket profit
 //|                                                                  |
 //+------------------------------------------------------------------+
   bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
-  bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block ALL non-SPIKE order creation
+  bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block counter-trend non-SPIKE order creation
+  bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
+  int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-8012 100GAP (41.72) RngRevEmaAng2";
+string glbVersion      = "LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-8020 100GAP (41.80) P1P2OnWhenEmaWeak";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -95,8 +97,8 @@ double InpPatternMinOrderGapRaw =2000;//1000;//2000;//1000;// 500.0;
 bool   InpDisablePatternTriBuyOrders = true; // Disable PAT_TRI_BUY entries (keeps PAT_TRI_SELL, PAT_W_BUY, PAT_M_SELL active)
 
 // ===== SSL 30 MINUTE TWO-SIDED PENDING ORDERS =====
-bool   InpEnableSSL30MinBothSides =false;// true;
-int    InpSSL30MinIntervalMinutes = 30;//5;//30;//60;
+bool   InpEnableSSL30MinBothSides = false;//true; // LIVE 8016: Enabled; opens only when open BUY count == 0 && SELL count == 0
+int    InpSSL30MinIntervalMinutes = 1;//30;//5;//30;//60;
 double InpSSL30MinRawGapUSD       = 1000;//500.0;
 double InpSSL30MinLots            = 0.01;
 bool   InpSSL30MinExpirePendings  = false; // false = keep unfilled SSL interval pendings alive (no 30m expiry; OCO / Day Target still delete)
@@ -645,7 +647,14 @@ bool     InpPriorSrProfitSLOnOppSsl     = true;   // LIVE 7093: On opposite SSL 
 bool     InpPriorSrProfitSLOnAllSignals = true;   // LIVE 7094/7096: On EVERY live signal/pattern/icon/label, call PriorSrProfitSL & tighten ALL winning BUY+SELL orders to live-$50
 double   InpPriorSrProfitSLMinUSD       = 0.50;   // Priority 1: Minimum net floating profit ($0.50 * mult) to engage S/R/V SL lock with live-$50 clearance
 double   InpPriorSrProfitSLSecondMinUSD = 0.20;   // LIVE 8006 Priority 2 fallback: ($0.20 * mult) lock S/R/V or OpenPrice breakeven using broker min stop distance (no $50 gap)
+bool     InpPriorSrProfitSLDisableInAngleBand = true; // LIVE 8017: Disable P1, P2 & signal-flip profit SL when |EMA30 angle| is between 3 and 6 deg
+double   InpPriorSrProfitSLDisableAngleMin    = 3.0;  // Lower bound (inclusive) of disabled |EMA30 angle| band
+double   InpPriorSrProfitSLDisableAngleMax    = 6.0;  // Upper bound (inclusive) of disabled |EMA30 angle| band
 double   InpPriorSrProfitSLMinLiveGapRaw = 50.0;  // Minimum raw clearance ($50) for Priority 1 locked level and signal live-SL tighten
+bool     InpEnablePriorSrReEntryPending = true;   // LIVE 8018: When an order closes by P1/P2 SL, open same-direction pending STOP order
+double   InpPriorSrReEntryGapRaw        = 100.0;  // Raw distance ($100) from live Ask/Bid for P1/P2 re-entry pending STOP
+int      InpPriorSrReEntryMaxPendPerSide = 1;     // Max active unfilled P1P2_RE_ pending orders per side (0=unlimited)
+bool     InpPriorSrReEntryRequireSameSignal = true; // LIVE 8019: Only open (and keep) P1P2_RE_ pending while SSL signal matches & EMA has not flipped
 int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
 double   InpRngRevBreakoutUnlockRaw    = 2000;//350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
 bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on opposite profitable orders on revisit
@@ -2945,6 +2954,10 @@ void ProcessSSL30MinBothSides()
       (g_deepDrawdownCooldownUntil > 0 && TimeCurrent() < g_deepDrawdownCooldownUntil) ||
       !IsConnected() || !IsTradeAllowed() || TradeOperationFailedThisTick ||
       GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+
+   // LIVE 8016: Open SSL interval both-sides pending orders only when open BUY == 0 AND open SELL == 0
+   if(CountOrdersByType(OP_BUY) > 0 || CountOrdersByType(OP_SELL) > 0)
       return;
 
    RefreshRates();
@@ -18545,6 +18558,38 @@ bool IsBlockedNonSpikeDuringActiveSpike(int orderType, string comment, bool reco
       return false;
    if(IsSpikeOrderCommentForActiveGate(comment))
       return false;
+
+   // LIVE 8013: Auto-release SPIKE ONLY lock if no new spike signal/open spike order for InpSpikeOnlyMaxLockMinutesNoNewSpike (default 10m)
+   datetime nowT = TimeCurrent();
+   datetime lastSpikeAct = s_lastSpikeSignalTime;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(IsSpikeOrderCommentForActiveGate(OrderComment()) && OrderOpenTime() > lastSpikeAct)
+         lastSpikeAct = OrderOpenTime();
+     }
+   if(InpSpikeOnlyMaxLockMinutesNoNewSpike > 0 && lastSpikeAct > 0 && nowT >= lastSpikeAct &&
+      (nowT - lastSpikeAct) >= (InpSpikeOnlyMaxLockMinutesNoNewSpike * 60))
+      return false;
+
+   // LIVE 8013: Allow same-direction trend orders aligned with both active spike direction & EMADirection
+   if(InpSpikeOnlyAllowSameDirTrendOrders)
+     {
+      int reqDir = GetOrderDirectionFromType(orderType);
+      int spikeDir = 0;
+      if(s_spikeLifecycleState == 1 && (s_lastSpikeSignalDir == 1 || s_lastSpikeSignalDir == -1))
+         spikeDir = s_lastSpikeSignalDir;
+      else if(g_spike5mCacheDistBelow > g_spike5mCacheDistAbove)
+         spikeDir = -1;
+      else if(g_spike5mCacheDistAbove > g_spike5mCacheDistBelow)
+         spikeDir = 1;
+      if(reqDir != 0 && spikeDir != 0 && reqDir == spikeDir && reqDir == EMADirection)
+         return false;
+     }
+
    if(recordBlock)
       RecordLastOrderCreationBlock("ORDER BLOCKED | SPIKE ACTIVE (SPIKE ONLY)",
                                    StringFormat("Spike signal active -> blocked non-spike '%s'", comment),
@@ -21133,6 +21178,7 @@ void OnTickCore()
       ManageProfitPayoffJar();
       ManageStuckOrderOpposite();
       ManagePriorSrProfitStopLoss();
+      CheckPriorSrReEntryOnClosedOrders();
       ManageAiPatternEngine();
      }
 
