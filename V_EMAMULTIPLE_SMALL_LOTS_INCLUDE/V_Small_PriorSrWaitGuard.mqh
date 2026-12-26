@@ -329,6 +329,8 @@ void ManagePriorSrProfitStopLoss()
 
       int    tkt = OrderTicket();
       string cmt = OrderComment();
+      if(IsAiPatternOrder(cmt))
+         continue;
       // LIVE 7092: Recovery / STKOPP_* orders are also included in profit-side SL locking (> $0.50 * mult)
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
@@ -445,6 +447,8 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      if(IsAiPatternOrder(OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();

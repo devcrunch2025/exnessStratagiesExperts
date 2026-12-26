@@ -103,7 +103,8 @@ bool IsStalledRescueExcludedSpikeOrder(string cmt)
   {
    return (IsSpikeFallOrHikeOrderComment(cmt) ||
            StringFind(cmt, "SPK_REV_", 0) == 0 ||
-           StringFind(cmt, "M7_", 0) == 0);
+           StringFind(cmt, "M7_", 0) == 0 ||
+           IsAiPatternOrder(cmt));
   }
 
 bool IsStalledRescueSLOnLossSide(int orderType, double openPrice, double curSL)

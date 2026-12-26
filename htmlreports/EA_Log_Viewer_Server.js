@@ -5,6 +5,22 @@ const fsSync = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { ReportEngine, listCanonicalFiles, resolveSafeFile } = require("./EA_Log_Report_Engine");
+const {
+  analyzeAiOrders,
+  loadAiMemory,
+  saveAiMemory,
+  applyRunToMemory,
+  summarizeMemory,
+  createEmptyMemory
+} = require("./EA_AI_Orders_Engine");
+const { runAiPatternLab } = require("./EA_Candle_Pattern_AI");
+
+const AI_MEMORY_FILE = path.join(__dirname, "ai_orders_memory.json");
+const candleCache = new Map();
+const CANDLE_CACHE_TTL_MS = 60000;
+const aiBundleCache = new Map();
+const AI_BUNDLE_CACHE_TTL_MS = 25000;
+let defaultTesterRunCache = { at: 0, runId: "" };
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 1234;
@@ -116,17 +132,10 @@ async function readHstRange(filePath, targetTfMin, fromSec, toSec, maxBars) {
   }
 }
 
-async function handleCandlesApi(requestUrl, response) {
-  const rawSymbol = String(requestUrl.searchParams.get("symbol") || "BTCUSDm").trim();
-  if (!/^[A-Za-z0-9._-]{1,24}$/.test(rawSymbol)) {
-    sendJson(response, 400, { error: "Invalid symbol parameter." });
-    return;
-  }
-  const reqTf = Number(requestUrl.searchParams.get("tf")) || 5;
-  const targetTf = ALLOWED_TFS.includes(reqTf) ? reqTf : 5;
-  const fromSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("from")) || 0));
-  const toSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("to")) || 0));
-  const maxBars = Math.min(8000, Math.max(200, Math.floor(Number(requestUrl.searchParams.get("maxBars")) || 3500)));
+async function loadBestCandlesForRange(rawSymbol, targetTf, fromSec, toSec, maxBars) {
+  const cacheKey = `${rawSymbol.toLowerCase()}|${targetTf}|${Math.floor(fromSec / 300)}|${Math.floor(toSec / 300)}|${maxBars}`;
+  const cached = candleCache.get(cacheKey);
+  if (cached && (Date.now() - cached.at) < CANDLE_CACHE_TTL_MS) return cached.data;
 
   let serverDirs = [];
   try { serverDirs = await fs.readdir(HISTORY_ROOT, { withFileTypes: true }); } catch { serverDirs = []; }
@@ -186,10 +195,8 @@ async function handleCandlesApi(requestUrl, response) {
     }
   }
   if (!candidates.length) {
-    sendJson(response, 200, { symbol: rawSymbol, requestedTf: targetTf, effectiveTf: targetTf, source: null, fileFirstSec: 0, fileLastSec: 0, candles: [], truncated: false });
-    return;
+    return { symbol: rawSymbol, requestedTf: targetTf, effectiveTf: targetTf, source: null, fileFirstSec: 0, fileLastSec: 0, candles: [], truncated: false };
   }
-  // Prefer files with actual overlap, then finest TF <= targetTf, then Trial15 (primary Tester/Demo server), then newest end
   candidates.sort((a, b) => {
     const aHas = a.overlap > 0 ? 1 : 0;
     const bHas = b.overlap > 0 ? 1 : 0;
@@ -204,7 +211,7 @@ async function handleCandlesApi(requestUrl, response) {
   const effTf = Math.max(targetTf, best.fileTf);
   const padSec = effTf * 60 * 30;
   const res = await readHstRange(best.fullPath, effTf, fromSec > 0 ? Math.max(0, fromSec - padSec) : 0, toSec > 0 ? toSec + padSec : 0, maxBars);
-  sendJson(response, 200, {
+  const data = {
     symbol: rawSymbol,
     requestedTf: targetTf,
     effectiveTf: effTf,
@@ -213,7 +220,159 @@ async function handleCandlesApi(requestUrl, response) {
     fileLastSec: res ? res.fileLastSec : best.fileLastSec,
     truncated: res ? res.truncated : false,
     candles: res ? res.candles : []
+  };
+  if (candleCache.size > 16) candleCache.delete(candleCache.keys().next().value);
+  candleCache.set(cacheKey, { at: Date.now(), data });
+  return data;
+}
+
+async function handleCandlesApi(requestUrl, response) {
+  const rawSymbol = String(requestUrl.searchParams.get("symbol") || "BTCUSDm").trim();
+  if (!/^[A-Za-z0-9._-]{1,24}$/.test(rawSymbol)) {
+    sendJson(response, 400, { error: "Invalid symbol parameter." });
+    return;
+  }
+  const reqTf = Number(requestUrl.searchParams.get("tf")) || 5;
+  const targetTf = ALLOWED_TFS.includes(reqTf) ? reqTf : 5;
+  const fromSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("from")) || 0));
+  const toSec = Math.max(0, Math.floor(Number(requestUrl.searchParams.get("to")) || 0));
+  const maxBars = Math.min(8000, Math.max(200, Math.floor(Number(requestUrl.searchParams.get("maxBars")) || 3500)));
+  const data = await loadBestCandlesForRange(rawSymbol, targetTf, fromSec, toSec, maxBars);
+  sendJson(response, 200, data);
+}
+
+async function readJsonBody(request, limitBytes = 16384) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    request.on("data", chunk => {
+      total += chunk.length;
+      if (total > limitBytes) {
+        const err = new Error("Request body too large.");
+        err.statusCode = 413;
+        reject(err);
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      try {
+        const text = Buffer.concat(chunks).toString("utf8").trim();
+        resolve(text ? JSON.parse(text) : {});
+      } catch {
+        const err = new Error("Invalid JSON payload.");
+        err.statusCode = 400;
+        reject(err);
+      }
+    });
+    request.on("error", reject);
   });
+}
+
+async function computeAiOrdersAnalysis(params) {
+  const env = String(params.env || "DEMO").toUpperCase();
+  if (!["TESTER", "DEMO", "LIVE"].includes(env)) {
+    const err = new Error("Invalid env parameter.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const tz = params.tz === "server" ? "server" : "gst";
+  const dateBasis = params.dateBasis === "open" ? "open" : "close";
+  const dateFrom = String(params.dateFrom || "").trim();
+  const dateTo = String(params.dateTo || "").trim();
+  const horizonMin = Number(params.horizon || params.horizonMin) || 60;
+  const baseLot = Number(params.baseLot) || 0.01;
+  const spreadRaw = params.spreadRaw !== undefined && params.spreadRaw !== "" ? Number(params.spreadRaw) : 20;
+
+  let runId = String(params.runId || "").trim();
+  if (env === "TESTER" && !runId) {
+    if (defaultTesterRunCache.runId && (Date.now() - defaultTesterRunCache.at) < 30000) {
+      runId = defaultTesterRunCache.runId;
+    } else {
+      const meta = await reportEngine.getReportMeta();
+      runId = meta.defaultTesterRun || "";
+      defaultTesterRunCache = { at: Date.now(), runId };
+    }
+  }
+  const bundleKey = `${env}|${env === "TESTER" ? runId : ""}`;
+  let bundle;
+  const cachedBundle = aiBundleCache.get(bundleKey);
+  if (cachedBundle && (Date.now() - cachedBundle.at) < AI_BUNDLE_CACHE_TTL_MS) {
+    bundle = cachedBundle.bundle;
+  } else {
+    bundle = await reportEngine.loadEnvironmentBundle(env, env === "TESTER" ? runId : "");
+    if (aiBundleCache.size > 10) aiBundleCache.delete(aiBundleCache.keys().next().value);
+    aiBundleCache.set(bundleKey, { at: Date.now(), bundle });
+  }
+
+  const inWindow = d => {
+    if (!d) return !dateFrom && !dateTo;
+    if (dateFrom && d < dateFrom) return false;
+    if (dateTo && d > dateTo) return false;
+    return true;
+  };
+  const directionFilter = String(params.direction || "ALL").toUpperCase();
+  const orders = (bundle.orders || []).filter(o => {
+    const od = dateBasis === "open"
+      ? (tz === "server" ? o.openDateSrv : o.openDateGst)
+      : (tz === "server" ? o.closeDateSrv : o.closeDateGst);
+    if (!inWindow(od)) return false;
+    if (directionFilter !== "ALL" && o.type !== directionFilter) return false;
+    return true;
+  });
+  const blockedEvents = (bundle.allBlocked || []).filter(b => {
+    const bd = tz === "server" ? b.dateSrv : b.dateGst;
+    if (!inWindow(bd)) return false;
+    if (directionFilter !== "ALL" && b.direction !== directionFilter) return false;
+    return true;
+  });
+
+  const startSession = (bundle.allSessions || []).find(s => s.symbol || s.version) || {};
+  const symbol = String((orders[0] && orders[0].symbol) || startSession.symbol || "BTCUSDm").trim();
+  const version = String(startSession.version || "");
+
+  // Determine candle window covering orders + blocked events
+  let minSec = Infinity, maxSec = 0;
+  for (const o of orders) {
+    if (Number.isFinite(o.openMsSrv) && o.openMsSrv > 0) minSec = Math.min(minSec, Math.floor(o.openMsSrv / 1000));
+    if (Number.isFinite(o.closeMsSrv) && o.closeMsSrv > 0) maxSec = Math.max(maxSec, Math.floor(o.closeMsSrv / 1000));
+  }
+  for (const b of blockedEvents) {
+    if (Number.isFinite(b.msSrv) && b.msSrv > 0) {
+      const s = Math.floor(b.msSrv / 1000);
+      minSec = Math.min(minSec, s);
+      maxSec = Math.max(maxSec, s);
+    }
+  }
+
+  let candleData = { candles: [], source: null, effectiveTf: 5 };
+  if (Number.isFinite(minSec) && maxSec > 0 && maxSec >= minSec && /^[A-Za-z0-9._-]{1,24}$/.test(symbol)) {
+    const spanDays = (maxSec - minSec) / 86400;
+    const reqTf = spanDays <= 14 ? 1 : 5;
+    const maxBars = spanDays <= 14 ? 22000 : 22000;
+    const padSec = Math.max(3600, horizonMin * 60 + 1800);
+    candleData = await loadBestCandlesForRange(symbol, reqTf, Math.max(0, minSec - 1800), maxSec + padSec, maxBars);
+  }
+
+  const memory = await loadAiMemory(AI_MEMORY_FILE);
+  const analysis = analyzeAiOrders({
+    orders,
+    blockedEvents,
+    sessions: bundle.allSessions || [],
+    candles: candleData.candles || [],
+    candleSource: candleData.source || null,
+    candleTfMin: candleData.effectiveTf || 5,
+    env,
+    runId: bundle.runId || runId,
+    symbol,
+    version,
+    horizonMin,
+    baseLot,
+    spreadRaw,
+    memory
+  });
+  return { analysis, memory };
 }
 
 const reportEngine = new ReportEngine(TERMINAL_ROOT, LOG_ROOTS);
@@ -240,13 +399,38 @@ async function handleRequest(request, response) {
     sendJson(response, 403, { error: "Cross-origin requests are not allowed." });
     return;
   }
-  if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
-    sendJson(response, 405, { error: "Only GET requests are supported." });
+  const url = new URL(request.url, `http://${request.headers.host}`);
+
+  // Local-only POST routes for persistent AI observation memory
+  if (request.method === "POST" && (url.pathname === "/api/ai-memory/learn" || url.pathname === "/api/ai-memory/reset")) {
+    try {
+      if (url.pathname === "/api/ai-memory/reset") {
+        const empty = createEmptyMemory();
+        await saveAiMemory(AI_MEMORY_FILE, empty);
+        sendJson(response, 200, { ok: true, memorySummary: summarizeMemory(empty) });
+        return;
+      }
+      const body = await readJsonBody(request, 16384);
+      const { analysis, memory } = await computeAiOrdersAnalysis(body || {});
+      const learnRes = applyRunToMemory(memory, analysis);
+      if (learnRes.updated) await saveAiMemory(AI_MEMORY_FILE, memory);
+      sendJson(response, 200, {
+        ok: true,
+        ...learnRes,
+        memorySummary: summarizeMemory(memory)
+      });
+    } catch (error) {
+      console.error("AI memory POST failed:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "AI memory update failed." });
+    }
     return;
   }
 
-  const url = new URL(request.url, `http://${request.headers.host}`);
+  if (request.method !== "GET") {
+    response.setHeader("Allow", "GET, POST");
+    sendJson(response, 405, { error: "Only GET requests are supported (POST allowed for /api/ai-memory/*)." });
+    return;
+  }
   if (HTML_ROUTES.has(url.pathname)) {
     try {
       const html = await fs.readFile(VIEWER_FILE);
@@ -383,6 +567,60 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not scan configured MT4 log folders:", error);
       sendJson(response, 500, { error: "Could not scan the configured MT4 log folders." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/ai-patterns") {
+    try {
+      const sp = url.searchParams;
+      const symbol = String(sp.get("symbol") || "BTCUSDm").trim();
+      if (!/^[A-Za-z0-9._-]{1,24}$/.test(symbol)) {
+        sendJson(response, 400, { error: "Invalid symbol parameter." });
+        return;
+      }
+      const enabledRaw = String(sp.get("enabled") || "").trim();
+      const enabledIds = enabledRaw ? enabledRaw.split(",").map(s => s.trim()).filter(Boolean) : null;
+      const result = runAiPatternLab({
+        terminalRoot: TERMINAL_ROOT,
+        symbol,
+        dateFrom: sp.get("dateFrom") || "",
+        dateTo: sp.get("dateTo") || "",
+        tz: sp.get("tz") === "server" ? "server" : "gst",
+        fullHistory: sp.get("fullHistory") === "1" || sp.get("fullHistory") === "true",
+        lot: Number(sp.get("lot")) || 0.01,
+        spreadRaw: sp.get("spreadRaw") !== null && sp.get("spreadRaw") !== "" ? Number(sp.get("spreadRaw")) : 20,
+        singlePosPerPattern: sp.get("singlePos") !== "0",
+        enabledIds,
+        maxTradesReturned: Number(sp.get("maxTrades")) || 1500
+      });
+      sendJson(response, 200, result);
+    } catch (error) {
+      console.error("Could not run AI Pattern Lab:", error);
+      sendJson(response, 500, { error: error.message || "Could not run AI Pattern Lab." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/ai-orders") {
+    try {
+      const params = Object.fromEntries(url.searchParams.entries());
+      const { analysis } = await computeAiOrdersAnalysis(params);
+      sendJson(response, 200, analysis);
+    } catch (error) {
+      console.error("Could not generate AI orders analysis:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not generate AI orders analysis." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/ai-memory") {
+    try {
+      const memory = await loadAiMemory(AI_MEMORY_FILE);
+      sendJson(response, 200, summarizeMemory(memory));
+    } catch (error) {
+      console.error("Could not load AI memory:", error);
+      sendJson(response, 500, { error: error.message || "Could not load AI memory." });
     }
     return;
   }
