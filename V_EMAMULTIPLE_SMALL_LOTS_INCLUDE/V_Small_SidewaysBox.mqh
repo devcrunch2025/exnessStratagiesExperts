@@ -34,6 +34,12 @@ datetime g_sdwLastSellEntryBar  = 0;
 datetime g_sdwLastBuyCloseTime  = 0;
 datetime g_sdwLastSellCloseTime = 0;
 
+// Recent pattern/reversal signal memory for SDW_ confirmation (LIVE 8010)
+datetime g_sdwLastBullPatTime   = 0;
+string   g_sdwLastBullPatName   = "";
+datetime g_sdwLastBearPatTime   = 0;
+string   g_sdwLastBearPatName   = "";
+
 // Best favorable excursion price tracked per active SDW ticket
 int      g_sdwTrackedBuyTkt     = -1;
 double   g_sdwTrackedBuyBestPx  = 0.0;
@@ -70,6 +76,10 @@ void ResetSidewaysBoxState(bool deleteObjs = true)
    g_sdwLastSellEntryBar  = 0;
    g_sdwLastBuyCloseTime  = 0;
    g_sdwLastSellCloseTime = 0;
+   g_sdwLastBullPatTime   = 0;
+   g_sdwLastBullPatName   = "";
+   g_sdwLastBearPatTime   = 0;
+   g_sdwLastBearPatName   = "";
    g_sdwTrackedBuyTkt     = -1;
    g_sdwTrackedBuyBestPx  = 0.0;
    g_sdwTrackedSellTkt    = -1;
@@ -81,6 +91,168 @@ void ResetSidewaysBoxState(bool deleteObjs = true)
 bool IsSidewaysOrderComment(string cmt)
   {
    return (StringFind(cmt, "SDW_", 0) == 0);
+  }
+
+bool IsSidewaysTrackedPatternComment(string cmt)
+  {
+   return (StringFind(cmt, "PAT_", 0) == 0 ||
+           StringFind(cmt, "RSB_", 0) == 0 ||
+           StringFind(cmt, "SFP_", 0) == 0 ||
+           StringFind(cmt, "TRAP_", 0) == 0 ||
+           StringFind(cmt, "V_BUY_", 0) == 0 ||
+           StringFind(cmt, "V_SELL_", 0) == 0 ||
+           StringFind(cmt, "RNGREV_", 0) == 0 ||
+           StringFind(cmt, "T3_TREND_EXHAUSTION_", 0) == 0 ||
+           StringFind(cmt, "T3_REVERSAL_", 0) == 0 ||
+           StringFind(cmt, "AIPAT_", 0) == 0);
+  }
+
+void RecordSidewaysPatternSignal(int sigDir, string sigLabel)
+  {
+   if(sigDir != 1 && sigDir != -1)
+      return;
+   bool isPat = (StringFind(sigLabel, "PAT ", 0) == 0 ||
+                 StringFind(sigLabel, "RSB ", 0) == 0 ||
+                 StringFind(sigLabel, "SFP ", 0) == 0 ||
+                 StringFind(sigLabel, "TRAP ", 0) == 0 ||
+                 sigLabel == "V BUY" || sigLabel == "V-R SELL" ||
+                 StringFind(sigLabel, "EXHAUSTION ", 0) == 0 ||
+                 StringFind(sigLabel, "E-LOW", 0) == 0 ||
+                 StringFind(sigLabel, "L-LOW", 0) == 0 ||
+                 StringFind(sigLabel, "E-HIGH", 0) == 0 ||
+                 StringFind(sigLabel, "H-HIGH", 0) == 0 ||
+                 StringFind(sigLabel, "EQH-R", 0) == 0 ||
+                 StringFind(sigLabel, "EQL-G", 0) == 0 ||
+                 StringFind(sigLabel, "SPIKE_REV", 0) == 0 ||
+                 StringFind(sigLabel, "AIPAT_", 0) == 0);
+   if(!isPat)
+      return;
+   datetime nowT = TimeCurrent();
+   if(sigDir == 1)
+     {
+      g_sdwLastBullPatTime = nowT;
+      g_sdwLastBullPatName = sigLabel;
+     }
+   else
+     {
+      g_sdwLastBearPatTime = nowT;
+      g_sdwLastBearPatName = sigLabel;
+     }
+  }
+
+bool CheckSidewaysPatternConfirmation(bool wantBuy, string &outConfirmSrc, string &outBlockReason)
+  {
+   outConfirmSrc  = "";
+   outBlockReason = "";
+   if(!InpSidewaysRequirePatternConfirm)
+     {
+      outConfirmSrc = "DISABLED";
+      return true;
+     }
+
+   bool   hasMatchOpen = false;
+   string matchSrc     = "";
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int t = OrderType();
+      if(t != OP_BUY && t != OP_SELL)
+         continue;
+      string cmt = OrderComment();
+      if(!IsSidewaysTrackedPatternComment(cmt))
+         continue;
+      bool ordIsBuy = (t == OP_BUY);
+      if(ordIsBuy != wantBuy)
+        {
+         outBlockReason = StringFormat("Opposite pattern order open: #%d %s (%s)",
+                                       OrderTicket(), cmt, (ordIsBuy ? "BUY" : "SELL"));
+         return false;
+        }
+      if(!hasMatchOpen)
+        {
+         hasMatchOpen = true;
+         matchSrc     = StringFormat("#%d %s", OrderTicket(), cmt);
+        }
+     }
+
+   if(hasMatchOpen)
+     {
+      outConfirmSrc = matchSrc;
+      return true;
+     }
+
+   datetime nowT   = TimeCurrent();
+   int      maxSec = MathMax(1, InpSidewaysPatternConfirmMaxMin) * 60;
+   if(wantBuy && g_sdwLastBullPatTime > 0 && nowT >= g_sdwLastBullPatTime && (nowT - g_sdwLastBullPatTime) <= maxSec)
+     {
+      outConfirmSrc = StringFormat("%s (%dm ago)", g_sdwLastBullPatName, (int)((nowT - g_sdwLastBullPatTime) / 60));
+      return true;
+     }
+   if(!wantBuy && g_sdwLastBearPatTime > 0 && nowT >= g_sdwLastBearPatTime && (nowT - g_sdwLastBearPatTime) <= maxSec)
+     {
+      outConfirmSrc = StringFormat("%s (%dm ago)", g_sdwLastBearPatName, (int)((nowT - g_sdwLastBearPatTime) / 60));
+      return true;
+     }
+
+   outBlockReason = StringFormat("No matching %s pattern order or signal within %dm",
+                                 (wantBuy ? "BULL" : "BEAR"), InpSidewaysPatternConfirmMaxMin);
+   return false;
+  }
+
+//+------------------------------------------------------------------+
+//| IsBlockedBySidewaysOppEdge (LIVE 8008):                          |
+//| While Sideways Box is active, block non-SPIKE BUY orders inside  |
+//| the top edge zone (highest) and SELL orders inside the bottom    |
+//| edge zone (lowest). Uses InpSidewaysEdgeZonePct (25% of width).  |
+//+------------------------------------------------------------------+
+bool IsBlockedBySidewaysOppEdge(int orderType, double proposedPx, string comment)
+  {
+   if(!InpEnableSidewaysBoxEngine || !InpSidewaysBlockOppOrdersAtEdge || !g_sdwActive || g_sdwWidth <= 0.0)
+      return false;
+
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuy && !isSell)
+      return false;
+
+   double edgePct  = MathMax(0.10, MathMin(0.40, InpSidewaysEdgeZonePct));
+   double edgeBand = MathMax(35.0, g_sdwWidth * edgePct);
+   double px       = (proposedPx > 0.0) ? proposedPx : (isBuy ? Ask : Bid);
+   static datetime lastLogTime = 0;
+   datetime nowT = TimeCurrent();
+
+   if(isBuy && px >= (g_sdwTop - edgeBand))
+     {
+      string banner = "BUY BLOCKED | SIDEWAYS HIGHEST";
+      string reason = StringFormat("'%s' @ %.2f in TOP zone >= %.2f (Box %.2f-%.2f, W=$%.0f, Edge=$%.0f)",
+                                   comment, px, (g_sdwTop - edgeBand), g_sdwBot, g_sdwTop, g_sdwWidth, edgeBand);
+      RecordLastOrderCreationBlock(banner, reason, orderType, comment);
+      if(lastLogTime == 0 || (nowT - lastLogTime) >= 30 || nowT < lastLogTime)
+        {
+         lastLogTime = nowT;
+         PrintFormat(">>> [SIDEWAYS EDGE BLOCK] %s | %s", banner, reason);
+        }
+      return true;
+     }
+
+   if(isSell && px <= (g_sdwBot + edgeBand))
+     {
+      string banner = "SELL BLOCKED | SIDEWAYS LOWEST";
+      string reason = StringFormat("'%s' @ %.2f in BOT zone <= %.2f (Box %.2f-%.2f, W=$%.0f, Edge=$%.0f)",
+                                   comment, px, (g_sdwBot + edgeBand), g_sdwBot, g_sdwTop, g_sdwWidth, edgeBand);
+      RecordLastOrderCreationBlock(banner, reason, orderType, comment);
+      if(lastLogTime == 0 || (nowT - lastLogTime) >= 30 || nowT < lastLogTime)
+        {
+         lastLogTime = nowT;
+         PrintFormat(">>> [SIDEWAYS EDGE BLOCK] %s | %s", banner, reason);
+        }
+      return true;
+     }
+
+   return false;
   }
 
 void CountSidewaysOrders(int &buyCnt, int &sellCnt, int &buyTkt, int &sellTkt)
@@ -281,6 +453,8 @@ void DetectSidewaysBoxOnNewBar()
          SidewaysDeleteVisuals();
          return;
         }
+      // LIVE 8007: Freeze active box Top/Bot until breakout or trend exit (never chase downward/upward)
+      return;
      }
 
    if(absAng > maxAng)
@@ -324,6 +498,23 @@ void DetectSidewaysBoxOnNewBar()
    if(topTouches < minTouch || botTouches < minTouch || insidePct < 65.0)
       return;
 
+   // LIVE 8007: Reject one-way diagonal drops/rallies — require left & right halves to overlap >= 45% of box width
+   int halfLb = MathMax(5, lb / 2);
+   double leftHi = High[lb], leftLo = Low[lb], rightHi = High[halfLb], rightLo = Low[halfLb];
+   for(int h = lb; h > halfLb; h--)
+     {
+      if(High[h] > leftHi) leftHi = High[h];
+      if(Low[h]  < leftLo) leftLo = Low[h];
+     }
+   for(int r = halfLb; r >= 1; r--)
+     {
+      if(High[r] > rightHi) rightHi = High[r];
+      if(Low[r]  < rightLo) rightLo = Low[r];
+     }
+   double overlap = MathMin(leftHi, rightHi) - MathMax(leftLo, rightLo);
+   if(overlap < width * 0.45)
+      return;
+
    bool wasActive  = g_sdwActive;
    g_sdwActive     = true;
    g_sdwTop        = NormalizeDouble(hi, Digits);
@@ -357,10 +548,9 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
       return;
 
    RefreshRates();
-   double edgePct  = MathMax(0.10, MathMin(0.40, InpSidewaysEdgeZonePct));
-   double edgeBand = MathMax(35.0, g_sdwWidth * edgePct);
-   double rejBuf   = MathMax(15.0, g_sdwWidth * 0.10);
-   double slBuf    = MathMax(100.0, InpSidewaysSLBreakoutBufferRaw);
+   // LIVE 8007: Strict entry right at BOX TOP (SELL highest) / BOX BOT (BUY lowest) — never mid-box
+   double entryTol = MathMax(15.0, MathMin(MathMax(15.0, InpSidewaysEntryToleranceRaw), g_sdwWidth * 0.08));
+   double tickRej  = MathMax(5.0, entryTol * 0.25);
    double minStop  = GetRequiredStopDistance();
    double lots     = NormalizeLots((InpSidewaysLotSize > 0.0) ? MathMin(0.01, InpSidewaysLotSize) : 0.01);
    if(lots <= 0.0)
@@ -369,85 +559,125 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
    datetime nowT   = TimeCurrent();
    int      cdSec  = MathMax(0, InpSidewaysCooldownMin) * 60;
 
-   // SELL on TOP edge (bearish rejection confirmation, strictly max 1 SDW_SELL)
+   // SELL strictly at HIGHEST of sideways box (g_sdwTop +/- entryTol)
    if(sellCnt < InpSidewaysMaxSellOrders &&
       g_sdwLastSellEntryBar != Time[0] &&
       (g_sdwLastSellCloseTime == 0 || (nowT - g_sdwLastSellCloseTime) >= cdSec))
      {
-      bool inTopZone = (Bid >= g_sdwTop - edgeBand && Bid <= g_sdwTop + slBuf * 0.35);
-      bool bearRej   = ((Close[1] < Open[1] && High[1] >= g_sdwTop - edgeBand) ||
-                        (High[1] >= g_sdwTop - edgeBand && Close[1] <= High[1] - rejBuf));
-      if(inTopZone && bearRej)
+      bool atBoxHigh = (Bid >= g_sdwTop - entryTol && Bid <= g_sdwTop + entryTol);
+      bool bearRej   = ((Close[1] < Open[1] && High[1] >= g_sdwTop - entryTol) ||
+                        (High[0] >= g_sdwTop - entryTol && Bid <= High[0] - tickRej));
+      if(atBoxHigh && bearRej)
         {
-         double entryPx = Bid;
-         double sGapDist = 0.0, sNearPx = 0.0;
-         int    sNearTkt = -1;
-         if(!HasMinimumSidewaysOrderGap(OP_SELL, entryPx, sGapDist, sNearTkt, sNearPx))
+         string sPatConf = "", sPatBlk = "";
+         if(!CheckSidewaysPatternConfirmation(false, sPatConf, sPatBlk))
            {
-            string gReason = StringFormat("Gap=$%.2f < Req=$%.0f vs SDW_SELL #%d @ %.2f (Proposed=%.2f)",
-                                          sGapDist, InpSidewaysMinOrderGapRaw, sNearTkt, sNearPx, entryPx);
-            RecordLastOrderCreationBlock("SELL SIDEWAYS BLOCKED | MIN $100 GAP", gReason, OP_SELL, "SDW_SELL");
-            PrintFormat(">>> [SIDEWAYS GAP BLOCK] SDW_SELL | %s", gReason);
+            static datetime lastSellPatLogBar = 0;
+            if(lastSellPatLogBar != Time[0])
+              {
+               lastSellPatLogBar = Time[0];
+               RecordLastOrderCreationBlock("SELL SIDEWAYS BLOCKED | PATTERN CONFIRM", sPatBlk, OP_SELL, "SDW_SELL");
+               PrintFormat(">>> [SIDEWAYS PAT CONFIRM BLOCK] SDW_SELL | %s", sPatBlk);
+              }
            }
          else
            {
-            double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_SELL"));
-            double slPx    = NormalizeDouble(entryPx + slDist, Digits);
-            double tpPx    = CalcSidewaysTargetTP(OP_SELL, entryPx);
-            if(tpPx > 0.0 && (entryPx - tpPx) < MathMax(minStop, 80.0))
-               tpPx = NormalizeDouble(entryPx - MathMax(minStop, 100.0), Digits);
-            string cmt = "SDW_SELL";
-            string why = StringFormat("Sideways TOP SELL [%.2f-%.2f W=$%.0f] TP=%.2f SL=%.2f", g_sdwBot, g_sdwTop, g_sdwWidth, tpPx, slPx);
-            int tkt = SafeOrderSend(Symbol(), OP_SELL, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrTomato,
-                                    "SidewaysBoxEngine", why);
-            if(tkt > 0)
+            double entryPx = Bid;
+            double sGapDist = 0.0, sNearPx = 0.0;
+            int    sNearTkt = -1;
+            if(!HasMinimumSidewaysOrderGap(OP_SELL, entryPx, sGapDist, sNearTkt, sNearPx))
               {
-               g_sdwLastSellEntryBar  = Time[0];
-               g_sdwTrackedSellTkt    = tkt;
-               g_sdwTrackedSellBestPx = entryPx;
-               LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+               static datetime lastSellGapLogBar = 0;
+               if(lastSellGapLogBar != Time[0])
+                 {
+                  lastSellGapLogBar = Time[0];
+                  string gReason = StringFormat("Gap=$%.2f < Req=$%.0f vs SDW_SELL #%d @ %.2f (Proposed=%.2f)",
+                                                sGapDist, InpSidewaysMinOrderGapRaw, sNearTkt, sNearPx, entryPx);
+                  RecordLastOrderCreationBlock("SELL SIDEWAYS BLOCKED | MIN $100 GAP", gReason, OP_SELL, "SDW_SELL");
+                  PrintFormat(">>> [SIDEWAYS GAP BLOCK] SDW_SELL | %s", gReason);
+                 }
+              }
+            else
+              {
+               double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_SELL"));
+               double slPx    = NormalizeDouble(entryPx + slDist, Digits);
+               double tpPx    = CalcSidewaysTargetTP(OP_SELL, entryPx);
+               if(tpPx > 0.0 && (entryPx - tpPx) < MathMax(minStop, 80.0))
+                  tpPx = NormalizeDouble(entryPx - MathMax(minStop, 100.0), Digits);
+               string cmt = "SDW_SELL";
+               string why = StringFormat("Sideways HIGHEST SELL [%.2f-%.2f W=$%.0f TopDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
+                                         g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(g_sdwTop - entryPx), entryTol, sPatConf, tpPx, slPx);
+               int tkt = SafeOrderSend(Symbol(), OP_SELL, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrTomato,
+                                       "SidewaysBoxEngine", why);
+               if(tkt > 0)
+                 {
+                  g_sdwLastSellEntryBar  = Time[0];
+                  g_sdwTrackedSellTkt    = tkt;
+                  g_sdwTrackedSellBestPx = entryPx;
+                  LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                 }
               }
            }
         }
      }
 
-   // BUY on BOTTOM edge (bullish rejection confirmation)
+   // BUY strictly at LOWEST of sideways box (g_sdwBot +/- entryTol)
    if(buyCnt < InpSidewaysMaxBuyOrders &&
       g_sdwLastBuyEntryBar != Time[0] &&
       (g_sdwLastBuyCloseTime == 0 || (nowT - g_sdwLastBuyCloseTime) >= cdSec))
      {
-      bool inBotZone = (Ask <= g_sdwBot + edgeBand && Ask >= g_sdwBot - slBuf * 0.35);
-      bool bullRej   = ((Close[1] > Open[1] && Low[1] <= g_sdwBot + edgeBand) ||
-                        (Low[1] <= g_sdwBot + edgeBand && Close[1] >= Low[1] + rejBuf));
-      if(inBotZone && bullRej)
+      bool atBoxLow = (Ask <= g_sdwBot + entryTol && Ask >= g_sdwBot - entryTol);
+      bool bullRej  = ((Close[1] > Open[1] && Low[1] <= g_sdwBot + entryTol) ||
+                       (Low[0] <= g_sdwBot + entryTol && Bid >= Low[0] + tickRej));
+      if(atBoxLow && bullRej)
         {
-         double entryPx = Ask;
-         double bGapDist = 0.0, bNearPx = 0.0;
-         int    bNearTkt = -1;
-         if(!HasMinimumSidewaysOrderGap(OP_BUY, entryPx, bGapDist, bNearTkt, bNearPx))
+         string bPatConf = "", bPatBlk = "";
+         if(!CheckSidewaysPatternConfirmation(true, bPatConf, bPatBlk))
            {
-            string gReason = StringFormat("Gap=$%.2f < Req=$%.0f vs SDW_BUY #%d @ %.2f (Proposed=%.2f)",
-                                          bGapDist, InpSidewaysMinOrderGapRaw, bNearTkt, bNearPx, entryPx);
-            RecordLastOrderCreationBlock("BUY SIDEWAYS BLOCKED | MIN $100 GAP", gReason, OP_BUY, "SDW_BUY");
-            PrintFormat(">>> [SIDEWAYS GAP BLOCK] SDW_BUY | %s", gReason);
+            static datetime lastBuyPatLogBar = 0;
+            if(lastBuyPatLogBar != Time[0])
+              {
+               lastBuyPatLogBar = Time[0];
+               RecordLastOrderCreationBlock("BUY SIDEWAYS BLOCKED | PATTERN CONFIRM", bPatBlk, OP_BUY, "SDW_BUY");
+               PrintFormat(">>> [SIDEWAYS PAT CONFIRM BLOCK] SDW_BUY | %s", bPatBlk);
+              }
            }
          else
            {
-            double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_BUY"));
-            double slPx    = NormalizeDouble(entryPx - slDist, Digits);
-            double tpPx    = CalcSidewaysTargetTP(OP_BUY, entryPx);
-            if(tpPx > 0.0 && (tpPx - entryPx) < MathMax(minStop, 80.0))
-               tpPx = NormalizeDouble(entryPx + MathMax(minStop, 100.0), Digits);
-            string cmt = "SDW_BUY";
-            string why = StringFormat("Sideways BOT BUY [%.2f-%.2f W=$%.0f] TP=%.2f SL=%.2f", g_sdwBot, g_sdwTop, g_sdwWidth, tpPx, slPx);
-            int tkt = SafeOrderSend(Symbol(), OP_BUY, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrLime,
-                                    "SidewaysBoxEngine", why);
-            if(tkt > 0)
+            double entryPx = Ask;
+            double bGapDist = 0.0, bNearPx = 0.0;
+            int    bNearTkt = -1;
+            if(!HasMinimumSidewaysOrderGap(OP_BUY, entryPx, bGapDist, bNearTkt, bNearPx))
               {
-               g_sdwLastBuyEntryBar  = Time[0];
-               g_sdwTrackedBuyTkt    = tkt;
-               g_sdwTrackedBuyBestPx = entryPx;
-               LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+               static datetime lastBuyGapLogBar = 0;
+               if(lastBuyGapLogBar != Time[0])
+                 {
+                  lastBuyGapLogBar = Time[0];
+                  string gReason = StringFormat("Gap=$%.2f < Req=$%.0f vs SDW_BUY #%d @ %.2f (Proposed=%.2f)",
+                                                bGapDist, InpSidewaysMinOrderGapRaw, bNearTkt, bNearPx, entryPx);
+                  RecordLastOrderCreationBlock("BUY SIDEWAYS BLOCKED | MIN $100 GAP", gReason, OP_BUY, "SDW_BUY");
+                  PrintFormat(">>> [SIDEWAYS GAP BLOCK] SDW_BUY | %s", gReason);
+                 }
+              }
+            else
+              {
+               double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_BUY"));
+               double slPx    = NormalizeDouble(entryPx - slDist, Digits);
+               double tpPx    = CalcSidewaysTargetTP(OP_BUY, entryPx);
+               if(tpPx > 0.0 && (tpPx - entryPx) < MathMax(minStop, 80.0))
+                  tpPx = NormalizeDouble(entryPx + MathMax(minStop, 100.0), Digits);
+               string cmt = "SDW_BUY";
+               string why = StringFormat("Sideways LOWEST BUY [%.2f-%.2f W=$%.0f BotDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
+                                         g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(entryPx - g_sdwBot), entryTol, bPatConf, tpPx, slPx);
+               int tkt = SafeOrderSend(Symbol(), OP_BUY, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrLime,
+                                       "SidewaysBoxEngine", why);
+               if(tkt > 0)
+                 {
+                  g_sdwLastBuyEntryBar  = Time[0];
+                  g_sdwTrackedBuyTkt    = tkt;
+                  g_sdwTrackedBuyBestPx = entryPx;
+                  LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                 }
               }
            }
         }
@@ -628,17 +858,22 @@ void UpdateSidewaysBoxEngine()
    // Special profit monitor runs every tick when an SDW_ order is open
    ManageSidewaysBoxOrders();
 
-   // Box detection, drawing, and edge entry checks run once per new bar
-   if(Time[0] == g_sdwLastScanBarTime)
-      return;
-   g_sdwLastScanBarTime = Time[0];
-
-   DetectSidewaysBoxOnNewBar();
+   // Box detection and drawing run once per new bar
+   bool isNewBar = (Time[0] != g_sdwLastScanBarTime);
+   if(isNewBar)
+     {
+      g_sdwLastScanBarTime = Time[0];
+      DetectSidewaysBoxOnNewBar();
+     }
 
    int buyCnt = 0, sellCnt = 0, buyTkt = -1, sellTkt = -1;
    CountSidewaysOrders(buyCnt, sellCnt, buyTkt, sellTkt);
-   SidewaysDrawVisuals(buyCnt, sellCnt);
-   TryOpenSidewaysEdgeOrders(buyCnt, sellCnt);
+   if(isNewBar)
+      SidewaysDrawVisuals(buyCnt, sellCnt);
+
+   // LIVE 8007: Check exact box high/low entries every tick while box is active
+   if(g_sdwActive)
+      TryOpenSidewaysEdgeOrders(buyCnt, sellCnt);
   }
 
 #endif

@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.66"
+#property version     "41.72"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -51,8 +51,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
   bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block ALL non-SPIKE order creation
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-8006 100GAP (41.66) SrProfSL2Tier";
+string glbVersion      = "LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-8012 100GAP (41.72) RngRevEmaAng2";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -652,6 +652,8 @@ bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on oppos
 double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind live price for opposite winners ($100)
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
 bool     InpRngRevEnableReversalOrders = true;   // Stage 2: Open small confirmed reversal runner on reclaim/SSL flip
+int      InpRngRevMinOrderTouches      = 3;      // LIVE 8009: Only open RNGREV_BUY / RNGREV_SELL on stronger x3+ touches (filters weak x2 stops)
+double   InpRngRevMaxOppEmaAngleDeg     = 2.0;    // LIVE 8012: Block RNGREV_BUY if EMA30 angle < -2.0 deg; block RNGREV_SELL if EMA30 angle > +2.0 deg (0=off)
 double   InpRngRevReversalBaseLot      = 0.01;   // Base lot (multiplied by balancelomultipler)
 double   InpRngRevReversalSLGapRaw     = 20000.0;//5000.0*2;//5000.0; // Initial SL distance beyond sweep wick ($20000 raw = -$200.00+/0.01L)
 double   InpRngRevReversalTPGapRaw     = 2000.0;  // Fallback TP distance if dynamic opposite extreme is unavailable
@@ -670,6 +672,7 @@ double   g_rngRevLowWick               = 0.0;
 double   g_rngRevLowBounceHigh         = 0.0;
 bool     g_rngRevLowIsSweep            = false;
 bool     g_rngRevLowRevOrderUsed       = false;
+int      g_rngRevLowTouches            = 0;
 datetime g_rngRevLowTriggeredAt        = 0;
 datetime g_rngRevHighBlockUntil        = 0;
 double   g_rngRevHighLevel             = 0.0;
@@ -677,6 +680,7 @@ double   g_rngRevHighWick              = 0.0;
 double   g_rngRevHighBounceLow         = 0.0;
 bool     g_rngRevHighIsSweep           = false;
 bool     g_rngRevHighRevOrderUsed      = false;
+int      g_rngRevHighTouches           = 0;
 datetime g_rngRevHighTriggeredAt       = 0;
 
 // ===== OVERNIGHT STAIRCASE REVERSAL GUARD (22:00-14:00 GST) =====
@@ -697,7 +701,11 @@ double InpSidewaysMinWidthRaw            = 300;//180.0;  // Min box height ($180
 double InpSidewaysMaxWidthRaw            = 1000;//650.0;  // Max box height ($650 raw)
 double InpSidewaysMaxEmaAngleDeg         = 2.0;    // Max |EMA200 angle| for flat sideways market
 int    InpSidewaysMinEdgeTouches         = 2;      // Min touches near top AND near bottom to confirm box
-double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box height (top SELL / bottom BUY)
+double InpSidewaysEdgeZonePct            = 0.25;   // Edge zone = 25% of box height for box touch detection
+double InpSidewaysEntryToleranceRaw      = 25.0;   // LIVE 8007: Strict entry band (+/-$25 raw, max 8% of box height) right at BOX BOT (BUY) / BOX TOP (SELL)
+bool   InpSidewaysBlockOppOrdersAtEdge   = true;   // LIVE 8008: While Sideways box is active, block BUY orders at highest zone & SELL orders at lowest zone (SPIKE exempt)
+bool   InpSidewaysRequirePatternConfirm  = true;   // LIVE 8010: SDW_BUY/SDW_SELL require matching open/recent pattern AND block if opposite pattern order is open
+int    InpSidewaysPatternConfirmMaxMin   = 15;     // Max age (minutes) for a recent matching pattern/signal to confirm SDW_BUY / SDW_SELL
 double InpSidewaysLotSize                = 0.01;   // Strict max lot size (always unscaled 0.01L)
 int    InpSidewaysMaxBuyOrders           = 10;      // Strict max active SDW_BUY orders (open + pending)
 int    InpSidewaysMaxSellOrders          = 10;      // Strict max active SDW_SELL orders (open + pending)
@@ -14277,6 +14285,7 @@ int OnInit()
    g_rngRevLowBounceHigh    = 0.0;
    g_rngRevLowIsSweep       = false;
    g_rngRevLowRevOrderUsed  = false;
+   g_rngRevLowTouches       = 0;
    g_rngRevLowTriggeredAt   = 0;
    g_rngRevHighBlockUntil   = 0;
    g_rngRevHighLevel        = 0.0;
@@ -14284,6 +14293,7 @@ int OnInit()
    g_rngRevHighBounceLow    = 0.0;
    g_rngRevHighIsSweep      = false;
    g_rngRevHighRevOrderUsed = false;
+   g_rngRevHighTouches      = 0;
    g_rngRevHighTriggeredAt  = 0;
    ResetOvernightStaircaseState(true);
    ResetSidewaysBoxState(true);
@@ -26299,6 +26309,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
+   if(!isSpikeOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedBySidewaysOppEdge(orderType, price, comment))
+      return -1;
 
    if(InpEnableTwoWayEngine &&
       (InpTwoWayEnableRisingOrders ||
@@ -29972,6 +29984,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
                g_rngRevLowWick         = curLow;
                g_rngRevLowBounceHigh   = bestBounceHi;
                g_rngRevLowIsSweep      = isSweep;
+               g_rngRevLowTouches      = lowTouches;
                g_rngRevLowTriggeredAt  = curT;
                g_rngRevLowRevOrderUsed = false;
                if(InpRngRevEnableChasingBlock && InpRngRevBlockMinutes > 0)
@@ -30064,6 +30077,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
                g_rngRevHighWick         = curHigh;
                g_rngRevHighBounceLow    = bestBounceLo;
                g_rngRevHighIsSweep      = isSweep;
+               g_rngRevHighTouches      = highTouches;
                g_rngRevHighTriggeredAt  = curT;
                g_rngRevHighRevOrderUsed = false;
                if(InpRngRevEnableChasingBlock && InpRngRevBlockMinutes > 0)
@@ -30329,51 +30343,76 @@ void ProcessRangeRevisitReversalEntries()
            }
          else
            {
+            int minTouches = MathMax(2, InpRngRevMinOrderTouches);
+            double maxOppAng = MathMax(0.0, InpRngRevMaxOppEmaAngleDeg);
+            double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
             string cmt = "RNGREV_BUY_" + IntegerToString((int)g_rngRevLowTriggeredAt);
-            int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
-
-            if(InpRngRevMaxActivePerSide > 0 &&
-               activeRngBuy >= InpRngRevMaxActivePerSide)
+            if(g_rngRevLowTouches < minTouches)
               {
-               PrintFormat(">>> [RNGREV BUY BLOCKED] Active=%d Max=%d",
-                           activeRngBuy, InpRngRevMaxActivePerSide);
+               PrintFormat(">>> [RNGREV BUY SKIPPED] %s x%d < Min x%d (Level=%.2f)",
+                           lowTag, g_rngRevLowTouches, minTouches, g_rngRevLowLevel);
                g_rngRevLowRevOrderUsed = true;
               }
-            else
-               if(!HasPrefixSignalOrder(cmt, OP_BUY))
+            else if(maxOppAng > 0.0 && curEmaAng < -maxOppAng)
+              {
+               static datetime s_lastRngBuyAngLog = 0;
+               if(s_lastRngBuyAngLog == 0 || (nowT - s_lastRngBuyAngLog) >= 60 || nowT < s_lastRngBuyAngLog)
                  {
-                  if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
-                    {
-                     static datetime s_lastRngBuyGapLog = 0;
-                     if(s_lastRngBuyGapLog == 0 || (nowT - s_lastRngBuyGapLog) >= 30 || nowT < s_lastRngBuyGapLog)
-                       {
-                        s_lastRngBuyGapLog = nowT;
-                        PrintFormat(">>> [RNGREV GAP BLOCKED] BUY '%s' @ %s skipped; within $%.0f raw of existing BUY order.",
-                                    cmt, DoubleToString(Ask, Digits), minGap);
-                       }
-                     RecordLastOrderCreationBlock("BUY BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
-                                                  StringFormat("'%s' @ %s within $%.0f raw of existing BUY", cmt, DoubleToString(Ask, Digits), minGap),
-                                                  OP_BUY, cmt);
-                    }
-                  else
-                    {
-                     double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-                     double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-                     double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
-                     double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-                     double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
-                     if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
-                        tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
-                     int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
-                                                "ProcessRangeRevisitReversalEntries",
-                                                StringFormat("Major %s confirmed BUY runner (Level=%.2f -> Target=%.2f)",
-                                                             lowTag, g_rngRevLowLevel, tpPx));
-                     if(ticket > 0)
-                        g_rngRevLowRevOrderUsed = true;
-                    }
+                  s_lastRngBuyAngLog = nowT;
+                  PrintFormat(">>> [RNGREV BUY BLOCKED] %s x%d | EMA angle %.2f < -%.2f deg (steep downtrend)",
+                              lowTag, g_rngRevLowTouches, curEmaAng, maxOppAng);
+                 }
+               RecordLastOrderCreationBlock("BUY BLOCKED | RNGREV STEEP DOWN EMA",
+                                            StringFormat("%s x%d blocked: EMA30 angle %.2f < -%.2f deg", lowTag, g_rngRevLowTouches, curEmaAng, maxOppAng),
+                                            OP_BUY, cmt);
+              }
+            else
+              {
+               int activeRngBuy = CountActivePrefixOrders("RNGREV_BUY_", OP_BUY);
+
+               if(InpRngRevMaxActivePerSide > 0 &&
+                  activeRngBuy >= InpRngRevMaxActivePerSide)
+                 {
+                  PrintFormat(">>> [RNGREV BUY BLOCKED] Active=%d Max=%d",
+                              activeRngBuy, InpRngRevMaxActivePerSide);
+                  g_rngRevLowRevOrderUsed = true;
                  }
                else
-                  g_rngRevLowRevOrderUsed = true;
+                  if(!HasPrefixSignalOrder(cmt, OP_BUY))
+                    {
+                     if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_BUY, minGap, Ask))
+                       {
+                        static datetime s_lastRngBuyGapLog = 0;
+                        if(s_lastRngBuyGapLog == 0 || (nowT - s_lastRngBuyGapLog) >= 30 || nowT < s_lastRngBuyGapLog)
+                          {
+                           s_lastRngBuyGapLog = nowT;
+                           PrintFormat(">>> [RNGREV GAP BLOCKED] BUY '%s' @ %s skipped; within $%.0f raw of existing BUY order.",
+                                       cmt, DoubleToString(Ask, Digits), minGap);
+                          }
+                        RecordLastOrderCreationBlock("BUY BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                                     StringFormat("'%s' @ %s within $%.0f raw of existing BUY", cmt, DoubleToString(Ask, Digits), minGap),
+                                                     OP_BUY, cmt);
+                       }
+                     else
+                       {
+                        double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                        double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                        double slPx   = NormalizeDouble(MathMin(g_rngRevLowWick, Bid) - slGap, Digits);
+                        double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                        double tpPx   = NormalizeDouble(Ask + tpGap, Digits);
+                        if(InpRngRevUseDynamicOppositeTP && g_rngRevLowBounceHigh > (Ask + minStopDist + bufRaw))
+                           tpPx = NormalizeDouble(g_rngRevLowBounceHigh - bufRaw, Digits);
+                        int ticket = SafeOrderSend(Symbol(), OP_BUY, lots, Ask, Slippage, slPx, tpPx, cmt, MagicNumber, clrAqua,
+                                                   "ProcessRangeRevisitReversalEntries",
+                                                   StringFormat("Major %s x%d confirmed BUY runner (Level=%.2f -> Target=%.2f)",
+                                                                lowTag, g_rngRevLowTouches, g_rngRevLowLevel, tpPx));
+                        if(ticket > 0)
+                           g_rngRevLowRevOrderUsed = true;
+                       }
+                    }
+                  else
+                     g_rngRevLowRevOrderUsed = true;
+              }
            }
         }
      }
@@ -30395,51 +30434,76 @@ void ProcessRangeRevisitReversalEntries()
            }
          else
            {
+            int minTouches = MathMax(2, InpRngRevMinOrderTouches);
+            double maxOppAng = MathMax(0.0, InpRngRevMaxOppEmaAngleDeg);
+            double curEmaAng = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
             string cmt = "RNGREV_SELL_" + IntegerToString((int)g_rngRevHighTriggeredAt);
-            int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
-
-            if(InpRngRevMaxActivePerSide > 0 &&
-               activeRngSell >= InpRngRevMaxActivePerSide)
+            if(g_rngRevHighTouches < minTouches)
               {
-               PrintFormat(">>> [RNGREV SELL BLOCKED] Active=%d Max=%d",
-                           activeRngSell, InpRngRevMaxActivePerSide);
+               PrintFormat(">>> [RNGREV SELL SKIPPED] %s x%d < Min x%d (Level=%.2f)",
+                           hiTag, g_rngRevHighTouches, minTouches, g_rngRevHighLevel);
                g_rngRevHighRevOrderUsed = true;
               }
-            else
-               if(!HasPrefixSignalOrder(cmt, OP_SELL))
+            else if(maxOppAng > 0.0 && curEmaAng > maxOppAng)
+              {
+               static datetime s_lastRngSellAngLog = 0;
+               if(s_lastRngSellAngLog == 0 || (nowT - s_lastRngSellAngLog) >= 60 || nowT < s_lastRngSellAngLog)
                  {
-                  if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
-                    {
-                     static datetime s_lastRngSellGapLog = 0;
-                     if(s_lastRngSellGapLog == 0 || (nowT - s_lastRngSellGapLog) >= 30 || nowT < s_lastRngSellGapLog)
-                       {
-                        s_lastRngSellGapLog = nowT;
-                        PrintFormat(">>> [RNGREV GAP BLOCKED] SELL '%s' @ %s skipped; within $%.0f raw of existing SELL order.",
-                                    cmt, DoubleToString(Bid, Digits), minGap);
-                       }
-                     RecordLastOrderCreationBlock("SELL BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
-                                                  StringFormat("'%s' @ %s within $%.0f raw of existing SELL", cmt, DoubleToString(Bid, Digits), minGap),
-                                                  OP_SELL, cmt);
-                    }
-                  else
-                    {
-                     double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
-                     double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
-                     double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
-                     double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
-                     double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
-                     if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
-                        tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
-                     int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
-                                                "ProcessRangeRevisitReversalEntries",
-                                                StringFormat("Major %s confirmed SELL runner (Level=%.2f -> Target=%.2f)",
-                                                             hiTag, g_rngRevHighLevel, tpPx));
-                     if(ticket > 0)
-                        g_rngRevHighRevOrderUsed = true;
-                    }
+                  s_lastRngSellAngLog = nowT;
+                  PrintFormat(">>> [RNGREV SELL BLOCKED] %s x%d | EMA angle %.2f > +%.2f deg (steep uptrend)",
+                              hiTag, g_rngRevHighTouches, curEmaAng, maxOppAng);
+                 }
+               RecordLastOrderCreationBlock("SELL BLOCKED | RNGREV STEEP UP EMA",
+                                            StringFormat("%s x%d blocked: EMA30 angle %.2f > +%.2f deg", hiTag, g_rngRevHighTouches, curEmaAng, maxOppAng),
+                                            OP_SELL, cmt);
+              }
+            else
+              {
+               int activeRngSell = CountActivePrefixOrders("RNGREV_SELL_", OP_SELL);
+
+               if(InpRngRevMaxActivePerSide > 0 &&
+                  activeRngSell >= InpRngRevMaxActivePerSide)
+                 {
+                  PrintFormat(">>> [RNGREV SELL BLOCKED] Active=%d Max=%d",
+                              activeRngSell, InpRngRevMaxActivePerSide);
+                  g_rngRevHighRevOrderUsed = true;
                  }
                else
-                  g_rngRevHighRevOrderUsed = true;
+                  if(!HasPrefixSignalOrder(cmt, OP_SELL))
+                    {
+                     if(minGap > 0.0 && !HasMinimumSameOrderGap(OP_SELL, minGap, Bid))
+                       {
+                        static datetime s_lastRngSellGapLog = 0;
+                        if(s_lastRngSellGapLog == 0 || (nowT - s_lastRngSellGapLog) >= 30 || nowT < s_lastRngSellGapLog)
+                          {
+                           s_lastRngSellGapLog = nowT;
+                           PrintFormat(">>> [RNGREV GAP BLOCKED] SELL '%s' @ %s skipped; within $%.0f raw of existing SELL order.",
+                                       cmt, DoubleToString(Bid, Digits), minGap);
+                          }
+                        RecordLastOrderCreationBlock("SELL BLOCKED | MIN SAME-ORDER GAP (RNGREV)",
+                                                     StringFormat("'%s' @ %s within $%.0f raw of existing SELL", cmt, DoubleToString(Bid, Digits), minGap),
+                                                     OP_SELL, cmt);
+                       }
+                     else
+                       {
+                        double slGap  = MathMax(minStopDist, InpRngRevReversalSLGapRaw);
+                        double tpGap  = MathMax(minStopDist, InpRngRevReversalTPGapRaw);
+                        double slPx   = NormalizeDouble(MathMax(g_rngRevHighWick, Ask) + slGap, Digits);
+                        double bufRaw = MathMax(0.0, InpRngRevOppositeTPBufferRaw);
+                        double tpPx   = NormalizeDouble(Bid - tpGap, Digits);
+                        if(InpRngRevUseDynamicOppositeTP && g_rngRevHighBounceLow > 0.0 && g_rngRevHighBounceLow < (Bid - minStopDist - bufRaw))
+                           tpPx = NormalizeDouble(g_rngRevHighBounceLow + bufRaw, Digits);
+                        int ticket = SafeOrderSend(Symbol(), OP_SELL, lots, Bid, Slippage, slPx, tpPx, cmt, MagicNumber, clrMagenta,
+                                                   "ProcessRangeRevisitReversalEntries",
+                                                   StringFormat("Major %s x%d confirmed SELL runner (Level=%.2f -> Target=%.2f)",
+                                                                hiTag, g_rngRevHighTouches, g_rngRevHighLevel, tpPx));
+                        if(ticket > 0)
+                           g_rngRevHighRevOrderUsed = true;
+                       }
+                    }
+                  else
+                     g_rngRevHighRevOrderUsed = true;
+              }
            }
         }
      }

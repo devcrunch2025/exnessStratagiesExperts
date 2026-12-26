@@ -470,6 +470,7 @@ void ManagePriorSrProfitStopLoss()
 //+------------------------------------------------------------------+
 void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipGlobalFlag = false)
   {
+   RecordSidewaysPatternSignal(sigDir, sigLabel);
    if(!InpEnablePriorSrProfitSL)
       return;
    if(!skipGlobalFlag && !InpPriorSrProfitSLOnAllSignals)
