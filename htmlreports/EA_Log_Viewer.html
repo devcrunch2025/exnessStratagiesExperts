@@ -710,6 +710,60 @@ body {
 .ai-status-TP_HIT { background: var(--good-bg); color: var(--good); }
 .ai-status-SL_HIT { background: var(--bad-bg); color: var(--bad); }
 .ai-status-TIME_EXIT { background: var(--warn-bg); color: var(--warn); }
+.ai-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(490px, 1fr));
+  gap: 0.85rem;
+  align-items: start;
+}
+.ai-col-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.8rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.ai-col-card.suggestions { border-top: 3px solid var(--info); }
+.ai-col-card.integrated { border-top: 3px solid var(--good); }
+.ai-col-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+.ai-col-head h3 { margin: 0; font-size: 0.95rem; }
+.ai-row-selected { background: var(--accent-bg) !important; }
+.ai-think-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.ai-think-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 0.75rem;
+}
+.ai-think-step {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.42rem 0.6rem;
+  font-size: 0.79rem;
+  line-height: 1.38;
+}
+.ai-think-step.good { border-inline-start: 3px solid var(--good); }
+.ai-think-step.warn { border-inline-start: 3px solid var(--warn); }
+.ai-think-step.bad  { border-inline-start: 3px solid var(--bad); }
+.ai-think-step.info { border-inline-start: 3px solid var(--info); }
 
 /* KPI Grid */
 .kpi-grid {
@@ -1785,7 +1839,11 @@ body {
       "AIPAT_M1_ASIA_UP_FADE",
       "AIPAT_M5_NY_HHMM_SELL",
       "AIPAT_M5_FAIL_IMP_SELL",
-      "AIPAT_M1_RAW300_BUY"
+      "AIPAT_M1_RAW300_BUY",
+      "IDEA_M15_NY_EXP_S",
+      "IDEA_M5_LDN_BRK20_SELL",
+      "IDEA_M15_ASIA_EXP_S",
+      "IDEA_M1_ASIA_DN_BFADE_S"
     ],
     patFilterId: "ALL",
     patFilterDir: "ALL",
@@ -4386,19 +4444,59 @@ body {
     const panel = $("panel-ai");
     if (!panel || !d) return;
     const pf = d.portfolio || {};
-    const patterns = d.patterns || [];
+    const suggestions = d.suggestions || [];
+    const integrated = d.integrated || d.patterns || [];
+    const sugSum = d.suggestionsSummary || { count: suggestions.length, profitableCount: 0, totalTrades: 0, totalNetProfit: 0, topIdea: null };
 
-    const controls = `<div class="card">
+    // Match REAL closed EA orders from active report (state.report.orders) to integrated AIPAT_* tags!
+    const eaOrdersByTag = new Map();
+    let totalRealEaTrades = 0, totalRealEaNet = 0;
+    for (const o of (state.report?.orders || [])) {
+      const cmt = String(o.orderComment || o.cleanComment || "");
+      const norm = String(o.normalizedComment || "");
+      for (const p of integrated) {
+        if (!p.eaTag) continue;
+        if (cmt.indexOf(p.eaTag) === 0 || norm.indexOf(p.eaTag) === 0) {
+          if (!eaOrdersByTag.has(p.eaTag)) eaOrdersByTag.set(p.eaTag, []);
+          eaOrdersByTag.get(p.eaTag).push(o);
+          totalRealEaTrades++;
+          totalRealEaNet += Number(o.netProfit) || 0;
+          break;
+        }
+      }
+    }
+    const integratedRows = integrated.map(p => {
+      const realList = eaOrdersByTag.get(p.eaTag) || [];
+      const realNet = Number(realList.reduce((s, o) => s + (Number(o.netProfit) || 0), 0).toFixed(2));
+      const realWins = realList.filter(o => (Number(o.netProfit) || 0) > 0).length;
+      const realWR = realList.length ? Number(((realWins / realList.length) * 100).toFixed(1)) : 0;
+      return {
+        ...p,
+        eaTrades: realList.length,
+        eaWinRate: realWR,
+        eaNetProfit: realNet,
+        eaOrders: realList,
+        eaLiveStatus: realList.length > 0 ? (realNet >= 0 ? "LIVE PROFIT" : "LIVE WATCH") : "IN EA (0t)"
+      };
+    });
+
+    // Selected strategy (from either Left Suggestions or Right Integrated table)
+    const allList = [...suggestions, ...integratedRows];
+    const selId = state.patFilterId !== "ALL" ? state.patFilterId : "";
+    const selStrat = selId ? allList.find(x => x.id === selId) : null;
+
+    const topBar = `<div class="card">
       <div class="ai-toolbar">
         <div class="ai-ctrl-group">
-          <strong>AI Candle Pattern Lab</strong>
-          <span class="pill info">${esc(d.source)} · ${Number(d.hstBarsM1 || 0).toLocaleString()} M1 bars</span>
+          <span class="ai-status-dot ${state.aiMonitorOn ? "live" : ""}" aria-hidden="true"></span>
+          <strong>AI Orders — Suggestions vs Integrated EA</strong>
+          <span class="pill info">${esc(state.route.toUpperCase())}</span>
           <span class="pill">${esc((d.windowFromGst || "").slice(0, 10))} → ${esc((d.windowToGst || "").slice(0, 10))}</span>
         </div>
         <div class="ai-ctrl-group">
-          <span class="ai-btn-group" role="group" aria-label="Pattern test window">
+          <span class="ai-btn-group" role="group" aria-label="Date window">
+            <button type="button" data-pat-scope="window" aria-pressed="${!state.patFullHistory}">Tester / Report Dates</button>
             <button type="button" data-pat-scope="full" aria-pressed="${state.patFullHistory}">Full 10M (Feb–Dec)</button>
-            <button type="button" data-pat-scope="window" aria-pressed="${!state.patFullHistory}">Current Report Dates</button>
           </span>
           <label class="ai-inline-label">Lot
             <select id="pat-lot-sel">
@@ -4406,126 +4504,163 @@ body {
             </select>
           </label>
           <label class="ai-inline-label">Spread $
-            <input id="pat-spread-inp" type="number" min="0" max="300" step="5" value="${esc(state.patSpreadRaw)}" style="width:62px">
+            <input id="pat-spread-inp" type="number" min="0" max="300" step="5" value="${esc(state.patSpreadRaw)}" style="width:60px">
           </label>
-          <label class="ai-inline-label"><input id="pat-single-pos" type="checkbox"${state.patSinglePos ? " checked" : ""}> 1 pos/pattern</label>
-          <button type="button" class="btn" id="btn-pat-all">All 8</button>
-          <button type="button" class="btn" id="btn-pat-core">M15 Core (3)</button>
-          <button type="button" class="btn" id="btn-pat-csv">Export CSV</button>
+          <button type="button" class="btn" id="btn-pat-monitor" aria-pressed="${state.aiMonitorOn}">${state.aiMonitorOn ? "Stop Monitor (30s)" : "Auto-Monitor (30s)"}</button>
           <button type="button" class="btn" id="btn-pat-refresh">Refresh</button>
+          <button type="button" class="btn" id="btn-pat-csv">Export CSV</button>
         </div>
       </div>
-      <div class="kpi-sub" style="margin-top:0.35rem;">Strict zero-cheat replay: next-bar M1 open entry · Exness spread <strong>$${d.spreadRaw}</strong> raw deducted · same-bar TP/SL tie = <strong>SL HIT (LOSS)</strong> · Train = oldest 65% (Feb–Sep), Unseen Test = newest 35% (Sep–Dec). Toggle checkboxes below to add/remove strategies from portfolio &amp; orders table.</div>
+      <div class="kpi-sub" style="margin-top:0.35rem;"><strong>Left table:</strong> AI thinks &amp; books <em>virtual</em> profit on ideas <strong>not yet in your EA</strong>. <strong>Right table:</strong> Strategies <strong>already integrated in your EA</strong> (<code>AIPAT_*</code>, Magic <code>6600222</code>, <code>LIVE 8004</code>) comparing real EA orders vs virtual benchmark. Click <strong>Orders</strong> on any row to inspect trades.</div>
     </div>`;
 
     const kpis = `<div class="kpi-grid">
-      <div class="kpi-card"><span class="kpi-label">Simulated Trades</span><span class="kpi-val">${pf.trades || 0}</span><span class="kpi-sub">${pf.wins || 0} W · ${pf.losses || 0} L · ${pf.openCount || 0} OPEN</span></div>
-      <div class="kpi-card"><span class="kpi-label">Win Rate (2:1 R:R)</span><span class="kpi-val">${pf.winRate || 0}%</span><span class="kpi-sub">Breakeven @ 2:1 ≈ 33.3% + spread</span></div>
-      <div class="kpi-card"><span class="kpi-label">Combined Net P/L</span><span class="kpi-val ${usdCls(pf.netProfit || 0)}">${fmtUSD(pf.netProfit || 0)}</span><span class="kpi-sub">At ${d.lot.toFixed(2)} lot</span></div>
-      <div class="kpi-card"><span class="kpi-label">Profit Factor</span><span class="kpi-val ${(pf.profitFactor || 0) >= 1.15 ? "good" : ((pf.profitFactor || 0) >= 1 ? "info" : "bad")}">${pf.profitFactor || 0}</span><span class="kpi-sub">GP $${(pf.grossProfit || 0).toFixed(2)} / GL $${(pf.grossLoss || 0).toFixed(2)}</span></div>
-      <div class="kpi-card"><span class="kpi-label">Max Drawdown</span><span class="kpi-val bad">$${(pf.maxDrawdown || 0).toFixed(2)}</span><span class="kpi-sub">Peak-to-trough portfolio</span></div>
-      <div class="kpi-card"><span class="kpi-label">Avg Win / Avg Loss</span><span class="kpi-val">$${(pf.avgWin || 0).toFixed(2)} / -$${(pf.avgLoss || 0).toFixed(2)}</span><span class="kpi-sub">Best $${(pf.bestTrade || 0).toFixed(2)} · Worst $${(pf.worstTrade || 0).toFixed(2)}</span></div>
-      <div class="kpi-card"><span class="kpi-label">Active Strategies</span><span class="kpi-val info">${state.patEnabled.length} / ${patterns.length}</span><span class="kpi-sub">${state.patFilterId === "ALL" ? "Showing all active" : `Filtered: ${esc(state.patFilterId)}`}</span></div>
-      <div class="kpi-card"><span class="kpi-label">Return / Max DD</span><span class="kpi-val">${pf.maxDrawdown > 0 ? ((pf.netProfit || 0) / pf.maxDrawdown).toFixed(2) : "—"}</span><span class="kpi-sub">Higher = smoother growth</span></div>
+      <div class="kpi-card"><span class="kpi-label">Left · Virtual Suggestions</span><span class="kpi-val ${usdCls(sugSum.totalNetProfit)}">${fmtUSD(sugSum.totalNetProfit)}</span><span class="kpi-sub">${sugSum.profitableCount}/${sugSum.count} ideas profitable · ${sugSum.totalTrades} virtual trades</span></div>
+      <div class="kpi-card"><span class="kpi-label">Top Idea to Integrate</span><span class="kpi-val info" style="font-size:1rem;">${sugSum.topIdea ? esc(sugSum.topIdea.name) : "—"}</span><span class="kpi-sub">${sugSum.topIdea ? `${sugSum.topIdea.trades}t · ${sugSum.topIdea.winRate}% WR · ${fmtUSD(sugSum.topIdea.netProfit)} virtual` : "No virtual signals in date window"}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Right · Integrated EA (Actual)</span><span class="kpi-val ${usdCls(totalRealEaNet)}">${fmtUSD(totalRealEaNet)}</span><span class="kpi-sub">${totalRealEaTrades} real <code>AIPAT_*</code> closed trades in this report</span></div>
+      <div class="kpi-card"><span class="kpi-label">Right · Integrated EA (Virtual)</span><span class="kpi-val ${usdCls(pf.netProfit || 0)}">${fmtUSD(pf.netProfit || 0)}</span><span class="kpi-sub">${pf.trades || 0}t · ${pf.winRate || 0}% WR · PF ${pf.profitFactor || 0} · DD $${(pf.maxDrawdown || 0).toFixed(2)}</span></div>
     </div>`;
 
-    const eqCard = `<div class="card"><h3 style="margin:0 0 0.35rem;">Combined Equity Curve (Selected AI Strategies, ${d.lot.toFixed(2)}L)</h3>${buildPatEquitySvg(d.equityCurve)}</div>`;
+    const leftTable = `<div class="ai-col-card suggestions">
+      <div class="ai-col-head">
+        <h3>AI Suggestions (Virtual — Not in EA Yet)</h3>
+        <span class="pill info">${suggestions.length} ideas · Virtual</span>
+      </div>
+      <div class="kpi-sub">AI monitors candles and books virtual profit ($${d.spreadRaw} spread, zero lookahead). Pick winners to add to EA.</div>
+      ${buildSortableTable("tbl-ai-suggestions", "Virtual AI Strategy Suggestions", [
+        { key: "name", label: "Suggested Strategy", render: s => `<div><strong>${esc(s.name)}</strong></div><div class="kpi-sub">${esc(s.rule)}</div>` },
+        { key: "dir", label: "TF / Dir", render: s => `<span class="pill">${esc(s.tf)}</span> <span class="pill ${s.dir === "BUY" ? "good" : "bad"}">${esc(s.dir)}</span>` },
+        { key: "trades", label: "V.Trd", type: "number", cls: "num", render: s => `${s.trades}${s.openCnt ? ` <span class="pill ai-status-OPEN">${s.openCnt}o</span>` : ""}` },
+        { key: "winRate", label: "V.WR%", type: "number", cls: "num", render: s => `${s.winRate}%` },
+        { key: "netProfit", label: "Virtual P/L", type: "number", cls: s => `num ${usdCls(s.netProfit)}`, defaultSort: "descending", render: s => `<strong>${fmtUSD(s.netProfit)}</strong>` },
+        { key: "profitFactor", label: "PF", type: "number", cls: "num" },
+        { key: "id", label: "View", sortable: false, render: s => `<button type="button" class="btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;" data-pat-isolate="${esc(s.id)}">${selId === s.id ? "Hide" : "Orders"}</button>` }
+      ], suggestions, "No suggestion data.")}
+    </div>`;
 
-    // Monthly P/L heatmap across enabled patterns
+    const rightTable = `<div class="ai-col-card integrated">
+      <div class="ai-col-head">
+        <h3>Integrated into EA (AIPAT_ — LIVE 8004)</h3>
+        <span class="pill good">${integratedRows.length} in EA · Magic 6600222</span>
+      </div>
+      <div class="kpi-sub">Already running in <code>V_Small_AIPatternEngine.mqh</code>. Real EA P/L appears after running Tester/Demo on <strong>LIVE 8004+</strong>.</div>
+      ${buildSortableTable("tbl-ai-integrated", "Integrated AI Strategies in EA", [
+        { key: "eaTag", label: "EA Strategy (Tag)", render: p => `<div><strong class="mono">${esc(p.eaTag || p.id)}</strong></div><div class="kpi-sub">${esc(p.name)}</div>` },
+        { key: "dir", label: "TF / Dir", render: p => `<span class="pill">${esc(p.tf)}</span> <span class="pill ${p.dir === "BUY" ? "good" : "bad"}">${esc(p.dir)}</span>` },
+        { key: "eaTrades", label: "EA Trd", type: "number", cls: "num" },
+        { key: "eaNetProfit", label: "EA Actual $", type: "number", cls: p => `num ${p.eaTrades > 0 ? usdCls(p.eaNetProfit) : "neu"}`, render: p => p.eaTrades > 0 ? `<strong>${fmtUSD(p.eaNetProfit)}</strong>` : `<span class="neu">—</span>` },
+        { key: "netProfit", label: "Virtual $", type: "number", cls: p => `num ${usdCls(p.netProfit)}`, defaultSort: "descending", render: p => fmtUSD(p.netProfit) },
+        { key: "eaLiveStatus", label: "Status", render: p => `<span class="pill ${p.eaTrades > 0 ? (p.eaNetProfit >= 0 ? "good" : "warn") : "info"}">${esc(p.eaLiveStatus)}</span>` },
+        { key: "id", label: "View", sortable: false, render: p => `<button type="button" class="btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;" data-pat-isolate="${esc(p.id)}">${selId === p.id ? "Hide" : "Orders"}</button>` }
+      ], integratedRows, "No integrated strategies.")}
+    </div>`;
+
+    const dualTables = `<div class="ai-dual-grid">${leftTable}${rightTable}</div>`;
+
+    // Inline selected strategy orders drawer
+    let drawerHtml = "";
+    if (selStrat) {
+      const isInt = selStrat.eaStatus === "INTEGRATED";
+      const realSection = (isInt && selStrat.eaOrders && selStrat.eaOrders.length)
+        ? buildSortableTable("tbl-ai-sel-real", `Real EA Closed Orders — ${selStrat.eaTag} (${selStrat.eaOrders.length})`, [
+            { key: "ticket", label: "Ticket", type: "number", render: o => `<button type="button" class="link-btn" data-open-ticket="${o.ticket}" data-env="${esc(state.route.toUpperCase())}" data-run="${esc(state.report?.runId || "")}">#${o.ticket}</button>` },
+            { key: "openTimeGst", label: "Open (GST)", cls: "mono" },
+            { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
+            { key: "closeTimeGst", label: "Close (GST)", cls: "mono" },
+            { key: "closePrice", label: "Close Px", type: "number", cls: "num mono" },
+            { key: "closingFunction", label: "Closed By" },
+            { key: "netProfit", label: "Actual P/L $", type: "number", cls: o => `num ${usdCls(o.netProfit)}`, render: o => fmtUSD(o.netProfit) }
+          ], selStrat.eaOrders)
+        : (isInt ? `<div class="kpi-sub" style="margin-bottom:0.4rem;">No real <code>${esc(selStrat.eaTag)}</code> orders recorded in this report yet (attach/test <strong>LIVE 7098+</strong> to collect live orders).</div>` : "");
+
+      const virtTrades = selStrat.recentTrades || [];
+      drawerHtml = `<div class="card">
+        <div class="ai-section-head">
+          <h3>${isInt ? `EA Strategy` : `Virtual Suggestion`}: ${esc(selStrat.name)} <span class="pill ${isInt ? "good" : "info"}">${isInt ? esc(selStrat.eaTag) : "VIRTUAL"}</span></h3>
+          <button type="button" class="btn" id="btn-pat-close-drawer">Close Orders</button>
+        </div>
+        <div class="kpi-sub" style="margin-bottom:0.45rem;"><strong>Rule:</strong> ${esc(selStrat.rule)} · TP +$${selStrat.tpRaw} / SL -$${selStrat.slRaw} (${Math.round(selStrat.maxHoldMin / 60)}h max) · Train ${selStrat.trWR}% (PF ${selStrat.trPF}) · Unseen ${selStrat.teWR}% (PF ${selStrat.tePF}) · Win Mo: ${esc(selStrat.winMonths)}</div>
+        ${realSection}
+        ${buildSortableTable("tbl-ai-sel-virt", `Virtual Simulated Orders — ${selStrat.name} (${virtTrades.length})`, [
+          { key: "openGst", label: "Open (GST)", cls: "mono" },
+          { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
+          { key: "closeGst", label: "Close (GST)", cls: "mono" },
+          { key: "closePrice", label: "Close Px", type: "number", cls: "num mono" },
+          { key: "tpPrice", label: "TP / SL", type: "number", cls: "num mono", render: t => `<span class="good">${t.tpPrice}</span> / <span class="bad">${t.slPrice}</span>` },
+          { key: "holdMin", label: "Hold", type: "number", cls: "num", render: t => t.holdMin >= 120 ? `${(t.holdMin / 60).toFixed(1)}h` : `${t.holdMin}m` },
+          { key: "status", label: "Status", render: t => `<span class="pill ai-status-${esc(t.status)}">${esc(t.status.replace("_", " "))}</span>` },
+          { key: "pnlUSD", label: "Virtual P/L $", type: "number", cls: t => `num ${usdCls(t.pnlUSD)}`, render: t => fmtUSD(t.pnlUSD) },
+          { key: "detail", label: "Why Entered", render: t => `<span class="kpi-sub">${esc(t.detail)}</span>` }
+        ], virtTrades, "No virtual orders triggered in this date window.")}
+      </div>`;
+    }
+
+    // Tuck full curve / monthly heatmap / all-orders ledger into collapsed details so default screen stays ultra-clean!
     const moTotals = new Map();
-    for (const p of patterns) {
-      if (!state.patEnabled.includes(p.id)) continue;
+    for (const p of integrated) {
       for (const [m, v] of Object.entries(p.monthly || {})) {
         moTotals.set(m, Number(((moTotals.get(m) || 0) + Number(v || 0)).toFixed(2)));
       }
     }
     const moSorted = Array.from(moTotals.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-    const moCard = moSorted.length ? `<div class="card">
-      <div class="ai-section-head"><h3>Monthly P/L Consistency (${moSorted.filter(x => x[1] > 0).length}/${moSorted.length} Winning Months)</h3></div>
-      <div class="ai-month-grid">${moSorted.map(([m, v]) => `<div class="ai-month-cell ${v > 0 ? "pos" : (v < 0 ? "neg" : "zero")}"><div><strong>${esc(m)}</strong></div><div>${v >= 0 ? "+" : ""}$${v.toFixed(2)}</div></div>`).join("")}</div>
-    </div>` : "";
-
-    const stratTbl = `<div class="card">
-      <div class="ai-section-head"><h3>8 Validated AI Pattern Strategies — Click ID to Filter Orders Below</h3></div>
-      ${buildSortableTable("tbl-ai-patterns", "AI Candle Pattern Strategies Summary", [
-        { key: "enabled", label: "On", sortable: false, render: p => `<input type="checkbox" class="ai-pat-check" data-pat-toggle="${esc(p.id)}" aria-label="Enable ${esc(p.id)}"${state.patEnabled.includes(p.id) ? " checked" : ""}>` },
-        { key: "id", label: "Pattern ID", render: p => `<button type="button" class="link-btn mono" data-pat-isolate="${esc(p.id)}"><strong>${esc(p.id)}</strong></button><div class="kpi-sub">${esc(p.name)}</div>` },
-        { key: "tf", label: "TF", render: p => `<span class="pill">${esc(p.tf)}</span>` },
-        { key: "dir", label: "Dir", render: p => `<span class="pill ${p.dir === "BUY" ? "good" : "bad"}">${esc(p.dir)}</span>` },
-        { key: "tpRaw", label: "TP / SL / Max", type: "number", cls: "mono num", render: p => `+$${p.tpRaw}/-$${p.slRaw} (${Math.round(p.maxHoldMin / 60)}h)` },
-        { key: "trades", label: "Trades", type: "number", cls: "num", render: p => `${p.trades}${p.openCnt ? ` <span class="pill ai-status-OPEN">${p.openCnt} open</span>` : ""}` },
-        { key: "winRate", label: "WR%", type: "number", cls: "num", render: p => `${p.winRate}%` },
-        { key: "netProfit", label: "Net $", type: "number", cls: p => `num ${usdCls(p.netProfit)}`, defaultSort: "descending", render: p => fmtUSD(p.netProfit) },
-        { key: "profitFactor", label: "PF", type: "number", cls: "num" },
-        { key: "maxDrawdown", label: "DD $", type: "number", cls: "num bad", render: p => `$${p.maxDrawdown.toFixed(2)}` },
-        { key: "avgHoldMin", label: "Avg Hold", type: "number", cls: "num", render: p => `${p.avgHoldMin}m` },
-        { key: "trPF", label: "Train (65%)", type: "number", cls: "num mono", render: p => `${p.trWR}% · PF ${p.trPF}<div class="kpi-sub">${p.trN}t ${fmtUSD(p.trNet)}</div>` },
-        { key: "tePF", label: "Unseen (35%)", type: "number", cls: "num mono", render: p => `${p.teWR}% · PF ${p.tePF}<div class="kpi-sub">${p.teN}t ${fmtUSD(p.teNet)}</div>` },
-        { key: "winMonths", label: "Win Mo.", cls: "num mono" },
-        { key: "rule", label: "Exact Strategy Rule", render: p => `<span class="kpi-sub">${esc(p.rule)}</span>` }
-      ], patterns)}
-    </div>`;
-
-    // Filter simulated orders ledger
-    const sq = (state.patSearch || "").trim().toLowerCase();
-    const filteredOrders = (d.trades || []).filter(t => {
-      if (state.patFilterId !== "ALL" && t.patternId !== state.patFilterId) return false;
-      if (state.patFilterDir !== "ALL" && t.dir !== state.patFilterDir) return false;
-      if (state.patFilterStatus !== "ALL" && t.status !== state.patFilterStatus) return false;
-      if (state.patFilterSplit !== "ALL" && t.split !== state.patFilterSplit) return false;
-      if (sq && !`${t.patternId} ${t.patternName} ${t.openGst} ${t.closeGst} ${t.detail}`.toLowerCase().includes(sq)) return false;
-      return true;
-    });
-    const shownOrders = filteredOrders.slice(0, state.patLimit);
-    const ledgerTbl = `<div class="card">
-      <div class="ai-section-head">
-        <h3>Simulated Open &amp; Closed Orders (${shownOrders.length} of ${filteredOrders.length} shown · ${d.totalTradesMatching} total)</h3>
-        <div class="ai-ctrl-group">
-          <select id="pat-flt-id" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0.24rem 0.45rem;font-size:0.78rem;">
-            <option value="ALL">All Patterns</option>
-            ${patterns.map(p => `<option value="${esc(p.id)}"${state.patFilterId === p.id ? " selected" : ""}>${esc(p.id)}</option>`).join("")}
-          </select>
-          <select id="pat-flt-dir" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0.24rem 0.45rem;font-size:0.78rem;">
-            <option value="ALL"${state.patFilterDir === "ALL" ? " selected" : ""}>All Dir</option>
-            <option value="BUY"${state.patFilterDir === "BUY" ? " selected" : ""}>BUY</option>
-            <option value="SELL"${state.patFilterDir === "SELL" ? " selected" : ""}>SELL</option>
-          </select>
-          <select id="pat-flt-status" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0.24rem 0.45rem;font-size:0.78rem;">
-            <option value="ALL"${state.patFilterStatus === "ALL" ? " selected" : ""}>All Status</option>
-            <option value="OPEN"${state.patFilterStatus === "OPEN" ? " selected" : ""}>OPEN</option>
-            <option value="TP_HIT"${state.patFilterStatus === "TP_HIT" ? " selected" : ""}>TP HIT</option>
-            <option value="SL_HIT"${state.patFilterStatus === "SL_HIT" ? " selected" : ""}>SL HIT</option>
-            <option value="TIME_EXIT"${state.patFilterStatus === "TIME_EXIT" ? " selected" : ""}>TIME EXIT</option>
-          </select>
-          <select id="pat-flt-split" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0.24rem 0.45rem;font-size:0.78rem;">
-            <option value="ALL"${state.patFilterSplit === "ALL" ? " selected" : ""}>Train + Test</option>
-            <option value="TRAIN"${state.patFilterSplit === "TRAIN" ? " selected" : ""}>TRAIN (65%)</option>
-            <option value="TEST"${state.patFilterSplit === "TEST" ? " selected" : ""}>UNSEEN TEST (35%)</option>
-          </select>
-          <input id="pat-search-inp" type="search" placeholder="Search candle detail / date..." value="${esc(state.patSearch)}" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0.24rem 0.5rem;font-size:0.78rem;">
-        </div>
+    const moHtml = moSorted.length ? `<div class="ai-month-grid" style="margin-bottom:0.6rem;">${moSorted.map(([m, v]) => `<div class="ai-month-cell ${v > 0 ? "pos" : (v < 0 ? "neg" : "zero")}"><div><strong>${esc(m)}</strong></div><div>${v >= 0 ? "+" : ""}$${v.toFixed(2)}</div></div>`).join("")}</div>` : "";
+    const allVirtOrders = (d.trades || []).slice(0, state.patLimit);
+    const advDetails = `<details class="ai-details-box"><summary>Advanced: Integrated Equity Curve, Monthly Consistency &amp; All Virtual Orders (${d.totalTradesMatching})</summary>
+      <div style="margin-top:0.6rem;">
+        ${buildPatEquitySvg(d.equityCurve)}
+        ${moHtml}
+        ${buildSortableTable("tbl-ai-pat-orders", "All Integrated Virtual Orders", [
+          { key: "seq", label: "#", type: "number", cls: "num mono" },
+          { key: "eaTag", label: "EA Tag", render: t => `<strong class="mono">${esc(t.eaTag || t.patternId)}</strong>` },
+          { key: "dir", label: "Dir", render: t => `<span class="pill ${t.dir === "BUY" ? "good" : "bad"}">${esc(t.dir)}</span>` },
+          { key: "openGst", label: "Open (GST)", cls: "mono" },
+          { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
+          { key: "closeGst", label: "Close (GST)", cls: "mono" },
+          { key: "status", label: "Status", render: t => `<span class="pill ai-status-${esc(t.status)}">${esc(t.status.replace("_", " "))}</span>` },
+          { key: "pnlUSD", label: "Virtual P/L $", type: "number", cls: t => `num ${usdCls(t.pnlUSD)}`, render: t => fmtUSD(t.pnlUSD) },
+          { key: "cumPnlUSD", label: "Cum $", type: "number", cls: t => `num ${usdCls(t.cumPnlUSD)}`, render: t => fmtUSD(t.cumPnlUSD) },
+          { key: "detail", label: "Why Entered", render: t => `<span class="kpi-sub">${esc(t.detail)}</span>` }
+        ], allVirtOrders, "No orders in this window.")}
+        ${(d.trades || []).length > allVirtOrders.length ? `<div style="margin-top:0.45rem;text-align:center;"><button type="button" class="btn" id="btn-pat-more">Show 300 More</button></div>` : ""}
       </div>
-      ${buildSortableTable("tbl-ai-pat-orders", "Simulated AI Pattern Orders & P/L", [
-        { key: "seq", label: "#", type: "number", cls: "num mono" },
-        { key: "patternId", label: "Strategy", render: t => `<strong class="mono">${esc(t.patternId)}</strong>` },
-        { key: "dir", label: "Dir", render: t => `<span class="pill ${t.dir === "BUY" ? "good" : "bad"}">${esc(t.dir)}</span>` },
-        { key: "tf", label: "TF" },
-        { key: "openGst", label: "Open (GST)", cls: "mono" },
-        { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
-        { key: "closeGst", label: "Close (GST)", cls: "mono" },
-        { key: "closePrice", label: "Close Px", type: "number", cls: "num mono" },
-        { key: "tpPrice", label: "TP / SL", type: "number", cls: "num mono", render: t => `<span class="good">${t.tpPrice}</span> / <span class="bad">${t.slPrice}</span>` },
-        { key: "holdMin", label: "Hold", type: "number", cls: "num", render: t => t.holdMin >= 120 ? `${(t.holdMin / 60).toFixed(1)}h` : `${t.holdMin}m` },
-        { key: "status", label: "Status", render: t => `<span class="pill ai-status-${esc(t.status)}">${esc(t.status.replace("_", " "))}</span>` },
-        { key: "split", label: "Split", render: t => `<span class="pill ${t.split === "TEST" ? "info" : ""}">${esc(t.split)}</span>` },
-        { key: "pnlUSD", label: "P/L $", type: "number", cls: t => `num ${usdCls(t.pnlUSD)}`, render: t => fmtUSD(t.pnlUSD) },
-        { key: "cumPnlUSD", label: "Cum $", type: "number", cls: t => `num ${usdCls(t.cumPnlUSD)}`, render: t => fmtUSD(t.cumPnlUSD) },
-        { key: "detail", label: "Candle Setup / Why Entered", render: t => `<span class="kpi-sub">${esc(t.detail)}</span>` }
-      ], shownOrders, "No simulated orders match these filters.")}
-      ${filteredOrders.length > shownOrders.length ? `<div style="margin-top:0.5rem;text-align:center;"><button type="button" class="btn" id="btn-pat-more">Show 300 More (${filteredOrders.length - shownOrders.length} remaining)</button></div>` : ""}
-    </div>`;
+    </details>`;
 
-    panel.innerHTML = `<div class="ai-stack">${aiModeBarHtml()}${controls}${kpis}${eqCard}${moCard}${stratTbl}${ledgerTbl}</div>`;
+    // AI Thinking & Live Pattern Finding Card (between KPIs and the 2 tables)
+    const th = d.aiThinking || null;
+    let thinkingHtml = "";
+    if (th) {
+      const stepsHtml = (th.thoughts || []).map(t => `<div class="ai-think-step ${esc(t.tone || "info")}"><strong>${esc(t.step)}:</strong> ${esc(t.text)}</div>`).join("");
+      const discHtml = (th.discoveredNew && th.discoveredNew.length)
+        ? `<div class="ai-rule-list">${th.discoveredNew.map(f => `<div class="ai-rule-item"><div class="ai-rule-head"><span>${esc(f.label)}</span><span class="pill good">${f.trades}t · ${f.winRate}% · +$${f.net.toFixed(2)}</span></div><div class="ai-rule-detail">${esc(f.thought)}</div></div>`).join("")}</div>`
+        : `<p class="ai-empty">Not enough expansion candles in this window to confirm a brand-new discovery — widen date range or use Full 10M.</p>`;
+      const avoidHtml = (th.avoidWarnings && th.avoidWarnings.length)
+        ? `<div class="ai-rule-list" style="margin-top:0.45rem;">${th.avoidWarnings.map(w => `<div class="ai-rule-item" style="border-inline-start:3px solid var(--bad);"><div class="ai-rule-head"><span>Avoid: ${esc(w.label)}</span><span class="pill bad">${w.trades}t · ${w.winRate}% · $${w.net.toFixed(2)}</span></div><div class="ai-rule-detail">${esc(w.reason)}</div></div>`).join("")}</div>`
+        : "";
+      thinkingHtml = `<div class="ai-think-card">
+        <div class="ai-col-head">
+          <h3><span class="ai-status-dot live" aria-hidden="true" style="margin-inline-end:0.35rem;"></span>AI Thinking &amp; Live Strategy Findings</h3>
+          <div class="ai-ctrl-group">
+            <span class="pill info">Regime: ${esc(th.volRegime)}</span>
+            <span class="pill">M1 $${th.m1Stats?.avgRng || 0} (spread ${th.spreadM1Pct}%)</span>
+            <span class="pill">M5 $${th.m5Stats?.avgRng || 0}</span>
+            <span class="pill">M15 $${th.m15Stats?.avgRng || 0} (spread ${th.spreadM15Pct}%)</span>
+          </div>
+        </div>
+        <div class="ai-think-grid">
+          <div style="display:flex;flex-direction:column;gap:0.38rem;">
+            <strong style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">How AI Is Thinking Right Now</strong>
+            ${stepsHtml}
+          </div>
+          <div>
+            <strong style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">New Patterns AI Discovered in This Window</strong>
+            ${discHtml}
+            ${avoidHtml}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    panel.innerHTML = `<div class="ai-stack">${aiModeBarHtml()}${topBar}${kpis}${thinkingHtml}${dualTables}${drawerHtml}${advDetails}</div>`;
     wireAiModeBar(panel);
 
     panel.querySelectorAll("[data-pat-scope]").forEach(btn => {
@@ -4537,51 +4672,24 @@ body {
     });
     $("pat-lot-sel")?.addEventListener("change", e => { state.patLot = Number(e.target.value) || 0.01; loadAiPatternsPanel(true); });
     $("pat-spread-inp")?.addEventListener("change", e => { state.patSpreadRaw = Math.max(0, Math.min(300, Number(e.target.value) || 0)); loadAiPatternsPanel(true); });
-    $("pat-single-pos")?.addEventListener("change", e => { state.patSinglePos = Boolean(e.target.checked); loadAiPatternsPanel(true); });
-    $("btn-pat-all")?.addEventListener("click", () => {
-      state.patEnabled = patterns.map(p => p.id);
-      state.patFilterId = "ALL";
-      loadAiPatternsPanel(true);
+    $("btn-pat-monitor")?.addEventListener("click", () => {
+      state.aiMonitorOn = !state.aiMonitorOn;
+      syncAiMonitorTimer();
+      renderAiPatternsPanel(state.patData);
     });
-    $("btn-pat-core")?.addEventListener("click", () => {
-      state.patEnabled = ["AIPAT_M15_PB_SELL", "AIPAT_M15_FU_IMP_BUY", "AIPAT_M15_NY_BRK20_FADE"];
-      state.patFilterId = "ALL";
-      loadAiPatternsPanel(true);
-    });
-    $("btn-pat-csv")?.addEventListener("click", () => exportAiPatternsCsv(state.patData));
     $("btn-pat-refresh")?.addEventListener("click", () => loadAiPatternsPanel(true));
-
-    panel.querySelectorAll("[data-pat-toggle]").forEach(chk => {
-      chk.addEventListener("change", () => {
-        const id = chk.dataset.patToggle;
-        const set = new Set(state.patEnabled);
-        if (chk.checked) set.add(id); else set.delete(id);
-        state.patEnabled = Array.from(set);
-        loadAiPatternsPanel(true);
-      });
+    $("btn-pat-csv")?.addEventListener("click", () => exportAiPatternsCsv(state.patData));
+    $("btn-pat-close-drawer")?.addEventListener("click", () => {
+      state.patFilterId = "ALL";
+      renderAiPatternsPanel(state.patData);
     });
     panel.querySelectorAll("[data-pat-isolate]").forEach(btn => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.patIsolate;
         state.patFilterId = state.patFilterId === id ? "ALL" : id;
-        state.patLimit = 200;
         renderAiPatternsPanel(state.patData);
       });
     });
-    $("pat-flt-id")?.addEventListener("change", e => { state.patFilterId = e.target.value; state.patLimit = 200; renderAiPatternsPanel(state.patData); });
-    $("pat-flt-dir")?.addEventListener("change", e => { state.patFilterDir = e.target.value; state.patLimit = 200; renderAiPatternsPanel(state.patData); });
-    $("pat-flt-status")?.addEventListener("change", e => { state.patFilterStatus = e.target.value; state.patLimit = 200; renderAiPatternsPanel(state.patData); });
-    $("pat-flt-split")?.addEventListener("change", e => { state.patFilterSplit = e.target.value; state.patLimit = 200; renderAiPatternsPanel(state.patData); });
-    const srch = $("pat-search-inp");
-    if (srch) {
-      srch.addEventListener("input", e => {
-        state.patSearch = e.target.value;
-        const pos = e.target.selectionStart;
-        renderAiPatternsPanel(state.patData);
-        const nxt = $("pat-search-inp");
-        if (nxt) { nxt.focus(); try { nxt.setSelectionRange(pos, pos); } catch (_) {} }
-      });
-    }
     $("btn-pat-more")?.addEventListener("click", () => {
       state.patLimit += 300;
       renderAiPatternsPanel(state.patData);

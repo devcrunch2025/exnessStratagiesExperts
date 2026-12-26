@@ -291,24 +291,71 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
   }
 
 //+------------------------------------------------------------------+
-//| ManagePriorSrProfitStopLoss (LIVE 7080 / 7081):                  |
-//| For open market orders with net profit > $0.50 * mult, ratchet   |
-//| SL strictly into profit at the tightest recent E-HIGH / H-HIGH / |
-//| E-LOW / L-LOW / EQH-R / EQL-G (and V / V-R) level between        |
-//| OpenPrice and live price (never widens SL, never loss side).     |
+//| ManagePriorSrProfitStopLoss (LIVE 7080 / 7081 / 8006):           |
+//| Priority 1 (profit > $0.50 * mult): ratchet SL strictly into     |
+//| profit at tightest E-HIGH/H-HIGH/E-LOW/L-LOW/EQH-R/EQL-G/V/V-R   |
+//| level with live-$50 clearance.                                   |
+//| Priority 2 fallback (profit > $0.20 * mult, when P1 didn't lock):|
+//| ratchet SL at tightest S/R/V level using broker min stop         |
+//| distance (no $50 gap), or OpenPrice breakeven if no S/R fits.    |
+//| Never widens SL and never places SL on the loss side.            |
 //+------------------------------------------------------------------+
+double FindBestPriorSrProfitLevel(bool isBuy, double openPx, double liveGapRaw, double minStopDist, int lookSec, datetime nowT, string &outTag)
+  {
+   outTag = "";
+   double effGap  = MathMax(minStopDist, MathMax(0.0, liveGapRaw));
+   double bestLvl = 0.0;
+
+   for(int j = 0; j < g_srLvlCount; j++)
+     {
+      if(!InpPriorSrProfitSLIncludeVLines && !g_srLvlAllowBlock[j])
+         continue;
+      double lvl = g_srLvlPrice[j];
+      if(lvl <= 0.0 || g_srLvlTime[j] <= 0)
+         continue;
+      if(nowT > g_srLvlTime[j] && (nowT - g_srLvlTime[j]) > lookSec)
+         continue;
+
+      if(isBuy)
+        {
+         // Strict profit side of Open, safely below live Bid, tightest (highest) level wins
+         if(lvl <= (openPx + Point) || lvl > (Bid - effGap))
+            continue;
+         if(bestLvl <= 0.0 || lvl > bestLvl)
+           {
+            bestLvl = lvl;
+            outTag  = (g_srLvlTag[j] != "") ? g_srLvlTag[j] : (g_srLvlIsSupport[j] ? "E-LOW" : "E-HIGH");
+           }
+        }
+      else
+        {
+         // Strict profit side of Open, safely above live Ask, tightest (lowest) level wins
+         if(lvl >= (openPx - Point) || lvl < (Ask + effGap))
+            continue;
+         if(bestLvl <= 0.0 || lvl < bestLvl)
+           {
+            bestLvl = lvl;
+            outTag  = (g_srLvlTag[j] != "") ? g_srLvlTag[j] : (g_srLvlIsSupport[j] ? "E-LOW" : "E-HIGH");
+           }
+        }
+     }
+   return bestLvl;
+  }
+
 void ManagePriorSrProfitStopLoss()
   {
    if(!InpEnablePriorSrProfitSL)
       return;
-   if(g_srLvlCount <= 0 || !IsConnected() || TradeOperationFailedThisTick)
+   if(!IsConnected() || TradeOperationFailedThisTick)
       return;
    if(GetTotalEAOrders() <= 0)
       return;
 
    RefreshRates();
    double   mult        = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
-   double   minProfit   = MathMax(0.01, InpPriorSrProfitSLMinUSD) * mult;
+   double   minProfitP1 = MathMax(0.01, InpPriorSrProfitSLMinUSD) * mult;
+   double   minProfitP2 = (InpPriorSrProfitSLSecondMinUSD > 0.0) ? (InpPriorSrProfitSLSecondMinUSD * mult) : 0.0;
+   double   floorProfit = (minProfitP2 > 0.0) ? MathMin(minProfitP1, minProfitP2) : minProfitP1;
    double   minStopDist = GetRequiredStopDistance();
    double   minLiveGap  = MathMax(minStopDist, MathMax(0.0, InpPriorSrProfitSLMinLiveGapRaw));
    double   slGapMin    = GetEffectiveMinSLModifyGap();
@@ -329,12 +376,10 @@ void ManagePriorSrProfitStopLoss()
 
       int    tkt = OrderTicket();
       string cmt = OrderComment();
-      if(IsAiPatternOrder(cmt))
-         continue;
-      // LIVE 7092: Recovery / STKOPP_* orders are also included in profit-side SL locking (> $0.50 * mult)
+      // LIVE 7092/8003: All non-SPIKE orders (incl. Recovery / STKOPP_* / AIPAT_*) included in profit-side SL locking
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
-      if(netPL <= minProfit)
+      if(netPL <= floorProfit)
          continue;
 
       double openPx = OrderOpenPrice();
@@ -342,40 +387,41 @@ void ManagePriorSrProfitStopLoss()
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
 
-      double bestLvl = 0.0;
-      string bestTag = "";
+      double bestLvl     = 0.0;
+      string bestTag     = "";
+      string tierTag     = "";
+      double usedThresh  = minProfitP1;
+      bool   isP2BE      = false;
 
-      for(int j = 0; j < g_srLvlCount; j++)
+      // Priority 1: profit > $0.50 * mult -> lock S/R/V level with live-$50 clearance
+      if(g_srLvlCount > 0 && netPL > minProfitP1)
         {
-         if(!InpPriorSrProfitSLIncludeVLines && !g_srLvlAllowBlock[j])
-            continue;
-         double lvl = g_srLvlPrice[j];
-         if(lvl <= 0.0 || g_srLvlTime[j] <= 0)
-            continue;
-         if(nowT > g_srLvlTime[j] && (nowT - g_srLvlTime[j]) > lookSec)
-            continue;
-
-         if(isBuy)
+         bestLvl = FindBestPriorSrProfitLevel(isBuy, openPx, minLiveGap, minStopDist, lookSec, nowT, bestTag);
+         if(bestLvl > 0.0)
            {
-            // Strict profit side of Open, safely below live Bid, tightest (highest) level wins
-            if(lvl <= (openPx + Point) || lvl > (Bid - minLiveGap))
-               continue;
-            if(bestLvl <= 0.0 || lvl > bestLvl)
-              {
-               bestLvl = lvl;
-               bestTag = (g_srLvlTag[j] != "") ? g_srLvlTag[j] : (g_srLvlIsSupport[j] ? "E-LOW" : "E-HIGH");
-              }
+            tierTag    = "P1";
+            usedThresh = minProfitP1;
+           }
+        }
+
+      // Priority 2 fallback: profit > $0.20 * mult (when P1 did not lock) ->
+      // try S/R/V with broker minStopDist (no $50 gap), else OpenPrice breakeven
+      if(bestLvl <= 0.0 && minProfitP2 > 0.0 && netPL > minProfitP2)
+        {
+         if(g_srLvlCount > 0)
+            bestLvl = FindBestPriorSrProfitLevel(isBuy, openPx, minStopDist, minStopDist, lookSec, nowT, bestTag);
+         if(bestLvl > 0.0)
+           {
+            tierTag    = "P2-SR";
+            usedThresh = minProfitP2;
            }
          else
            {
-            // Strict profit side of Open, safely above live Ask, tightest (lowest) level wins
-            if(lvl >= (openPx - Point) || lvl < (Ask + minLiveGap))
-               continue;
-            if(bestLvl <= 0.0 || lvl < bestLvl)
-              {
-               bestLvl = lvl;
-               bestTag = (g_srLvlTag[j] != "") ? g_srLvlTag[j] : (g_srLvlIsSupport[j] ? "E-LOW" : "E-HIGH");
-              }
+            bestLvl    = openPx + (isBuy ? Point * 2.0 : -Point * 2.0);
+            bestTag    = "BREAKEVEN";
+            tierTag    = "P2-BE";
+            usedThresh = minProfitP2;
+            isP2BE     = true;
            }
         }
 
@@ -385,6 +431,8 @@ void ManagePriorSrProfitStopLoss()
       double targetSL = NormalizeDouble(bestLvl, Digits);
       if(isBuy)
         {
+         if(isP2BE && curSL >= (openPx + Point))
+            continue;
          if(curSL > 0.0 && targetSL < (curSL + slGapMin))
             continue;
          if(targetSL <= (openPx + Point) || targetSL > (Bid - minStopDist))
@@ -392,14 +440,16 @@ void ManagePriorSrProfitStopLoss()
         }
       else
         {
+         if(isP2BE && curSL > 0.0 && curSL <= (openPx - Point))
+            continue;
          if(curSL > 0.0 && targetSL > (curSL - slGapMin))
             continue;
          if(targetSL >= (openPx - Point) || targetSL < (Ask + minStopDist))
             continue;
         }
 
-      string reason = StringFormat("PriorSrProfitSL: %s @ %s (PL=+$%.2f > $%.2f)",
-                                   bestTag, DoubleToString(targetSL, Digits), netPL, minProfit);
+      string reason = StringFormat("PriorSrProfitSL[%s]: %s @ %s (PL=+$%.2f > $%.2f)",
+                                   tierTag, bestTag, DoubleToString(targetSL, Digits), netPL, usedThresh);
       if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, (isBuy ? clrLimeGreen : clrTomato), "PriorSrProfitSL", reason))
         {
          g_srProfLockCnt++;
@@ -447,8 +497,6 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
-         continue;
-      if(IsAiPatternOrder(OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();

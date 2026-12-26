@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.60"
+#property version     "41.66"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -51,8 +51,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
   bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block ALL non-SPIKE order creation
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-8000 100GAP (41.60) AiPatUseGlobalSL";
+string glbVersion      = "LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-8006 100GAP (41.66) SrProfSL2Tier";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -82,7 +82,7 @@ int InpRngRevMaxActivePerSide =1;// 2;
 //double VShapeMinimumOrderGapRaw =1000;//2000;// 1000;//500.0;
 
 double VShapeMinimumOrderGapRaw =2000*2;//500;//1000;// 2000;//1000.0;
-double VShapeMinimumOrderGapRawIconDisplay =500;//1000;//200;// 500.0;
+double VShapeMinimumOrderGapRawIconDisplay =2000;//500;//1000;//200;// 500.0;
 
 // RANGE REVISIT (RNGREV) minimum order gap
 double RngRevMinimumOrderGapRaw =2000*2;//500;//1000;//2000;// 1000;//500.0;
@@ -621,29 +621,33 @@ int      InpPriorSrEqMinAgeMinutes      = 120;    // LIVE 7084: Ignore EQH-R/EQL
 bool     InpEnablePriorSrProfitSL       = true;   // LIVE 7080: Lock profitable order SL at E-HIGH/E-LOW/EQL-G/EQH-R level
 bool     InpPriorSrProfitSLIncludeVLines = true;  // LIVE 7081: Also lock profitable order SL at V / V-R signal lines (profit-SL only; no entry block)
 bool     InpPriorSrProfitSLOnOppSsl     = true;   // LIVE 7093: On opposite SSL flip (e.g. BUY open + SELL SSL), call PriorSrProfitSL & tighten profit SL to live-$50
-//--- LIVE 7098: Standalone 8-Pattern AI Candle Engine (same MagicNumber, isolated via AIPAT_ prefix, Option 2 DayEq Hybrid) ---
-input bool   InpEnableAiPatternEngine   = true;   // Master toggle for V_Small_AIPatternEngine.mqh (8 validated patterns)
-input double InpAiBaseLot               = 0.01;   // Fixed base lot per AI pattern order
-input bool   InpAiUseBalanceMultiplier  = false;  // Keep false to start at fixed 0.01L
-input int    InpAiMaxOpenTotal          = 4;      // Max simultaneous open AIPAT_ orders across all 8 patterns
-input double InpAiMaxSpreadRaw          = 60.0;   // Skip AI entry if live spread exceeds this raw $ gap (0=off)
-input double InpAiDayEqLockMinProfitUSD = 1.00;   // Option 2 DayEq Hybrid: lock winning AIPAT_ SL only when netPL > $1.00 * mult
-input bool   InpAiUseGlobalStopLoss     = true;   // LIVE 7100: Use global StopLossRawPriceGap directly for AIPAT_ SL (false = tight pattern SL)
-input bool   InpAiMaxHoldNoLossClose    = true;   // LIVE 7099: Never close AIPAT_ on MaxHold while netPL <= 0; hold until TP, SL $20000, or profit
-input bool   InpAiEnableM15PbSell       = true;   // #1 AIPAT_M15_PB_S  (TP1000 / SL20000 or 500)
-input bool   InpAiEnableM15FuBuy        = true;   // #2 AIPAT_M15_FU_B  (TP1000 / SL20000 or 500)
-input bool   InpAiEnableM15NyFadeSell   = true;   // #3 AIPAT_M15_NYF_S (TP1000 / SL20000 or 500)
-input bool   InpAiEnableM15AsiaExpBuy   = true;   // #4 AIPAT_M15_ASX_B (TP1000 / SL20000 or 500)
-input bool   InpAiEnableM1AsiaFadeSell  = true;   // #5 AIPAT_M1_ASF_S  (TP400  / SL20000 or 200)
-input bool   InpAiEnableM5NyHhmmSell    = true;   // #6 AIPAT_M5_NYH_S  (TP600  / SL20000 or 300)
-input bool   InpAiEnableM5FailImpSell   = true;   // #7 AIPAT_M5_FIM_S  (TP600  / SL20000 or 300)
-input bool   InpAiEnableM1Raw300Buy     = true;   // #8 AIPAT_M1_R300_B (TP500  / SL20000 or 250)
+//--- LIVE 7098/8003: Standalone 8-Pattern AI Candle Entry Engine (same MagicNumber; profit/SL/close unified with all non-SPIKE orders) ---
+ bool   InpEnableAiPatternEngine   = true;   // Master toggle for V_Small_AIPatternEngine.mqh (8 validated entry patterns)
+ double InpAiBaseLot               = 0.01;   // Fixed base lot per AI pattern order
+ bool   InpAiUseBalanceMultiplier  = false;  // Keep false to start at fixed 0.01L
+ int    InpAiMaxOpenTotal          = 4;      // Max simultaneous open AIPAT_ orders across all 8 patterns
+ double InpAiMaxSpreadRaw          = 60.0;   // Skip AI entry if live spread exceeds this raw $ gap (0=off)
+ bool   InpAiUseGlobalStopLoss     = true;   // LIVE 8000: Use global StopLossRawPriceGap directly for AIPAT_ SL (false = tight pattern SL)
+ double InpAiTakeProfitRaw         = 5000.0; // LIVE 8001: Fixed TP raw gap for AIPAT_ orders ($5000; 0 = pattern TP)
+ bool   InpAiEnableM15PbSell       = true;   // #1 AIPAT_M15_PB_S  (TP5000 or 1000 / global SL)
+ bool   InpAiEnableM15FuBuy        = true;   // #2 AIPAT_M15_FU_B  (TP5000 or 1000 / global SL)
+ bool   InpAiEnableM15NyFadeSell   = true;   // #3 AIPAT_M15_NYF_S (TP5000 or 1000 / global SL)
+ bool   InpAiEnableM15AsiaExpBuy   = true;   // #4 AIPAT_M15_ASX_B (TP5000 or 1000 / global SL)
+ bool   InpAiEnableM1AsiaFadeSell  = true;   // #5 AIPAT_M1_ASF_S  (TP5000 or 400  / global SL)
+ bool   InpAiEnableM5NyHhmmSell    = true;   // #6 AIPAT_M5_NYH_S  (TP5000 or 600  / global SL)
+ bool   InpAiEnableM5FailImpSell   = true;   // #7 AIPAT_M5_FIM_S  (TP5000 or 600  / global SL)
+ bool   InpAiEnableM1Raw300Buy          = true; // #8  AIPAT_M1_R300_B (TP5000 or 500  / global SL)
+ bool   InpAiEnableM15NyExpSell         = true; // #9  AIPAT_M15_NYX_S (TP5000 or 1000 / global SL) LIVE 8004
+ bool   InpAiEnableM5LdnBrkLowSell      = true; // #10 AIPAT_M5_LBR_S  (TP5000 or 600  / global SL) LIVE 8004
+ bool   InpAiEnableM15AsiaExpSell       = true; // #11 AIPAT_M15_ASX_S (TP5000 or 1000 / global SL) LIVE 8004
+ bool   InpAiEnableM1AsiaDnBounceFadeSell = true; // #12 AIPAT_M1_ADF_S (TP5000 or 400 / global SL) LIVE 8004
 
 bool     InpPriorSrProfitSLOnAllSignals = true;   // LIVE 7094/7096: On EVERY live signal/pattern/icon/label, call PriorSrProfitSL & tighten ALL winning BUY+SELL orders to live-$50
-double   InpPriorSrProfitSLMinUSD       = 0.50;   // Minimum net floating profit ($0.50 * mult) to engage E-HIGH/E-LOW/V SL lock
-double   InpPriorSrProfitSLMinLiveGapRaw = 50.0;  // Minimum raw clearance ($50) between locked level and live Bid/Ask
+double   InpPriorSrProfitSLMinUSD       = 0.50;   // Priority 1: Minimum net floating profit ($0.50 * mult) to engage S/R/V SL lock with live-$50 clearance
+double   InpPriorSrProfitSLSecondMinUSD = 0.20;   // LIVE 8006 Priority 2 fallback: ($0.20 * mult) lock S/R/V or OpenPrice breakeven using broker min stop distance (no $50 gap)
+double   InpPriorSrProfitSLMinLiveGapRaw = 50.0;  // Minimum raw clearance ($50) for Priority 1 locked level and signal live-SL tighten
 int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
-double   InpRngRevBreakoutUnlockRaw    = 350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
+double   InpRngRevBreakoutUnlockRaw    = 2000;//350.0;  // Unlock block immediately if M1 Close[1] moves >= $350 beyond level
 bool     InpRngRevLockWinningSL        = true;   // Stage 1: Tighten SL on opposite profitable orders on revisit
 double   InpRngRevLockProfitSLGapRaw   = 100.0;  // Raw price cushion behind live price for opposite winners ($100)
 //--- Range Revisit Stage 2: Confirmed Reversal Runner (ON for testing) ---
@@ -14286,6 +14290,8 @@ int OnInit()
    ResetStalledOrderRescueState();
    ResetProfitPayoffJarState();
    ResetStuckOrderOppositeState();
+   // LIVE 8005: Clear stale V/V-R icons on reload so only >= VShapeMinimumOrderGapRawIconDisplay appear
+   ObjectsDeleteAll(0, "VSHAPE_REVERSE_");
    DrawHistoricalVShapeReversePoints();
    DrawHistoricalChartPatterns();
    DrawHistoricalRangeRevisitIcons();
@@ -17139,29 +17145,12 @@ void SecureAllOpenOrdersLiveSLOnDayEqHit(string callerName, string reason)
          continue;
 
       int    tkt    = OrderTicket();
-      string oCmt   = OrderComment();
       double openPx = OrderOpenPrice();
       double curSL  = OrderStopLoss();
       double curTP  = OrderTakeProfit();
       double targetSL = (oType == OP_BUY)
                         ? NormalizeDouble(Bid - slBuf, Digits)
                         : NormalizeDouble(Ask + slBuf, Digits);
-
-      // LIVE 7098 Option 2 (Smart Hybrid) for AIPAT_ orders on Daily/Step Equity Hit:
-      // Lock profit-side SL ONLY if floating profit > InpAiDayEqLockMinProfitUSD * mult;
-      // leave small-profit / fresh / losing AIPAT_ orders untouched on their clean 2:1 TP/SL.
-      if(IsAiPatternOrder(oCmt))
-        {
-         double aiMult = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
-         double aiLockMin = MathMax(0.01, InpAiDayEqLockMinProfitUSD) * aiMult;
-         double aiNetPL = OrderProfit() + OrderSwap() + OrderCommission();
-         bool onProfitSide = (oType == OP_BUY) ? (targetSL > openPx + Point) : (targetSL < openPx - Point);
-         if(aiNetPL <= aiLockMin || !onProfitSide)
-           {
-            skipCount++;
-            continue;
-           }
-        }
 
       bool needsTighten = (oType == OP_BUY)
                           ? (curSL <= 0.0 || targetSL > (curSL + Point * 2.0))
@@ -17208,8 +17197,6 @@ void ManageEquityAboveBalanceProfitCollector()
          continue;
       int t = OrderType();
       if(t != OP_BUY && t != OP_SELL)
-         continue;
-      if(IsAiPatternOrder(OrderComment()))
          continue;
       if(!InpEqAboveBalIncludeAllOrders && InpRngRevExemptFromEqAboveBal && StringFind(OrderComment(), "RNGREV_", 0) == 0)
         {
@@ -19854,11 +19841,7 @@ void OnTick()
 
       // LIVE 7086: Keep locking profitable SLs at E-HIGH/E-LOW/EQH-R/EQL-G/V/V-R even while paused
       if(!TradeOperationFailedThisTick)
-        {
          ManagePriorSrProfitStopLoss();
-         if(InpEnableAiPatternEngine)
-            AiManageMaxHoldExits();
-        }
 
       if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting)
         {
@@ -20169,41 +20152,35 @@ void OnTick()
                                ObjectFind(0, "VSHAPE_REVERSE_BUY_" + IntegerToString((int)pivotTime)) >= 0);
 
             double vBuySignalPrice = Low[pivotShift];
+            bool vBuyGapOK = HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
 
-            if(InpPriorSrProfitSLIncludeVLines && bullIconOk)
-               RecordPriorSrLevel(vBuySignalPrice, pivotTime, true, "V", false);
-
-            bool vBuyGapOK =
-               HasVShapeMinimumOrderGapIcon(1, vBuySignalPrice);
-
-            if(InpShowVShapeReverseIcons &&
-               bullIconOk &&
-               vBuyGapOK)
+            // LIVE 8005: Gate V icon, PriorSr recording, signal hooks, and V order on VShapeMinimumOrderGapRawIconDisplay
+            if(vBuyGapOK)
               {
-               DrawVShapeReverseIcon(
-                  pivotShift,
-                  1,
-                  bullishVGapRaw
-               );
+               if(InpPriorSrProfitSLIncludeVLines && bullIconOk)
+                  RecordPriorSrLevel(vBuySignalPrice, pivotTime, true, "V", false);
 
-               if(pivotTime > g_lastVShapeBuyIconTime)
-                  g_lastVShapeBuyIconTime = pivotTime;
-              }
-            /*     if(InpShowVShapeReverseIcons && bullIconOk)
-                   {
-                    DrawVShapeReverseIcon(pivotShift, 1, bullishVGapRaw);
-                    if(pivotTime > g_lastVShapeBuyIconTime)
-                       g_lastVShapeBuyIconTime = pivotTime;
-                   }*/
-            bool bullOrderOk = (cooldownSec <= 0 || g_lastVShapeBuySignalTime == 0 ||
-                                (pivotTime - g_lastVShapeBuySignalTime) >= cooldownSec);
-            if(bullOrderOk && !HasVShapeSignalOrder(1, pivotTime))
-              {
-               g_lastVShapeBuySignalTime = pivotTime;
-               ResumeDayTradingOnSignal("BULLISH V SIGNAL");
-               ModifyProfitOrdersSLOnVSignal(1, InpVSignalProfitOrderSLGapRaw);
-               ProtectProfitOrdersOnOppositeSignal(1, "V BUY");
-               CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
+               if(InpShowVShapeReverseIcons && bullIconOk)
+                 {
+                  DrawVShapeReverseIcon(
+                     pivotShift,
+                     1,
+                     bullishVGapRaw
+                  );
+
+                  if(pivotTime > g_lastVShapeBuyIconTime)
+                     g_lastVShapeBuyIconTime = pivotTime;
+                 }
+               bool bullOrderOk = (cooldownSec <= 0 || g_lastVShapeBuySignalTime == 0 ||
+                                   (pivotTime - g_lastVShapeBuySignalTime) >= cooldownSec);
+               if(bullOrderOk && !HasVShapeSignalOrder(1, pivotTime))
+                 {
+                  g_lastVShapeBuySignalTime = pivotTime;
+                  ResumeDayTradingOnSignal("BULLISH V SIGNAL");
+                  ModifyProfitOrdersSLOnVSignal(1, InpVSignalProfitOrderSLGapRaw);
+                  ProtectProfitOrdersOnOppositeSignal(1, "V BUY");
+                  CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
+                 }
               }
            }
 
@@ -20214,35 +20191,35 @@ void OnTick()
                                (pivotTime - g_lastVShapeSellIconTime) >= cooldownSec ||
                                ObjectFind(0, "VSHAPE_REVERSE_SELL_" + IntegerToString((int)pivotTime)) >= 0);
             double vSellSignalPrice = High[pivotShift];
+            bool vSellGapOK = HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
 
-            if(InpPriorSrProfitSLIncludeVLines && bearIconOk)
-               RecordPriorSrLevel(vSellSignalPrice, pivotTime, false, "V-R", false);
-
-            bool vSellGapOK =
-               HasVShapeMinimumOrderGapIcon(-1, vSellSignalPrice);
-
-            if(InpShowVShapeReverseIcons &&
-               bearIconOk &&
-               vSellGapOK)
+            // LIVE 8005: Gate V-R icon, PriorSr recording, signal hooks, and V-R order on VShapeMinimumOrderGapRawIconDisplay
+            if(vSellGapOK)
               {
-               DrawVShapeReverseIcon(
-                  pivotShift,
-                  -1,
-                  bearishVGapRaw
-               );
+               if(InpPriorSrProfitSLIncludeVLines && bearIconOk)
+                  RecordPriorSrLevel(vSellSignalPrice, pivotTime, false, "V-R", false);
 
-               if(pivotTime > g_lastVShapeSellIconTime)
-                  g_lastVShapeSellIconTime = pivotTime;
-              }
-            bool bearOrderOk = (cooldownSec <= 0 || g_lastVShapeSellSignalTime == 0 ||
-                                (pivotTime - g_lastVShapeSellSignalTime) >= cooldownSec);
-            if(bearOrderOk && !HasVShapeSignalOrder(-1, pivotTime))
-              {
-               g_lastVShapeSellSignalTime = pivotTime;
-               ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
-               ModifyProfitOrdersSLOnVSignal(-1, InpVSignalProfitOrderSLGapRaw);
-               ProtectProfitOrdersOnOppositeSignal(-1, "V-R SELL");
-               CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
+               if(InpShowVShapeReverseIcons && bearIconOk)
+                 {
+                  DrawVShapeReverseIcon(
+                     pivotShift,
+                     -1,
+                     bearishVGapRaw
+                  );
+
+                  if(pivotTime > g_lastVShapeSellIconTime)
+                     g_lastVShapeSellIconTime = pivotTime;
+                 }
+               bool bearOrderOk = (cooldownSec <= 0 || g_lastVShapeSellSignalTime == 0 ||
+                                   (pivotTime - g_lastVShapeSellSignalTime) >= cooldownSec);
+               if(bearOrderOk && !HasVShapeSignalOrder(-1, pivotTime))
+                 {
+                  g_lastVShapeSellSignalTime = pivotTime;
+                  ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
+                  ModifyProfitOrdersSLOnVSignal(-1, InpVSignalProfitOrderSLGapRaw);
+                  ProtectProfitOrdersOnOppositeSignal(-1, "V-R SELL");
+                  CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
+                 }
               }
            }
         }
@@ -28718,7 +28695,10 @@ bool DetectVShapeReversePoint(int direction, int shift, double &outGapRaw)
    if(atr <= 0.0)
       return false;
 
-   double minimumGapRaw = PatternMinObservationRangeRaw;
+   // LIVE 8005: Strictly require VShapeMinimumOrderGapRawIconDisplay for all V / V-R signals, icons & orders
+   double minimumGapRaw = (VShapeMinimumOrderGapRawIconDisplay > 0.0)
+                          ? VShapeMinimumOrderGapRawIconDisplay
+                          : PatternMinObservationRangeRaw;
    int effectiveApproach = MathMin(approachBars, effectiveLookback);
    int confirmEndShift = MathMax(1, shift - confirmWindowBars);
    if(shift - confirmEndShift < minConfirmBars)
@@ -28876,11 +28856,14 @@ void DrawVShapeReverseIcon(int shift, int direction, double gapRaw)
    ObjectSetInteger(0, objName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, objName, OBJPROP_SELECTED, false);
    ObjectSetInteger(0, objName, OBJPROP_HIDDEN, false);
+   double vMinRange = (VShapeMinimumOrderGapRawIconDisplay > 0.0)
+                      ? VShapeMinimumOrderGapRawIconDisplay
+                      : PatternMinObservationRangeRaw;
    ObjectSetString(0, objName, OBJPROP_TOOLTIP,
                    StringFormat("%s reversal %s | swing range %.2f raw (minimum %.2f)",
                                 (direction == 1 ? "Bullish BUY" : "Bearish SELL"),
                                 iconText,
-                                gapRaw, PatternMinObservationRangeRaw));
+                                gapRaw, vMinRange));
   }
 
 //+------------------------------------------------------------------+
@@ -28914,16 +28897,20 @@ void DrawHistoricalVShapeReversePoints()
           g_lastVShapeBuyIconTime == 0 ||
           (barTime - g_lastVShapeBuyIconTime) >= cooldownSec))
         {
-         if(InpPriorSrProfitSLIncludeVLines)
-            RecordPriorSrLevel(Low[i], barTime, true, "V", false);
-         if(InpShowVShapeReverseIcons && HasVShapeMinimumOrderGapIcon(1, Low[i]))
+         bool histBuyGapOk = HasVShapeMinimumOrderGapIcon(1, Low[i]);
+         if(histBuyGapOk)
            {
-            DrawVShapeReverseIcon(i, 1, gapRaw);
-            g_lastVShapeBuyIconTime = barTime;
-           }
-         else if(!InpShowVShapeReverseIcons)
-           {
-            g_lastVShapeBuyIconTime = barTime;
+            if(InpPriorSrProfitSLIncludeVLines)
+               RecordPriorSrLevel(Low[i], barTime, true, "V", false);
+            if(InpShowVShapeReverseIcons)
+              {
+               DrawVShapeReverseIcon(i, 1, gapRaw);
+               g_lastVShapeBuyIconTime = barTime;
+              }
+            else
+              {
+               g_lastVShapeBuyIconTime = barTime;
+              }
            }
         }
 
@@ -28933,16 +28920,20 @@ void DrawHistoricalVShapeReversePoints()
           g_lastVShapeSellIconTime == 0 ||
           (barTime - g_lastVShapeSellIconTime) >= cooldownSec))
         {
-         if(InpPriorSrProfitSLIncludeVLines)
-            RecordPriorSrLevel(High[i], barTime, false, "V-R", false);
-         if(InpShowVShapeReverseIcons && HasVShapeMinimumOrderGapIcon(-1, High[i]))
+         bool histSellGapOk = HasVShapeMinimumOrderGapIcon(-1, High[i]);
+         if(histSellGapOk)
            {
-            DrawVShapeReverseIcon(i, -1, gapRaw);
-            g_lastVShapeSellIconTime = barTime;
-           }
-         else if(!InpShowVShapeReverseIcons)
-           {
-            g_lastVShapeSellIconTime = barTime;
+            if(InpPriorSrProfitSLIncludeVLines)
+               RecordPriorSrLevel(High[i], barTime, false, "V-R", false);
+            if(InpShowVShapeReverseIcons)
+              {
+               DrawVShapeReverseIcon(i, -1, gapRaw);
+               g_lastVShapeSellIconTime = barTime;
+              }
+            else
+              {
+               g_lastVShapeSellIconTime = barTime;
+              }
            }
         }
      }
@@ -29111,6 +29102,8 @@ int CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw)
    if(!EnableTrading || !EAStartupComplete)
       return -1;
    if((direction != 1 && direction != -1) || pivotShift < 1 || pivotShift >= Bars)
+      return -1;
+   if(VShapeMinimumOrderGapRawIconDisplay > 0.0 && gapRaw < VShapeMinimumOrderGapRawIconDisplay)
       return -1;
    if(GetTotalEAOrders() >= MaxOpenOrders)
      {
@@ -37153,9 +37146,8 @@ void ManagePartialClosesLossAbove50()
       int currentTicket = OrderTicket();
       string currentComment = OrderComment();
 
-      // Exclude AI pattern, recovery, and isolated Type 3 orders.
-      if(IsAiPatternOrder(currentComment) ||
-         IsAnyRecoveryOrder(currentTicket, currentComment) ||
+      // Exclude recovery and isolated Type 3 orders.
+      if(IsAnyRecoveryOrder(currentTicket, currentComment) ||
          ShouldExcludeType3OrderFromStandardExit(currentTicket, currentComment))
          continue;
 
@@ -37353,8 +37345,8 @@ void ManagePartialClosesLoss()
       if(orderType == OP_SELL && !sellTriggerReady)
          continue;
 
-      // Exclude AI pattern, recovery, and isolated Type 3 orders from regular partial loss cuts
-      if(IsAiPatternOrder(OrderComment()) || IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
+      // Exclude recovery and isolated Type 3 orders from regular partial loss cuts
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()) || ShouldExcludeType3OrderFromStandardExit(OrderTicket(), OrderComment()))
          continue;
 
       double orderLots     = OrderLots();
@@ -37647,7 +37639,7 @@ void ManagePartialCloses()
       if(IsIndividualProfitLadderPausedForOrder(orderType))
          continue;
 
-      if(IsAiPatternOrder(OrderComment()) || IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
          continue;
 
       double orderLots = OrderLots();
@@ -37874,7 +37866,7 @@ void ManageSingleOrderReverseMomentumShield()
          continue;
       if(OrderType() != OP_BUY && OrderType() != OP_SELL)
          continue;
-      if(IsAiPatternOrder(OrderComment()) || IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
          continue;
       if(StringFind(OrderComment(), "SPIKE") >= 0)
          continue;
@@ -37947,7 +37939,7 @@ void ManageProfitLadderWithRawPriceGap()
          continue;
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
-      if(IsAiPatternOrder(OrderComment()) || IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
          continue;
       int orderType = OrderType();
       if(orderType != OP_BUY && orderType != OP_SELL)
@@ -38048,7 +38040,7 @@ void ManageProfitLadder()
          continue;
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
-      if(IsAiPatternOrder(OrderComment()) || IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
+      if(IsAnyRecoveryOrder(OrderTicket(), OrderComment()))
          continue;
       int orderType = OrderType();
       if(orderType != OP_BUY && orderType != OP_SELL)

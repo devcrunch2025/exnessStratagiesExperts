@@ -399,8 +399,6 @@ void ManageStuckOrderOpposite()
 
       int    tkt   = OrderTicket();
       string cmt   = OrderComment();
-      if(IsAiPatternOrder(cmt))
-         continue;
       string eff   = GetEffectiveOrderComment(tkt, cmt);
       bool   flagSO = IsStuckOppOrderComment(eff);
       int    root  = flagSO ? StuckOppExtractParentRoot(eff) : PayoffJarResolveRoot(tkt, cmt);

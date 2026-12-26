@@ -228,8 +228,6 @@ void PayoffJarScanClosedHistory(int stuckCount)
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
          continue;
-      if(IsAiPatternOrder(OrderComment()))
-         continue;
 
       int tkt = OrderTicket();
       if(PayoffJarIsTicketSeen(tkt))
@@ -350,8 +348,6 @@ void ManageProfitPayoffJar()
       double   lots    = OrderLots();
       datetime openT   = OrderOpenTime();
       string   cmt     = OrderComment();
-      if(IsAiPatternOrder(cmt))
-         continue;
       double   netPL   = OrderProfit() + OrderSwap() + OrderCommission();
       double   advRaw  = (oType == OP_BUY) ? (openPx - Bid) : (Ask - openPx);
       if(advRaw < 0.0)
@@ -399,8 +395,6 @@ void ManageProfitPayoffJar()
       double   lots   = OrderLots();
       datetime openT  = OrderOpenTime();
       string   cmt    = OrderComment();
-      if(IsAiPatternOrder(cmt))
-         continue;
       double   netPL  = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL >= 0.0 || lots <= 0.0)
          continue;

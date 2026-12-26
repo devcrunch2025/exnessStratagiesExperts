@@ -1,16 +1,13 @@
 //+------------------------------------------------------------------+
 //|                                   V_Small_AIPatternEngine.mqh    |
-//|  LIVE 7098: Standalone 8-Pattern AI Candle Engine (Same Magic)   |
-//|  - Zero mid-trade interference from Main EA ladder/SL/rescue/jar |
-//|  - Shared MagicNumber (6600222) for unified equity & reporting   |
-//|  - Daily/Step Equity Target Option 2 (Smart Hybrid):             |
-//|      Locks profit-side SL ONLY on winning AIPAT_ (> $1 * mult);  |
-//|      leaves small-loss / fresh AIPAT_ orders on clean 2:1 TP/SL. |
+//|  LIVE 8003: Pure order-creation strategies (same MagicNumber).   |
+//|  Profit collection, trailing SL, rescue, PayoffJar, partial      |
+//|  closes & DayEq handling are unified with all non-SPIKE orders.  |
 //+------------------------------------------------------------------+
 #ifndef __V_SMALL_AI_PATTERN_ENGINE_MQH__
 #define __V_SMALL_AI_PATTERN_ENGINE_MQH__
 
-#define AI_PAT_COUNT 8
+#define AI_PAT_COUNT 12
 
 // State tracking (per pattern cooldown & per TF closed-bar gate)
 datetime g_aiLastBarM1  = 0;
@@ -45,6 +42,10 @@ string AiPatComment(int idx)
       case 5: return "AIPAT_M5_NYH_S";
       case 6: return "AIPAT_M5_FIM_S";
       case 7: return "AIPAT_M1_R300_B";
+      case 8: return "AIPAT_M15_NYX_S";
+      case 9: return "AIPAT_M5_LBR_S";
+      case 10: return "AIPAT_M15_ASX_S";
+      case 11: return "AIPAT_M1_ADF_S";
      }
    return "AIPAT_UNK";
   }
@@ -56,10 +57,14 @@ int AiPatMaxHoldMin(int idx)
       case 0:
       case 1:
       case 2:
-      case 3: return 720; // M15: 12h
-      case 4: return 120; // M1 Asia fade: 2h
+      case 3:
+      case 8:
+      case 10: return 720; // M15: 12h
+      case 4:
+      case 11: return 120; // M1 Asia: 2h
       case 5:
-      case 6: return 360; // M5: 6h
+      case 6:
+      case 9: return 360; // M5: 6h
       case 7: return 180; // M1 raw300: 3h
      }
    return 360;
@@ -172,7 +177,8 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
 
    double lots = AiNormalizeLot(InpAiBaseLot);
    double minStop = GetRequiredStopDistance(1.1);
-   double effTP = MathMax(tpRaw, minStop + 5.0);
+   double useTpRaw = (InpAiTakeProfitRaw > 0.0) ? InpAiTakeProfitRaw : tpRaw;
+   double effTP = MathMax(useTpRaw, minStop + 5.0);
    double useSlRaw = (InpAiUseGlobalStopLoss && StopLossRawPriceGap > 0.0) ? StopLossRawPriceGap : slRaw;
    double effSL = MathMax(useSlRaw, minStop + 5.0);
    double price = isBuy ? Ask : Bid;
@@ -207,50 +213,6 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    PrintFormat(">>> [AIPAT ERR] %s OrderSend failed Err=%d | %s", patCmt, err, reason);
    LogEAEvent("ERROR", "AIPAT_SEND_ERR", StringFormat("%s Err=%d | %s", patCmt, err, reason));
    return false;
-  }
-
-void AiManageMaxHoldExits()
-  {
-   datetime nowT = TimeCurrent();
-   RefreshRates();
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-     {
-      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
-         continue;
-      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
-         continue;
-      int ot = OrderType();
-      if(ot != OP_BUY && ot != OP_SELL)
-         continue;
-      string cmt = OrderComment();
-      if(!IsAiPatternOrder(cmt))
-         continue;
-
-      int maxMin = AiPatMaxHoldFromComment(cmt);
-      int ageSec = (nowT > OrderOpenTime()) ? (int)(nowT - OrderOpenTime()) : 0;
-      if(ageSec < maxMin * 60)
-         continue;
-
-      int    tkt    = OrderTicket();
-      double lots   = OrderLots();
-      double netPL  = OrderProfit() + OrderSwap() + OrderCommission();
-      // LIVE 7099: Do not close losing AIPAT_ orders on MaxHold; hold until TP, SL ($20000), or profit
-      if(InpAiMaxHoldNoLossClose && netPL <= 0.0)
-         continue;
-      double clsPx  = (ot == OP_BUY) ? Bid : Ask;
-      bool   ok     = OrderClose(tkt, lots, NormalizeDouble(clsPx, Digits), 20, clrYellow);
-      if(ok)
-        {
-         PrintFormat(">>> [AIPAT MAXHOLD] Closed #%d %s after %dm (Max=%dm) PL=$%.2f",
-                     tkt, cmt, ageSec / 60, maxMin, netPL);
-         LogEAEvent("INFO", "AIPAT_MAXHOLD_CLOSE",
-                    StringFormat("#%d %s Age=%dm Max=%dm PL=$%.2f", tkt, cmt, ageSec / 60, maxMin, netPL));
-        }
-      else
-        {
-         PrintFormat(">>> [AIPAT MAXHOLD ERR] #%d %s OrderClose Err=%d", tkt, cmt, GetLastError());
-        }
-     }
   }
 
 void AiEvalM15Patterns(datetime closedBarT)
@@ -322,6 +284,20 @@ void AiEvalM15Patterns(datetime closedBarT)
       string why = StringFormat("M15 Asia %02d:%02d GST Bull Exp Rng=$%.0f (%.1fx ATR) Body=%.0f%%", hG, mG, r1, rel1, br1 * 100.0);
       AiOpenPatternOrder(3, true, 1000.0, 500.0, closedBarT, why);
      }
+
+   // 8: AIPAT_M15_NYX_S — LIVE 8004: 14:00-21:59 GST, strong red expansion (>=1.8x ATR, Body>=65%) -> SELL
+   if(InpAiEnableM15NyExpSell && hG >= 14 && hG <= 21 && rel1 >= 1.8 && br1 >= 0.65 && c1 < o1 && AiCooldownOk(8, 15, 3, closedBarT))
+     {
+      string why = StringFormat("M15 NY %02d:%02d GST Bear Exp Rng=$%.0f (%.1fx ATR) Body=%.0f%%", hG, mG, r1, rel1, br1 * 100.0);
+      AiOpenPatternOrder(8, false, 1000.0, 500.0, closedBarT, why);
+     }
+
+   // 10: AIPAT_M15_ASX_S — LIVE 8004: 00:00-07:59 GST, strong red expansion (>=1.8x ATR, Body>=65%) -> SELL
+   if(InpAiEnableM15AsiaExpSell && hG >= 0 && hG < 8 && rel1 >= 1.8 && br1 >= 0.65 && c1 < o1 && AiCooldownOk(10, 15, 3, closedBarT))
+     {
+      string why = StringFormat("M15 Asia %02d:%02d GST Bear Exp Rng=$%.0f (%.1fx ATR) Body=%.0f%%", hG, mG, r1, rel1, br1 * 100.0);
+      AiOpenPatternOrder(10, false, 1000.0, 500.0, closedBarT, why);
+     }
   }
 
 void AiEvalM5Patterns(datetime closedBarT)
@@ -363,6 +339,23 @@ void AiEvalM5Patterns(datetime closedBarT)
          AiOpenPatternOrder(6, false, 600.0, 300.0, closedBarT, why);
         }
      }
+
+   // 9: AIPAT_M5_LBR_S — LIVE 8004: 08:00-13:59 GST, Close[1] < 20-bar Low (>=1.2x ATR, Body>=60%) -> SELL breakdown
+   if(InpAiEnableM5LdnBrkLowSell && hG >= 8 && hG <= 13 && rel1 >= 1.2 && br1 >= 0.60 && AiCooldownOk(9, 5, 4, closedBarT))
+     {
+      double lo20 = DBL_MAX;
+      for(int s = 2; s <= 21; s++)
+        {
+         double ls = iLow(Symbol(), PERIOD_M5, s);
+         if(ls > 0.0 && ls < lo20) lo20 = ls;
+        }
+      if(lo20 < DBL_MAX && c1 < lo20)
+        {
+         string why = StringFormat("M5 LDN %02d:%02d GST Broke Lo20=%.1f Rng=$%.0f (%.1fx ATR) Body=%.0f%%",
+                                   hG, mG, lo20, r1, rel1, br1 * 100.0);
+         AiOpenPatternOrder(9, false, 600.0, 300.0, closedBarT, why);
+        }
+     }
   }
 
 void AiEvalM1Patterns(datetime closedBarT)
@@ -402,6 +395,20 @@ void AiEvalM1Patterns(datetime closedBarT)
       string why = StringFormat("M1 Bull Spike Rng=$%.0f (>=$300 raw) Body=%.0f%%", r1, br1 * 100.0);
       AiOpenPatternOrder(7, true, 500.0, 250.0, closedBarT, why);
      }
+
+   // 11: AIPAT_M1_ADF_S — LIVE 8004: 00:00-07:59 GST, downtrend (EMA20<100<300 & C<EMA20), weak green bounce (1.5-2.5x ATR, Body 30-65%) -> SELL
+   if(InpAiEnableM1AsiaDnBounceFadeSell && hG >= 0 && hG < 8 && rel1 >= 1.5 && rel1 < 2.5 && br1 >= 0.30 && br1 < 0.65 && c1 > o1 && AiCooldownOk(11, 1, 15, closedBarT))
+     {
+      double e20  = iMA(Symbol(), PERIOD_M1, 20,  0, MODE_EMA, PRICE_CLOSE, 1);
+      double e100 = iMA(Symbol(), PERIOD_M1, 100, 0, MODE_EMA, PRICE_CLOSE, 1);
+      double e300 = iMA(Symbol(), PERIOD_M1, 300, 0, MODE_EMA, PRICE_CLOSE, 1);
+      if(e20 < e100 && e100 < e300 && c1 < e20)
+        {
+         string why = StringFormat("M1 Asia Dn %02d:%02d GST WeakBounce Rng=$%.0f (%.1fx ATR) Body=%.0f%% -> SELL",
+                                   hG, mG, r1, rel1, br1 * 100.0);
+         AiOpenPatternOrder(11, false, 400.0, 200.0, closedBarT, why);
+        }
+     }
   }
 
 void ManageAiPatternEngine()
@@ -409,9 +416,6 @@ void ManageAiPatternEngine()
    if(!InpEnableAiPatternEngine)
       return;
    AiPatEnsureInit();
-
-   // Always manage MaxHold exits for any open AIPAT_ orders (even if paused from new entries)
-   AiManageMaxHoldExits();
 
    if(g_manualTradingPaused)
       return;
