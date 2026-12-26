@@ -2489,10 +2489,10 @@ body {
       equityStepLedger: closeEquityClient.equityStepLedger,
       equityStepSummary: closeEquityClient.equityStepSummary,
       multiOrderBaskets: multiOrderBaskets.slice(-400).reverse(),
-      blockedSummary: Array.from(blkMap.values()).sort((a, b) => b.count - a.count), blockedEvents: filteredBlocked.slice(-300).reverse(),
-      errorSummary: Array.from(errMap.values()).sort((a, b) => b.count - a.count), errorEvents: filteredErrors.slice(-300).reverse(),
-      protectionEvents: filteredProtections.slice(-300).reverse(),
-      sessions: sessions.slice(-120).reverse(), regimeStats: [], emaDistStats: [], durationStats: [], slHits: [],
+      blockedSummary: Array.from(blkMap.values()).sort((a, b) => b.count - a.count), blockedEvents: [...filteredBlocked].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
+      errorSummary: Array.from(errMap.values()).sort((a, b) => b.count - a.count), errorEvents: [...filteredErrors].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
+      protectionEvents: [...filteredProtections].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
+      sessions: [...sessions].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 120), regimeStats: [], emaDistStats: [], durationStats: [], slHits: [],
       openOrUnclosedPlacements: (() => {
         const closedSet = new Set(orders.map(o => o.ticket));
         const delMap = new Map(deletions.filter(d => d.ticket > 0).map(d => [d.ticket, d]));

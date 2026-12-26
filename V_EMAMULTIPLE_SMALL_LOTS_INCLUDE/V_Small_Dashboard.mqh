@@ -543,10 +543,11 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
+   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
    static uint s_lastTopCenterMs = 0;
    uint nowTopMs = GetTickCount();
    uint topInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && s_lastTopCenterMs != 0 && (uint)(nowTopMs - s_lastTopCenterMs) < topInterval)
+   if(!force && !instantTesterDash && s_lastTopCenterMs != 0 && (uint)(nowTopMs - s_lastTopCenterMs) < topInterval)
       return;
    s_lastTopCenterMs = nowTopMs;
 
@@ -616,7 +617,7 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
 // Throttle UI/gap recalculation so Strategy Tester (especially while paused) runs at full speed
    uint nowMs = GetTickCount();
    uint minInterval = IsTesting() ? 1000 : 500;
-   if(!force && g_lastTopDubaiUpdateMs != 0 && (uint)(nowMs - g_lastTopDubaiUpdateMs) < minInterval)
+   if(!force && !instantTesterDash && g_lastTopDubaiUpdateMs != 0 && (uint)(nowMs - g_lastTopDubaiUpdateMs) < minInterval)
       return;
    g_lastTopDubaiUpdateMs = nowMs;
 
@@ -1280,9 +1281,10 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
+   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
    uint nowMs = GetTickCount();
    uint minInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && g_lastLeftDashUpdateMs != 0 && (uint)(nowMs - g_lastLeftDashUpdateMs) < minInterval)
+   if(!force && !instantTesterDash && g_lastLeftDashUpdateMs != 0 && (uint)(nowMs - g_lastLeftDashUpdateMs) < minInterval)
       return;
    g_lastLeftDashUpdateMs  = nowMs;
    g_lastLeftDashUpdateSec = TimeCurrent();
@@ -3599,9 +3601,10 @@ void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
+   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
    uint now = GetTickCount();
    uint interval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && LastDashboardUpdateMs != 0 && (uint)(now - LastDashboardUpdateMs) < interval)
+   if(!force && !instantTesterDash && LastDashboardUpdateMs != 0 && (uint)(now - LastDashboardUpdateMs) < interval)
       return;
    LastDashboardUpdateMs  = now;
    LastDashboardUpdateSec = TimeCurrent();
