@@ -2996,17 +2996,17 @@ void UpdateDashboard(DailyProtectionState &state)
      }
 
    w = MathMax(DashboardWidth, 375);
-   panelHeight = 646;
+   panelHeight = 726;
    x = DashboardRightGap;
    y = DashboardTopGap;
    tx = x + 12;
 
-   static bool s_dashBlockHistResetDone = false;
-   if(!g_dashRedesignV11Reset || !s_dashBlockHistResetDone)
+   static bool s_dashBlockDetailV2Reset = false;
+   if(!g_dashRedesignV11Reset || !s_dashBlockDetailV2Reset)
      {
       DeleteDashboardObjects();
       g_dashRedesignV11Reset   = true;
-      s_dashBlockHistResetDone = true;
+      s_dashBlockDetailV2Reset = true;
      }
 
 // Base Background Panel
@@ -3416,52 +3416,12 @@ void UpdateDashboard(DailyProtectionState &state)
                             MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw,
                             (InpStaircaseEnableN2BlockAndSLLock ? "ON (SPIKE/30M exempt)" : "DISABLED"));
 
-   int showBlk = MathMin(4, g_orderBlockHistCount);
+   int showBlk = MathMin(5, g_orderBlockHistCount);
    stRows[5] = StringFormat("--- LAST BLOCKED ORDERS (%d/%d) ---", showBlk, g_orderBlockHistCount);
    stClrs[5] = clrSkyBlue;
-   stTips[5] = "Latest distinct reasons why a new order was blocked (hover any row for full ticket/gap detail).";
-   if(showBlk == 0)
-     {
-      stRows[6] = "  (No blocked orders yet this session)";
-      stClrs[6] = clrGainsboro;
-      stTips[6] = "No order-creation blocks have been recorded yet.";
-     }
-   else
-     {
-      for(int bi = 0; bi < showBlk; bi++)
-        {
-         int    bType = g_orderBlockHistType[bi];
-         bool   isB   = (bType == OP_BUY  || bType == OP_BUYSTOP  || bType == OP_BUYLIMIT);
-         bool   isS   = (bType == OP_SELL || bType == OP_SELLSTOP || bType == OP_SELLLIMIT);
-         string sideC = isB ? "B" : (isS ? "S" : "?");
-         color  bClr  = isB ? clrDeepSkyBlue : (isS ? clrGold : clrSilver);
+   stTips[5] = "Latest 5 distinct reasons why a new order was blocked (gate + method + hits + live detail).";
 
-         string tStr = (g_orderBlockHistTime[bi] > 0)
-                       ? TimeToString(g_orderBlockHistTime[bi] + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
-                       : "--:--";
-         string gate = g_orderBlockHistHeadline[bi];
-         int pipePos = StringFind(gate, " | ", 0);
-         if(pipePos >= 0)
-            gate = StringSubstr(gate, pipePos + 3);
-         string mTag = g_orderBlockHistMethod[bi];
-         if(StringLen(mTag) > 14)
-            mTag = StringSubstr(mTag, 0, 13) + ".";
-         string hitsTag = (g_orderBlockHistHits[bi] > 1) ? StringFormat(" x%d", g_orderBlockHistHits[bi]) : "";
-         string rowTxt = (mTag != "")
-                         ? StringFormat("%s %s [%s] %s%s", tStr, sideC, mTag, gate, hitsTag)
-                         : StringFormat("%s %s %s%s", tStr, sideC, gate, hitsTag);
-         stRows[6 + bi] = rowTxt;
-         stClrs[6 + bi] = bClr;
-         stTips[6 + bi] = StringFormat("%s | %s%s | Hits=%d\n%s",
-                                       tStr,
-                                       g_orderBlockHistHeadline[bi],
-                                       (g_orderBlockHistMethod[bi] != "" ? " [" + g_orderBlockHistMethod[bi] + "]" : ""),
-                                       g_orderBlockHistHits[bi],
-                                       g_orderBlockHistDetail[bi]);
-        }
-     }
-
-   for(int si = 0; si < 10; si++)
+   for(int si = 0; si < 6; si++)
      {
       string lblName = DASH_PREFIX + "BLK_ROW_" + IntegerToString(si);
       int    rowY    = y + 366 + (si * 16);
@@ -3471,6 +3431,75 @@ void UpdateDashboard(DailyProtectionState &state)
       CreateDashboardLabel(lblName, txt, tx, rowY, 8, stClrs[si]);
       ObjectSetString(0, lblName, OBJPROP_TOOLTIP, stTips[si]);
      }
+   for(int oldSi = 6; oldSi < 10; oldSi++)
+      ObjectDelete(0, DASH_PREFIX + "BLK_ROW_" + IntegerToString(oldSi));
+
+   int maxHdrChars = MathMax(58, (int)((w - 24) / 5.9));
+   int maxDtlChars = MathMax(66, (int)((w - 24) / 5.2));
+   for(int bi = 0; bi < 5; bi++)
+     {
+      string hLbl = DASH_PREFIX + "BLK_DET_H_" + IntegerToString(bi);
+      string dLbl = DASH_PREFIX + "BLK_DET_D_" + IntegerToString(bi);
+      int    hy   = y + 464 + (bi * 28);
+      int    dy   = y + 477 + (bi * 28);
+
+      if(bi >= showBlk)
+        {
+         if(showBlk == 0 && bi == 0)
+           {
+            CreateDashboardLabel(hLbl, "  (No blocked orders yet this session)", tx, hy, 8, clrGainsboro);
+            ObjectSetString(0, hLbl, OBJPROP_TOOLTIP, "No order-creation blocks have been recorded yet.");
+            ObjectDelete(0, dLbl);
+           }
+         else
+           {
+            ObjectDelete(0, hLbl);
+            ObjectDelete(0, dLbl);
+           }
+         continue;
+        }
+
+      int    bType = g_orderBlockHistType[bi];
+      bool   isB   = (bType == OP_BUY  || bType == OP_BUYSTOP  || bType == OP_BUYLIMIT);
+      bool   isS   = (bType == OP_SELL || bType == OP_SELLSTOP || bType == OP_SELLLIMIT);
+      string sideS = isB ? "BUY" : (isS ? "SELL" : "?");
+      color  bClr  = isB ? clrDeepSkyBlue : (isS ? clrGold : clrSilver);
+
+      string tStr = (g_orderBlockHistTime[bi] > 0)
+                    ? TimeToString(g_orderBlockHistTime[bi] + (ServerToDubaiOffsetHours * 3600), TIME_MINUTES)
+                    : "--:--";
+      string gate = g_orderBlockHistHeadline[bi];
+      int pipePos = StringFind(gate, " | ", 0);
+      if(pipePos >= 0)
+         gate = StringSubstr(gate, pipePos + 3);
+      string mTag = g_orderBlockHistMethod[bi];
+      if(StringLen(mTag) > 18)
+         mTag = StringSubstr(mTag, 0, 17) + ".";
+      string hitsTag = (g_orderBlockHistHits[bi] > 1) ? StringFormat(" x%d", g_orderBlockHistHits[bi]) : "";
+      string hdrTxt = (mTag != "")
+                      ? StringFormat("%s %s [%s] %s%s", tStr, sideS, mTag, gate, hitsTag)
+                      : StringFormat("%s %s %s%s", tStr, sideS, gate, hitsTag);
+      if(StringLen(hdrTxt) > maxHdrChars)
+         hdrTxt = StringSubstr(hdrTxt, 0, maxHdrChars - 2) + "..";
+
+      string dtlRaw = g_orderBlockHistDetail[bi];
+      StringReplace(dtlRaw, "\r", " ");
+      StringReplace(dtlRaw, "\n", " ");
+      string dtlTxt = (dtlRaw != "") ? ("  -> " + dtlRaw) : ("  -> " + g_orderBlockHistHeadline[bi]);
+      if(StringLen(dtlTxt) > maxDtlChars)
+         dtlTxt = StringSubstr(dtlTxt, 0, maxDtlChars - 2) + "..";
+
+      string fullTip = StringFormat("%s | %s%s | Hits=%d\n%s",
+                                    tStr,
+                                    g_orderBlockHistHeadline[bi],
+                                    (g_orderBlockHistMethod[bi] != "" ? " [" + g_orderBlockHistMethod[bi] + "]" : ""),
+                                    g_orderBlockHistHits[bi],
+                                    g_orderBlockHistDetail[bi]);
+      CreateDashboardLabel(hLbl, hdrTxt, tx, hy, 8, bClr);
+      ObjectSetString(0, hLbl, OBJPROP_TOOLTIP, fullTip);
+      CreateDashboardLabel(dLbl, dtlTxt, tx, dy, 7, C'195,210,225');
+      ObjectSetString(0, dLbl, OBJPROP_TOOLTIP, fullTip);
+     }
 
 // ==========================================================
 // SECTION 6: DAILY LOGS & ERROR TRACKER (DEMO / LIVE / TESTER)
@@ -3478,15 +3507,15 @@ void UpdateDashboard(DailyProtectionState &state)
    EnsureDailyLogFilesReady(false);
    string dashEnvMode = GetLoggerEnvMode();
    color  dashEnvClr  = (dashEnvMode == "LIVE") ? clrLime : ((dashEnvMode == "DEMO") ? clrAqua : clrGold);
-   CreateDashboardPanel(DASH_PREFIX+"SEC_LOG", x, y+530, w, 18, C'28,38,50');
+   CreateDashboardPanel(DASH_PREFIX+"SEC_LOG", x, y+610, w, 18, C'28,38,50');
    string dashLogHdr = StringFormat("--- DAILY LOGS [%s | Acc #%s | EA_Logs\\%s] ---", dashEnvMode, GetLoggerAccountIdStr(), dashEnvMode);
-   CreateDashboardLabel(DASH_PREFIX+"LOG_H", dashLogHdr, tx, y+532, 8, dashEnvClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_H", dashLogHdr, tx, y+612, 8, dashEnvClr);
 
    string dashErrLogFile = "LOG FILE  : " + GetActiveErrorLogDisplayName();
-   CreateDashboardLabel(DASH_PREFIX+"LOG_FILE", dashErrLogFile, tx, y+550, 8, dashEnvClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_FILE", dashErrLogFile, tx, y+630, 8, dashEnvClr);
 
    string dashCsvLogFile = "ORDER CSV : " + GetActiveOrderCsvDisplayName();
-   CreateDashboardLabel(DASH_PREFIX+"CSV_FILE", dashCsvLogFile, tx, y+566, 8, clrWhite);
+   CreateDashboardLabel(DASH_PREFIX+"CSV_FILE", dashCsvLogFile, tx, y+646, 8, clrWhite);
 
    string dashErrTrack = "";
    color  dashErrClr   = clrLime;
@@ -3513,7 +3542,7 @@ void UpdateDashboard(DailyProtectionState &state)
                                      g_dailyErrorCount, g_lastLoggedErrorCode, shortOp, errClock);
          dashErrClr   = clrTomato;
         }
-   CreateDashboardLabel(DASH_PREFIX+"LOG_ERR", dashErrTrack, tx, y+582, 8, dashErrClr);
+   CreateDashboardLabel(DASH_PREFIX+"LOG_ERR", dashErrTrack, tx, y+662, 8, dashErrClr);
 
 // ==========================================================
 // RESUME TRADING BUTTON (Manual unpause on chart click)
@@ -3550,7 +3579,7 @@ void UpdateDashboard(DailyProtectionState &state)
          btnBrd  = clrLime;
         }
 
-   CreateDashboardButton(btnName, btnText, x + 20, y + 604, w - 20, 32, btnBg, btnTxt, btnBrd);
+   CreateDashboardButton(btnName, btnText, x + 20, y + 684, w - 20, 32, btnBg, btnTxt, btnBrd);
   }
 
 

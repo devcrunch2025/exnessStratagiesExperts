@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.43"
+#property version     "41.57"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -51,8 +51,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpOnlySpikeOrders = false; // TRUE = Only Spike orders (SPIKE/FALL/HIKE/RISE/SPK_REV/M7) | FALSE = All orders
   bool InpOnlySpikeOrdersWhenSpikeActive = true; // TRUE = While Spike signal is active, block ALL non-SPIKE order creation
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-7083 100GAP (41.43) TstInstDash";
+string glbVersion      = "LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-7097 100GAP (41.57) SpkTgtBothBkt";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -121,6 +121,7 @@ bool   InpSpikeResumeBypassCooldown         = true;  // Bypass ResumeDayTradingM
 bool   InpPauseAfterType3SpikeEnd            = true;  // V-SMALL-1150: After Type 3 Spike auto-resume ends & Type 3 orders close, pause trading until next spike
 bool   InpPauseDayProfitDuringSpike          = true;  // Pause Day Profit calculation when Spike initiates; collect full profit & resume after Spike ends
 bool   InpContinueDayProfitOnOppLossInSpike  = true;  // Priority 1: Continue Day Profit calculation during Spike if any opposite open order is in loss
+bool   InpSpikeTargetRequireBothBuckets      = true;  // LIVE 7097: During active Spike, only allow Daily/Step Equity Target when BOTH BUY (>=1) AND SELL (>=1) buckets are open
 bool   ResumeDayTradingOnCircleSignal       = false; // Auto-resume Day Equity trading when a new Red (EQH-R) or Green (EQL-G) circle signal is created
 bool   InpCircleResumeBypassCooldown        = true;  // Bypass ResumeDayTradingMinCooldownMin immediately when a new circle signal is created
 bool   InpResumeOnHLineEmaDist               = false;//true;//false;//true;  // V-SMALL-1151: Auto-resume & create H-line orders when EMAdir aligns + H-line started + live EMA dist > $500 (ignore EMAangle)
@@ -134,6 +135,7 @@ enum ENUM_RESUME_DAY_MODE
    RESUME_MODE_FULL_TARGET  = 1  // Restart full DailyEquityStopUSD (Basic target mode)
   };
 ENUM_RESUME_DAY_MODE InpResumeDayTradingTargetMode = RESUME_MODE_TRAIL_STEP; // Resume Target Mode [0=Trail Step Mode, 1=Full Target]
+bool   InpContinuousTradingMode             = true; // LIVE 7087/7088: TRUE = tighten SL to live price & reset without pausing (manual Pause & max-loss still halt) | FALSE = tighten SL to live price & pause for signal resume
 int    InpTradingResumeIconCode             = 241;  // Chart icon Wingdings code for Trading Resume (241=Play, 251=Check, 159=Circle)
 bool   InpShowDayEqStepVLines               = false; // Day Equity chart: false = clean dots+short tags for Steps/Eq>Bal; true = add thin dotted vertical lines
 bool   InpCloseOrdersOnManualPause          = false; // When clicking Pause Trading: false = delete pending only & keep open market orders; true = close all market orders
@@ -607,16 +609,19 @@ bool     g_rngRevHistoryScanned        = false;
 datetime g_lastRngRevLowTime           = 0;
 datetime g_lastRngRevHighTime          = 0;
 //--- Range Revisit Stage 1: Block Chasing & Tighten Profit SL (ON) ---
-bool     InpRngRevEnableChasingBlock   = true;   // Stage 1: E-LOW/L-LOW blocks SELLs, E-HIGH/H-HIGH blocks BUYs
+bool     InpRngRevEnableChasingBlock   = true;   // LIVE 7091: Restored 45m E-LOW/E-HIGH chasing block (winning SL lock also stays ON)
 bool     InpRngRevExemptTrendAlignedSsl = false; // LIVE 7079: Do NOT exempt trend-aligned SSL/MOM through E-LOW/E-HIGH blocks
 // ===== PRIOR E-LOW/E-HIGH & EQL-G/EQH-R WAIT GUARD (LIVE 7079, SPIKE EXEMPT) =====
-bool     InpEnablePriorSrWaitGuard      = true;   // Block SSL/MOM/ReEntry pushing into recent E-LOW/E-HIGH/EQL-G/EQH-R levels (SPIKE exempt)
+bool     InpEnablePriorSrWaitGuard      = true;   // LIVE 7091: Restored Prior S/R Wait Guard (with EqMinAge2h; SPIKE exempt) + ManagePriorSrProfitStopLoss() ON
 double   InpPriorSrZoneRaw              = 200.0;  // Danger zone (+/-$200 raw) around prior support/resistance level
 double   InpPriorSrBreakoutRaw          = 250.0;  // Strong single M1 close ($250 raw) past level unlocks immediately
 int      InpPriorSrConfirmCloses        = 2;      // OR consecutive closed M1 candles past the level to unlock
 int      InpPriorSrLookbackHours        = 24;     // Look back 24 hours for prior E-LOW/E-HIGH/EQL-G/EQH-R levels
+int      InpPriorSrEqMinAgeMinutes      = 120;    // LIVE 7084: Ignore EQH-R/EQL-G in wait guard if < 2h old (skips micro-chop; E-HIGH/E-LOW remain immediate; ProfSL uses all)
 bool     InpEnablePriorSrProfitSL       = true;   // LIVE 7080: Lock profitable order SL at E-HIGH/E-LOW/EQL-G/EQH-R level
 bool     InpPriorSrProfitSLIncludeVLines = true;  // LIVE 7081: Also lock profitable order SL at V / V-R signal lines (profit-SL only; no entry block)
+bool     InpPriorSrProfitSLOnOppSsl     = true;   // LIVE 7093: On opposite SSL flip (e.g. BUY open + SELL SSL), call PriorSrProfitSL & tighten profit SL to live-$50
+bool     InpPriorSrProfitSLOnAllSignals = true;   // LIVE 7094/7096: On EVERY live signal/pattern/icon/label, call PriorSrProfitSL & tighten ALL winning BUY+SELL orders to live-$50
 double   InpPriorSrProfitSLMinUSD       = 0.50;   // Minimum net floating profit ($0.50 * mult) to engage E-HIGH/E-LOW/V SL lock
 double   InpPriorSrProfitSLMinLiveGapRaw = 50.0;  // Minimum raw clearance ($50) between locked level and live Bid/Ask
 int      InpRngRevBlockMinutes         = 45;     // Max minutes to block chasing after a major revisit
@@ -1194,6 +1199,7 @@ bool     HasVShapeSignalOrder(int direction, datetime signalTime);
 int      CreateVShapeReverseOrder(int direction, int pivotShift, double gapRaw);
 int      ModifyProfitOrdersSLOnVSignal(int signalDirection, double gapRaw);
 void     ResumeDayTradingOnSignal(string reason);
+void     ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipGlobalFlag = false);
 bool     IsPatternSwingHigh(int shift, int strength = 2);
 bool     IsPatternSwingLow(int shift, int strength = 2);
 bool     DetectDoubleTopBottom(int direction, int signalShift, double &outRangeRaw);
@@ -3673,6 +3679,7 @@ int CreateRecoveringStrengthOrder(int direction, datetime signalTime, double pea
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
       return -1;
+   ProtectProfitOrdersOnOppositeSignal(direction, (direction == 1 ? "RSB BUY" : "RSB SELL"));
    if(InpResumeDayTradingOnAllPatternSignals)
       ResumeDayTradingOnSignal("RSB " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
    if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
@@ -13335,6 +13342,10 @@ void TrackEmaFlip()
          ApplyEmaFlipWideBreathingProtection(LastTrackedEmaDirection, currentDirection);
         }
 
+      // LIVE 7095: On EMA direction flip, immediately protect opposite-side winners via PriorSrProfitSL + live-$50 SL
+      if(currentDirection == 1 || currentDirection == -1)
+         ProtectProfitOrdersOnOppositeSignal(currentDirection, (currentDirection == 1 ? "EMA FLIP BULL" : "EMA FLIP BEAR"));
+
       // Remove stale pending orders that point against the newly flipped EMA direction.
       // This does not close or modify already-open market positions.
       DeleteOppositePendingOrdersOnEmaFlip(currentDirection);
@@ -16517,13 +16528,31 @@ bool HasOppositeLosingOrderDuringSpike(int spikeDir, double &outOppLossUSD)
    return found;
   }
 
+bool HasBothBuyAndSellOpenOrders(int &outBuyCnt, int &outSellCnt)
+  {
+   outBuyCnt  = 0;
+   outSellCnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType == OP_BUY)
+         outBuyCnt++;
+      else if(oType == OP_SELL)
+         outSellCnt++;
+     }
+   return (outBuyCnt >= 1 && outSellCnt >= 1);
+  }
+
 //+------------------------------------------------------------------+
 //| SyncDayProfitSpikePauseState                                     |
-//| Priority 1: If Spike is active AND opposite order(s) are in loss |
-//|             -> keep Day Profit running to close losing orders.   |
-//| Priority 2: Once no opposite losing orders remain during Spike   |
-//|             -> pause Day Profit, collect full spike profit, then |
-//|             shift baselines & resume cleanly after Spike ends.   |
+//| LIVE 7097: When InpSpikeTargetRequireBothBuckets=true, during    |
+//| active Spike allow Day/Step Equity Target ONLY when BOTH BUY>=1  |
+//| and SELL>=1 buckets are open; single-side Spike stays paused so  |
+//| Spike Ladder collects full profit cleanly.                       |
 //+------------------------------------------------------------------+
 bool SyncDayProfitSpikePauseState()
   {
@@ -16536,29 +16565,50 @@ bool SyncDayProfitSpikePauseState()
       return false;
      }
 
-   bool     spikeDetected = ShouldHoldDayProfitForActiveSpike();
-   bool     oppInLoss     = false;
-   double   oppLossUSD    = 0.0;
-   int      spkDir        = 0;
+   bool     spikeDetected  = ShouldHoldDayProfitForActiveSpike();
+   bool     oppInLoss      = false;
+   bool     allowInSpike   = false;
+   int      spkBuyCnt      = 0, spkSellCnt = 0;
+   double   oppLossUSD     = 0.0;
+   int      spkDir         = 0;
 
-   if(spikeDetected && InpContinueDayProfitOnOppLossInSpike)
+   if(spikeDetected)
      {
-      spkDir    = GetActiveSpikeDirectionForDayProfitPause();
-      oppInLoss = HasOppositeLosingOrderDuringSpike(spkDir, oppLossUSD);
+      spkDir = GetActiveSpikeDirectionForDayProfitPause();
+      if(InpSpikeTargetRequireBothBuckets)
+        {
+         allowInSpike = HasBothBuyAndSellOpenOrders(spkBuyCnt, spkSellCnt);
+         oppInLoss    = allowInSpike;
+        }
+      else if(InpContinueDayProfitOnOppLossInSpike)
+        {
+         oppInLoss    = HasOppositeLosingOrderDuringSpike(spkDir, oppLossUSD);
+         allowInSpike = oppInLoss;
+        }
      }
 
    bool     prevOppBypass = g_dayProfitSpikeBypassedByOppLoss;
-   g_dayProfitSpikeBypassedByOppLoss = (spikeDetected && oppInLoss);
+   g_dayProfitSpikeBypassedByOppLoss = (spikeDetected && allowInSpike);
 
    if(g_dayProfitSpikeBypassedByOppLoss && !prevOppBypass)
      {
-      PrintFormat(">>> [DAY PROFIT PRIORITY 1: CLOSE OPPOSITE LOSS] Active %s Spike with open opposite losing orders ($%.2f) -> Continuing Day Profit calculation to close loss first!",
-                  (spkDir == 1 ? "BULL" : "BEAR"), oppLossUSD);
-      LogEAEvent("INFO", "DAY_PROFIT_SPIKE_OPP_LOSS",
-                 StringFormat("Continuing DayProfit for opposite loss ($%.2f, SpikeDir=%+d)", oppLossUSD, spkDir));
+      if(InpSpikeTargetRequireBothBuckets)
+        {
+         PrintFormat(">>> [DAY PROFIT ALLOWED IN SPIKE: BUY+SELL COMBO] Active %s Spike with BUY=%d & SELL=%d open -> Daily/Step Equity Target ENABLED!",
+                     (spkDir == 1 ? "BULL" : "BEAR"), spkBuyCnt, spkSellCnt);
+         LogEAEvent("INFO", "DAY_PROFIT_SPIKE_BOTH_BUCKETS",
+                    StringFormat("Continuing DayProfit for BUY=%d + SELL=%d combo (SpikeDir=%+d)", spkBuyCnt, spkSellCnt, spkDir));
+        }
+      else
+        {
+         PrintFormat(">>> [DAY PROFIT PRIORITY 1: CLOSE OPPOSITE LOSS] Active %s Spike with open opposite losing orders ($%.2f) -> Continuing Day Profit calculation to close loss first!",
+                     (spkDir == 1 ? "BULL" : "BEAR"), oppLossUSD);
+         LogEAEvent("INFO", "DAY_PROFIT_SPIKE_OPP_LOSS",
+                    StringFormat("Continuing DayProfit for opposite loss ($%.2f, SpikeDir=%+d)", oppLossUSD, spkDir));
+        }
      }
 
-   bool     spikeActive = (spikeDetected && !oppInLoss);
+   bool     spikeActive = (spikeDetected && !allowInSpike);
    double   curEquity   = (AccountEquity() > 0.0) ? AccountEquity() : AccountBalance();
    datetime nowTime     = TimeCurrent();
 
@@ -16605,11 +16655,11 @@ bool SyncDayProfitSpikePauseState()
          g_dayProfitSpikePauseStartTime   = 0;
 
          PrintFormat(">>> [DAY PROFIT RESUMED AFTER SPIKE] %s | SpikeDelta=%s$%.2f | ResumeEq=$%.2f | Adjusted DayBase=$%.2f | NextStep=$%.2f",
-                     (oppInLoss ? "Opposite losing order opened (closing loss first)" : "Spike stopped!"),
+                     (allowInSpike ? (InpSpikeTargetRequireBothBuckets ? "BUY+SELL bucket combo active" : "Opposite losing order opened (closing loss first)") : "Spike stopped!"),
                      (spikeDelta >= 0.0 ? "+" : ""), spikeDelta, curEquity, g_dayOpeningBalance, g_dailyEquityNextStepTarget);
          LogEAEvent("INFO", "DAY_PROFIT_SPIKE_RESUME",
                     StringFormat("Resumed DayProfit (%s) | SpikeDelta=%+.2f CurEq=$%.2f DayBase=$%.2f",
-                                 (oppInLoss ? "OppLoss" : "SpikeEnd"), spikeDelta, curEquity, g_dayOpeningBalance));
+                                 (allowInSpike ? (InpSpikeTargetRequireBothBuckets ? "BothBuckets" : "OppLoss") : "SpikeEnd"), spikeDelta, curEquity, g_dayOpeningBalance));
         }
 
    return g_dayProfitPausedBySpike;
@@ -16767,6 +16817,12 @@ bool IsDailyEquityStopReached()
 // Pause Day Profit calculation (Target, Steps, Retrace/Safety Floor) while Spike is active
    if(IsDayProfitPausedBySpike())
       return g_dailyEquityTradingBlocked;
+   if(InpSpikeTargetRequireBothBuckets && ShouldHoldDayProfitForActiveSpike())
+     {
+      int _chkB = 0, _chkS = 0;
+      if(!HasBothBuyAndSellOpenOrders(_chkB, _chkS))
+         return g_dailyEquityTradingBlocked;
+     }
 
    int hoursDecay = 0;
    double decayUSD = 0.0;
@@ -16848,29 +16904,44 @@ bool IsDailyEquityStopReached()
          g_dailyEquityNextStepBaseEquity = postCloseResEq;
         }
 
-      // Stop trading and pause for the day when coming back to floor of maximum collected profit
+      // Stop trading / reset cycle when coming back to floor of maximum collected profit
       if(curEquity <= resumedFloorEquity)
         {
+         DrawDayEquityHitVLine("RES_RETRACE_STOP",
+                               (InpContinuousTradingMode ? "R-RESET" : "R-STOP"),
+                               curEquity, C'230,126,34', STYLE_DASH, 1,
+                               StringFormat("DAY RESUMED %s | PeakProfit=$%.2f Steps=%d Floor=$%.2f",
+                                            (InpContinuousTradingMode ? "RESET" : "STOP"), profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity));
+         LogEAEvent("WARN", "DAILY_EQUITY_RESUMED_RETRACE_STOP",
+                    StringFormat("Mode=%s | PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
+                                 (InpContinuousTradingMode ? "CONTINUOUS_RESET" : "PAUSE"),
+                                 profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
+
+         if(InpContinuousTradingMode)
+           {
+            PrintFormat(">>> [CONTINUOUS RETRACE RESET (RESUMED LEG)] Peak profit was $%.2f (%d steps). Equity dropped to floor ($%.2f <= $%.2f). %s and continuing immediately (no pause).",
+                        profitInResumedLeg, g_dailyEquityStepCount, curEquity, resumedFloorEquity,
+                        (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders"));
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityResumedRetraceReset", "Resumed Leg Retrace Floor Reset");
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(false);
+            PerformDayTradingResume("CONTINUOUS RETRACE FLOOR RESET (RESUMED)");
+            return false;
+           }
+
          g_dailyEquityTradingBlocked    = true;
          g_dailyEquityPauseTime         = TimeCurrent();
          g_dailyEquityPauseSSLDirection = GetCurrentSSLDirection();
          g_dailyEquityPauseSslFlipped   = false;
-
-         PrintFormat(">>> [DAILY EQUITY RETRACE STOP (RESUMED LEG)] Maximum peak profit collected was $%.2f (%d steps). Equity dropped to floor ($%.2f <= $%.2f). Closing all orders and pausing until next day Dubai reset (%s).",
-                     profitInResumedLeg, g_dailyEquityStepCount, curEquity, resumedFloorEquity, GetNextSessionWaitHourStr(dubaiTime));
-
-         DrawDayEquityHitVLine("RES_RETRACE_STOP",
-                               "R-STOP",
-                               curEquity, C'230,126,34', STYLE_DASH, 1,
-                               StringFormat("DAY RESUMED STOP | PeakProfit=$%.2f Steps=%d Floor=$%.2f", profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity));
-         LogEAEvent("WARN", "DAILY_EQUITY_RESUMED_RETRACE_STOP",
-                    StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
-                                 profitInResumedLeg, g_dailyEquityStepCount, resumedFloorEquity, resumedFloorPct, curEquity));
-         CloseAndDeleteAllEAOrdersOnTradingStop(false);
-
-         // Reuse existing daily resume function //venu
-         PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 3");
-
+         PrintFormat(">>> [DAILY EQUITY RETRACE STOP (RESUMED LEG)] Maximum peak profit collected was $%.2f (%d steps). Equity dropped to floor ($%.2f <= $%.2f). %s and pausing for signal resume (or Dubai reset %s).",
+                     profitInResumedLeg, g_dailyEquityStepCount, curEquity, resumedFloorEquity,
+                     (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders"),
+                     GetNextSessionWaitHourStr(dubaiTime));
+         if(InpDayEqHitUseLiveSLInsteadOfClose)
+            SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityResumedRetracePause", "Resumed Leg Retrace Floor Pause");
+         else
+            CloseAndDeleteAllEAOrdersOnTradingStop(false);
          return true;
         }
      }
@@ -16963,29 +17034,44 @@ bool IsDailyEquityStopReached()
             g_dailyEquityNextStepBaseEquity = postCloseStepEq;
            }
 
-         // Stop trading and pause for the day when coming back to tiered floor of maximum collected profit
+         // Stop trading / reset cycle when coming back to tiered floor of maximum collected profit
          if(curEquity <= floorEquity)
            {
+            DrawDayEquityHitVLine("RETRACE_STOP",
+                                  (InpContinuousTradingMode ? "RESET" : "STOP"),
+                                  curEquity, C'230,126,34', STYLE_DASH, 1,
+                                  StringFormat("DAY RETRACE %s | PeakProfit=$%.2f Steps=%d Floor=$%.2f",
+                                               (InpContinuousTradingMode ? "RESET" : "STOP"), totalPeakProfit, g_dailyEquityStepCount, floorEquity));
+            LogEAEvent("WARN", "DAILY_EQUITY_RETRACE_STOP",
+                       StringFormat("Mode=%s | PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
+                                    (InpContinuousTradingMode ? "CONTINUOUS_RESET" : "PAUSE"),
+                                    totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
+
+            if(InpContinuousTradingMode)
+              {
+               Print(StringFormat("[CONTINUOUS RETRACE RESET] Peak profit was $%.2f (Daily target + %d x $%.0f steps). Equity dropped to %.0f%% floor ($%.2f <= $%.2f). %s and continuing immediately (no pause).",
+                                  totalPeakProfit, g_dailyEquityStepCount, stepUSD, currentFloorPct, curEquity, floorEquity,
+                                  (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders")));
+               if(InpDayEqHitUseLiveSLInsteadOfClose)
+                  SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityRetraceReset", "Daily Retrace Floor Reset");
+               else
+                  CloseAndDeleteAllEAOrdersOnTradingStop(false);
+               PerformDayTradingResume("CONTINUOUS RETRACE FLOOR RESET");
+               return false;
+              }
+
             g_dailyEquityTradingBlocked    = true;
             g_dailyEquityPauseTime         = TimeCurrent();
             g_dailyEquityPauseSSLDirection = GetCurrentSSLDirection();
             g_dailyEquityPauseSslFlipped   = false;
-
-            Print(StringFormat("[DAILY EQUITY RETRACE STOP] Maximum peak profit collected was $%.2f (Daily target + %d x $%.0f steps). Equity dropped to %.0f%% floor ($%.2f <= $%.2f). Closing all orders and pausing until next day Dubai reset (%s).",
-                               totalPeakProfit, g_dailyEquityStepCount, stepUSD, currentFloorPct, curEquity, floorEquity, GetNextSessionWaitHourStr(dubaiTime)));
-
-            DrawDayEquityHitVLine("RETRACE_STOP",
-                                  "STOP",
-                                  curEquity, C'230,126,34', STYLE_DASH, 1,
-                                  StringFormat("DAY RETRACE STOP | PeakProfit=$%.2f Steps=%d Floor=$%.2f", totalPeakProfit, g_dailyEquityStepCount, floorEquity));
-            LogEAEvent("WARN", "DAILY_EQUITY_RETRACE_STOP",
-                       StringFormat("PeakProfit=$%.2f | Steps=%d | Floor=$%.2f | Pct=%.0f%% | CurEq=$%.2f",
-                                    totalPeakProfit, g_dailyEquityStepCount, floorEquity, currentFloorPct, curEquity));
-            CloseAndDeleteAllEAOrdersOnTradingStop(false);
-
-            // Reuse existing daily resume function //venu
-            PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 1");
-
+            Print(StringFormat("[DAILY EQUITY RETRACE STOP] Maximum peak profit collected was $%.2f (Daily target + %d x $%.0f steps). Equity dropped to %.0f%% floor ($%.2f <= $%.2f). %s and pausing for signal resume (or Dubai reset %s).",
+                               totalPeakProfit, g_dailyEquityStepCount, stepUSD, currentFloorPct, curEquity, floorEquity,
+                               (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders"),
+                               GetNextSessionWaitHourStr(dubaiTime)));
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityRetracePause", "Daily Retrace Floor Pause");
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(false);
             return true;
            }
         }
@@ -17252,20 +17338,39 @@ bool IsDailyEquityStopReachedAlldays()
 
 // Print("targetEquity: ", DoubleToString(targetEquity, 2), " AccountEquity(): ", DoubleToString(AccountEquity(), 2));
 
-// Stop trading if equity hits or exceeds the target
+// Stop trading / reset cycle if equity hits or exceeds the target
    if(AccountEquity() >= targetEquity)
      {
+      if(InpSpikeTargetRequireBothBuckets && ShouldHoldDayProfitForActiveSpike())
+        {
+         int _chkBA = 0, _chkSA = 0;
+         if(!HasBothBuyAndSellOpenOrders(_chkBA, _chkSA))
+            return false;
+        }
+      if(InpContinuousTradingMode)
+        {
+         Print("[CONTINUOUS DAILY TARGET RESET] ",
+               (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders"),
+               " and continuing immediately (no pause).");
+         if(InpDayEqHitUseLiveSLInsteadOfClose)
+            SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityAlldaysReset", "Daily Target Hit Reset");
+         else
+            CloseAndDeleteAllEAOrdersOnTradingStop();
+         PerformDayTradingResume("CONTINUOUS DAILY TARGET RESET");
+         return false;
+        }
+
       g_dailyEquityTradingBlocked    = true;
       g_dailyEquityPauseTime         = TimeCurrent();
       g_dailyEquityPauseSSLDirection = GetCurrentSSLDirection();
       g_dailyEquityPauseSslFlipped   = false;
-
-      Print("[DAILY EQUITY PROFIT TARGET HIT] Closing all orders and pausing until new day.");
-
-      CloseAndDeleteAllEAOrdersOnTradingStop();
-
-      // Reuse existing daily resume function //venu
-      PerformDayTradingResume("RESUMED SAFETY FLOOR HIT");
+      Print("[DAILY EQUITY PROFIT TARGET HIT] ",
+            (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing all orders"),
+            " and pausing until signal resume / new day.");
+      if(InpDayEqHitUseLiveSLInsteadOfClose)
+         SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityAlldaysPause", "Daily Target Hit Pause");
+      else
+         CloseAndDeleteAllEAOrdersOnTradingStop();
       return true;
      }
 
@@ -18944,6 +19049,8 @@ void OnDetectedLiquidityHLine(datetime lineStart, double linePrice, bool isRedLi
    if(!g_directHLineOrdersInitialized || !EAStartupComplete)
       return;
 
+   ProtectProfitOrdersOnOppositeSignal((isRedLine ? -1 : 1), (isRedLine ? "EQH-R LINE" : "EQL-G LINE"));
+
    if(!InpEnableDirectHLineStartOrders)
       return;
    if(isRedLine && !InpCreateSellOnRedHLineStarted)
@@ -19617,30 +19724,49 @@ void OnTick()
 
       if(g_type3SpikeResumeEndDetected && CountOpenType3MarketOrders(false) == 0)
         {
-         g_dailyEquityTradingBlocked       = true;
-         g_dailyEquityPauseTime            = TimeCurrent();
-         g_dailyEquityPauseSSLDirection    = GetCurrentSSLDirection();
-         g_dailyEquityPauseSslFlipped      = false;
-         g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
-         g_wasTradingPausedLastTick        = true;
-         g_resumedByType3SpikeOnly         = false;
-         g_type3SpikeResumeEndDetected     = false;
-         g_type3SpikeResumeBaselineEndTime = 0;
-         isTradingPausedOrBlocked          = true;
+         if(InpContinuousTradingMode)
+           {
+            g_resumedByType3SpikeOnly         = false;
+            g_type3SpikeResumeEndDetected     = false;
+            g_type3SpikeResumeBaselineEndTime = 0;
+            Print(">>> [CONTINUOUS POST-SPIKE RESET] Type 3 Spike ended & open Type 3 orders flat -> ",
+                  (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing leftovers"),
+                  " & continuing immediately (no pause).");
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityPostSpikeReset", "Post-Spike Reset");
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(false);
+            PerformDayTradingResume("CONTINUOUS POST-SPIKE RESET");
+           }
+         else
+           {
+            g_dailyEquityTradingBlocked       = true;
+            g_dailyEquityPauseTime            = TimeCurrent();
+            g_dailyEquityPauseSSLDirection    = GetCurrentSSLDirection();
+            g_dailyEquityPauseSslFlipped      = false;
+            g_dailyEquityPauseNeedsFreshSpike = curType3SpikeActive;
+            g_wasTradingPausedLastTick        = true;
+            g_resumedByType3SpikeOnly         = false;
+            g_type3SpikeResumeEndDetected     = false;
+            g_type3SpikeResumeBaselineEndTime = 0;
+            isTradingPausedOrBlocked          = true;
 
-         PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> Pausing trading until next Type 3 Spike (NeedFreshSpike=%s).",
-                     (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
-         CloseAndDeleteAllEAOrdersOnTradingStop(false);
-
-         // Reuse existing daily resume function //venu
-         PerformDayTradingResume("RESUMED SAFETY FLOOR HIT 2 ");
+            PrintFormat(">>> [POST-SPIKE PAUSE] Type 3 Spike ended & open Type 3 orders flat -> %s & pausing until next Type 3 Spike (NeedFreshSpike=%s).",
+                        (InpDayEqHitUseLiveSLInsteadOfClose ? "Modifying SL to live price + deleting pendings" : "Closing leftovers"),
+                        (g_dailyEquityPauseNeedsFreshSpike ? "YES" : "NO"));
+            if(InpDayEqHitUseLiveSLInsteadOfClose)
+               SecureAllOpenOrdersLiveSLOnDayEqHit("DailyEquityPostSpikePause", "Post-Spike Pause");
+            else
+               CloseAndDeleteAllEAOrdersOnTradingStop(false);
+           }
         }
      }
 
    if(isTradingPausedOrBlocked)
      {
-      // Safety check: ensure non-exempt EA orders are truly closed and pending deleted (profitable Type 3 buckets remain guarded by ManageSpikeProfitLadder)
-      if(!g_manualTradingPaused || InpCloseOrdersOnManualPause)
+      // Safety check: ensure non-exempt EA orders are closed only when Live-SL mode is OFF, or on hard max-loss / ladder stop
+      if((!g_manualTradingPaused || InpCloseOrdersOnManualPause) &&
+         (!InpDayEqHitUseLiveSLInsteadOfClose || g_dailyEquityAdverseLossHitToday || DayProfitLadderTradingStopped))
         {
          bool canProtectSpikeHere = (InpProtectProfitableSpikeOnRetraceStop &&
                                      !g_dailyEquityAdverseLossHitToday &&
@@ -19687,6 +19813,10 @@ void OnTick()
             ProcessRangeRevisitReversalEntries();
            }
         }
+
+      // LIVE 7086: Keep locking profitable SLs at E-HIGH/E-LOW/EQH-R/EQL-G/V/V-R even while paused
+      if(!TradeOperationFailedThisTick)
+         ManagePriorSrProfitStopLoss();
 
       if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting)
         {
@@ -20030,6 +20160,7 @@ void OnTick()
                g_lastVShapeBuySignalTime = pivotTime;
                ResumeDayTradingOnSignal("BULLISH V SIGNAL");
                ModifyProfitOrdersSLOnVSignal(1, InpVSignalProfitOrderSLGapRaw);
+               ProtectProfitOrdersOnOppositeSignal(1, "V BUY");
                CreateVShapeReverseOrder(1, pivotShift, bullishVGapRaw);
               }
            }
@@ -20068,6 +20199,7 @@ void OnTick()
                g_lastVShapeSellSignalTime = pivotTime;
                ResumeDayTradingOnSignal("V REVERSE SELL SIGNAL");
                ModifyProfitOrdersSLOnVSignal(-1, InpVSignalProfitOrderSLGapRaw);
+               ProtectProfitOrdersOnOppositeSignal(-1, "V-R SELL");
                CreateVShapeReverseOrder(-1, pivotShift, bearishVGapRaw);
               }
            }
@@ -20090,6 +20222,8 @@ void OnTick()
          DrawTrendExhaustionIcon(1, exhaustionDirection, exhaustionRunMatches, exhaustionRangeRaw);
          if(!g_trendExhaustionPatternWasActive)
            {
+            if(exhaustionDirection == 1 || exhaustionDirection == -1)
+               ProtectProfitOrdersOnOppositeSignal(exhaustionDirection, (exhaustionDirection == 1 ? "EXHAUSTION BUY" : "EXHAUSTION SELL"));
             string exhaustionSymbolUpper = Symbol();
             StringToUpper(exhaustionSymbolUpper);
             if(StringFind(exhaustionSymbolUpper, "GOLD", 0) >= 0 ||
@@ -20767,6 +20901,7 @@ void OnTickCore()
         }
       if(allowFlipCleanup)
         {
+         ProtectProfitOrdersOnOppositeSslFlip(currentSSLDirection);
          if(DeletePendingOrdersOnSSLChange)
            {
             CloseAllPendingOrdersOnSSLChange(LastTrackedSSLDirection, currentSSLDirection);
@@ -29812,6 +29947,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
                                        InpRngRevBlockMinutes, prevLow - MathMax(50.0, InpRngRevBreakoutUnlockRaw)));
                if(InpRngRevLockWinningSL && InpRngRevLockProfitSLGapRaw > 0.0)
                   TightenOppositeProfitOrdersOnRangeRevisit(-1, InpRngRevLockProfitSLGapRaw, lowTag);
+               ProtectProfitOrdersOnOppositeSignal(1, lowTag);
               }
            }
         }
@@ -29903,6 +30039,7 @@ void UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false)
                                        InpRngRevBlockMinutes, prevHigh + MathMax(50.0, InpRngRevBreakoutUnlockRaw)));
                if(InpRngRevLockWinningSL && InpRngRevLockProfitSLGapRaw > 0.0)
                   TightenOppositeProfitOrdersOnRangeRevisit(1, InpRngRevLockProfitSLGapRaw, hiTag);
+               ProtectProfitOrdersOnOppositeSignal(-1, hiTag);
               }
            }
         }
@@ -30443,6 +30580,9 @@ int CreateNamedPatternOrder(
       signalShift < 1 ||
       signalShift >= Bars)
       return -1;
+
+   if(direction == 1 || direction == -1)
+      ProtectProfitOrdersOnOppositeSignal(direction, "PAT " + pattern + (direction == 1 ? " BUY" : " SELL"));
 
    if(InpDisablePatternTriBuyOrders && pattern == "TRIANGLE" && direction == 1)
      {
@@ -31024,6 +31164,7 @@ int CreateSfpOrder(int direction, datetime signalTime, double sweepLevel, double
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
       return -1;
+   ProtectProfitOrdersOnOppositeSignal(direction, (direction == 1 ? "SFP BUY" : "SFP SELL"));
    if(InpResumeDayTradingOnAllPatternSignals)
       ResumeDayTradingOnSignal("SFP " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
    if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
@@ -31099,6 +31240,7 @@ int CreateTrapOrder(int direction, datetime signalTime, string pattern, double e
   {
    if((direction != 1 && direction != -1) || signalTime <= 0)
       return -1;
+   ProtectProfitOrdersOnOppositeSignal(direction, "TRAP " + pattern + (direction == 1 ? " BUY" : " SELL"));
    if(InpResumeDayTradingOnAllPatternSignals)
       ResumeDayTradingOnSignal("TRAP " + pattern + " " + (direction == 1 ? "BUY" : "SELL") + " SIGNAL");
    if(!EnableTrading || !EAStartupComplete || g_dailyEquityTradingBlocked)
@@ -38366,6 +38508,8 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
    static datetime lastMomentumBar = 0;
    static datetime s_lastTriggeredMomBuyBar  = 0;
    static datetime s_lastTriggeredMomSellBar = 0;
+   static datetime s_lastProtMomBuyBar       = 0;
+   static datetime s_lastProtMomSellBar      = 0;
    if(!forceVisualRedraw && lastMomentumBar == Time[0])
       return;
    if(!forceVisualRedraw)
@@ -38388,6 +38532,12 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
             ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 233); // Wingdings Up Arrow
             ObjectSetInteger(0, objName, OBJPROP_COLOR, clrLime);
             ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
+           }
+
+         if(i == 1 && !forceVisualRedraw && s_lastProtMomBuyBar != Time[1])
+           {
+            s_lastProtMomBuyBar = Time[1];
+            ProtectProfitOrdersOnOppositeSignal(1, "MOM BUY");
            }
 
          if(i == 1 && !forceVisualRedraw && EMADirection == 1 && g_sslBuyBlockedUntilEmaFlip)
@@ -38426,6 +38576,12 @@ void DrawMomentumMarkers(bool forceVisualRedraw = false)
                ObjectSetInteger(0, objName, OBJPROP_ARROWCODE, 234); // Wingdings Down Arrow
                ObjectSetInteger(0, objName, OBJPROP_COLOR, clrRed);
                ObjectSetInteger(0, objName, OBJPROP_WIDTH, 2);
+              }
+
+            if(i == 1 && !forceVisualRedraw && s_lastProtMomSellBar != Time[1])
+              {
+               s_lastProtMomSellBar = Time[1];
+               ProtectProfitOrdersOnOppositeSignal(-1, "MOM SELL");
               }
 
             if(i == 1 && !forceVisualRedraw && EMADirection == -1 && g_sslSellBlockedUntilEmaFlip)

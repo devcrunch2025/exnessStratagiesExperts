@@ -72,6 +72,11 @@ void RecordPriorSrLevel(double price, datetime lvlTime, bool isSupport, string t
 
          if(lvlTime >= g_srLvlTime[i])
            {
+            bool curIsEq = (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G");
+            bool newIsEq = (tag == "EQH-R" || tag == "EQL-G");
+            // Never downgrade a major E-HIGH/H-HIGH/E-LOW/L-LOW blocker to a fresh EQH-R/EQL-G tag
+            if(!curIsEq && newIsEq)
+               return;
             g_srLvlPrice[i]      = price;
             g_srLvlTime[i]       = lvlTime;
             g_srLvlTag[i]        = tag;
@@ -237,6 +242,7 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
    double breakoutRaw  = (InpPriorSrBreakoutRaw > 0.0) ? InpPriorSrBreakoutRaw : 250.0;
    int    confirmBars  = (InpPriorSrConfirmCloses >= 1) ? InpPriorSrConfirmCloses : 2;
    int    lookSec      = MathMax(1, InpPriorSrLookbackHours) * 3600;
+   int    eqMinAgeSec  = MathMax(0, InpPriorSrEqMinAgeMinutes) * 60;
    datetime nowT       = TimeCurrent();
    double livePx       = isBuy ? Ask : Bid;
    double checkPx      = (proposedPrice > 0.0) ? proposedPrice : livePx;
@@ -251,6 +257,10 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
       if(g_srLvlPrice[i] <= 0.0 || g_srLvlTime[i] <= 0)
          continue;
       if(nowT > g_srLvlTime[i] && (nowT - g_srLvlTime[i]) > lookSec)
+         continue;
+      if(eqMinAgeSec > 0 &&
+         (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G") &&
+         nowT >= g_srLvlTime[i] && (nowT - g_srLvlTime[i]) < eqMinAgeSec)
          continue;
       if(IsPriorSrLevelBroken(i, breakoutRaw, confirmBars))
          continue;
@@ -319,8 +329,7 @@ void ManagePriorSrProfitStopLoss()
 
       int    tkt = OrderTicket();
       string cmt = OrderComment();
-      if(IsAnyRecoveryOrder(tkt, cmt))
-         continue;
+      // LIVE 7092: Recovery / STKOPP_* orders are also included in profit-side SL locking (> $0.50 * mult)
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL <= minProfit)
@@ -397,6 +406,92 @@ void ManagePriorSrProfitStopLoss()
                      DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits), reason);
         }
      }
+  }
+
+//+------------------------------------------------------------------+
+//| ProtectProfitOrdersOnOppositeSignal (LIVE 7093 / 7094 / 7096):   |
+//| When ANY BUY/SELL signal, pattern, icon, line, or label fires,   |
+//| immediately call ManagePriorSrProfitStopLoss() and tighten ALL   |
+//| open winning BUY & SELL orders (> $0.50 * mult) strictly on the  |
+//| profit side at Bid-$50 / Ask+$50 (no opposite-only filter; never |
+//| widens SL, never places SL on loss side).                        |
+//+------------------------------------------------------------------+
+void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipGlobalFlag = false)
+  {
+   if(!InpEnablePriorSrProfitSL)
+      return;
+   if(!skipGlobalFlag && !InpPriorSrProfitSLOnAllSignals)
+      return;
+   if(!IsConnected() || TradeOperationFailedThisTick || GetTotalEAOrders() <= 0)
+      return;
+
+   // Step 1: Lock at tightest E-HIGH/H-HIGH/E-LOW/L-LOW/EQH-R/EQL-G/V/V-R level first
+   ManagePriorSrProfitStopLoss();
+
+   // Step 2: Tighten ALL open winners (both BUY and SELL, > $0.50 * mult) to live-$50 profit SL
+   RefreshRates();
+   double mult        = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double minProfit   = MathMax(0.01, InpPriorSrProfitSLMinUSD) * mult;
+   double minStopDist = GetRequiredStopDistance();
+   double minLiveGap  = MathMax(minStopDist, MathMax(0.0, InpPriorSrProfitSLMinLiveGapRaw));
+   double slGapMin    = GetEffectiveMinSLModifyGap();
+
+   int total = OrdersTotal();
+   for(int i = total - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL <= minProfit)
+         continue;
+
+      int    tkt    = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      bool   isBuy  = (oType == OP_BUY);
+      double targetSL = isBuy
+                        ? NormalizeDouble(Bid - minLiveGap, Digits)
+                        : NormalizeDouble(Ask + minLiveGap, Digits);
+
+      if(isBuy)
+        {
+         if(targetSL <= (openPx + Point) || targetSL > (Bid - minStopDist))
+            continue;
+         if(curSL > 0.0 && targetSL < (curSL + slGapMin))
+            continue;
+        }
+      else
+        {
+         if(targetSL >= (openPx - Point) || targetSL < (Ask + minStopDist))
+            continue;
+         if(curSL > 0.0 && targetSL > (curSL - slGapMin))
+            continue;
+        }
+
+      string reason = StringFormat("PriorSrProfitSL_Sig: %s -> lock profit SL $%.0f from live (PL=+$%.2f > $%.2f)",
+                                   sigLabel, minLiveGap, netPL, minProfit);
+      if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, (isBuy ? clrLimeGreen : clrTomato), "PriorSrProfitSL_Sig", reason))
+        {
+         g_srProfLockCnt++;
+         PrintFormat(">>> [PRIOR SR PROFIT SL - SIGNAL] #%d %s SL %s -> %s | %s",
+                     tkt, (isBuy ? "BUY" : "SELL"),
+                     DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits), reason);
+        }
+     }
+  }
+
+void ProtectProfitOrdersOnOppositeSslFlip(int newSslDir)
+  {
+   if(!InpPriorSrProfitSLOnOppSsl)
+      return;
+   ProtectProfitOrdersOnOppositeSignal(newSslDir, (newSslDir == -1 ? "SELL SSL" : "BUY SSL"), true);
   }
 
 #endif

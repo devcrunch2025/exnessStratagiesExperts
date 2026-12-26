@@ -947,6 +947,8 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       g_spikeLadderPostEndTime            = 0;
       CaptureType3SpikeStartSpeed(dir, (dir >= 0 ? g_spike5mCacheDeltaAbove : g_spike5mCacheDeltaBelow));
       ActivateProfitReEntrySpikeBlock(StringFormat("SPIKE_START dir=%+d", dir));
+      if(dir == 1 || dir == -1)
+         ProtectProfitOrdersOnOppositeSignal(dir, (dir == 1 ? "SPIKE_START BUY" : "SPIKE_START SELL"));
 
       datetime lockSince = MathMax(MathMax(g_buySpikeBlockedSinceEndTime, g_sellSpikeBlockedSinceEndTime),
                                    MathMax(g_riseOrdersBlockedSinceEndTime, g_fallOrdersBlockedSinceEndTime));
@@ -1050,6 +1052,8 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
         }
 
       int endedSpikeDir = (dir != 0) ? ((dir > 0) ? 1 : -1) : s_lastSpikeSignalDir;
+      if(endedSpikeDir == 1 || endedSpikeDir == -1)
+         ProtectProfitOrdersOnOppositeSignal(-endedSpikeDir, (endedSpikeDir == 1 ? "SPIKE_END (BULL)" : "SPIKE_END (BEAR)"));
       CreateSpikeEndReverseOrder(endedSpikeDir, s_lastSpikeEndTime);
      }
    else if(stage == "SPIKE_REV_START")
@@ -1058,6 +1062,8 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
          return;
 
       s_spikeLifecycleState = 3; // Mark REVERSE_ACTIVE
+      if(dir == 1 || dir == -1)
+         ProtectProfitOrdersOnOppositeSignal(dir, (dir == 1 ? "SPIKE_REV BUY" : "SPIKE_REV SELL"));
       s_lastSpikeSignalTime = TimeCurrent();
      }
    else if(stage == "SPIKE_REV_END")
