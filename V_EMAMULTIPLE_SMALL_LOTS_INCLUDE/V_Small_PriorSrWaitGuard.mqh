@@ -646,6 +646,14 @@ bool IsPriorSrSpikeExemptOrder(string cmt)
            IsSpikeFallOrHikeOrderComment(cmt));
   }
 
+// LIVE 9007: Exempt STKOPP_* rescue hedges from P1/P2/P1-SIG so they can ride to offset their stuck parent.
+bool IsPriorSrStuckOppExemptOrder(string cmt)
+  {
+   if(!InpPriorSrExemptStuckOppHedge)
+      return false;
+   return (IsStuckOppOrderComment(cmt) || StringFind(cmt, "STKOPP_") >= 0);
+  }
+
 bool IsPriorSrProfitSLBlockedByEmaAngle()
   {
    if(!InpPriorSrProfitSLDisableInAngleBand)
@@ -660,9 +668,28 @@ bool IsPriorSrProfitSLBlockedByEmaAngle()
    return (absAng >= minA && absAng <= maxA);
   }
 
+// LIVE 9012/9013: Allowed while Sideways Box is active OR while L1/H1 staircase step is active (unless Spike-paused).
+bool IsPriorSrProfitSLAllowedContext()
+  {
+   if(!InpPriorSrProfitSLOnlyInSideways)
+      return true;
+   if(g_sdwActive)
+      return true;
+   if(InpPriorSrProfitSLAllowOnL1H1 &&
+      InpEnableOvernightStaircaseGuard &&
+      IsOvernightStaircaseWindowGST() &&
+      !IsStaircasePausedByActiveSpike() &&
+      (g_stairLowCount == 1 || g_stairHighCount == 1))
+      return true;
+   return false;
+  }
+
 void ManagePriorSrProfitStopLoss()
   {
    if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
+      return;
+   // LIVE 9012/9013: P1 / P2-SR / P2-BE active only in Sideways Box or L1/H1 staircase
+   if(!IsPriorSrProfitSLAllowedContext())
       return;
    if(!IsConnected() || TradeOperationFailedThisTick)
       return;
@@ -697,7 +724,10 @@ void ManagePriorSrProfitStopLoss()
       // LIVE 8015: Exempt Spike orders from ALL PriorSrProfitSL (P1, P2-SR, P2-BE) — Spike uses its own step ladder
       if(IsPriorSrSpikeExemptOrder(cmt))
          continue;
-      // LIVE 7092/8003: All non-SPIKE orders (incl. Recovery / STKOPP_* / AIPAT_*) included in profit-side SL locking
+      // LIVE 9007: Exempt STKOPP_* rescue hedges (uses own pair-close +$0.50 & orphan trail)
+      if(IsPriorSrStuckOppExemptOrder(cmt))
+         continue;
+      // LIVE 7092/8003: All other non-SPIKE orders (incl. Recovery / AIPAT_*) included in profit-side SL locking
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL <= floorProfit)
@@ -814,6 +844,9 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
    RecordSidewaysPatternSignal(sigDir, sigLabel);
    if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
       return;
+   // LIVE 9012/9013: P1-SIG (and inner ManagePriorSrProfitStopLoss) active only in Sideways Box or L1/H1 staircase
+   if(!IsPriorSrProfitSLAllowedContext())
+      return;
    if(!skipGlobalFlag && !InpPriorSrProfitSLOnAllSignals)
       return;
    if(!IsConnected() || TradeOperationFailedThisTick || GetTotalEAOrders() <= 0)
@@ -842,6 +875,9 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       // LIVE 8015: Exempt Spike orders from signal-flip profit SL tightening too
       if(IsPriorSrSpikeExemptOrder(OrderComment()))
+         continue;
+      // LIVE 9007: Exempt STKOPP_* rescue hedges from P1-SIG tightening too
+      if(IsPriorSrStuckOppExemptOrder(OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();

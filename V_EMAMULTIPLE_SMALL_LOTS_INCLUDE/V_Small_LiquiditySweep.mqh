@@ -2401,6 +2401,8 @@ void CheckNewRedLineCloseBuyAndOpenSell()
                  {
                   if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
                     {
+                     if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqhRedLine"))
+                        continue;
                      Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
                            " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
                      if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY"))
@@ -2826,6 +2828,8 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
                  {
                   if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
                     {
+                     if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqlGreenLine"))
+                        continue;
                      Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
                            " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
                      if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL"))

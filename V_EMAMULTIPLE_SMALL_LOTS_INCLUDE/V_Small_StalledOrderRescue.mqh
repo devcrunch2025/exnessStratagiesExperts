@@ -221,6 +221,9 @@ void ManageStalledOrderZeroLossRescue()
       // Exclude all Spike family orders (SPIKE/FALL/HIKE/RISE/SPK_REV_/M7_) from L1, L2, and L3 (including L3 winner pool)
       if(IsStalledRescueExcludedSpikeOrder(cmt))
          continue;
+      // LIVE 9007: Exempt STKOPP_* rescue hedges from L1/L2/L3 (keeps hedge alive to offset stuck parent)
+      if(InpPriorSrExemptStuckOppHedge && StringFind(cmt, "STKOPP_") >= 0)
+         continue;
 
       int idx    = StalledRescueFindOrAddTicket(tkt, favRaw, advRaw);
       double mFav = g_srMaxFav[idx];

@@ -667,6 +667,10 @@ void ExecuteMethod6PartialLotAction(int winIdx, int lossIdx, double partialLots,
    double lossLots    = candLots[lossIdx];
    double lossPL      = candProfits[lossIdx];
 
+   if(IsInitProtectedOrderBlockedForClose(lossTkt, "", "Method6PartialLot_Loss") ||
+      IsInitProtectedOrderBlockedForClose(winTkt, "", "Method6PartialLot_Win"))
+      return;
+
    double winCloseLots    = InpMethod6PartialCloseWinnerAtMarket ? GetMethod6PartialWinnerCloseLots(winLots) : winLots;
    bool   isFullWinClose  = (winCloseLots >= winLots - 0.00001);
    double winCloseRatio   = (winLots > 0.0) ? (winCloseLots / winLots) : 1.0;
@@ -2329,6 +2333,8 @@ void SecureOneDollarProfit()
 
                      if(halfCloseLots >= minLotL && (normLotsL - halfCloseLots) >= (minLotL - 0.00001))
                        {
+                        if(IsInitProtectedOrderBlockedForClose(ticket, "", "SecureOneDollarProfit_LadderHalf"))
+                           continue;
                         bool halfClosed = false;
                         double closePx = 0.0;
                         for(int attempt = 0; attempt < 3; attempt++)
@@ -2757,6 +2763,9 @@ bool FallbackCloseOrderOnLiveSLModifyFail(int ticket, double netPL, int modErr, 
    if(fbType != OP_BUY && fbType != OP_SELL)
       return false;
 
+   if(IsInitProtectedOrderBlockedForClose(ticket, OrderComment(), callerTag))
+      return false;
+
    // Do not close orders with Err=0 when an active StopLoss is already set (e.g. slGapMin anti-spam skip)
    if(modErr == 0 && OrderStopLoss() > 0.0)
       return false;
@@ -2959,6 +2968,8 @@ void CloseLosingOrdersAndLiveSLProfitOrders(string reason = "Max Floating Loss R
         {
          int    tkt    = OrderTicket();
          double lots   = OrderLots();
+         if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "CloseLosingOrdersAndLiveSLProfitOrders"))
+            continue;
          bool   closed = SafeOrderCloseMarket(tkt, lots, Slippage, (oType == OP_BUY ? clrTomato : clrOrangeRed), "CloseLosingOrdersAndLiveSLProfitOrders", reason);
          if(!closed)
            {
@@ -3492,6 +3503,8 @@ void CloseSpikeLadderBucketOrders(int orderType, const int &tickets[], string re
       int    ticket     = OrderTicket();
       double lots       = OrderLots();
       string comment    = OrderComment();
+      if(IsInitProtectedOrderBlockedForClose(ticket, comment, "CloseSpikeLadderBucketOrders"))
+         continue;
       double netPL      = OrderProfit() + OrderSwap() + OrderCommission();
       color  closeColor = (orderType == OP_BUY) ? clrLimeGreen : clrTomato;
       RecordOrderCloseReason(ticket, reason);
@@ -4840,6 +4853,9 @@ void CloseAndDeleteAllEAOrdersOnTradingStop(bool forceFlattenAll = true, string 
                continue;
               }
             color closeClr = (mType == OP_BUY ? clrRed : clrBlue);
+
+            if(IsInitProtectedOrderBlockedForClose(mTicket, OrderComment(), effCaller))
+               continue;
 
             // True market close via SafeOrderCloseMarket
             bool closed = SafeOrderCloseMarket(mTicket, mLots, Slippage, closeClr, effCaller, effCloseReason);

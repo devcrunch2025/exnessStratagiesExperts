@@ -925,6 +925,49 @@ void UpdateOvernightStaircaseGuard()
 }
 
 // LIVE 8033: Execute strictly 1 max order per confirmed staircase step based on staircase flow & H-line observation
+// LIVE 9014/9015: Strict min raw $ price gap between same-side STAIR_* and pattern-family orders (BUY vs BUY, SELL vs SELL).
+bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string stepTag, int pendSeq, int &loggedSeqRef)
+{
+   double minGap = InpEnableSharedPatternOrderGap
+                   ? MathMax(InpStaircaseOrderMinSameGapRaw, InpPatternMinOrderGapRaw)
+                   : InpStaircaseOrderMinSameGapRaw;
+   if(minGap <= 0.0 || entryPx <= 0.0)
+      return false;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      string oc = OrderComment();
+      if(InpEnableSharedPatternOrderGap ? !IsPatternFamilyOrderComment(oc) : (StringFind(oc, "STAIR_", 0) != 0))
+         continue;
+      int ot = OrderType();
+      bool sameDir = isBuy
+                     ? (ot == OP_BUY || ot == OP_BUYSTOP || ot == OP_BUYLIMIT)
+                     : (ot == OP_SELL || ot == OP_SELLSTOP || ot == OP_SELLLIMIT);
+      if(!sameDir)
+         continue;
+
+      double refPx = OrderOpenPrice();
+      double gap   = MathAbs(entryPx - refPx);
+      if(gap < minGap)
+      {
+         if(loggedSeqRef != pendSeq)
+         {
+            loggedSeqRef = pendSeq;
+            LogEAEvent("INFO", "STAIR_GAP_BLOCK",
+                       StringFormat("%s %s blocked: Gap=$%.1f < Min=$%.0f vs #%d '%s' @ %.2f (Proposed=%.2f)",
+                                    (isBuy ? "BUY" : "SELL"), stepTag, gap, minGap,
+                                    OrderTicket(), oc, refPx, entryPx));
+         }
+         return true;
+      }
+   }
+   return false;
+}
+
 void TryExecuteStaircaseStepOrderForSide(bool isBuy)
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders)
@@ -1049,6 +1092,11 @@ void TryExecuteStaircaseStepOrderForSide(bool isBuy)
 
    int    orderType = isBuy ? OP_BUY : OP_SELL;
    double entryPx   = isBuy ? Ask : Bid;
+   bool   gapBlk    = isBuy
+                      ? IsStaircaseOrderBlockedBySameTypeGap(true,  entryPx, stepTag, pendSeq, g_stairHighWaitLoggedSeq)
+                      : IsStaircaseOrderBlockedBySameTypeGap(false, entryPx, stepTag, pendSeq, g_stairLowWaitLoggedSeq);
+   if(gapBlk)
+      return;
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_%s_%s", sideLbl, stepTag);
    double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
@@ -1260,6 +1308,11 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
       return;
 
    int    orderType = orderBuy ? OP_BUY : OP_SELL;
+   bool   gapBlkR   = isUpLadder
+                      ? IsStaircaseOrderBlockedBySameTypeGap(orderBuy, entryPx, stepTag, pendSeq, g_stairHighWaitLoggedSeq)
+                      : IsStaircaseOrderBlockedBySameTypeGap(orderBuy, entryPx, stepTag, pendSeq, g_stairLowWaitLoggedSeq);
+   if(gapBlkR)
+      return;
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_REVH_%s_%s", sideLbl, stepTag);
    double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));

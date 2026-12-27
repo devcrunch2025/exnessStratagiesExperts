@@ -20,6 +20,7 @@
 #define SDW_OBJ_PREFIX "EA_SDW_"
 
 bool     g_sdwActive            = false;
+bool     g_sdwPendingsClearedThisBox = false;
 double   g_sdwTop               = 0.0;
 double   g_sdwBot               = 0.0;
 double   g_sdwWidth             = 0.0;
@@ -64,6 +65,7 @@ void SidewaysDeleteVisuals()
 void ResetSidewaysBoxState(bool deleteObjs = true)
   {
    g_sdwActive            = false;
+   g_sdwPendingsClearedThisBox = false;
    g_sdwTop               = 0.0;
    g_sdwBot               = 0.0;
    g_sdwWidth             = 0.0;
@@ -441,6 +443,7 @@ void DetectSidewaysBoxOnNewBar()
                     StringFormat("Box broken [%.2f - %.2f, W=$%.0f] Close[1]=%.2f | Angle=%.2f deg",
                                  g_sdwBot, g_sdwTop, g_sdwWidth, Close[1], absAng));
          g_sdwActive = false;
+         g_sdwPendingsClearedThisBox = false;
          SidewaysDeleteVisuals();
          return;
         }
@@ -450,6 +453,7 @@ void DetectSidewaysBoxOnNewBar()
                     StringFormat("Angle %.2f > %.2f deg -> exiting sideways mode (box was %.2f - %.2f)",
                                  absAng, maxAng * 1.5, g_sdwBot, g_sdwTop));
          g_sdwActive = false;
+         g_sdwPendingsClearedThisBox = false;
          SidewaysDeleteVisuals();
          return;
         }
@@ -526,9 +530,57 @@ void DetectSidewaysBoxOnNewBar()
    g_sdwInsidePct  = insidePct;
 
    if(!wasActive)
+     {
+      g_sdwPendingsClearedThisBox = false;
       LogEAEvent("INFO", "SIDEWAYS_BOX_DETECTED",
                  StringFormat("Box=%.2f - %.2f (W=$%.0f) | Touches T=%d B=%d | Inside=%.0f%% | Angle=%.2f deg | Max 0.01L (1B/1S)",
                               g_sdwBot, g_sdwTop, g_sdwWidth, topTouches, botTouches, insidePct, absAng));
+     }
+  }
+
+// LIVE 9010: Delete all EA pending orders once when a new sideways box starts (retries until 0 remain);
+// flag resets automatically when the sideways box ends (breakout, trend exit, or ResetSidewaysBoxState).
+void DeleteAllPendingOrdersOnSidewaysStart()
+  {
+   if(!InpSidewaysDeleteAllPendingsOnStart || !g_sdwActive || g_sdwPendingsClearedThisBox)
+      return;
+   if(TradeOperationFailedThisTick || !IsConnected())
+      return;
+
+   int deleted   = 0;
+   int remaining = 0;
+   string reason = StringFormat("Sideways box started [%.2f - %.2f]", g_sdwBot, g_sdwTop);
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUYSTOP && oType != OP_BUYLIMIT && oType != OP_SELLSTOP && oType != OP_SELLLIMIT)
+         continue;
+
+      int tkt = OrderTicket();
+      if(SafeOrderDelete(tkt, clrYellow, "SidewaysBoxPendingCleanup", reason))
+         deleted++;
+      else
+         remaining++;
+     }
+
+   if(deleted > 0)
+      InvalidateTotalEAOrdersCache();
+
+   if(remaining == 0)
+      g_sdwPendingsClearedThisBox = true;
+
+   if(deleted > 0 || remaining > 0)
+     {
+      string msg = StringFormat("Box=%.2f - %.2f | Deleted=%d | Remaining=%d | Cleared=%s",
+                                g_sdwBot, g_sdwTop, deleted, remaining, (g_sdwPendingsClearedThisBox ? "YES" : "RETRY"));
+      Print(">>> [SIDEWAYS PENDINGS CLEARED] ", msg);
+      LogEAEvent("INFO", "SIDEWAYS_PENDINGS_CLEARED", msg);
+     }
   }
 
 double CalcSidewaysTargetTP(int orderType, double entryPx)
@@ -870,6 +922,10 @@ void UpdateSidewaysBoxEngine()
    CountSidewaysOrders(buyCnt, sellCnt, buyTkt, sellTkt);
    if(isNewBar)
       SidewaysDrawVisuals(buyCnt, sellCnt);
+
+   // LIVE 9010: Delete all pending orders at sideways box start (one-shot per box; resets at sideways end)
+   if(g_sdwActive && InpSidewaysDeleteAllPendingsOnStart && !g_sdwPendingsClearedThisBox)
+      DeleteAllPendingOrdersOnSidewaysStart();
 
    // LIVE 8007: Check exact box high/low entries every tick while box is active
    if(g_sdwActive)

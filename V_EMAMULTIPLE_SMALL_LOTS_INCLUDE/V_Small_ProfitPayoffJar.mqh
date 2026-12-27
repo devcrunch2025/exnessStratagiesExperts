@@ -40,6 +40,7 @@ datetime g_pjBaselineTime      = 0;
 int      g_pjLastHistTotal     = -1;
 datetime g_pjLastClearTime     = 0;
 datetime g_pjLastDepositLogT   = 0;
+datetime g_pjLastBalSkipLogT   = 0;
 
 int      g_pjRootTkts[];
 double   g_pjMaxAdv[];
@@ -102,6 +103,7 @@ void ResetProfitPayoffJarState()
    g_pjSeenCount       = 0;
    g_pjLastClearTime   = 0;
    g_pjLastDepositLogT = 0;
+   g_pjLastBalSkipLogT = 0;
    g_pjDepositCount    = 0;
 
    if(IsTesting())
@@ -272,6 +274,18 @@ void PayoffJarScanClosedHistory(int stuckCount)
       PayoffJarSavePersistent();
   }
 
+// Pure read-only lookup of the active daily equity target balance
+// (avoids mutating g_dailyEquityFixedTargetEquity or writing GVs every tick).
+double PayoffJarGetTargetBalance()
+  {
+   double mult     = GetDailyEquityAmountMultiplier();
+   double openBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : AccountBalance();
+   double calcTgt  = openBase + (DailyEquityStopUSD * mult);
+   if(g_dailyEquityFixedTargetEquity > 0.0 && g_dailyEquityTargetHitToday)
+      return MathMax(g_dailyEquityFixedTargetEquity, calcTgt);
+   return calcTgt;
+  }
+
 void ManageProfitPayoffJar()
   {
    if(!InpEnableProfitPayoffJar)
@@ -379,6 +393,14 @@ void ManageProfitPayoffJar()
       return;
 
    // Pass 3: Select oldest affordable stuck order (Priority 1: Retrace >= RetracePct, Priority 2: Direct)
+   // LIVE 9003: Require projected post-close AccountBalance() > active daily target for BOTH Retrace & Direct clears.
+   double curBalance    = AccountBalance();
+   double targetBalance = PayoffJarGetTargetBalance();
+   int    balSkipTkt    = -1;
+   double balSkipLoss   = 0.0;
+   double balSkipAfter  = 0.0;
+   string balSkipMode   = "";
+
    for(int i = 0; i < total; i++)
      {
       if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
@@ -436,7 +458,28 @@ void ManageProfitPayoffJar()
       if(retracePct < 0.0)
          retracePct = 0.0;
 
-      if(maxAdv >= stuckGap && retracePct >= minRetrace)
+      bool qualifiesRetrace = (maxAdv >= stuckGap && retracePct >= minRetrace);
+      bool qualifiesDirect  = (!qualifiesRetrace && InpPayoffJarClearWithoutRetrace);
+      if(!qualifiesRetrace && !qualifiesDirect)
+         continue;
+
+      if(InpPayoffJarRequireBalAboveTarget)
+        {
+         double balAfterClose = curBalance - sliceLoss;
+         if(balAfterClose <= targetBalance)
+           {
+            if(balSkipTkt < 0)
+              {
+               balSkipTkt   = tkt;
+               balSkipLoss  = sliceLoss;
+               balSkipAfter = balAfterClose;
+               balSkipMode  = qualifiesRetrace ? "RETRACE" : "DIRECT";
+              }
+            continue;
+           }
+        }
+
+      if(qualifiesRetrace)
         {
          if(bestRetTkt < 0 || openT < bestRetOpenT || (openT == bestRetOpenT && maxAdv > bestRetMaxAdv))
            {
@@ -452,7 +495,7 @@ void ManageProfitPayoffJar()
             bestRetCmt       = cmt;
            }
         }
-      else if(InpPayoffJarClearWithoutRetrace)
+      else
         {
          if(bestDirTkt < 0 || openT < bestDirOpenT || (openT == bestDirOpenT && advRaw > bestDirCurAdv))
            {
@@ -473,7 +516,16 @@ void ManageProfitPayoffJar()
    bool   isRetrace   = (bestRetTkt > 0);
    int    targetTkt   = isRetrace ? bestRetTkt       : bestDirTkt;
    if(targetTkt <= 0)
+     {
+      if(balSkipTkt > 0 && (g_pjLastBalSkipLogT == 0 || (nowT - g_pjLastBalSkipLogT) >= 60 || nowT < g_pjLastBalSkipLogT))
+        {
+         g_pjLastBalSkipLogT = nowT;
+         LogEAEvent("INFO", "PAYOFF_JAR_BAL_SKIP",
+                    StringFormat("#%d [%s] skipped: Bal=$%.2f - Loss=$%.2f -> $%.2f <= Target=$%.2f (Pool=$%.2f)",
+                                 balSkipTkt, balSkipMode, curBalance, balSkipLoss, balSkipAfter, targetBalance, g_pjPoolUSD));
+        }
       return;
+     }
 
    double tMaxAdv     = isRetrace ? bestRetMaxAdv    : bestDirMaxAdv;
    double tCurAdv     = isRetrace ? bestRetCurAdv    : bestDirCurAdv;
@@ -488,8 +540,9 @@ void ManageProfitPayoffJar()
    double estAfter    = MathMax(0.0, poolBefore - tSliceLoss);
    string modeTag     = isRetrace ? "RETRACE" : "DIRECT";
    string closeReason = StringFormat(
-                           "PayoffJar %s clear %.2f/%.2fL (Loss=-$%.2f MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% Pool=$%.2f->$%.2f)",
-                           modeTag, tSliceLot, tLots, tSliceLoss, tMaxAdv, tCurAdv, tRetPct, poolBefore, estAfter);
+                           "PayoffJar %s clear %.2f/%.2fL (Loss=-$%.2f MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% Pool=$%.2f->$%.2f Bal=$%.2f->$%.2f Tgt=$%.2f)",
+                           modeTag, tSliceLot, tLots, tSliceLoss, tMaxAdv, tCurAdv, tRetPct, poolBefore, estAfter,
+                           curBalance, (curBalance - tSliceLoss), targetBalance);
 
    bool ok = SafeOrderCloseMarket(targetTkt, tSliceLot, Slippage, clrOrangeRed, closeCaller, closeReason);
    if(!ok)
@@ -510,12 +563,14 @@ void ManageProfitPayoffJar()
    PayoffJarSavePersistent();
 
    LogEAEvent("INFO", "PAYOFF_JAR_CLEAR",
-              StringFormat("#%d [%s] %.2f/%.2fL '%s' | Realized=$%.2f | MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% | Pool=$%.2f->$%.2f | Dep=$%.2f Spent=$%.2f Clears=%d (Ret=%d Dir=%d)",
+              StringFormat("#%d [%s] %.2f/%.2fL '%s' | Realized=$%.2f | MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% | Pool=$%.2f->$%.2f | Bal=$%.2f->$%.2f Tgt=$%.2f | Dep=$%.2f Spent=$%.2f Clears=%d (Ret=%d Dir=%d)",
                            targetTkt, modeTag, tSliceLot, tLots, tCmt, realizedNet, tMaxAdv, tCurAdv, tRetPct,
-                           poolBefore, g_pjPoolUSD, g_pjTotalDepositedUSD, g_pjTotalSpentUSD,
+                           poolBefore, g_pjPoolUSD, curBalance, AccountBalance(), targetBalance,
+                           g_pjTotalDepositedUSD, g_pjTotalSpentUSD,
                            g_pjTotalCloses, g_pjRetraceCloses, g_pjDirectCloses));
-   PrintFormat(">>> [PAYOFF JAR %s CLEAR] #%d %.2f/%.2fL '%s' | Realized=$%.2f | MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% | Pool=$%.2f->$%.2f",
-               modeTag, targetTkt, tSliceLot, tLots, tCmt, realizedNet, tMaxAdv, tCurAdv, tRetPct, poolBefore, g_pjPoolUSD);
+   PrintFormat(">>> [PAYOFF JAR %s CLEAR] #%d %.2f/%.2fL '%s' | Realized=$%.2f | MaxAdv=$%.0f CurAdv=$%.0f Retrace=%.0f%% | Pool=$%.2f->$%.2f | Bal=$%.2f->$%.2f Tgt=$%.2f",
+               modeTag, targetTkt, tSliceLot, tLots, tCmt, realizedNet, tMaxAdv, tCurAdv, tRetPct, poolBefore, g_pjPoolUSD,
+               curBalance, AccountBalance(), targetBalance);
   }
 
 #endif

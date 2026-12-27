@@ -3288,7 +3288,10 @@ void UpdateDashboard(DailyProtectionState &state)
    double drPkProfit = (g_dailyEquityPeakEquity > drOpenBase) ? (g_dailyEquityPeakEquity - drOpenBase) : MathMax(0.0, drEffTgt - drOpenBase);
    double drFlrPct   = GetDailyEquityRetraceFloorPct(drPkProfit);
    string drFlrTag   = FormatDayEquityRetraceFloorBadge(drOpenBase, drPkProfit, drFlrPct);
+   int    initProtCnt   = GetInitProtectedOrderCount();
    string dayRiskStatus = g_dailyEquityTradingBlocked ? "PAUSED" : (g_dayProfitPausedBySpike ? "SPIKE PAUSE" : (g_dayProfitSpikeBypassedByOppLoss ? "OPP-LOSS FOCUS" : "OK"));
+   if(initProtCnt > 0)
+      dayRiskStatus = dayRiskStatus + StringFormat("|PROT:%d", initProtCnt);
    color  dayRiskClr    = (g_dayProfitPausedBySpike || g_dayProfitSpikeBypassedByOppLoss) ? clrGold : (HasBasketNewOrderLossLimit() ? clrTomato : clrLime);
    string dayRiskStr    = StringFormat("DAY RISK    : Tgt +$%.0f | %s | MaxLoss -$%.0f | Room $%.2f [%s]",
                                        DailyEquityStopUSD * GetDailyEquityAmountMultiplier(), drFlrTag, DailyEquityMaxLossUSD * balancelomultipler,

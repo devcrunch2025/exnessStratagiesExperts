@@ -217,6 +217,25 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    int    cmd   = isBuy ? OP_BUY : OP_SELL;
    color  clr   = isBuy ? clrAqua : clrMagenta;
 
+   // LIVE 9015: Shared same-side gap across ALL pattern-family orders (raw OrderSend bypasses SafeOrderSend)
+   double patGap = 0.0, patNearPx = 0.0;
+   int    patNearTkt = -1;
+   string patNearCmt = "";
+   if(IsBlockedBySharedPatternOrderGap(cmd, price, patCmt, patGap, patNearTkt, patNearPx, patNearCmt))
+     {
+      static datetime s_lastAiPatGapLogT = 0;
+      datetime nowG = TimeCurrent();
+      if(s_lastAiPatGapLogT == 0 || (nowG - s_lastAiPatGapLogT) >= 60 || nowG < s_lastAiPatGapLogT)
+        {
+         s_lastAiPatGapLogT = nowG;
+         RecordLastOrderCreationBlock((isBuy ? "BUY" : "SELL") + string(" BLOCKED | SHARED PATTERN GAP"),
+                                      StringFormat("Gap=$%.1f <= Req=$%.0f vs #%d '%s' @ %.2f (New='%s' @ %.2f)",
+                                                   patGap, InpPatternMinOrderGapRaw, patNearTkt, patNearCmt, patNearPx, patCmt, price),
+                                      cmd, patCmt);
+        }
+      return false;
+     }
+
    if(AccountFreeMarginCheck(Symbol(), cmd, lots) <= 0.0)
      {
       PrintFormat(">>> [AIPAT SKIP MARGIN] %s Lot=%.2f insufficient free margin", patCmt, lots);

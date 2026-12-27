@@ -61,6 +61,12 @@ double   g_spikeStartSpeedAbove        = 0.0; // Initial 5m distance speed at Bu
 double   g_spikeStartSpeedBelow        = 0.0; // Initial 5m distance speed at Bearish SPIKE_START
 int      g_spikeWaveOrderCountBuy      = 0;   // Cumulative BUY Spike entries in current Bullish wave
 int      g_spikeWaveOrderCountSell     = 0;   // Cumulative SELL Spike entries in current Bearish wave
+// LIVE 9017: Spike start detection price (initial SL anchor) & prior High/Low breakout gate for order #2+
+double   g_spikeStartPriceBull         = 0.0;
+double   g_spikeStartPriceBear         = 0.0;
+double   g_spikePriorHighAtStart       = 0.0;
+double   g_spikePriorLowAtStart        = 0.0;
+datetime g_spikeLastBreakLogTime       = 0;
 
 //+------------------------------------------------------------------+
 //| ResetSpikeLifecycleState: Reset chart signal & 5m step state     |
@@ -107,6 +113,11 @@ void ResetSpikeLifecycleState()
    g_spikeStartSpeedBelow      = 0.0;
    g_spikeWaveOrderCountBuy    = 0;
    g_spikeWaveOrderCountSell   = 0;
+   g_spikeStartPriceBull       = 0.0;
+   g_spikeStartPriceBear       = 0.0;
+   g_spikePriorHighAtStart     = 0.0;
+   g_spikePriorLowAtStart      = 0.0;
+   g_spikeLastBreakLogTime     = 0;
    g_emaMismatchReversalBuyArmed = false;
    g_emaMismatchReversalBuyOrderCreated = false;
    g_emaMismatchReversalSellArmed = false;
@@ -272,6 +283,113 @@ void RecordType3SpikeWaveOrderCreated(int dir)
       g_spikeWaveOrderCountBuy++;
    else
       g_spikeWaveOrderCountSell++;
+  }
+
+// LIVE 9017: Capture SPIKE_START detection price & prior High/Low before the burst candle (shift >= 2).
+void CaptureSpikeStartSnapshot(int dir, double detectPrice)
+  {
+   int lb = MathMax(5, InpSpikeBreakoutLookbackBars);
+   RefreshRates();
+   double startPx = (detectPrice > 0.0) ? detectPrice : ((dir >= 0) ? Ask : Bid);
+   int baseOrdType = (dir >= 0) ? OP_BUY : OP_SELL;
+   if(CountActiveSpikeMarketOrders(baseOrdType) == 0)
+      ResetType3SpikeWaveCounts(dir);
+
+   if(dir >= 0)
+     {
+      g_spikeStartPriceBull   = NormalizeDouble(startPx, Digits);
+      g_spikePriorHighAtStart = 0.0;
+      if(Bars > lb + 3)
+        {
+         int hiIdx = iHighest(Symbol(), Period(), MODE_HIGH, lb, 2);
+         if(hiIdx >= 0)
+            g_spikePriorHighAtStart = NormalizeDouble(High[hiIdx], Digits);
+        }
+      g_spikeStartPriceBear  = 0.0;
+      g_spikePriorLowAtStart = 0.0;
+      PrintFormat(">>> [SPIKE START SNAPSHOT] BULL StartPx=%.2f | PriorHigh(%db)=%.2f",
+                  g_spikeStartPriceBull, lb, g_spikePriorHighAtStart);
+     }
+   else
+     {
+      g_spikeStartPriceBear  = NormalizeDouble(startPx, Digits);
+      g_spikePriorLowAtStart = 0.0;
+      if(Bars > lb + 3)
+        {
+         int loIdx = iLowest(Symbol(), Period(), MODE_LOW, lb, 2);
+         if(loIdx >= 0)
+            g_spikePriorLowAtStart = NormalizeDouble(Low[loIdx], Digits);
+        }
+      g_spikeStartPriceBull   = 0.0;
+      g_spikePriorHighAtStart = 0.0;
+      PrintFormat(">>> [SPIKE START SNAPSHOT] BEAR StartPx=%.2f | PriorLow(%db)=%.2f",
+                  g_spikeStartPriceBear, lb, g_spikePriorLowAtStart);
+     }
+  }
+
+// LIVE 9017: Order #1 enters freely; order #2+ waits until live price crosses prior High (BULL) / Low (BEAR).
+bool IsSpikeOrderAllowedByPriorExtreme(int orderType, double proposedEntry)
+  {
+   if(!InpSpikeOrderRequirePriorBreakout)
+      return true;
+   bool isBuy = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   int baseOrdType = isBuy ? OP_BUY : OP_SELL;
+   int existingCnt = MathMax(CountActiveSpikeMarketOrders(baseOrdType),
+                             (isBuy ? g_spikeWaveOrderCountBuy : g_spikeWaveOrderCountSell));
+   if(existingCnt <= 0)
+      return true; // 1st spike order always allowed
+
+   RefreshRates();
+   double extremeLvl = isBuy ? g_spikePriorHighAtStart : g_spikePriorLowAtStart;
+   if(extremeLvl <= 0.0)
+      return true; // No captured prior extreme yet
+
+   bool crossed = isBuy ? (Bid > extremeLvl) : (Ask < extremeLvl);
+   if(crossed)
+      return true;
+
+   datetime nowT = TimeCurrent();
+   if(g_spikeLastBreakLogTime == 0 || (nowT - g_spikeLastBreakLogTime) >= 60 || nowT < g_spikeLastBreakLogTime)
+     {
+      g_spikeLastBreakLogTime = nowT;
+      RecordLastOrderCreationBlock(
+         (isBuy ? "BUY" : "SELL") + string(" BLOCKED | SPIKE WAIT BREAKOUT"),
+         StringFormat("Order #%d waiting to cross %s %.2f (Live=%.2f, Proposed=%.2f)",
+                      existingCnt + 1, (isBuy ? "PriorHigh" : "PriorLow"), extremeLvl,
+                      (isBuy ? Bid : Ask), proposedEntry),
+         orderType, (isBuy ? "SSL Long SPIKE" : "SSL Short SPIKE"));
+     }
+   return false;
+  }
+
+// LIVE 9017: Use SPIKE_START detection price as initial SL when safely separated (>= max(minStopDist, InpSpikeStartSLMinDistRaw));
+// falls back to regular fallbackSlDist if order enters right on top of start price (prevents instant $5 spread stop-out).
+double ResolveSpikeStartPriceSL(int orderType, double entryPrice, double minStopDist, double fallbackSlDist, string orderComment)
+  {
+   bool isBuy = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   double fallbackSL = (fallbackSlDist > 0.0)
+                       ? NormalizeDouble(isBuy ? (entryPrice - fallbackSlDist) : (entryPrice + fallbackSlDist), Digits)
+                       : 0.0;
+   if(!InpSpikeOrderUseStartPriceSL)
+      return fallbackSL;
+
+   double startPx = isBuy ? g_spikeStartPriceBull : g_spikeStartPriceBear;
+   if(startPx <= 0.0)
+      return fallbackSL;
+
+   double minReqDist = MathMax(minStopDist, MathMax(0.0, InpSpikeStartSLMinDistRaw));
+   double distToStart = isBuy ? (entryPrice - startPx) : (startPx - entryPrice);
+   if(distToStart >= minReqDist && (fallbackSlDist <= 0.0 || distToStart <= fallbackSlDist))
+     {
+      double slOut = NormalizeDouble(startPx, Digits);
+      PrintFormat(">>> [SPIKE START-PRICE SL] %s '%s' Entry=%.2f -> SL=%.2f (Dist=$%.1f)",
+                  (isBuy ? "BUY" : "SELL"), orderComment, entryPrice, slOut, distToStart);
+      return slOut;
+     }
+
+   PrintFormat(">>> [SPIKE START-PRICE SL FALLBACK] %s '%s' Entry=%.2f StartPx=%.2f Dist=$%.1f < Req=$%.1f -> Using regular SL=%.2f",
+               (isBuy ? "BUY" : "SELL"), orderComment, entryPrice, startPx, distToStart, minReqDist, fallbackSL);
+   return fallbackSL;
   }
 
 //+------------------------------------------------------------------+
@@ -946,6 +1064,7 @@ void DrawSpikeLifecycleSignal(string stage, int dir, double price, string detail
       g_spikeLadderExtendedCoverageActive = true;
       g_spikeLadderPostEndTime            = 0;
       CaptureType3SpikeStartSpeed(dir, (dir >= 0 ? g_spike5mCacheDeltaAbove : g_spike5mCacheDeltaBelow));
+      CaptureSpikeStartSnapshot(dir, price);
       ActivateProfitReEntrySpikeBlock(StringFormat("SPIKE_START dir=%+d", dir));
       if(dir == 1 || dir == -1)
          ProtectProfitOrdersOnOppositeSignal(dir, (dir == 1 ? "SPIKE_START BUY" : "SPIKE_START SELL"));
