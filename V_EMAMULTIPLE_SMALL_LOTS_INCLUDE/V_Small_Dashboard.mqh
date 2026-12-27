@@ -543,13 +543,30 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
-   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
+   bool isVisTester   = (IsTesting() && IsVisualMode());
+   bool isInstantDemo = (!IsTesting() && IsDemo() && InpDemoInstantDashboard);
    static uint s_lastTopCenterMs = 0;
+   static datetime s_lastTopCenterSec = 0;
+   datetime nowTopSec = TimeCurrent();
    uint nowTopMs = GetTickCount();
-   uint topInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && !instantTesterDash && s_lastTopCenterMs != 0 && (uint)(nowTopMs - s_lastTopCenterMs) < topInterval)
-      return;
-   s_lastTopCenterMs = nowTopMs;
+   if(!force && !isInstantDemo)
+     {
+      if(isVisTester)
+        {
+         if(!InpTesterInstantDashboard && InpTesterDashboardIntervalSec > 0 &&
+            s_lastTopCenterSec > 0 && nowTopSec >= s_lastTopCenterSec &&
+            (nowTopSec - s_lastTopCenterSec) < InpTesterDashboardIntervalSec)
+            return;
+        }
+      else
+        {
+         uint topInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
+         if(s_lastTopCenterMs != 0 && (uint)(nowTopMs - s_lastTopCenterMs) < topInterval)
+            return;
+        }
+     }
+   s_lastTopCenterMs  = nowTopMs;
+   s_lastTopCenterSec = nowTopSec;
 
    int chartWidth = (int)ChartGetInteger(0, CHART_WIDTH_IN_PIXELS, 0);
    if(chartWidth <= 0)
@@ -617,7 +634,7 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
 // Throttle UI/gap recalculation so Strategy Tester (especially while paused) runs at full speed
    uint nowMs = GetTickCount();
    uint minInterval = IsTesting() ? 1000 : 500;
-   if(!force && !instantTesterDash && g_lastTopDubaiUpdateMs != 0 && (uint)(nowMs - g_lastTopDubaiUpdateMs) < minInterval)
+   if(!force && !isVisTester && !isInstantDemo && g_lastTopDubaiUpdateMs != 0 && (uint)(nowMs - g_lastTopDubaiUpdateMs) < minInterval)
       return;
    g_lastTopDubaiUpdateMs = nowMs;
 
@@ -1281,13 +1298,28 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
-   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
+   bool isVisTester   = (IsTesting() && IsVisualMode());
+   bool isInstantDemo = (!IsTesting() && IsDemo() && InpDemoInstantDashboard);
+   datetime nowSec = TimeCurrent();
    uint nowMs = GetTickCount();
-   uint minInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && !instantTesterDash && g_lastLeftDashUpdateMs != 0 && (uint)(nowMs - g_lastLeftDashUpdateMs) < minInterval)
-      return;
+   if(!force && !isInstantDemo)
+     {
+      if(isVisTester)
+        {
+         if(!InpTesterInstantDashboard && InpTesterDashboardIntervalSec > 0 &&
+            g_lastLeftDashUpdateSec > 0 && nowSec >= g_lastLeftDashUpdateSec &&
+            (nowSec - g_lastLeftDashUpdateSec) < InpTesterDashboardIntervalSec)
+            return;
+        }
+      else
+        {
+         uint minInterval = (uint)MathMax(500, DashboardUpdateIntervalMs);
+         if(g_lastLeftDashUpdateMs != 0 && (uint)(nowMs - g_lastLeftDashUpdateMs) < minInterval)
+            return;
+        }
+     }
    g_lastLeftDashUpdateMs  = nowMs;
-   g_lastLeftDashUpdateSec = TimeCurrent();
+   g_lastLeftDashUpdateSec = nowSec;
 
    if(g_dashboardsUserHidden)
      {
@@ -3630,13 +3662,28 @@ void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false)
    if(g_dashboardsUserHidden && !force)
       return;
 
-   bool instantTesterDash = (InpTesterInstantDashboard && IsTesting() && IsVisualMode());
+   bool isVisTester   = (IsTesting() && IsVisualMode());
+   bool isInstantDemo = (!IsTesting() && IsDemo() && InpDemoInstantDashboard);
+   datetime nowSec = TimeCurrent();
    uint now = GetTickCount();
-   uint interval = (uint)MathMax(500, DashboardUpdateIntervalMs);
-   if(!force && !instantTesterDash && LastDashboardUpdateMs != 0 && (uint)(now - LastDashboardUpdateMs) < interval)
-      return;
+   if(!force && !isInstantDemo)
+     {
+      if(isVisTester)
+        {
+         if(!InpTesterInstantDashboard && InpTesterDashboardIntervalSec > 0 &&
+            LastDashboardUpdateSec > 0 && nowSec >= LastDashboardUpdateSec &&
+            (nowSec - LastDashboardUpdateSec) < InpTesterDashboardIntervalSec)
+            return;
+        }
+      else
+        {
+         uint interval = (uint)MathMax(500, DashboardUpdateIntervalMs);
+         if(LastDashboardUpdateMs != 0 && (uint)(now - LastDashboardUpdateMs) < interval)
+            return;
+        }
+     }
    LastDashboardUpdateMs  = now;
-   LastDashboardUpdateSec = TimeCurrent();
+   LastDashboardUpdateSec = nowSec;
 
    if(ShowDashboard && !g_dashboardsUserHidden)
       UpdateDashboard(state);
