@@ -1483,6 +1483,7 @@ body {
           <li><a href="#live" data-route="live" id="nav-live">Live Account</a></li>
           <li><a href="#compare" data-route="compare" id="nav-compare">Compare All</a></li>
           <li><a href="#rules" data-route="rules" id="nav-rules">EA Rules &amp; Tables</a></li>
+          <li><a href="#staircasedoc" data-route="staircasedoc" id="nav-staircasedoc">Staircase Doc</a></li>
           <li><a href="#logs" data-route="logs" id="nav-logs">Raw Log Explorer</a></li>
         </ul>
       </nav>
@@ -1749,6 +1750,20 @@ body {
     </div>
     <div id="rules-container"></div>
   </section>
+
+  <!-- Separate Staircase-Only Strategy Document View (#staircasedoc) -->
+  <section id="view-staircasedoc" aria-labelledby="staircasedoc-heading" hidden>
+    <div class="page-title-bar" style="margin-block-end:0.65rem;">
+      <div>
+        <h1 id="staircasedoc-heading">Staircase-Only EA Strategy Blueprint</h1>
+        <p class="kpi-sub">Standalone document served from <code>Staircase_Strategy_Doc.html</code> (10.1M BTCUSDm backtest: why staircase orders succeed, why they failed, and future EA blueprint).</p>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+        <a class="btn btn-sm" href="/staircasedoc" target="_blank" rel="noopener">Open Full Page</a>
+      </div>
+    </div>
+    <iframe id="staircasedoc-frame" title="Staircase-Only EA Strategy Blueprint" style="width:100%;height:calc(100vh - 155px);min-height:680px;border:1px solid var(--border);border-radius:12px;background:var(--surface);"></iframe>
+  </section>
 </main>
 
 <dialog id="ticket-dialog" class="ticket-dialog" aria-labelledby="ticket-dialog-title">
@@ -1951,6 +1966,10 @@ body {
       else localStorage.setItem("ea-viewer-color-scheme", val);
     } catch (_) {}
     if (state.subTab === "chart") setTimeout(() => drawOrderLifecycleChart(), 25);
+    const scFrame = $("staircasedoc-frame");
+    if (scFrame && scFrame.contentWindow && scFrame.getAttribute("src")) {
+      scFrame.contentWindow.postMessage({ type: "ea-theme", value: val }, window.location.origin);
+    }
   });
   window.addEventListener("storage", e => {
     if (e.key === "ea-viewer-color-scheme") {
@@ -1969,9 +1988,9 @@ body {
   // Detect initial route from pathname or hash
   function resolveRouteFromUrl() {
     const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "logs"].includes(h)) return h;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"].includes(h)) return h;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "logs"].includes(p)) return p;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"].includes(p)) return p;
     return "demo";
   }
 
@@ -1985,11 +2004,12 @@ body {
       live: "Live Account Report | EA Log Viewer",
       compare: "Compare Tester vs Demo vs Live | EA Log Viewer",
       rules: "EA Rules & Reference Tables | EA Log Viewer",
+      staircasedoc: "Staircase-Only EA Strategy Blueprint | EA Log Viewer",
       logs: "Raw Log Explorer | EA Log Viewer"
     };
     document.title = titles[route] || "EA Log Viewer";
 
-    for (const r of ["tester", "demo", "live", "compare", "rules", "logs"]) {
+    for (const r of ["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"]) {
       const link = $(`nav-${r}`);
       if (link) {
         if (r === route) link.setAttribute("aria-current", "page");
@@ -2001,6 +2021,7 @@ body {
     $("view-report").hidden = !isReport;
     $("view-compare").hidden = route !== "compare";
     $("view-rules").hidden = route !== "rules";
+    $("view-staircasedoc").hidden = route !== "staircasedoc";
     $("view-logs").hidden = route !== "logs";
 
     if (isReport) {
@@ -2041,6 +2062,12 @@ body {
       loadComparison();
     } else if (route === "rules") {
       renderRulesReference();
+    } else if (route === "staircasedoc") {
+      const scFrame = $("staircasedoc-frame");
+      if (scFrame && !scFrame.getAttribute("src")) {
+        const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
+        scFrame.setAttribute("src", `/staircasedoc?theme=${encodeURIComponent(scheme)}`);
+      }
     } else if (route === "logs") {
       loadRawFilesList();
     }
@@ -4436,14 +4463,19 @@ body {
     try {
       const famByCmt = new Map();
       for (const c of (r?.commentStats || [])) famByCmt.set(String(c.comment || ""), String(c.family || "OTHER"));
+      let maxCloseSrv = "", maxCloseGst = "";
       const lightOrders = rawOrders.map(o => {
         const cm = String(o.normalizedComment || o.cleanComment || o.orderComment || "UNNAMED");
+        if (o.closeTimeSrv && o.closeTimeSrv > maxCloseSrv) maxCloseSrv = String(o.closeTimeSrv);
+        if (o.closeTimeGst && o.closeTimeGst > maxCloseGst) maxCloseGst = String(o.closeTimeGst);
         return {
           ticket: o.ticket,
           type: o.type,
           lots: o.lots,
           openTimeSrv: o.openTimeSrv || "",
           openTimeGst: o.openTimeGst || "",
+          closeTimeSrv: o.closeTimeSrv || "",
+          closeTimeGst: o.closeTimeGst || "",
           openPrice: o.openPrice,
           closingFunction: o.closingFunction || "",
           netProfit: o.netProfit,
@@ -4454,7 +4486,7 @@ body {
       const allRes = await fetch("/api/node-compare-orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol: sym, spreadRaw: state.ntSpreadRaw, tp1: 500, sl1: 1000, tp2: 500, sl2: 2000, tp3: 1000, sl3: 2000, tp4: 500, sl4: 20000, tp5: 100, sl5: 20000, tp6: 200, sl6: 20000, holdMin: state.ntHoldMin, orders: lightOrders })
+        body: JSON.stringify({ symbol: sym, spreadRaw: state.ntSpreadRaw, tp1: 500, sl1: 1000, tp2: 500, sl2: 2000, tp3: 1000, sl3: 2000, tp4: 500, sl4: 20000, tp5: 100, sl5: 20000, tp6: 200, sl6: 20000, holdMin: state.ntHoldMin, cutoffTimeSrv: maxCloseSrv, cutoffTimeGst: maxCloseGst, orders: lightOrders })
       });
       const allData = await allRes.json();
       if (!allRes.ok) throw new Error(allData.error || `All-orders replay HTTP ${allRes.status}`);
@@ -4533,7 +4565,7 @@ body {
     const nFStartStr = s.nodeFStartGst ? s.nodeFStartGst.slice(0, 10) : "—";
     const nFEndStr = s.nodeFEndGst ? s.nodeFEndGst.slice(0, 10) : "—";
 
-    const kpis = `<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));">
+    const kpis = `<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr));">
       <div class="kpi-card">
         <span class="kpi-label">MT4 Actual · ALL Orders</span>
         <span class="kpi-val ${usdCls(s.mt4Net || 0)}">${fmtUSD(s.mt4Net || 0)}</span>
@@ -4542,48 +4574,48 @@ body {
         <span class="kpi-sub">Duration: ${mStartStr} → ${mEndStr} (${mSpanDays}d · Avg ${fmtDurHuman(mAvgDur)} · Max ${fmtDurHuman(mDurMax)})</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Node · SL $${slLbl} / TP $100 (${holdHrs})</span>
+        <span class="kpi-label">Node · SL $${slLbl} / TP $100 (Incl. Float)</span>
         <span class="kpi-val ${usdCls(s.scENet || 0)}">${fmtUSD(s.scENet || 0)}</span>
-        <span class="kpi-sub">${s.scEWR || 0}% WR · PF ${s.scEPF || 0}</span>
-        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Closed: <strong class="${usdCls(s.scEClosedNet || 0)}">${fmtUSD(s.scEClosedNet || 0)}</strong> (${s.scEClosedCnt ?? 0}t) · Open Float: <strong class="${usdCls(s.scEFloatNet || 0)}">${fmtUSD(s.scEFloatNet || 0)}</strong> (${s.scEOpenCnt ?? 0}t)</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong> · Peak Float DD: <strong class="neg">${fmtUSD(s.nodeEMaxFloatDD || 0)}</strong></span>
         <span class="kpi-sub">Duration: ${nEStartStr} → ${nEEndStr} (${s.nodeESpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeEAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeEMaxDurMin || 0)})</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Node · SL $${slLbl} / TP $200 (${holdHrs})</span>
+        <span class="kpi-label">Node · SL $${slLbl} / TP $200 (Incl. Float)</span>
         <span class="kpi-val ${usdCls(s.scFNet || 0)}">${fmtUSD(s.scFNet || 0)}</span>
-        <span class="kpi-sub">${s.scFWR || 0}% WR · PF ${s.scFPF || 0}</span>
-        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Closed: <strong class="${usdCls(s.scFClosedNet || 0)}">${fmtUSD(s.scFClosedNet || 0)}</strong> (${s.scFClosedCnt ?? 0}t) · Open Float: <strong class="${usdCls(s.scFFloatNet || 0)}">${fmtUSD(s.scFFloatNet || 0)}</strong> (${s.scFOpenCnt ?? 0}t)</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong> · Peak Float DD: <strong class="neg">${fmtUSD(s.nodeFMaxFloatDD || 0)}</strong></span>
         <span class="kpi-sub">Duration: ${nFStartStr} → ${nFEndStr} (${s.nodeFSpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeFAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeFMaxDurMin || 0)})</span>
       </div>
       <div class="kpi-card">
-        <span class="kpi-label">Node · SL $${slLbl} / TP $${tpLbl} (${holdHrs})</span>
+        <span class="kpi-label">Node · SL $${slLbl} / TP $${tpLbl} (Incl. Float)</span>
         <span class="kpi-val ${usdCls(s.scDNet || 0)}">${fmtUSD(s.scDNet || 0)}</span>
-        <span class="kpi-sub">${s.scDWR || 0}% WR · PF ${s.scDPF || 0}</span>
-        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Closed: <strong class="${usdCls(s.scDClosedNet || 0)}">${fmtUSD(s.scDClosedNet || 0)}</strong> (${s.scDClosedCnt ?? 0}t) · Open Float: <strong class="${usdCls(s.scDFloatNet || 0)}">${fmtUSD(s.scDFloatNet || 0)}</strong> (${s.scDOpenCnt ?? 0}t)</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong> · Peak Float DD: <strong class="neg">${fmtUSD(s.nodeMaxFloatDD || 0)}</strong></span>
         <span class="kpi-sub">Duration: ${nStartStr} → ${nEndStr} (${s.nodeSpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeMaxDurMin || 0)})</span>
       </div>
     </div>`;
 
-    const famTable = buildSortableTable("tbl-nt-families", `Order Families — MT4 Actual vs Node SL $${slLbl} (${(allD.byFamily || []).length})`, [
+    const famTable = buildSortableTable("tbl-nt-families", `Order Families — MT4 Actual vs Node SL $${slLbl} (Same Tester Period · Closed + Floating)`, [
       { key: "family", label: "Strategy Family", render: f => `<span class="pill info">${esc(f.family)}</span>` },
       { key: "trades", label: "Trd", type: "number", cls: "num" },
       { key: "lots", label: "Lots", type: "number", cls: "num" },
       { key: "mt4WR", label: "MT4 WR%", type: "number", cls: "num", render: f => `${f.mt4WR}%` },
       { key: "mt4Net", label: "MT4 Actual $", type: "number", defaultSort: "descending", cls: f => `num ${usdCls(f.mt4Net)}`, render: f => `<strong>${fmtUSD(f.mt4Net)}</strong>` },
-      { key: "scENet", label: "Node TP$100", type: "number", cls: f => `num ${usdCls(f.scENet)}`, render: f => `${fmtUSD(f.scENet)} <span class="kpi-sub">(${f.scEWR}%)</span>` },
-      { key: "scFNet", label: "Node TP$200", type: "number", cls: f => `num ${usdCls(f.scFNet)}`, render: f => `${fmtUSD(f.scFNet)} <span class="kpi-sub">(${f.scFWR}%)</span>` },
-      { key: "scDNet", label: `Node TP$${tpLbl}`, type: "number", cls: f => `num ${usdCls(f.scDNet)}`, render: f => `<strong>${fmtUSD(f.scDNet)}</strong> <span class="kpi-sub">(${f.scDWR}%)</span>` }
+      { key: "scENet", label: "TP$100 (Net)", type: "number", cls: f => `num ${usdCls(f.scENet)}`, render: f => `${fmtUSD(f.scENet)}${f.scEOpenCnt ? ` <span class="kpi-sub">(${f.scEOpenCnt}o)</span>` : ""}` },
+      { key: "scFNet", label: "TP$200 (Net)", type: "number", cls: f => `num ${usdCls(f.scFNet)}`, render: f => `${fmtUSD(f.scFNet)}${f.scFOpenCnt ? ` <span class="kpi-sub">(${f.scFOpenCnt}o)</span>` : ""}` },
+      { key: "scDNet", label: `TP$${tpLbl} (Net)`, type: "number", cls: f => `num ${usdCls(f.scDNet)}`, render: f => `<strong>${fmtUSD(f.scDNet)}</strong>${f.scDOpenCnt ? ` <span class="kpi-sub">(${f.scDOpenCnt}o)</span>` : ""}` }
     ], allD.byFamily || []);
 
-    const cmtTable = buildSortableTable("tbl-nt-comments", `ALL Order Comments — MT4 Actual vs Node SL $${slLbl} (${(allD.byComment || []).length})`, [
+    const cmtTable = buildSortableTable("tbl-nt-comments", `ALL Order Comments — MT4 Actual vs Node SL $${slLbl} (Same Tester Period · Closed + Floating)`, [
       { key: "key", label: "Order Comment", render: c => `<strong class="mono">${esc(c.key)}</strong>` },
       { key: "family", label: "Family" },
       { key: "trades", label: "Trd", type: "number", cls: "num" },
       { key: "mt4WR", label: "MT4 WR%", type: "number", cls: "num", render: c => `${c.mt4WR}%` },
       { key: "mt4Net", label: "MT4 Actual $", type: "number", defaultSort: "descending", cls: c => `num ${usdCls(c.mt4Net)}`, render: c => `<strong>${fmtUSD(c.mt4Net)}</strong>` },
-      { key: "scENet", label: "Node TP$100", type: "number", cls: c => `num ${usdCls(c.scENet)}`, render: c => fmtUSD(c.scENet) },
-      { key: "scFNet", label: "Node TP$200", type: "number", cls: c => `num ${usdCls(c.scFNet)}`, render: c => fmtUSD(c.scFNet) },
-      { key: "scDNet", label: `Node TP$${tpLbl}`, type: "number", cls: c => `num ${usdCls(c.scDNet)}`, render: c => `<strong>${fmtUSD(c.scDNet)}</strong>` },
+      { key: "scENet", label: "TP$100 (Net)", type: "number", cls: c => `num ${usdCls(c.scENet)}`, render: c => `${fmtUSD(c.scENet)}${c.scEOpenCnt ? ` <span class="kpi-sub">(${c.scEOpenCnt}o)</span>` : ""}` },
+      { key: "scFNet", label: "TP$200 (Net)", type: "number", cls: c => `num ${usdCls(c.scFNet)}`, render: c => `${fmtUSD(c.scFNet)}${c.scFOpenCnt ? ` <span class="kpi-sub">(${c.scFOpenCnt}o)</span>` : ""}` },
+      { key: "scDNet", label: `TP$${tpLbl} (Net)`, type: "number", cls: c => `num ${usdCls(c.scDNet)}`, render: c => `<strong>${fmtUSD(c.scDNet)}</strong>${c.scDOpenCnt ? ` <span class="kpi-sub">(${c.scDOpenCnt}o)</span>` : ""}` },
       { key: "key", label: "Tickets", sortable: false, render: c => `<button type="button" class="btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;" data-nt-cmt="${esc(c.key)}">${state.ntSelComment === c.key ? "Hide" : "Orders"}</button>` }
     ], allD.byComment || []);
 

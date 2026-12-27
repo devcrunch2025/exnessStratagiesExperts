@@ -426,6 +426,99 @@ bool IsPriorSrLevelBroken(int idx, double breakoutRaw, int confirmCloses)
    return false;
   }
 
+// LIVE 8032: Check if live price is relaxing within +/- InpStaircaseHLineRelaxZoneRaw of an unbroken H-line ahead
+//   isBuy == true  -> checks resistance (EQH-R / E-HIGH / H-HIGH)
+//   isBuy == false -> checks support    (EQL-G / E-LOW  / L-LOW)
+bool IsStaircaseRelaxingAtHLine(bool isBuy, string &outTag, double &outLvl)
+  {
+   outTag = "";
+   outLvl = 0.0;
+   if(!InpStaircaseUseHLineRelaxZone || g_srLvlCount <= 0)
+      return false;
+
+   double zoneRaw     = MathMax(25.0, InpStaircaseHLineRelaxZoneRaw);
+   double breakoutRaw = (InpPriorSrBreakoutRaw > 0.0) ? InpPriorSrBreakoutRaw : 250.0;
+   int    confirmBars = (InpPriorSrConfirmCloses >= 1) ? InpPriorSrConfirmCloses : 2;
+   int    lookSec     = MathMax(1, InpPriorSrLookbackHours) * 3600;
+   int    eqMinAgeSec = MathMax(0, InpPriorSrEqMinAgeMinutes) * 60;
+   datetime nowT      = TimeCurrent();
+   double livePx      = isBuy ? Ask : Bid;
+   bool   needSupport = !isBuy;
+   double bestDist    = DBL_MAX;
+
+   for(int i = g_srLvlCount - 1; i >= 0; i--)
+     {
+      if(!g_srLvlAllowBlock[i] || g_srLvlIsSupport[i] != needSupport)
+         continue;
+      if(g_srLvlPrice[i] <= 0.0 || g_srLvlTime[i] <= 0)
+         continue;
+      if(nowT > g_srLvlTime[i] && (nowT - g_srLvlTime[i]) > lookSec)
+         continue;
+      if(eqMinAgeSec > 0 &&
+         (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G") &&
+         nowT >= g_srLvlTime[i] && (nowT - g_srLvlTime[i]) < eqMinAgeSec)
+         continue;
+      if(IsPriorSrLevelBroken(i, breakoutRaw, confirmBars))
+         continue;
+
+      double d = MathAbs(livePx - g_srLvlPrice[i]);
+      if(d <= zoneRaw && d < bestDist)
+        {
+         bestDist = d;
+         outLvl   = g_srLvlPrice[i];
+         outTag   = (g_srLvlTag[i] != "") ? g_srLvlTag[i] : (needSupport ? "E-LOW" : "E-HIGH");
+        }
+     }
+   return (outLvl > 0.0);
+  }
+
+// LIVE 8032: Find nearest unbroken H-line ahead of live price in staircase flow direction (revisit magnet target)
+bool GetStaircaseRevisitTargetHLine(int sFlow, string &outTag, double &outLvl)
+  {
+   outTag = "";
+   outLvl = 0.0;
+   if(sFlow == 0 || g_srLvlCount <= 0)
+      return false;
+
+   double breakoutRaw = (InpPriorSrBreakoutRaw > 0.0) ? InpPriorSrBreakoutRaw : 250.0;
+   int    confirmBars = (InpPriorSrConfirmCloses >= 1) ? InpPriorSrConfirmCloses : 2;
+   int    lookSec     = MathMax(1, InpPriorSrLookbackHours) * 3600;
+   int    eqMinAgeSec = MathMax(0, InpPriorSrEqMinAgeMinutes) * 60;
+   datetime nowT      = TimeCurrent();
+   bool   needSupport = (sFlow == -1);
+   double livePx      = needSupport ? Bid : Ask;
+   double bestDist    = DBL_MAX;
+
+   for(int i = g_srLvlCount - 1; i >= 0; i--)
+     {
+      if(!g_srLvlAllowBlock[i] || g_srLvlIsSupport[i] != needSupport)
+         continue;
+      if(g_srLvlPrice[i] <= 0.0 || g_srLvlTime[i] <= 0)
+         continue;
+      if(nowT > g_srLvlTime[i] && (nowT - g_srLvlTime[i]) > lookSec)
+         continue;
+      if(eqMinAgeSec > 0 &&
+         (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G") &&
+         nowT >= g_srLvlTime[i] && (nowT - g_srLvlTime[i]) < eqMinAgeSec)
+         continue;
+      if(IsPriorSrLevelBroken(i, breakoutRaw, confirmBars))
+         continue;
+      if(needSupport && g_srLvlPrice[i] >= livePx)
+         continue;
+      if(!needSupport && g_srLvlPrice[i] <= livePx)
+         continue;
+
+      double d = MathAbs(livePx - g_srLvlPrice[i]);
+      if(d < bestDist)
+        {
+         bestDist = d;
+         outLvl   = g_srLvlPrice[i];
+         outTag   = (g_srLvlTag[i] != "") ? g_srLvlTag[i] : (needSupport ? "E-LOW" : "E-HIGH");
+        }
+     }
+   return (outLvl > 0.0);
+  }
+
 bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string comment)
   {
    if(!InpEnablePriorSrWaitGuard)
@@ -436,6 +529,10 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
    bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
    bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    if(!isBuy && !isSell)
+      return false;
+
+   // LIVE 8028/8029: Double-confirm against staircase flow before blocking (no EMA angle needed)
+   if(IsStaircaseConfirmingBypassBlock(orderType, comment, "PRIOR_SR"))
       return false;
 
    double zoneRaw      = (InpPriorSrZoneRaw > 0.0) ? InpPriorSrZoneRaw : 200.0;
@@ -611,6 +708,20 @@ void ManagePriorSrProfitStopLoss()
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
 
+      // LIVE 8031 Opt #1 + LIVE 8032: Pause tight P1/P2 SL locks in OPEN AIR while staircase steps WITH winner;
+      // re-engage P1/P2 immediately if relaxing within +/-$150 raw of an unbroken H-line ahead!
+      if(InpPriorSrPauseTightSLInStairFlow)
+        {
+         int wFlow = GetStaircaseFlowDirection(InpPriorSrStaircaseMinSteps);
+         if((isBuy && wFlow == 1) || (!isBuy && wFlow == -1))
+           {
+            string rlTagW = "";
+            double rlLvlW = 0.0;
+            if(!InpStaircaseUseHLineRelaxZone || !IsStaircaseRelaxingAtHLine(isBuy, rlTagW, rlLvlW))
+               continue;
+           }
+        }
+
       double bestLvl     = 0.0;
       string bestTag     = "";
       string tierTag     = "";
@@ -738,6 +849,19 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
       double curSL  = OrderStopLoss();
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
+
+      // LIVE 8031 Opt #1 + LIVE 8032: Pause P1-SIG lock in OPEN AIR with staircase; re-engage if relaxing at H-line
+      if(InpPriorSrPauseTightSLInStairFlow)
+        {
+         int sFlowSig = GetStaircaseFlowDirection(InpPriorSrStaircaseMinSteps);
+         if((isBuy && sFlowSig == 1) || (!isBuy && sFlowSig == -1))
+           {
+            string rlTagS = "";
+            double rlLvlS = 0.0;
+            if(!InpStaircaseUseHLineRelaxZone || !IsStaircaseRelaxingAtHLine(isBuy, rlTagS, rlLvlS))
+               continue;
+           }
+        }
       double targetSL = isBuy
                         ? NormalizeDouble(Bid - minLiveGap, Digits)
                         : NormalizeDouble(Ask + minLiveGap, Digits);

@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "41.87"
+#property version     "41.97"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -53,8 +53,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
   int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-8027 100GAP (41.87) AiPat27AllSug";
+string glbVersion      = "LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-8037 100GAP (41.97) StairWarn123Sideways";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -620,6 +620,9 @@ double   InpPriorSrBreakoutRaw          = 250.0;  // Strong single M1 close ($25
 int      InpPriorSrConfirmCloses        = 2;      // OR consecutive closed M1 candles past the level to unlock
 int      InpPriorSrLookbackHours        = 24;     // Look back 24 hours for prior E-LOW/E-HIGH/EQL-G/EQH-R levels
 int      InpPriorSrEqMinAgeMinutes      = 120;    // LIVE 7084: Ignore EQH-R/EQL-G in wait guard if < 2h old (skips micro-chop; E-HIGH/E-LOW remain immediate; ProfSL uses all)
+bool     InpPriorSrBypassOnStaircaseFlow = true;  // LIVE 8028: Bypass E-LOW SELL block when staircase moves TOP->BOTTOM (and E-HIGH BUY when BOTTOM->TOP)
+int      InpPriorSrStaircaseMinSteps     = 2;     // LIVE 8028: Min staircase steps (L1..LN or H1..HN) to confirm directional flow
+bool     InpStaircaseDoubleConfirmAllBlocks = true; // LIVE 8029: Double-confirm ALL 6 BUY/SELL S&R/H-line/Sweep/Edge blocks against staircase flow
 bool     InpEnablePriorSrProfitSL       = true;   // LIVE 7080: Lock profitable order SL at E-HIGH/E-LOW/EQL-G/EQH-R level
 bool     InpPriorSrProfitSLIncludeVLines = true;  // LIVE 7081: Also lock profitable order SL at V / V-R signal lines (profit-SL only; no entry block)
 bool     InpPriorSrProfitSLOnOppSsl     = true;   // LIVE 7093: On opposite SSL flip (e.g. BUY open + SELL SSL), call PriorSrProfitSL & tighten profit SL to live-$50
@@ -708,16 +711,49 @@ bool     g_rngRevHighRevOrderUsed      = false;
 int      g_rngRevHighTouches           = 0;
 datetime g_rngRevHighTriggeredAt       = 0;
 
-// ===== OVERNIGHT STAIRCASE REVERSAL GUARD (22:00-14:00 GST) =====
+// ===== OVERNIGHT STAIRCASE REVERSAL GUARD (LIVE 8030: 24H ALL DAY, 0 -> 0) =====
 bool   InpEnableOvernightStaircaseGuard = true;  // Enable LOW 1..N (SELL block) & HIGH 1..N (BUY block) reversal guard
-int    InpStaircaseStartHourGST         = 22;    // Active window start hour (Dubai GST = UTC+4)
-int    InpStaircaseEndHourGST           = 14;    // Active window end hour (Dubai GST = UTC+4)
+int    InpStaircaseStartHourGST         = 0;     // LIVE 8030: 0 == End (0) -> 24-hour active window (was 22)
+int    InpStaircaseEndHourGST           = 0;     // LIVE 8030: 0 == Start (0) -> 24-hour active window (was 14)
 double InpStaircaseMinStepGapRaw        = 100.0; // Min raw price gap between numbered LOW/HIGH swing steps ($100)
 int    InpStaircaseMinLevels            = 3;     // Min steps (N >= 3) before arming N-1 / blocking N-2
 int    InpStaircaseLotCapMinLevels      = 2;     // Cap new orders to InpStaircaseMaxLotFromN2 once ladder reaches N >= 2
 double InpStaircaseMaxLotFromN2         = 0.01;  // Strict max lot size per new order from N2 onwards (22:00-14:00 GST; 0=off)
 double InpStaircaseGapMultFromN2        = 2.0;   // Counter-trend 2x gap floor from N>=2: UP(HIGH>=2)->SELL, DOWN(LOW>=2)->BUY (1.0=off)
 bool   InpStaircaseEnableN2BlockAndSLLock = false; // Step 5: Block entries & lock winner SL ($100) on N-2 reclaim (FALSE = disabled)
+// --- LIVE 8031: 3 Staircase Optimizations ---
+bool   InpPriorSrPauseTightSLInStairFlow = true;  // Opt #1: Pause tight P1/P2/P1-SIG locks while staircase steps WITH trade (lets winners run)
+bool   InpStaircaseBlockCounterTrendOrders = true; // Opt #2: Block counter-staircase chasing entries (BUY in L>=N, SELL in H>=N)
+int    InpStaircaseCounterBlockMinSteps  = 2;     // Opt #2: Min staircase steps to block counter-trend entries
+bool   InpStaircaseBlockCounterSpikeToo  = true;  // Opt #2: Also block counter-staircase SSL_SPIKE / SPIKE_FALL / SPIKE_HIKE entries
+bool   InpStaircaseLotGapOvernightOnly   = true;  // Opt #3: Keep 0.01L cap & 2x gap only during 22:00-14:00 GST (NY gets full lot/normal gap)
+int    InpStaircaseLotGapStartHourGST    = 22;    // Opt #3: Lot/Gap cap window start (GST)
+int    InpStaircaseLotGapEndHourGST      = 14;    // Opt #3: Lot/Gap cap window end (GST)
+bool   InpStaircaseUseHLineRelaxZone     = true;  // LIVE 8032: Pause staircase bypass & re-enable P1/P2 SL near unbroken H-line
+double InpStaircaseHLineRelaxZoneRaw     = 150.0; // LIVE 8032: Raw $ distance around unbroken EQL-G/EQH-R/E-LOW/E-HIGH for relaxing zone
+// --- LIVE 8033: Staircase Step Orders (1 max order per staircase step, H-line aware) ---
+bool   InpStaircaseEnableOrders          = true;  // LIVE 8033: Open max 1 order per confirmed staircase step aligned with flow
+int    InpStaircaseOrderMinSteps         = 2;     // LIVE 8033: Min staircase steps (N >= 2) before opening step orders
+double InpStaircaseOrderLotSize          = 0.01;  // LIVE 8033: Fixed lot size for STAIR_* step orders (0.01L)
+bool   InpStaircaseOrderWaitHLineBreak   = true;  // LIVE 8033: Hold step order while relaxing near unbroken H-line until clear/broken
+int    InpStaircaseOrderMaxWaitBars      = 30;    // LIVE 8033: Max closed bars to hold a step waiting for H-line clear/break (0=drop immediately)
+// --- LIVE 8036: Option B Reversal-Confirmed Return-to-Home Mode ---
+int    InpStaircaseOrderMode             = 1;     // LIVE 8036: 0=FOLLOW (L->SELL, H->BUY) | 1=REVERSAL_HOME (Option B: reclaim H(N-1)->SELL, L(N-1)->BUY back to home)
+double InpStaircaseRevHomeMinDistRaw     = 250.0; // LIVE 8036: Min raw $ distance from home (BOT/TOP or EMA200) to open Return-to-Home order
+double InpStaircaseRevHomeMaxDistRaw     = 1200.0;// LIVE 8036: Max raw $ distance from home (0=no cap; avoids >$1200 runaway breakouts)
+bool   InpStaircaseRevHomeUseHomeAsTP    = false; // LIVE 8036: FALSE=unified EA exits (TP/SL + ladder + P1/P2) | TRUE=TP directly at home price
+// --- LIVE 8035: Staircase Confirmed Reversal Loss-Order Monitor (< 50% of profit collected today) ---
+bool   InpStaircaseEnableRevLossClose    = true;  // LIVE 8035: Close opposite losing order if |loss| < share of profit collected on confirmed staircase reversal
+double InpStaircaseRevLossProfitPct      = 0.50;  // LIVE 8035: Max share of collected profit usable for reversal loss closes (0.50 = half)
+int    InpStaircaseRevLossMinSteps       = 2;     // LIVE 8035: Min reversal steps (e.g. L2/H2) or broken N-2 ladder to confirm reversal
+bool   InpStaircaseRevLossIncludeSpike   = false; // LIVE 8035: FALSE keeps SPIKE orders exempt (separate step ladder)
+int    InpStaircaseRevLossCooldownSec    = 30;    // LIVE 8035: Min seconds between reversal loss closes
+// --- LIVE 8037: 3-Stage Staircase Stopped/Sideways Warning Ladder (W1 -> W2 Safety SL -> W3 Close < 50%) ---
+int    InpStairWarn1SidewaysMin          = 20;    // LIVE 8037: Warning 1 (Watch/Alert) after N min with no new step (or reclaim of N-1)
+int    InpStairWarn2SidewaysMin          = 40;    // LIVE 8037: Warning 2 (Modify Safety SL) after N min stalled sideways (or N-2 break)
+int    InpStairWarn3SidewaysMin          = 60;    // LIVE 8037: Warning 3 (Close loser < 50% profit) after N min stalled sideways (or N-2 break)
+double InpStairWarn2SafetySLRaw          = 150.0; // LIVE 8037: W2 safety SL raw $ gap from live price for losing orders (never widens)
+double InpStairWarn2ProfitSLRaw          = 100.0; // LIVE 8037: W2 safety SL raw $ gap from live price for profitable orders (never widens)
 
 // ===== SIDEWAYS BOX SCALPER & PROFIT MONITOR (0.01L, MAX 1 BUY / 1 SELL) =====
 bool   InpEnableSidewaysBoxEngine        = true;   // Detect sideways box, draw lines, trade top SELL / bottom BUY
@@ -802,7 +838,8 @@ bool   InpStuckOppAllowOrphanHedge      = true;   // Allow 1 opposite STKOPP_* o
 bool   InpStuckOppPauseDuringSpike      = true;   // Do not create or pair-close STKOPP_* orders while Spike signal is active
 int    InpStaircaseSwingStrength        = 3;     // Bars lower/higher on both sides to confirm a swing pivot
 double InpStaircaseLockProfitSLGapRaw   = 100.0; // Tighten open profitable opposite winners SL ($100 raw from live price)
-bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN labels and N/N-1/N-2 shelves on chart
+bool   InpStaircaseShowVisuals          = true;  // Show L1..LN / H1..HN icons, zigzag path and shelves on chart
+int    InpStaircaseBackfillBars         = 240;   // LIVE 8034: Historical bars scanned on startup to detect & draw existing staircases (no retroactive orders)
 color  InpBslSweepColor                = clrRed; // BSL (Buy Side) Sweep Color -> Bearish Sweep (SWEEP sell signal)
 color  InpSslSweepColor                = clrLime;// SSL (Sell Side) Sweep Color -> Bullish Sweep (SWEEP buy signal)
 color  InpSweepSubTextColor            = clrDodgerBlue; // BSL / SSL Subtext Color
@@ -1282,6 +1319,8 @@ void     DrawHistoricalRangeRevisitIcons();
 void     UpdateRangeRevisitIcons(int shift, bool isLive, bool allowTrading = false);
 void     UpdateRangeRevisitBlockState();
 bool     IsBlockedByRangeRevisit(int orderType, string comment);
+bool     IsStaircaseRelaxingAtHLine(bool isBuy, string &outTag, double &outLvl);
+bool     GetStaircaseRevisitTargetHLine(int sFlow, string &outTag, double &outLvl);
 bool     IsAllowedInOnlySpikeMode(string comment);
 double   ClampNewOrderMaxLot(double lots, string orderComment = "", int orderType = -1);
 void     ProcessRangeRevisitReversalEntries();
@@ -2625,8 +2664,9 @@ bool IsBlockedBySameSideStacking(int orderType, double proposedLots, string comm
 // 1. Do not add to a side when EMA has already flipped against it and orders exist on that side.
 // Exempt RNGREV_ major swing revisit reversal runners (they still respect Max Same-Side Stack cap below).
    bool isRngRevEntry = (StringFind(comment, "RNGREV_", 0) == 0);
+   bool isStairStepEntry = (StringFind(comment, "STAIR_", 0) == 0);
    bool allowSslOppEmaLossStack = (IsSslCommentForOppEmaLossBypass(comment) && IsOppositeEmaDirectionBasketInLoss());
-   if(!isRngRevEntry && !allowSslOppEmaLossStack && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
+   if(!isRngRevEntry && !isStairStepEntry && !allowSslOppEmaLossStack && InpBlockSameSideAddWhenEmaOpposite && EMADirection != 0 && requestedDir != EMADirection && totalSameOrders >= 1)
      {
       if(recordBlock)
          RecordLastOrderCreationBlock(sideStr + " BLOCKED | COUNTER-EMA STACKING",
@@ -26184,7 +26224,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
    bool isSslIntervalOrder = IsSslIntervalPendingComment(comment);
    bool isSidewaysOrder    = (StringFind(comment, "SDW_", 0) == 0);
-   if(!isSslIntervalOrder && !isSidewaysOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
+   bool isStaircaseOrder   = (StringFind(comment, "STAIR_", 0) == 0);
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStaircaseOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
@@ -26197,8 +26238,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isStuckOppOrder        = (StringFind(comment, "STKOPP_", 0) == 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder || isStuckOppOrder);
    bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
-   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder);
-   if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
+   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder || isStaircaseOrder);
+   if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && !isStaircaseOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
       return -1;
@@ -26366,16 +26407,24 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isDirectHLineStart  = IsDirectHLineStartOrder(comment);
 
    UpdateEmaAlignedSslGateState();
-   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
+   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder &&
+      !IsStaircaseConfirmingBypassBlock(orderType, comment, "EMA_SSL_EQH_EQL") &&
+      IsBlockedByEmaAlignedSslEqhEqlGate(orderType, comment))
       return -1;
    UpdateRangeRevisitBlockState();
-   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByRangeRevisit(orderType, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder &&
+      !IsStaircaseConfirmingBypassBlock(orderType, comment, "RANGE_REVISIT") &&
+      IsBlockedByRangeRevisit(orderType, comment))
       return -1;
    if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByPriorSrWaitGuard(orderType, price, comment))
       return -1;
    if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByOvernightStaircase(orderType, comment))
       return -1;
-   if(!isSpikeOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedBySidewaysOppEdge(orderType, price, comment))
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStuckOppOrder && IsBlockedByCounterStaircaseFlow(orderType, comment))
+      return -1;
+   if(!isSpikeOrder && !isSidewaysOrder && !isStuckOppOrder &&
+      !IsStaircaseConfirmingBypassBlock(orderType, comment, "SIDEWAYS_OPP_EDGE") &&
+      IsBlockedBySidewaysOppEdge(orderType, price, comment))
       return -1;
 
    if(InpEnableTwoWayEngine &&
@@ -26849,10 +26898,14 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
      }
 
 // SSL-only horizontal-line fallback gate; non-SSL, interval, sideways (LIVE 8021), RNGREV (LIVE 8024), and horizontal orders pass.
-   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && !isRngRevOrder && !isTrendExhaustionOrder && !isDirectProfitOrder && IsBlockedByActiveHorizontalLines(orderType, price, comment))
+   if(!isDirectHLineStart && !isSslIntervalOrder && !isSidewaysOrder && !isRngRevOrder && !isTrendExhaustionOrder && !isDirectProfitOrder &&
+      !IsStaircaseConfirmingBypassBlock(orderType, comment, "ACTIVE_HLINE") &&
+      IsBlockedByActiveHorizontalLines(orderType, price, comment))
       return -1;
 
-   if(!isDirectHLineStart && !isPatternNoEmaCheck && IsBlockedByActiveSweepOppositeRule(orderType, comment))
+   if(!isDirectHLineStart && !isPatternNoEmaCheck &&
+      !IsStaircaseConfirmingBypassBlock(orderType, comment, "SWEEP_OPPOSITE") &&
+      IsBlockedByActiveSweepOppositeRule(orderType, comment))
       return -1;
 
    /*  if(Enable30MinuteMomentumFilter && Enable30MinuteMomentumForAllOrders && !isVShapeOverride && !isReverse100Order && !isDirectHLineStart)

@@ -3438,15 +3438,56 @@ void UpdateDashboard(DailyProtectionState &state)
                             (g_stairLowSellBlocked ? "YES" : "NO"), g_stairSellBlockHits);
    stTips[3] = stTips[2];
 
-   // Compact footer note on row 4; rows 5..9 show latest blocked-order reasons (newest first)
-   stRows[4] = StringFormat("INFO : $%.0f | N>=%d: %.2fL & %.0fxG | Blk/SL:%s",
-                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
-                            (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"));
-   stClrs[4] = clrGainsboro;
-   stTips[4] = StringFormat("Step gap $%.0f raw | From N>=%d: max %.2fL (same-side) & %.1fx MinimumSameOrderGapRawMatched ($%.0f, counter-trend: UP->SELL, DOWN->BUY) | Step 5 Block & $%.0f SL Lock: %s.",
-                            InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
-                            MinimumSameOrderGapRawMatched * InpStaircaseGapMultFromN2, InpStaircaseLockProfitSLGapRaw,
-                            (InpStaircaseEnableN2BlockAndSLLock ? "ON (SPIKE/30M exempt)" : "DISABLED"));
+   // Compact footer note on row 4 (LIVE 8032-8037: W1/W2/W3 sideways ladder + H-line RELAX/TGT + 1-per-step counts)
+   string hlNote = "";
+   color  hlClr  = clrGainsboro;
+   string ordTag = InpStaircaseEnableOrders
+                   ? StringFormat("O:B%d/S%d", g_stairHighOrdersOpened, g_stairLowOrdersOpened)
+                   : "O:OFF";
+   int maxWarn = MathMax(g_stairHighWarnStage, g_stairLowWarnStage);
+   if(stInWin && InpStaircaseEnableRevLossClose && maxWarn >= 1)
+     {
+      bool hiDom   = (g_stairHighWarnStage >= g_stairLowWarnStage);
+      int  wStg    = hiDom ? g_stairHighWarnStage    : g_stairLowWarnStage;
+      int  wMin    = hiDom ? g_stairHighWarnStallMin : g_stairLowWarnStallMin;
+      int  wMods   = hiDom ? g_stairHighWarn2ModCount : g_stairLowWarn2ModCount;
+      string wSide = hiDom ? "BUY" : "SELL";
+      if(wStg == 1)      { hlNote = StringFormat("W1:%s WATCH %dm | %s", wSide, wMin, ordTag); hlClr = clrGold; }
+      else if(wStg == 2) { hlNote = StringFormat("W2:%s SL(%d) %dm | %s", wSide, wMods, wMin, ordTag); hlClr = clrDarkOrange; }
+      else               { hlNote = StringFormat("W3:%s CLS(%d) %dm | %s", wSide, g_stairRevLossClosedCount, wMin, ordTag); hlClr = clrOrangeRed; }
+     }
+   else if(stInWin && InpStaircaseUseHLineRelaxZone)
+     {
+      int dFlow = GetStaircaseFlowDirection(InpPriorSrStaircaseMinSteps);
+      string rlTagD = ""; double rlLvlD = 0.0;
+      if(dFlow != 0 && IsStaircaseRelaxingAtHLine((dFlow == 1), rlTagD, rlLvlD))
+        {
+         hlNote = StringFormat("RLX %s %.0f (P1/P2) | %s", rlTagD, rlLvlD, ordTag);
+         hlClr  = clrGold;
+        }
+      else if(dFlow != 0 && GetStaircaseRevisitTargetHLine(dFlow, rlTagD, rlLvlD))
+        {
+         hlNote = StringFormat("AIR %s TGT %s %.0f | %s", (dFlow == -1 ? "DN" : "UP"), rlTagD, rlLvlD, ordTag);
+         hlClr  = clrAqua;
+        }
+     }
+   stRows[4] = (hlNote != "")
+               ? ((maxWarn >= 1 && InpStaircaseEnableRevLossClose) ? hlNote : StringFormat("HL:%s", hlNote))
+               : StringFormat("INFO:$%.0f N>=%d %.2fL %.0fxG | %s | SL:%s",
+                              InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
+                              ordTag, (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"));
+   stClrs[4] = hlClr;
+   stTips[4] = StringFormat("Step gap $%.0f raw | Mode=%s (1/step, %.2fL, N>=%d, Dist=$%.0f-$%.0f): H=%d [%s] L=%d [%s] | W1/W2/W3 (%d/%d/%dm, SL=$%.0f/$%.0f): UP=W%d(%dm,m%d) DN=W%d(%dm,m%d) | W3<%.0f%%: %d cls ($%.2f) [%s]",
+                            InpStaircaseMinStepGapRaw, (InpStaircaseOrderMode == 1 ? "REV_HOME(B)" : "FOLLOW"),
+                            InpStaircaseOrderLotSize, InpStaircaseOrderMinSteps,
+                            InpStaircaseRevHomeMinDistRaw, InpStaircaseRevHomeMaxDistRaw,
+                            g_stairHighOrdersOpened, g_stairHighOrderStatus,
+                            g_stairLowOrdersOpened, g_stairLowOrderStatus,
+                            InpStairWarn1SidewaysMin, InpStairWarn2SidewaysMin, InpStairWarn3SidewaysMin,
+                            InpStairWarn2SafetySLRaw, InpStairWarn2ProfitSLRaw,
+                            g_stairHighWarnStage, g_stairHighWarnStallMin, g_stairHighWarn2ModCount,
+                            g_stairLowWarnStage, g_stairLowWarnStallMin, g_stairLowWarn2ModCount,
+                            InpStaircaseRevLossProfitPct * 100.0, g_stairRevLossClosedCount, g_stairRevLossSpentTodayUSD, g_stairRevLossStatus);
 
    int showBlk = MathMin(5, g_orderBlockHistCount);
    stRows[5] = StringFormat("--- LAST BLOCKED ORDERS (%d/%d) ---", showBlk, g_orderBlockHistCount);

@@ -27,6 +27,7 @@ const PORT = Number(process.env.PORT) || 1234;
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
+const STAIRCASE_DOC_FILE = path.join(__dirname, "Staircase_Strategy_Doc.html");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
@@ -428,6 +429,8 @@ async function handleRequest(request, response) {
         tp6: body && body.tp6 ? Number(body.tp6) : 200,
         sl6: body && body.sl6 ? Number(body.sl6) : 20000,
         holdMin: body && body.holdMin !== undefined ? Number(body.holdMin) : 0,
+        cutoffTimeSrv: (body && body.cutoffTimeSrv) || "",
+        cutoffTimeGst: (body && body.cutoffTimeGst) || "",
         orders
       });
       sendJson(response, 200, result);
@@ -494,6 +497,21 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not read Method_Time_Performance_Report.html:", error);
       sendJson(response, 500, { error: "Could not read Method_Time_Performance_Report.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/staircasedoc" || url.pathname === "/Staircase_Strategy_Doc.html") {
+    try {
+      const html = await fs.readFile(STAIRCASE_DOC_FILE);
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+      });
+      response.end(html);
+    } catch (error) {
+      console.error("Could not read Staircase_Strategy_Doc.html:", error);
+      sendJson(response, 500, { error: "Could not read Staircase_Strategy_Doc.html." });
     }
     return;
   }

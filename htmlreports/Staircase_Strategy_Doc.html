@@ -1,0 +1,1446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Staircase-Only EA Strategy Blueprint | BTCUSDm 10.1M Analysis</title>
+<script>
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const qTheme = params.get("theme");
+  const saved = qTheme || (() => { try { return localStorage.getItem("ea-viewer-color-scheme"); } catch (_) { return null; } })();
+  if (saved === "dark" || saved === "light" || saved === "light dark") {
+    const m = document.querySelector('meta[name="color-scheme"]');
+    if (m) m.content = saved;
+    if (saved === "dark" || saved === "light") document.documentElement.dataset.theme = saved;
+  }
+})();
+</script>
+<style>
+  :root {
+    --bg-light: #f4f6fa;
+    --bg-dark: #0b111b;
+    --surface-light: #ffffff;
+    --surface-dark: #121a27;
+    --surface2-light: #edf1f7;
+    --surface2-dark: #192334;
+    --border-light: #d7dfec;
+    --border-dark: #263348;
+    --text-light: #151d2b;
+    --text-dark: #e6edf7;
+    --muted-light: #526178;
+    --muted-dark: #93a4bd;
+    --accent-light: #155eef;
+    --accent-dark: #58a6ff;
+    --good-light: #0f7b44;
+    --good-dark: #3fb950;
+    --good-bg-light: #e7f8ef;
+    --good-bg-dark: rgba(63, 185, 80, 0.14);
+    --bad-light: #c1272d;
+    --bad-dark: #ff6b6b;
+    --bad-bg-light: #fdecec;
+    --bad-bg-dark: rgba(255, 107, 107, 0.14);
+    --warn-light: #9a6000;
+    --warn-dark: #f2b84b;
+    --warn-bg-light: #fff6e0;
+    --warn-bg-dark: rgba(242, 184, 75, 0.14);
+    --info-bg-light: #eaf1ff;
+    --info-bg-dark: rgba(88, 166, 255, 0.14);
+
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface2: var(--surface2-light);
+    --border: var(--border-light);
+    --text: var(--text-light);
+    --muted: var(--muted-light);
+    --accent: var(--accent-light);
+    --good: var(--good-light);
+    --good-bg: var(--good-bg-light);
+    --bad: var(--bad-light);
+    --bad-bg: var(--bad-bg-light);
+    --warn: var(--warn-light);
+    --warn-bg: var(--warn-bg-light);
+    --info-bg: var(--info-bg-light);
+    --scrollbar-track: #e6ebf2;
+    --scrollbar-thumb: #95a3b8;
+
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface2: var(--surface2-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --good: var(--good-dark);
+      --good-bg: var(--good-bg-dark);
+      --bad: var(--bad-dark);
+      --bad-bg: var(--bad-bg-dark);
+      --warn: var(--warn-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --info-bg: var(--info-bg-dark);
+      --scrollbar-track: #0e1522;
+      --scrollbar-thumb: #465772;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface2: var(--surface2-dark);
+    --border: var(--border-dark);
+    --text: var(--text-dark);
+    --muted: var(--muted-dark);
+    --accent: var(--accent-dark);
+    --good: var(--good-dark);
+    --good-bg: var(--good-bg-dark);
+    --bad: var(--bad-dark);
+    --bad-bg: var(--bad-bg-dark);
+    --warn: var(--warn-dark);
+    --warn-bg: var(--warn-bg-dark);
+    --info-bg: var(--info-bg-dark);
+    --scrollbar-track: #0e1522;
+    --scrollbar-thumb: #465772;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  @supports (color: light-dark(white, black)) {
+    :root {
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --surface2: light-dark(var(--surface2-light), var(--surface2-dark));
+      --border: light-dark(var(--border-light), var(--border-dark));
+      --text: light-dark(var(--text-light), var(--text-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --good: light-dark(var(--good-light), var(--good-dark));
+      --good-bg: light-dark(var(--good-bg-light), var(--good-bg-dark));
+      --bad: light-dark(var(--bad-light), var(--bad-dark));
+      --bad-bg: light-dark(var(--bad-bg-light), var(--bad-bg-dark));
+      --warn: light-dark(var(--warn-light), var(--warn-dark));
+      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+      --info-bg: light-dark(var(--info-bg-light), var(--info-bg-dark));
+      --scrollbar-track: light-dark(#e6ebf2, #0e1522);
+      --scrollbar-thumb: light-dark(#95a3b8, #465772);
+    }
+  }
+
+  :root {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    accent-color: var(--accent);
+  }
+
+  @supports not (scrollbar-color: auto) {
+    .table-wrapper, .toc-nav { scrollbar-width: auto; }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+    font-size: 14px;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 0.08rem 0.34rem;
+    font-size: 0.88em;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 1.25rem;
+    max-inline-size: 1480px;
+    margin: 0 auto;
+    padding: 1.1rem 1.15rem 3rem;
+  }
+
+  /* Scrollspy Sidebar TOC */
+  .toc-wrap {
+    position: sticky;
+    inset-block-start: 1rem;
+    align-self: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem;
+    max-block-size: calc(100vh - 2rem);
+    overflow: auto;
+  }
+  .toc-title {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 700;
+    margin: 0 0 0.65rem;
+  }
+  .toc-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.16rem;
+    scroll-target-group: auto;
+  }
+  .toc-nav a {
+    display: block;
+    color: var(--muted);
+    padding: 0.36rem 0.58rem;
+    border-inline-start: 3px solid transparent;
+    border-radius: 0 7px 7px 0;
+    font-size: 0.85rem;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .toc-nav a:hover {
+    color: var(--text);
+    background: var(--surface2);
+    text-decoration: none;
+  }
+  .toc-nav a:is(:target-current, .target-current) {
+    color: var(--accent);
+    background: var(--info-bg);
+    border-inline-start-color: var(--accent);
+    font-weight: 700;
+  }
+  .toc-actions {
+    margin-block-start: 0.9rem;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .btn-doc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn-doc:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-inline-size: 0;
+  }
+
+  .hero, .doc-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem;
+    scroll-margin-block-start: 1rem;
+  }
+  .doc-section:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .hero h1 {
+    margin: 0 0 0.35rem;
+    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-block-start: 0.8rem;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.56rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .pill.good { background: var(--good-bg); color: var(--good); border-color: transparent; }
+  .pill.bad  { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+  .pill.info { background: var(--info-bg); color: var(--accent); border-color: transparent; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.8rem;
+    margin-block-start: 1rem;
+  }
+  .kpi {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.85rem 0.95rem;
+  }
+  .kpi-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .kpi-value {
+    font-size: 1.48rem;
+    font-weight: 800;
+    margin: 0.2rem 0 0.12rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+
+  .pos { color: var(--good); font-weight: 700; }
+  .neg { color: var(--bad); font-weight: 700; }
+  .amb { color: var(--warn); font-weight: 700; }
+  .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.18rem;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  h3 { margin: 1rem 0 0.45rem; font-size: 0.96rem; }
+  .sec-lead { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.9rem; }
+
+  .callout {
+    border-inline-start: 4px solid var(--accent);
+    background: var(--info-bg);
+    border-radius: 0 10px 10px 0;
+    padding: 0.8rem 1rem;
+    margin: 0.8rem 0;
+  }
+  .callout.good { border-inline-start-color: var(--good); background: var(--good-bg); }
+  .callout.bad  { border-inline-start-color: var(--bad); background: var(--bad-bg); }
+  .callout.warn { border-inline-start-color: var(--warn); background: var(--warn-bg); }
+  .callout strong { display: block; margin-block-end: 0.18rem; }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 0.9rem;
+  }
+  .obs-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .obs-card.success { border-block-start: 3px solid var(--good); }
+  .obs-card.fail    { border-block-start: 3px solid var(--bad); }
+  .obs-card.suggest { border-block-start: 3px solid var(--accent); }
+  .obs-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .obs-title { font-weight: 800; font-size: 0.95rem; }
+  .obs-body { color: var(--muted); font-size: 0.86rem; margin: 0; }
+  .obs-metric {
+    margin-block-start: auto;
+    padding-block-start: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Filter tabs inside tables section */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-block-end: 0.7rem;
+  }
+  .chip {
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Responsive accessible tables (@container stacked cards on narrow containers) */
+  .table-wrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    max-block-size: min(560px, 78vh);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    container-type: inline-size;
+  }
+  table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.84rem;
+  }
+  caption {
+    text-align: start;
+    padding: 0.55rem 0.8rem;
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: var(--surface2);
+    border-block-end: 1px solid var(--border);
+  }
+  thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+  thead th {
+    background: var(--surface2);
+    color: var(--text);
+    font-weight: 700;
+    text-align: start;
+    padding: 0.55rem 0.68rem;
+    border-block-end: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th.num { text-align: end; }
+  tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface);
+    text-align: start;
+    padding: 0.5rem 0.68rem;
+    border-block-end: 1px solid var(--border);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 0.5rem 0.68rem;
+    border-block-end: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tbody tr:last-child th, tbody tr:last-child td { border-block-end: none; }
+  tbody tr.highlight-good th, tbody tr.highlight-good td { background: var(--good-bg); }
+  tbody tr.highlight-bad th, tbody tr.highlight-bad td { background: var(--bad-bg); }
+  tbody tr.highlight-warn th, tbody tr.highlight-warn td { background: var(--warn-bg); }
+  tbody tr:hover th, tbody tr:hover td { filter: brightness(0.97); }
+
+  @container (width < 640px) {
+    table, thead, tbody, tr, th, td { display: block; }
+    thead { display: none; }
+    tr {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      margin: 0.6rem;
+      overflow: hidden;
+    }
+    tbody th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface2);
+      white-space: normal;
+      border-block-end: 1px solid var(--border);
+    }
+    tbody td {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      text-align: end;
+      white-space: normal;
+    }
+    tbody td::before {
+      content: attr(data-label) ": ";
+      font-weight: 700;
+      color: var(--muted);
+      text-align: start;
+      flex-shrink: 0;
+    }
+  }
+
+  .chart-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 0.9rem;
+    margin: 0.75rem 0 1rem;
+    overflow-x: auto;
+  }
+  .chart-box svg { display: block; max-inline-size: 100%; height: auto; }
+  .chart-title { font-size: 0.84rem; font-weight: 700; margin: 0 0 0.55rem; color: var(--text); }
+
+  .code-block-wrap { position: relative; }
+  pre.preset-code {
+    margin: 0.6rem 0 0;
+    padding: 1rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: auto;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    max-block-size: 420px;
+  }
+
+  .checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .checklist li {
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    padding: 0.52rem 0.72rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 0.87rem;
+  }
+  .checklist input[type="checkbox"] { margin-block-start: 0.22rem; inline-size: 1rem; block-size: 1rem; flex-shrink: 0; }
+
+  .doc-footer {
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+    padding: 0.5rem 0 1rem;
+  }
+
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .toc-wrap { position: static; max-block-size: none; }
+    .toc-nav { flex-direction: row; flex-wrap: wrap; gap: 0.3rem; }
+    .toc-nav a { border-inline-start: none; border-block-end: 2px solid transparent; border-radius: 6px; padding: 0.28rem 0.5rem; }
+    .toc-nav a:is(:target-current, .target-current) { border-block-end-color: var(--accent); border-inline-start-color: transparent; }
+  }
+
+  @media print {
+    .toc-wrap, .filter-bar, .no-print { display: none !important; }
+    .layout { display: block; max-inline-size: none; padding: 0; }
+    .hero, .doc-section { break-inside: avoid; border: 1px solid #bbb; margin-block-end: 1rem; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc-wrap" aria-label="Document sections">
+    <p class="toc-title">Staircase Blueprint</p>
+    <nav class="toc-nav" id="toc-nav">
+      <a href="#summary">1. Executive Verdict</a>
+      <a href="#comparison">2. Core 10.1M Results</a>
+      <a href="#why-success">3. Why Orders Succeed</a>
+      <a href="#why-fail">4. Why Orders Failed</a>
+      <a href="#monthly">5. Monthly P/L Chart</a>
+      <a href="#deep-tables">6. Deep Study Tables</a>
+      <a href="#architecture">7. Future EA Blueprint</a>
+      <a href="#presets">8. Presets &amp; .set Config</a>
+      <a href="#checklist">9. Go-Live Checklist</a>
+    </nav>
+    <div class="toc-actions no-print">
+      <button type="button" class="btn-doc" id="btn-print">Print / Save PDF</button>
+      <a class="btn-doc" href="/#tester" target="_top">Back to Log Viewer</a>
+    </div>
+  </aside>
+
+  <main>
+    <header class="hero" id="summary" tabindex="-1">
+      <div class="hero-top">
+        <div>
+          <h1>Staircase-Only EA Strategy Blueprint</h1>
+          <p class="subtitle">Empirical 10.1-month standalone study explaining <strong>why staircase orders succeed</strong>, <strong>why they failed</strong>, and the exact rules to build a future <strong>Staircase-Only EA</strong>.</p>
+        </div>
+        <span class="pill info">Ref Build: LIVE 8037 (v41.97)</span>
+      </div>
+      <div class="meta-badges">
+        <span class="pill">BTCUSDm · M1 · 438,162 Bars</span>
+        <span class="pill">2026-02-25 → 2026-12-27 (10.1M)</span>
+        <span class="pill bad">BTC Spot: 68,904 → 49,300 (-28.5%)</span>
+        <span class="pill">Lot 0.01 · Spread $18 Raw · SL-First</span>
+        <span class="pill good">Zero Lookahead · Incl. Open Float</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">FOLLOW Edge vs Random (500/20k)</div>
+          <div class="kpi-value pos">+$4,258</div>
+          <div class="kpi-sub">FOLLOW +$1,911 (PF 3.15) vs Random -$2,347 (PF 0.59)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Months Green (FOLLOW 500/20k)</div>
+          <div class="kpi-value pos">9 / 11</div>
+          <div class="kpi-sub">BUY +$475 · SELL +$1,675 (in -28.5% market)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Best Safe Config ($600 Acct)</div>
+          <div class="kpi-value pos">+$180</div>
+          <div class="kpi-sub">FOLLOW 500/1000 · PF 1.09 · Peak Float DD -$37</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Best Reversal (OptB + W2)</div>
+          <div class="kpi-value pos">+$61</div>
+          <div class="kpi-sub">London 08-13 · EMA200 idle=180m · PF 1.48 · DD $37</div>
+        </div>
+      </div>
+
+      <div class="callout good" style="margin-block-start:1rem;">
+        <strong>Bottom Line for Your Future Staircase-Only EA</strong>
+        Staircases are a genuine structural edge — <strong>not</strong> luck. On identical <code>$500 TP / $20,000 SL</code> exits and nearly identical trade counts (~635 trades), <strong>FOLLOW (Mode 0)</strong> turned random's <strong>-$2,347 loss</strong> into <strong>+$1,911 True Net profit</strong> (positive in both <code>IS Feb–Jul</code> and <code>OOS Aug–Dec</code>, and positive in both <code>BUY</code> and <code>SELL</code>). Use <strong>FOLLOW (Mode 0)</strong> as the <strong>core engine</strong>, protect risk with <strong><code>SL = $1,000</code> (or `MaxO ≤ 8` + `W2` Safety SL)</strong>, and keep <strong>Option B</strong> strictly optional for <strong>London `08–13 GST` with `W2`</strong>.
+      </div>
+    </header>
+
+    <section class="doc-section" id="comparison" tabindex="-1">
+      <h2>2. Core 10.1-Month Head-to-Head Results</h2>
+      <p class="sec-lead">Every run uses the exact same <code>438,162</code> M1 candles, <code>0.01L</code> fixed, <code>$18</code> raw spread, SL checked before TP inside every candle, zero lookahead (signal on <code>Close[i-1]</code>, fill at <code>Open[i]</code>), and full open-float mark-to-market equity drawdown.</p>
+
+      <div class="chart-box">
+        <p class="chart-title">True Net P/L (USD, Incl. Open Floating P/L) — Staircase Modes vs Random Baseline</p>
+        <svg id="chart-net-bars" viewBox="0 0 860 320" role="img" aria-label="Horizontal bar chart comparing True Net P/L across staircase modes and random baseline"></svg>
+      </div>
+
+      <div class="filter-bar no-print" role="group" aria-label="Filter core results">
+        <button type="button" class="chip" data-filter="all" aria-pressed="true">All Runs</button>
+        <button type="button" class="chip" data-filter="follow" aria-pressed="false">FOLLOW (Mode 0)</button>
+        <button type="button" class="chip" data-filter="optb" aria-pressed="false">OptB Reversal (Mode 1)</button>
+        <button type="button" class="chip" data-filter="win" aria-pressed="false">Profitable Only</button>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="cap-core" class="table-wrapper">
+        <table id="tbl-core">
+          <caption id="cap-core">Core 10.1-month staircase-only backtest results (minGap=$100, swingS=3, spread=$18)</caption>
+          <thead>
+            <tr>
+              <th>Strategy / Exit Config</th>
+              <th class="num">Trades (Open)</th>
+              <th class="num">WR%</th>
+              <th class="num">Realized</th>
+              <th class="num">End Float</th>
+              <th class="num">True Net</th>
+              <th class="num">PF</th>
+              <th class="num">Eq DD</th>
+              <th class="num">Peak Flt DD</th>
+              <th class="num">MaxO</th>
+              <th class="num">BUY / SELL</th>
+              <th>IS / OOS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight-good" data-cat="follow win">
+              <th>FOLLOW (500 / 20k)</th>
+              <td class="num" data-label="Trades">635 (7)</td>
+              <td class="num" data-label="WR%">99.2%</td>
+              <td class="num pos" data-label="Realized">+$2,150</td>
+              <td class="num neg" data-label="End Float">-$239</td>
+              <td class="num pos" data-label="True Net">+$1,911</td>
+              <td class="num" data-label="PF">3.15</td>
+              <td class="num" data-label="Eq DD">$659</td>
+              <td class="num neg" data-label="Peak Flt DD">-$1,197</td>
+              <td class="num" data-label="MaxO">24</td>
+              <td class="num" data-label="BUY / SELL">+$475 / +$1,675</td>
+              <td data-label="IS / OOS"><span class="pos">+$1,790 (5.48)</span> / <span class="pos">+$360 (1.60)</span></td>
+            </tr>
+            <tr class="highlight-good" data-cat="follow win">
+              <th>FOLLOW (200 / 20k)</th>
+              <td class="num" data-label="Trades">640 (2)</td>
+              <td class="num" data-label="WR%">99.4%</td>
+              <td class="num pos" data-label="Realized">+$472</td>
+              <td class="num neg" data-label="End Float">-$48</td>
+              <td class="num pos" data-label="True Net">+$424</td>
+              <td class="num" data-label="PF">1.59</td>
+              <td class="num" data-label="Eq DD">$300</td>
+              <td class="num neg" data-label="Peak Flt DD">-$523</td>
+              <td class="num" data-label="MaxO">11</td>
+              <td class="num" data-label="BUY / SELL">-$80 / +$552</td>
+              <td data-label="IS / OOS"><span class="pos">+$476 (2.19)</span> / -$4 (0.99)</td>
+            </tr>
+            <tr class="highlight-good" data-cat="follow win">
+              <th>FOLLOW (500 / 1000) ★</th>
+              <td class="num" data-label="Trades">642 (0)</td>
+              <td class="num" data-label="WR%">68.5%</td>
+              <td class="num pos" data-label="Realized">+$180</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num pos" data-label="True Net">+$180</td>
+              <td class="num" data-label="PF">1.09</td>
+              <td class="num" data-label="Eq DD">$191</td>
+              <td class="num" data-label="Peak Flt DD">-$37</td>
+              <td class="num" data-label="MaxO">8</td>
+              <td class="num" data-label="BUY / SELL">-$55 / +$235</td>
+              <td data-label="IS / OOS"><span class="pos">+$145 (1.11)</span> / <span class="pos">+$35 (1.05)</span></td>
+            </tr>
+            <tr class="highlight-good" data-cat="optb win">
+              <th>OptB EMA200 idle=180 + W2 · London</th>
+              <td class="num" data-label="Trades">78 (0)</td>
+              <td class="num" data-label="WR%">61.5%</td>
+              <td class="num pos" data-label="Realized">+$61</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num pos" data-label="True Net">+$61</td>
+              <td class="num" data-label="PF">1.48</td>
+              <td class="num" data-label="Eq DD">$37</td>
+              <td class="num" data-label="Peak Flt DD">-$12</td>
+              <td class="num" data-label="MaxO">3</td>
+              <td class="num" data-label="BUY / SELL">+$21 / +$40</td>
+              <td data-label="IS / OOS"><span class="pos">+$59 (2.04)</span> / <span class="pos">+$2 (1.03)</span></td>
+            </tr>
+            <tr class="highlight-good" data-cat="optb win">
+              <th>OptB EMA200 idle=180 + W2 · All Hrs</th>
+              <td class="num" data-label="Trades">473 (0)</td>
+              <td class="num" data-label="WR%">52.4%</td>
+              <td class="num pos" data-label="Realized">+$55</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num pos" data-label="True Net">+$55</td>
+              <td class="num" data-label="PF">1.06</td>
+              <td class="num" data-label="Eq DD">$118</td>
+              <td class="num" data-label="Peak Flt DD">-$26</td>
+              <td class="num" data-label="MaxO">4</td>
+              <td class="num" data-label="BUY / SELL">+$11 / +$44</td>
+              <td data-label="IS / OOS"><span class="pos">+$87 (1.18)</span> / -$32 (0.94)</td>
+            </tr>
+            <tr class="highlight-good" data-cat="follow win">
+              <th>FOLLOW + W2 ($150/$100, 500/20k)</th>
+              <td class="num" data-label="Trades">642 (0)</td>
+              <td class="num" data-label="WR%">45.8%</td>
+              <td class="num pos" data-label="Realized">+$40</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num pos" data-label="True Net">+$40</td>
+              <td class="num" data-label="PF">1.03</td>
+              <td class="num" data-label="Eq DD">$172</td>
+              <td class="num" data-label="Peak Flt DD">-$22</td>
+              <td class="num" data-label="MaxO">5</td>
+              <td class="num" data-label="BUY / SELL">+$4 / +$36</td>
+              <td data-label="IS / OOS"><span class="pos">+$31 (1.04)</span> / <span class="pos">+$9 (1.02)</span></td>
+            </tr>
+            <tr class="highlight-warn" data-cat="optb win">
+              <th>OptB ORG24H + W2 (gap=$200)</th>
+              <td class="num" data-label="Trades">173 (0)</td>
+              <td class="num" data-label="WR%">32.4%</td>
+              <td class="num pos" data-label="Realized">+$20</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num pos" data-label="True Net">+$20</td>
+              <td class="num" data-label="PF">1.08</td>
+              <td class="num" data-label="Eq DD">$47</td>
+              <td class="num" data-label="Peak Flt DD">-$27</td>
+              <td class="num" data-label="MaxO">3</td>
+              <td class="num" data-label="BUY / SELL">-$12 / +$31</td>
+              <td data-label="IS / OOS"><span class="pos">+$46 (1.38)</span> / -$27 (0.79)</td>
+            </tr>
+            <tr data-cat="optb">
+              <th>OptB ORG24H + W2 (default, $100)</th>
+              <td class="num" data-label="Trades">293 (0)</td>
+              <td class="num" data-label="WR%">31.1%</td>
+              <td class="num neg" data-label="Realized">-$37</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$37</td>
+              <td class="num" data-label="PF">0.92</td>
+              <td class="num" data-label="Eq DD">$80</td>
+              <td class="num" data-label="Peak Flt DD">-$27</td>
+              <td class="num" data-label="MaxO">4</td>
+              <td class="num" data-label="BUY / SELL">-$31 / -$6</td>
+              <td data-label="IS / OOS">-$4 (0.98) / -$33 (0.82)</td>
+            </tr>
+            <tr data-cat="follow">
+              <th>FOLLOW (500 / 2000)</th>
+              <td class="num" data-label="Trades">642 (0)</td>
+              <td class="num" data-label="WR%">79.8%</td>
+              <td class="num neg" data-label="Realized">-$40</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$40</td>
+              <td class="num" data-label="PF">0.98</td>
+              <td class="num" data-label="Eq DD">$403</td>
+              <td class="num" data-label="Peak Flt DD">-$118</td>
+              <td class="num" data-label="MaxO">13</td>
+              <td class="num" data-label="BUY / SELL">-$400 / +$360</td>
+              <td data-label="IS / OOS">-$50 (0.97) / +$10 (1.01)</td>
+            </tr>
+            <tr data-cat="follow">
+              <th>FOLLOW (600 / 300)</th>
+              <td class="num" data-label="Trades">642 (0)</td>
+              <td class="num" data-label="WR%">32.6%</td>
+              <td class="num neg" data-label="Realized">-$45</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$45</td>
+              <td class="num" data-label="PF">0.97</td>
+              <td class="num" data-label="Eq DD">$140</td>
+              <td class="num" data-label="Peak Flt DD">—</td>
+              <td class="num" data-label="MaxO">—</td>
+              <td class="num" data-label="BUY / SELL">-$48 / +$3</td>
+              <td data-label="IS / OOS">—</td>
+            </tr>
+            <tr data-cat="follow">
+              <th>FOLLOW (300 / 300)</th>
+              <td class="num" data-label="Trades">642 (0)</td>
+              <td class="num" data-label="WR%">48.1%</td>
+              <td class="num neg" data-label="Realized">-$72</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$72</td>
+              <td class="num" data-label="PF">0.93</td>
+              <td class="num" data-label="Eq DD">$97</td>
+              <td class="num" data-label="Peak Flt DD">—</td>
+              <td class="num" data-label="MaxO">—</td>
+              <td class="num" data-label="BUY / SELL">-$63 / -$9</td>
+              <td data-label="IS / OOS">—</td>
+            </tr>
+            <tr class="highlight-bad" data-cat="optb">
+              <th>LIVE 8036 OptB Default (no W2)</th>
+              <td class="num" data-label="Trades">293 (0)</td>
+              <td class="num" data-label="WR%">52.9%</td>
+              <td class="num neg" data-label="Realized">-$357</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$357</td>
+              <td class="num" data-label="PF">0.73</td>
+              <td class="num" data-label="Eq DD">$393</td>
+              <td class="num" data-label="Peak Flt DD">—</td>
+              <td class="num" data-label="MaxO">—</td>
+              <td class="num" data-label="BUY / SELL">-$255 / -$103</td>
+              <td data-label="IS / OOS"><span class="neg">-$243 (0.70)</span> / <span class="neg">-$114 (0.77)</span></td>
+            </tr>
+            <tr class="highlight-bad" data-cat="follow">
+              <th>FOLLOW idle=120m (gap=$200, 600/300)</th>
+              <td class="num" data-label="Trades">3,669 (1)</td>
+              <td class="num" data-label="WR%">30.2%</td>
+              <td class="num neg" data-label="Realized">-$1,044</td>
+              <td class="num" data-label="End Float">$0</td>
+              <td class="num neg" data-label="True Net">-$1,044</td>
+              <td class="num" data-label="PF">0.86</td>
+              <td class="num" data-label="Eq DD">$1,126</td>
+              <td class="num" data-label="Peak Flt DD">—</td>
+              <td class="num" data-label="MaxO">—</td>
+              <td class="num" data-label="BUY / SELL">-$678 / -$366</td>
+              <td data-label="IS / OOS">—</td>
+            </tr>
+            <tr class="highlight-bad" data-cat="optb">
+              <th>OptB (TP=$500 / SL=$20k)</th>
+              <td class="num" data-label="Trades">292 (1)</td>
+              <td class="num" data-label="WR%">95.5%</td>
+              <td class="num neg" data-label="Realized">-$1,205</td>
+              <td class="num neg" data-label="End Float">-$74</td>
+              <td class="num neg" data-label="True Net">-$1,279</td>
+              <td class="num" data-label="PF">0.54</td>
+              <td class="num" data-label="Eq DD">$1,920</td>
+              <td class="num" data-label="Peak Flt DD">—</td>
+              <td class="num" data-label="MaxO">—</td>
+              <td class="num" data-label="BUY / SELL">-$1,760 / +$555</td>
+              <td data-label="IS / OOS">—</td>
+            </tr>
+            <tr class="highlight-bad" data-cat="all">
+              <th>RANDOM BASELINE (500 / 20k, 680m)</th>
+              <td class="num" data-label="Trades">639 (6)</td>
+              <td class="num" data-label="WR%">95.9%</td>
+              <td class="num neg" data-label="Realized">-$2,135</td>
+              <td class="num neg" data-label="End Float">-$212</td>
+              <td class="num neg" data-label="True Net">-$2,347</td>
+              <td class="num" data-label="PF">0.59</td>
+              <td class="num" data-label="Eq DD">$3,147</td>
+              <td class="num neg" data-label="Peak Flt DD">-$1,990</td>
+              <td class="num" data-label="MaxO">26</td>
+              <td class="num" data-label="BUY / SELL">-$1,885 / -$250</td>
+              <td data-label="IS / OOS">+$215 (1.15) / <span class="neg">-$2,350 (0.38)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="doc-section" id="why-success" tabindex="-1">
+      <h2>3. Observations — Why Staircase Orders Succeed</h2>
+      <p class="sec-lead">Six concrete statistical mechanisms proven on 10.1 months of real BTCUSDm data — these are the exact pillars to preserve in a Staircase-Only EA.</p>
+      <div class="two-col">
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S1. Natural Chop Compression (No Idle Reset)</span><span class="pill good">Core Edge</span></div>
+          <p class="obs-body">Keeping the structural ladder alive until <code>Close[1]</code> truly breaks the opposite anchor (<code>TOP</code>/<code>BOT</code>) filters out 80%+ of sideways noise. Only <strong>~635 steps</strong> triggered in 10.1 months (~2 orders/day), avoiding fee/spread churn.</p>
+          <div class="obs-metric pos">642t (no reset) vs 3,669t (idle=120m reset)</div>
+        </article>
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S2. Massive Structural Edge Over Random</span><span class="pill good">Verified</span></div>
+          <p class="obs-body">With identical <code>$500 TP / $20k SL</code> and identical trade frequency, random entries hit <strong>26 SL events (-$2,347)</strong> while staircase <code>FOLLOW</code> hit only <strong>5 SL events (+$1,911)</strong> — a clean swing of <strong>+$4,258</strong>.</p>
+          <div class="obs-metric pos">PF 3.15 vs Random PF 0.59 · WR 99.2%</div>
+        </article>
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S3. Both Directions Profit (Not Just Bear Drift)</span><span class="pill good">Robust</span></div>
+          <p class="obs-body">Even though BTCUSDm fell <strong>-28.5%</strong> (<code>68,904 → 49,300</code>), <code>FOLLOW (500/20k)</code> earned positive P/L on <strong>BUY (+$475)</strong> and <strong>SELL (+$1,675)</strong>, and beat random in both <strong>IS (+$1,790)</strong> and <strong>OOS (+$360)</strong>.</p>
+          <div class="obs-metric pos">9 / 11 months green · IS PF 5.48 · OOS PF 1.60</div>
+        </article>
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S4. W1 → W2 → W3 Cuts Drawdown 75%–90%</span><span class="pill good">LIVE 8037</span></div>
+          <p class="obs-body">When a staircase stalls sideways (20m/40m/60m) or breaks <code>N-2</code>, tightening SL to <code>$150</code> on losers / <code>$100</code> on winners slashes exposure before full blowouts hit.</p>
+          <div class="obs-metric pos">OptB -$357→-$37 · FOLLOW FltDD -$1,197→-$22</div>
+        </article>
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S5. H-Line Relax Zone Protects Entries &amp; Profits</span><span class="pill good">LIVE 8032</span></div>
+          <p class="obs-body">Pausing bypass and re-engaging <code>P1/P2</code> inside <code>±$150</code> raw of unbroken <code>EQL-G/EQH-R/E-LOW/E-HIGH</code> stops selling straight into double bottoms or buying straight into double tops.</p>
+          <div class="obs-metric pos">Open Air = Flow Mode · Relax Zone = Protect</div>
+        </article>
+        <article class="obs-card success">
+          <div class="obs-head"><span class="obs-title">S6. London 08–13 GST Fits Reversal-to-Home</span><span class="pill info">Niche Edge</span></div>
+          <p class="obs-body">Mean-reverting stretched staircases back to <code>EMA200</code> worked cleanly during London hours when moves over-extend cleanly and revert without NY news-spike follow-through.</p>
+          <div class="obs-metric pos">London OptB+W2: +$61 · PF 1.48 · DD $37 (IS &amp; OOS +)</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="doc-section" id="why-fail" tabindex="-1">
+      <h2>4. Observations — Why Staircase Orders Failed</h2>
+      <p class="sec-lead">Every failure mode below was directly reproduced in the 10.1-month dataset — eliminate these rules in your future Staircase-Only EA.</p>
+      <div class="two-col">
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F1. Default OptB Fades Real Breakouts</span><span class="pill bad">-$357</span></div>
+          <p class="obs-body">Selling UP reversals and buying DN reversals across all hours fights momentum. Worse, <strong><code>Step 7+</code></strong> accounted for 229 of 293 trades and lost <strong>-$324.53 (PF 0.69)</strong>. <code>NY 14–21 GST</code> alone lost <strong>-$263.96 (PF 0.62)</strong>.</p>
+          <div class="obs-metric neg">OptB (no W2): 52.9% WR · PF 0.73 · -$357</div>
+        </article>
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F2. Uncapped $20k SL Stacks Too Many Orders</span><span class="pill bad">Account Risk</span></div>
+          <p class="obs-body">While <code>FOLLOW (500/20k)</code> won <code>+$1,911</code> overall, <code>MaxO</code> spiked to <strong>24 open 0.01L orders</strong> and <strong>Peak Float DD hit -$1,197</strong>. A <code>$600</code> account gets stopped out before recovery without <code>MaxO</code> cap or <code>SL=$1,000</code>.</p>
+          <div class="obs-metric neg">Peak Float DD -$1,197 · MaxO = 24 orders</div>
+        </article>
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F3. Idle Ladder Resets Destroy the Filter</span><span class="pill bad">-$1,044</span></div>
+          <p class="obs-body">Resetting staircases after <code>120m</code> idle flooded the EA with choppy micro-swings, turning <code>642</code> high-quality entries into <strong><code>3,669</code> noisy entries</strong> and blowing out spread costs.</p>
+          <div class="obs-metric neg">FOLLOW idle=120m: -$1,044 (PF 0.86) · DD $1,126</div>
+        </article>
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F4. Spread Eats Tight Reversal Targets</span><span class="pill bad">Cost Drag</span></div>
+          <p class="obs-body"><code>EMA200 OptB idle=180m (400–800)</code> made <strong>+$92.24 (PF 1.06)</strong> at <code>$0</code> spread, but fell to <strong>-$126.32 (PF 0.92)</strong> at <code>$18</code> spread — spread alone consumed <strong>$218.56</strong> across 473 trades.</p>
+          <div class="obs-metric neg">Spread $0→$18: -$218 drag on tight fades</div>
+        </article>
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F5. Chasing &gt;$1,200 Away From Origin</span><span class="pill bad">No Snapback</span></div>
+          <p class="obs-body">Fixed-origin <code>TOP/BOT</code> return rate falls sharply with distance. Past <code>$1,200</code> raw, only <strong>1.5%</strong> returned in 4h and <strong>25.0%</strong> in 24h — those are real trend regimes, not mean-reversion rubber bands.</p>
+          <div class="obs-metric neg">$1,200+ gap: 1.5% (4h) · 25.0% (24h)</div>
+        </article>
+        <article class="obs-card fail">
+          <div class="obs-head"><span class="obs-title">F6. Pre-8034 Startup Blindness</span><span class="pill warn">Fixed 8034</span></div>
+          <p class="obs-body">Before <code>LIVE 8034</code>, restarting the EA scanned only 20 bars (no backfill), showing <code>0/3 up steps</code> during a textbook <code>+$630</code> uptrend rally and drawing microscopic <code>7pt</code> labels.</p>
+          <div class="obs-metric amb">Fixed by 240-bar backfill + arrows + zigzag</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="doc-section" id="monthly" tabindex="-1">
+      <h2>5. Monthly P/L — <code>FOLLOW (gap=$100, TP=$500 / SL=$20k)</code></h2>
+      <p class="sec-lead">9 out of 11 calendar months finished positive. Only <code>2026-07</code> (<code>-$10</code>) and <code>2026-09</code> (<code>-$230</code>, 2 BUY SL hits during a sharp drop) were negative.</p>
+
+      <div class="chart-box">
+        <p class="chart-title">Monthly Realized P/L (USD, 0.01L) — Green = Profit, Red = Loss</p>
+        <svg id="chart-monthly" viewBox="0 0 860 250" role="img" aria-label="Monthly realized P/L bar chart for FOLLOW 500/20k from Feb 2026 to Dec 2026"></svg>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="cap-monthly" class="table-wrapper">
+        <table id="tbl-monthly">
+          <caption id="cap-monthly">Month-by-month breakdown for LIVE 8033 FOLLOW (gap=$100, TP=$500 / SL=$20k, spread=$18)</caption>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th class="num">Trades</th>
+              <th class="num">SL Hits</th>
+              <th class="num">Realized P/L</th>
+              <th class="num">BUY P/L</th>
+              <th class="num">SELL P/L</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>2026-02</th><td class="num" data-label="Trades">46</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$230</td><td class="num pos" data-label="BUY P/L">+$120</td><td class="num pos" data-label="SELL P/L">+$110</td><td data-label="Note">Both sides green</td></tr>
+            <tr><th>2026-03</th><td class="num" data-label="Trades">121</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$605</td><td class="num pos" data-label="BUY P/L">+$130</td><td class="num pos" data-label="SELL P/L">+$475</td><td data-label="Note">Peak month</td></tr>
+            <tr><th>2026-04</th><td class="num" data-label="Trades">59</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$295</td><td class="num pos" data-label="BUY P/L">+$70</td><td class="num pos" data-label="SELL P/L">+$225</td><td data-label="Note">Clean trend</td></tr>
+            <tr><th>2026-05</th><td class="num" data-label="Trades">77</td><td class="num" data-label="SL Hits">1</td><td class="num pos" data-label="Realized P/L">+$180</td><td class="num neg" data-label="BUY P/L">-$120</td><td class="num pos" data-label="SELL P/L">+$300</td><td data-label="Note">SELL covered 1 BUY SL</td></tr>
+            <tr><th>2026-06</th><td class="num" data-label="Trades">98</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$490</td><td class="num pos" data-label="BUY P/L">+$260</td><td class="num pos" data-label="SELL P/L">+$230</td><td data-label="Note">Matches tester month</td></tr>
+            <tr class="highlight-bad"><th>2026-07</th><td class="num" data-label="Trades">39</td><td class="num" data-label="SL Hits">1</td><td class="num neg" data-label="Realized P/L">-$10</td><td class="num pos" data-label="BUY P/L">+$190</td><td class="num neg" data-label="SELL P/L">-$200</td><td data-label="Note">Near flat (-$10)</td></tr>
+            <tr><th>2026-08</th><td class="num" data-label="Trades">23</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$115</td><td class="num pos" data-label="BUY P/L">+$115</td><td class="num" data-label="SELL P/L">$0</td><td data-label="Note">Low vol, 100% win</td></tr>
+            <tr class="highlight-bad"><th>2026-09</th><td class="num" data-label="Trades">36</td><td class="num" data-label="SL Hits">2</td><td class="num neg" data-label="Realized P/L">-$230</td><td class="num neg" data-label="BUY P/L">-$330</td><td class="num pos" data-label="SELL P/L">+$100</td><td data-label="Note">Why SL=$1k / W2 matters</td></tr>
+            <tr><th>2026-10</th><td class="num" data-label="Trades">20</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$100</td><td class="num" data-label="BUY P/L">$0</td><td class="num pos" data-label="SELL P/L">+$100</td><td data-label="Note">Clean short</td></tr>
+            <tr><th>2026-11</th><td class="num" data-label="Trades">63</td><td class="num" data-label="SL Hits">1</td><td class="num pos" data-label="Realized P/L">+$110</td><td class="num neg" data-label="BUY P/L">-$135</td><td class="num pos" data-label="SELL P/L">+$245</td><td data-label="Note">Recovered 1 BUY SL</td></tr>
+            <tr><th>2026-12</th><td class="num" data-label="Trades">53</td><td class="num" data-label="SL Hits">0</td><td class="num pos" data-label="Realized P/L">+$265</td><td class="num pos" data-label="BUY P/L">+$175</td><td class="num pos" data-label="SELL P/L">+$90</td><td data-label="Note">Strong finish</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="doc-section" id="deep-tables" tabindex="-1">
+      <h2>6. Deep Study Reference Tables</h2>
+      <p class="sec-lead">Supporting parameter sweeps, return-to-origin probabilities, spread sensitivity, and session breakdowns.</p>
+
+      <h3>A. Fixed Origin <code>TOP / BOT</code> Comeback Probability (237 Intraday Ladders ≤ 24h)</h3>
+      <div tabindex="0" role="region" aria-labelledby="cap-home" class="table-wrapper">
+        <table id="tbl-home">
+          <caption id="cap-home">Probability of returning to the exact fixed origin price (TOP or BOT)</caption>
+          <thead><tr><th>Distance Away</th><th class="num">Setups</th><th class="num">4h Return</th><th class="num">8h Return</th><th class="num">24h Return</th><th>Takeaway</th></tr></thead>
+          <tbody>
+            <tr><th>$100–300</th><td class="num" data-label="Setups">4</td><td class="num pos" data-label="4h Return">100.0%</td><td class="num pos" data-label="8h Return">100.0%</td><td class="num pos" data-label="24h Return">100.0%</td><td data-label="Takeaway">Too close / spread eats profit</td></tr>
+            <tr><th>$300–500</th><td class="num" data-label="Setups">21</td><td class="num" data-label="4h Return">47.6%</td><td class="num" data-label="8h Return">57.1%</td><td class="num pos" data-label="24h Return">76.2%</td><td data-label="Takeaway">High snapback probability</td></tr>
+            <tr><th>$500–800</th><td class="num" data-label="Setups">36</td><td class="num" data-label="4h Return">30.6%</td><td class="num" data-label="8h Return">41.7%</td><td class="num" data-label="24h Return">63.9%</td><td data-label="Takeaway">Sweet spot with W2 SL</td></tr>
+            <tr><th>$800–1200</th><td class="num" data-label="Setups">40</td><td class="num" data-label="4h Return">22.5%</td><td class="num" data-label="8h Return">40.0%</td><td class="num" data-label="24h Return">55.0%</td><td data-label="Takeaway">Borderline; cap at $1,200</td></tr>
+            <tr class="highlight-bad"><th>$1200+</th><td class="num" data-label="Setups">136</td><td class="num neg" data-label="4h Return">1.5%</td><td class="num neg" data-label="8h Return">11.0%</td><td class="num neg" data-label="24h Return">25.0%</td><td data-label="Takeaway">Breakout regime — do NOT fade</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>B. Step Gap &amp; Swing Strength Sweep (OptB, No W2, <code>$250–1200</code>)</h3>
+      <div tabindex="0" role="region" aria-labelledby="cap-sweep" class="table-wrapper">
+        <table id="tbl-sweep">
+          <caption id="cap-sweep">Sensitivity to minGap ($100–$300) and swing strength (2 / 3 / 5)</caption>
+          <thead><tr><th>Config</th><th class="num">Trades</th><th class="num">WR%</th><th class="num">Net P/L</th><th class="num">PF</th><th class="num">DD</th></tr></thead>
+          <tbody>
+            <tr><th>ORG24H gap=$300 sw=3</th><td class="num" data-label="Trades">114</td><td class="num" data-label="WR%">57.0%</td><td class="num" data-label="Net P/L">-$34.20</td><td class="num" data-label="PF">0.92</td><td class="num" data-label="DD">$94.8</td></tr>
+            <tr><th>EMA200 gap=$300 sw=3</th><td class="num" data-label="Trades">99</td><td class="num" data-label="WR%">52.5%</td><td class="num" data-label="Net P/L">-$61.54</td><td class="num" data-label="PF">0.84</td><td class="num" data-label="DD">$103.2</td></tr>
+            <tr><th>EMA200 gap=$200 sw=3</th><td class="num" data-label="Trades">172</td><td class="num" data-label="WR%">56.4%</td><td class="num" data-label="Net P/L">-$73.30</td><td class="num" data-label="PF">0.89</td><td class="num" data-label="DD">$125.2</td></tr>
+            <tr><th>ORG24H gap=$200 sw=3</th><td class="num" data-label="Trades">173</td><td class="num" data-label="WR%">56.6%</td><td class="num" data-label="Net P/L">-$100.08</td><td class="num" data-label="PF">0.86</td><td class="num" data-label="DD">$168.5</td></tr>
+            <tr><th>EMA200 gap=$150 sw=3</th><td class="num" data-label="Trades">231</td><td class="num" data-label="WR%">55.0%</td><td class="num" data-label="Net P/L">-$177.17</td><td class="num" data-label="PF">0.81</td><td class="num" data-label="DD">$205.3</td></tr>
+            <tr><th>EMA200 gap=$100 sw=2</th><td class="num" data-label="Trades">318</td><td class="num" data-label="WR%">56.0%</td><td class="num" data-label="Net P/L">-$214.08</td><td class="num" data-label="PF">0.83</td><td class="num" data-label="DD">$248.2</td></tr>
+            <tr class="highlight-bad"><th>EMA200 gap=$100 sw=3</th><td class="num" data-label="Trades">297</td><td class="num" data-label="WR%">54.2%</td><td class="num neg" data-label="Net P/L">-$292.78</td><td class="num" data-label="PF">0.76</td><td class="num" data-label="DD">$324.9</td></tr>
+            <tr class="highlight-bad"><th>ORG24H gap=$100 sw=3</th><td class="num" data-label="Trades">293</td><td class="num" data-label="WR%">52.9%</td><td class="num neg" data-label="Net P/L">-$357.38</td><td class="num" data-label="PF">0.73</td><td class="num" data-label="DD">$392.9</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>C. Spread Sensitivity &amp; Session Split</h3>
+      <div class="two-col">
+        <div tabindex="0" role="region" aria-labelledby="cap-spread" class="table-wrapper">
+          <table id="tbl-spread">
+            <caption id="cap-spread">EMA200 OptB idle=180m ($400–800) spread impact</caption>
+            <thead><tr><th>Spread (raw)</th><th class="num">Trades</th><th class="num">WR%</th><th class="num">Net</th><th class="num">PF</th></tr></thead>
+            <tbody>
+              <tr class="highlight-good"><th>$0</th><td class="num" data-label="Trades">496</td><td class="num" data-label="WR%">62.1%</td><td class="num pos" data-label="Net">+$92.24</td><td class="num" data-label="PF">1.06</td></tr>
+              <tr><th>$12</th><td class="num" data-label="Trades">483</td><td class="num" data-label="WR%">59.6%</td><td class="num neg" data-label="Net">-$70.22</td><td class="num" data-label="PF">0.96</td></tr>
+              <tr><th>$18</th><td class="num" data-label="Trades">473</td><td class="num" data-label="WR%">58.8%</td><td class="num neg" data-label="Net">-$126.32</td><td class="num" data-label="PF">0.92</td></tr>
+              <tr class="highlight-bad"><th>$25</th><td class="num" data-label="Trades">465</td><td class="num" data-label="WR%">58.3%</td><td class="num neg" data-label="Net">-$148.41</td><td class="num" data-label="PF">0.91</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="cap-sess" class="table-wrapper">
+          <table id="tbl-sess">
+            <caption id="cap-sess">OptB EMA200 (250–1200) by GST session</caption>
+            <thead><tr><th>GST Session</th><th class="num">Trades</th><th class="num">WR%</th><th class="num">Net</th><th class="num">PF</th></tr></thead>
+            <tbody>
+              <tr class="highlight-good"><th>London 08–13</th><td class="num" data-label="Trades">57</td><td class="num" data-label="WR%">64.9%</td><td class="num pos" data-label="Net">+$53.23</td><td class="num" data-label="PF">1.36</td></tr>
+              <tr><th>Late 22–23</th><td class="num" data-label="Trades">17</td><td class="num" data-label="WR%">58.8%</td><td class="num" data-label="Net">-$8.96</td><td class="num" data-label="PF">0.85</td></tr>
+              <tr><th>Asia 00–07</th><td class="num" data-label="Trades">85</td><td class="num" data-label="WR%">55.3%</td><td class="num neg" data-label="Net">-$65.26</td><td class="num" data-label="PF">0.82</td></tr>
+              <tr class="highlight-bad"><th>NY 14–21</th><td class="num" data-label="Trades">138</td><td class="num" data-label="WR%">48.6%</td><td class="num neg" data-label="Net">-$271.78</td><td class="num" data-label="PF">0.60</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h3>D. Exact <code>OptB + W2</code> Variants (Tested with IS vs OOS)</h3>
+      <div tabindex="0" role="region" aria-labelledby="cap-optbw2" class="table-wrapper">
+        <table id="tbl-optbw2">
+          <caption id="cap-optbw2">Comparing W2 Safety SL ($150/$100) across Option B setups</caption>
+          <thead><tr><th>Variant</th><th class="num">Trades</th><th class="num">WR%</th><th class="num">Net</th><th class="num">PF</th><th class="num">DD</th><th>IS / OOS</th></tr></thead>
+          <tbody>
+            <tr class="highlight-good"><th>EMA200 idle=180m (400–800) + W2 · London</th><td class="num" data-label="Trades">78</td><td class="num" data-label="WR%">61.5%</td><td class="num pos" data-label="Net">+$61</td><td class="num" data-label="PF">1.48</td><td class="num" data-label="DD">$37</td><td data-label="IS / OOS">+$59 (2.04) / +$2 (1.03)</td></tr>
+            <tr class="highlight-good"><th>EMA200 idle=180m (400–800) + W2 · All Hrs</th><td class="num" data-label="Trades">473</td><td class="num" data-label="WR%">52.4%</td><td class="num pos" data-label="Net">+$55</td><td class="num" data-label="PF">1.06</td><td class="num" data-label="DD">$118</td><td data-label="IS / OOS">+$87 (1.18) / -$32 (0.94)</td></tr>
+            <tr><th>ORG24H gap=$200 + W2 · All Hrs</th><td class="num" data-label="Trades">173</td><td class="num" data-label="WR%">32.4%</td><td class="num pos" data-label="Net">+$20</td><td class="num" data-label="PF">1.08</td><td class="num" data-label="DD">$47</td><td data-label="IS / OOS">+$46 (1.38) / -$27 (0.79)</td></tr>
+            <tr><th>ORG24H N=2..4 only + W2</th><td class="num" data-label="Trades">51</td><td class="num" data-label="WR%">35.3%</td><td class="num pos" data-label="Net">+$5</td><td class="num" data-label="PF">1.08</td><td class="num" data-label="DD">$22</td><td data-label="IS / OOS">-$8 (0.84) / +$13 (2.00)</td></tr>
+            <tr><th>EMA200 + W2 · No NY (00–13, 22–23)</th><td class="num" data-label="Trades">159</td><td class="num" data-label="WR%">31.4%</td><td class="num neg" data-label="Net">-$18</td><td class="num" data-label="PF">0.92</td><td class="num" data-label="DD">$86</td><td data-label="IS / OOS">+$50 (1.46) / -$68 (0.48)</td></tr>
+            <tr><th>ORG24H (no W2) · default</th><td class="num" data-label="Trades">293</td><td class="num" data-label="WR%">52.9%</td><td class="num neg" data-label="Net">-$357</td><td class="num" data-label="PF">0.73</td><td class="num" data-label="DD">$393</td><td data-label="IS / OOS">-$243 (0.70) / -$114 (0.77)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="doc-section" id="architecture" tabindex="-1">
+      <h2>7. Future Staircase-Only EA Architecture Blueprint</h2>
+      <p class="sec-lead">Build your standalone Staircase-Only EA around this exact single-responsibility pipeline (matching <code>LIVE 8032–8037</code> modules, minus noisy non-staircase filters).</p>
+
+      <div class="chart-box">
+        <p class="chart-title">End-to-End Execution Pipeline (1 Max Order Per Confirmed Staircase Step)</p>
+        <svg viewBox="0 0 880 185" role="img" aria-label="Flowchart of Staircase-Only EA architecture from M1 bars through W1 W2 W3 risk ladder">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+            </marker>
+          </defs>
+          <g fill="currentColor" stroke="currentColor" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5">
+            <rect x="10" y="20" width="128" height="62" rx="10" fill="var(--info-bg)" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="74" y="45" text-anchor="middle" font-weight="700" stroke="none">1. M1 Data + Init</text>
+            <text x="74" y="62" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">240-bar backfill</text>
+            <text x="74" y="74" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">no retroactive ord</text>
+
+            <line x1="138" y1="51" x2="164" y2="51" stroke-width="1.6" marker-end="url(#arr)"/>
+
+            <rect x="166" y="20" width="142" height="62" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="237" y="45" text-anchor="middle" font-weight="700" stroke="none">2. Staircase Engine</text>
+            <text x="237" y="62" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">S=3 · Gap $100 raw</text>
+            <text x="237" y="74" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">NO idle reset · 24h</text>
+
+            <line x1="308" y1="51" x2="334" y2="51" stroke-width="1.6" marker-end="url(#arr)"/>
+
+            <rect x="336" y="20" width="144" height="62" rx="10" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="1.5"/>
+            <text x="408" y="45" text-anchor="middle" font-weight="700" stroke="none">3. H-Line Observer</text>
+            <text x="408" y="62" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">±$150 unbroken zone</text>
+            <text x="408" y="74" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">Hold until clear/brk</text>
+
+            <line x1="480" y1="51" x2="506" y2="51" stroke-width="1.6" marker-end="url(#arr)"/>
+
+            <rect x="508" y="20" width="166" height="62" rx="10" fill="var(--good-bg)" stroke="var(--good)" stroke-width="1.5"/>
+            <text x="591" y="45" text-anchor="middle" font-weight="700" stroke="none">4. Core Entry (1/Step)</text>
+            <text x="591" y="62" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">Mode 0 FOLLOW · 0.01L</text>
+            <text x="591" y="74" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">MaxOpen 5–8 · Seq Dedup</text>
+
+            <line x1="674" y1="51" x2="700" y2="51" stroke-width="1.6" marker-end="url(#arr)"/>
+
+            <rect x="702" y="20" width="168" height="62" rx="10" fill="var(--bad-bg)" stroke="var(--bad)" stroke-width="1.5"/>
+            <text x="786" y="45" text-anchor="middle" font-weight="700" stroke="none">5. Exit &amp; W1/W2/W3</text>
+            <text x="786" y="62" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">TP $500 / SL $1,000</text>
+            <text x="786" y="74" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">or W2 $150/$100 SL</text>
+
+            <rect x="166" y="114" width="240" height="54" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-dasharray="5 3" stroke-width="1.4"/>
+            <text x="286" y="137" text-anchor="middle" font-weight="700" stroke="none">Optional Add-On: London OptB</text>
+            <text x="286" y="153" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">08–13 GST · EMA200 · $400–800 + W2 (+$61)</text>
+            <line x1="286" y1="114" x2="286" y2="82" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+            <rect x="448" y="114" width="422" height="54" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.4"/>
+            <text x="659" y="136" text-anchor="middle" font-weight="700" stroke="none">Sideways / Reversal Escalation (LIVE 8037)</text>
+            <text x="659" y="153" text-anchor="middle" font-size="10" fill="var(--muted)" stroke="none">W1 (20m Watch) → W2 (40m Safety SL $150/$100) → W3 (60m / N-2 Brk: Close &lt;50% Day Profit)</text>
+            <line x1="786" y1="82" x2="786" y2="114" stroke-width="1.3" marker-end="url(#arr)"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="two-col">
+        <article class="obs-card suggest">
+          <div class="obs-title">Keep (Proven Winners)</div>
+          <p class="obs-body">1. Structural pivot ladder (<code>minGap=$100</code>, <code>swingS=3</code>, 24h, <strong>no idle reset</strong>).<br>2. Startup 240-bar backfill + arrow/zigzag visuals.<br>3. Strict monotonic <code>Seq + PivotTime</code> dedup (1 max/step).<br>4. H-line relax zone (<code>±$150</code> raw) — hold before unbroken S/R.<br>5. <code>W1 → W2 → W3</code> ladder with strict <code>&lt;50%</code> daily profit cap.<br>6. Spread filter, DayEquity guard, Dubai pause, and <code>MaxOpen</code> cap.</p>
+        </article>
+        <article class="obs-card suggest">
+          <div class="obs-title">Avoid (Proven Losers)</div>
+          <p class="obs-body">1. Never enable <code>idle=120m</code> reset on <code>FOLLOW</code> (-$1,044).<br>2. Never run <code>OptB</code> during <code>NY 14–21 GST</code> (-$264).<br>3. Never leave <code>SL=$20,000</code> uncapped on a <code>$600</code> account (<code>-$1,197</code> FltDD).<br>4. Never fade moves stretched <code>&gt;$1,200</code> away from origin.<br>5. Never tighten TP below <code>$200–$300</code> raw (spread eats edge).<br>6. Never mix conflicting Martingale/re-entry logic into the Staircase-Only EA.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="doc-section" id="presets" tabindex="-1">
+      <h2>8. Recommended Presets &amp; Copy-Ready Parameters</h2>
+      <p class="sec-lead">Choose one profile based on your account balance and drawdown tolerance. All profiles trade <code>0.01L</code> fixed with max 1 order per staircase step.</p>
+
+      <div tabindex="0" role="region" aria-labelledby="cap-presets" class="table-wrapper">
+        <table id="tbl-presets">
+          <caption id="cap-presets">Ready-to-build presets for a standalone Staircase-Only EA</caption>
+          <thead>
+            <tr>
+              <th>Profile</th>
+              <th>Mode</th>
+              <th class="num">TP / SL (raw)</th>
+              <th class="num">MaxOpen</th>
+              <th>W1/W2/W3</th>
+              <th class="num">10.1M Net</th>
+              <th class="num">Peak Flt DD</th>
+              <th>Best For</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="highlight-good">
+              <th>Balanced Safe ★</th>
+              <td data-label="Mode">FOLLOW (0)</td>
+              <td class="num" data-label="TP / SL">$500 / $1,000</td>
+              <td class="num" data-label="MaxOpen">8</td>
+              <td data-label="W1/W2/W3">ON (optional)</td>
+              <td class="num pos" data-label="10.1M Net">+$180</td>
+              <td class="num" data-label="Peak Flt DD">-$37</td>
+              <td data-label="Best For">$600–$1,500 accounts</td>
+            </tr>
+            <tr class="highlight-good">
+              <th>Ultra-Low DD</th>
+              <td data-label="Mode">FOLLOW (0)</td>
+              <td class="num" data-label="TP / SL">$500 / $20k + W2</td>
+              <td class="num" data-label="MaxOpen">5</td>
+              <td data-label="W1/W2/W3">ON ($150/$100)</td>
+              <td class="num pos" data-label="10.1M Net">+$40</td>
+              <td class="num" data-label="Peak Flt DD">-$22</td>
+              <td data-label="Best For">Strict risk / prop / small live</td>
+            </tr>
+            <tr class="highlight-warn">
+              <th>Aggressive Growth</th>
+              <td data-label="Mode">FOLLOW (0)</td>
+              <td class="num" data-label="TP / SL">$500 / $20,000</td>
+              <td class="num" data-label="MaxOpen">8–10 (cap!)</td>
+              <td data-label="W1/W2/W3">W1 Alert only</td>
+              <td class="num pos" data-label="10.1M Net">+$1,911*</td>
+              <td class="num neg" data-label="Peak Flt DD">-$1,197*</td>
+              <td data-label="Best For">$2,500+ accounts only</td>
+            </tr>
+            <tr>
+              <th>Optional Add-On</th>
+              <td data-label="Mode">OptB London (1)</td>
+              <td class="num" data-label="TP / SL">EMA200 + W2</td>
+              <td class="num" data-label="MaxOpen">3</td>
+              <td data-label="W1/W2/W3">ON ($150/$100)</td>
+              <td class="num pos" data-label="10.1M Net">+$61</td>
+              <td class="num" data-label="Peak Flt DD">-$12</td>
+              <td data-label="Best For">08–13 GST diversification</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="subtitle" style="margin-block-start:0.45rem;font-size:0.78rem;">*Uncapped <code>MaxO=24</code> result; always cap <code>MaxOpen</code> in live trading.</p>
+
+      <div class="code-block-wrap">
+        <button type="button" class="btn-doc no-print" id="btn-copy-preset" style="position:absolute;inset-block-start:0.65rem;inset-inline-end:0.65rem;">Copy Inputs</button>
+        <pre class="preset-code" id="preset-code">// ===== RECOMMENDED STAIRCASE-ONLY EA INPUTS (BALANCED SAFE PROFILE) =====
+InpEnableOvernightStaircaseGuard = true;
+InpStaircaseStartHourGST         = 0;      // 24h active (0 == 0)
+InpStaircaseEndHourGST           = 0;
+InpStaircaseMinStepGapRaw        = 100.0;  // $100 raw between steps
+InpStaircaseSwingStrength        = 3;      // 3 bars left/right
+InpStaircaseBackfillBars         = 240;    // Instant visuals on attach (no retro orders)
+InpStaircaseIdleResetMinutes     = 0;      // CRITICAL: keep 0 (no reset!)
+
+// Entry Engine (Core Winner = Mode 0 FOLLOW)
+InpStaircaseEnableOrders         = true;
+InpStaircaseOrderMode            = 0;      // 0 = FOLLOW (proven +$4,258 vs random)
+InpStaircaseOrderMinSteps        = 2;      // Start at L2 / H2
+InpStaircaseOrderLotSize         = 0.01;   // Fixed 0.01L per step
+InpStaircaseMaxOpenOrders        = 8;      // Cap concurrent staircase orders!
+InpStaircaseOrderTakeProfitRaw   = 500.0;  // +$5.00 @ 0.01L
+InpStaircaseOrderStopLossRaw     = 1000.0; // -$10.00 @ 0.01L (Peak Flt DD -$37!)
+
+// H-Line Observation (LIVE 8032)
+InpStaircaseUseHLineRelaxZone    = true;
+InpStaircaseHLineRelaxZoneRaw    = 150.0;
+InpStaircaseOrderWaitHLineBreak  = true;
+InpStaircaseOrderMaxWaitBars     = 30;
+
+// Sideways / Reversal Risk Ladder (LIVE 8037)
+InpStaircaseEnableRevLossClose   = true;
+InpStairWarn1SidewaysMin         = 20;     // W1: Watch
+InpStairWarn2SidewaysMin         = 40;     // W2: Safety SL
+InpStairWarn3SidewaysMin         = 60;     // W3: Close &lt; 50% day profit
+InpStairWarn2SafetySLRaw         = 150.0;  // Losers
+InpStairWarn2ProfitSLRaw         = 100.0;  // Winners
+InpStaircaseRevLossProfitPct     = 0.50;   // Max 50% of collected profit today</pre>
+      </div>
+    </section>
+
+    <section class="doc-section" id="checklist" tabindex="-1">
+      <h2>9. Validation &amp; Go-Live Checklist</h2>
+      <p class="sec-lead">Tick these off when building and validating your standalone Staircase-Only EA (saved locally in your browser).</p>
+      <ul class="checklist" id="go-live-list">
+        <li><input type="checkbox" id="ck1"><label for="ck1"><strong>Compile clean:</strong> <code>0 errors</code>, zero new warnings, and verify <code>STAIR_*</code> comments appear cleanly in the Order Comments Leaderboard.</label></li>
+        <li><input type="checkbox" id="ck2"><label for="ck2"><strong>Dedicated staircase exits:</strong> Confirm <code>STAIR_*</code> uses <code>TP=$500 / SL=$1,000</code> (or W2) independently of global <code>$20k</code> SL.</label></li>
+        <li><input type="checkbox" id="ck3"><label for="ck3"><strong>Hard <code>MaxOpen</code> cap:</strong> Cap concurrent staircase orders at <code>5–8</code> so margin can never spike to <code>24</code> open positions.</label></li>
+        <li><input type="checkbox" id="ck4"><label for="ck4"><strong>MT4 Strategy Tester parity:</strong> Test <code>Jun 1–15</code> and full <code>Aug–Dec</code> OOS with real spread <code>≥ $18</code>; check <strong>Peak Float DD</strong> (not closed balance only) in the <strong>Node Test Results</strong> tab.</label></li>
+        <li><input type="checkbox" id="ck5"><label for="ck5"><strong>Verify 1-max-per-step &amp; backfill:</strong> Restart mid-trend and confirm existing <code>H1..HN</code> / <code>L1..LN</code> draw immediately with <strong>zero</strong> duplicate/retroactive orders.</label></li>
+        <li><input type="checkbox" id="ck6"><label for="ck6"><strong>Forward-test on Demo first:</strong> Run 2+ weeks on Exness Demo (<code>0.01L</code>) confirming real slippage, W2 SL modifies, and W3 <code>&lt;50%</code> daily profit cap behavior.</label></li>
+      </ul>
+    </section>
+
+    <footer class="doc-footer">
+      Generated from real <code>BTCUSDm1.hst</code> replay (<code>438,162</code> bars · <code>2026-02-25 → 2026-12-27</code>) ·
+      Scripts: <code>staircase_deep_11m_backtest.js</code> &amp; <code>staircase_follow_vs_optb_deep.js</code> ·
+      Standalone route: <a href="/staircasedoc">/staircasedoc</a> · Embedded route: <a href="/#staircasedoc" target="_top">/#staircasedoc</a>
+    </footer>
+  </main>
+</div>
+
+<script>
+(() => {
+  // ---- Iframe / Parent Theme Sync ----
+  window.addEventListener("message", e => {
+    if (e.origin !== window.location.origin) return;
+    if (e.data && e.data.type === "ea-theme") {
+      const val = e.data.value;
+      const m = document.querySelector('meta[name="color-scheme"]');
+      if (m) m.content = val;
+      if (val === "dark" || val === "light") document.documentElement.dataset.theme = val;
+      else delete document.documentElement.dataset.theme;
+    }
+  });
+
+  // ---- Print & Copy Preset ----
+  document.getElementById("btn-print").addEventListener("click", () => window.print());
+  document.getElementById("btn-copy-preset").addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget;
+    try {
+      await navigator.clipboard.writeText(document.getElementById("preset-code").textContent);
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = "Copy Inputs"; }, 1800);
+    } catch (_) {
+      btn.textContent = "Select & Ctrl+C";
+      setTimeout(() => { btn.textContent = "Copy Inputs"; }, 2200);
+    }
+  });
+
+  // ---- Core Table Filter Chips ----
+  const chips = document.querySelectorAll(".filter-bar .chip");
+  const coreRows = document.querySelectorAll("#tbl-core tbody tr");
+  chips.forEach(chip => {
+    chip.addEventListener("click", () => {
+      const f = chip.dataset.filter;
+      chips.forEach(c => c.setAttribute("aria-pressed", c === chip ? "true" : "false"));
+      coreRows.forEach(tr => {
+        const cats = (tr.dataset.cat || "").split(/\s+/);
+        tr.hidden = (f !== "all" && !cats.includes(f));
+      });
+    });
+  });
+
+  // ---- Persist Checklist State ----
+  document.querySelectorAll("#go-live-list input[type='checkbox']").forEach(cb => {
+    try {
+      if (localStorage.getItem("stairdoc_" + cb.id) === "1") cb.checked = true;
+      cb.addEventListener("change", () => {
+        try { localStorage.setItem("stairdoc_" + cb.id, cb.checked ? "1" : "0"); } catch (_) {}
+      });
+    } catch (_) {}
+  });
+
+  // ---- Native CSS Scrollspy aria-current sync + IntersectionObserver Fallback ----
+  const tocLinks = document.querySelectorAll("#toc-nav a");
+  const sections = document.querySelectorAll("main [id]");
+  const supportsScrollTargetGroup = typeof CSS !== "undefined" && CSS.supports && CSS.supports("scroll-target-group: auto");
+  if (supportsScrollTargetGroup) {
+    const syncAria = () => {
+      const cur = document.querySelector("#toc-nav a:target-current");
+      tocLinks.forEach(l => l.setAttribute("aria-current", l === cur ? "true" : "false"));
+    };
+    syncAria();
+    document.addEventListener("scrollend", syncAria);
+  } else if ("IntersectionObserver" in window) {
+    const obs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const id = en.target.getAttribute("id");
+        tocLinks.forEach(l => {
+          const active = l.getAttribute("href") === `#${id}`;
+          l.classList.toggle("target-current", active);
+          l.setAttribute("aria-current", active ? "true" : "false");
+        });
+      });
+    }, { rootMargin: "-40% 0px -50% 0px", threshold: 0 });
+    sections.forEach(s => { if (document.querySelector(`#toc-nav a[href="#${s.id}"]`)) obs.observe(s); });
+  }
+
+  // ---- Inline SVG Chart 1: Horizontal Net P/L Bars ----
+  function renderNetChart() {
+    const data = [
+      { label: "FOLLOW (500/20k)", val: 1911 },
+      { label: "FOLLOW (200/20k)", val: 424 },
+      { label: "FOLLOW (500/1000) ★", val: 180 },
+      { label: "OptB London + W2", val: 61 },
+      { label: "FOLLOW + W2 ($150/$100)", val: 40 },
+      { label: "OptB Default + W2", val: -37 },
+      { label: "OptB Default (no W2)", val: -357 },
+      { label: "FOLLOW idle=120m (600/300)", val: -1044 },
+      { label: "RANDOM BASELINE (500/20k)", val: -2347 }
+    ];
+    const svg = document.getElementById("chart-net-bars");
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs, txt) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+      if (txt !== undefined) el.textContent = txt;
+      return el;
+    };
+    const left = 215, right = 785, zeroX = 530, top = 16, rowH = 31;
+    const maxAbs = 2400;
+    const scale = v => v >= 0 ? (v / maxAbs) * (right - zeroX) : (v / maxAbs) * (zeroX - left);
+
+    // Zero axis
+    svg.appendChild(mk("line", { x1: zeroX, y1: 8, x2: zeroX, y2: top + data.length * rowH + 4, stroke: "var(--muted)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }));
+    svg.appendChild(mk("text", { x: zeroX, y: top + data.length * rowH + 18, "text-anchor": "middle", fill: "var(--muted)", "font-size": 10.5 }, "$0"));
+
+    data.forEach((d, idx) => {
+      const y = top + idx * rowH;
+      const w = Math.abs(scale(d.val));
+      const x = d.val >= 0 ? zeroX : zeroX - w;
+      const fill = d.val >= 0 ? "var(--good)" : "var(--bad)";
+      svg.appendChild(mk("text", { x: left - 10, y: y + 16, "text-anchor": "end", fill: "var(--text)", "font-size": 11.5, "font-weight": d.label.includes("★") ? "700" : "500" }, d.label));
+      svg.appendChild(mk("rect", { x, y: y + 4, width: Math.max(2, w), height: 19, rx: 4, fill, opacity: "0.88" }));
+      const txtX = d.val >= 0 ? x + Math.max(2, w) + 6 : x - 6;
+      const anc = d.val >= 0 ? "start" : "end";
+      const lbl = (d.val >= 0 ? "+$" : "-$") + Math.abs(d.val).toLocaleString();
+      svg.appendChild(mk("text", { x: txtX, y: y + 17, "text-anchor": anc, fill, "font-size": 11, "font-weight": "700" }, lbl));
+    });
+  }
+
+  // ---- Inline SVG Chart 2: Monthly Diverging Bars ----
+  function renderMonthlyChart() {
+    const months = [
+      ["Feb", 230], ["Mar", 605], ["Apr", 295], ["May", 180], ["Jun", 490],
+      ["Jul", -10], ["Aug", 115], ["Sep", -230], ["Oct", 100], ["Nov", 110], ["Dec", 265]
+    ];
+    const svg = document.getElementById("chart-monthly");
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs, txt) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+      if (txt !== undefined) el.textContent = txt;
+      return el;
+    };
+    const x0 = 42, step = 73, barW = 46, baseY = 168, posH = 140, negH = 58, maxPos = 650, maxNeg = 260;
+    svg.appendChild(mk("line", { x1: 28, y1: baseY, x2: 842, y2: baseY, stroke: "var(--muted)", "stroke-width": 1.2 }));
+    months.forEach(([m, v], i) => {
+      const x = x0 + i * step;
+      const h = v >= 0 ? Math.max(2, (v / maxPos) * posH) : Math.max(3, (Math.abs(v) / maxNeg) * negH);
+      const y = v >= 0 ? baseY - h : baseY;
+      const fill = v >= 0 ? "var(--good)" : "var(--bad)";
+      svg.appendChild(mk("rect", { x, y, width: barW, height: h, rx: 4, fill, opacity: "0.9" }));
+      const vy = v >= 0 ? y - 6 : y + h + 13;
+      const lbl = (v >= 0 ? "+$" : "-$") + Math.abs(v);
+      svg.appendChild(mk("text", { x: x + barW / 2, y: vy, "text-anchor": "middle", fill, "font-size": 10.5, "font-weight": "700" }, lbl));
+      svg.appendChild(mk("text", { x: x + barW / 2, y: 242, "text-anchor": "middle", fill: "var(--muted)", "font-size": 11, "font-weight": "600" }, m));
+    });
+  }
+
+  renderNetChart();
+  renderMonthlyChart();
+})();
+</script>
+</body>
+</html>

@@ -1331,7 +1331,9 @@ function replayAllOrdersOnM1({
   tp4 = 500, sl4 = 20000,
   tp5 = 100, sl5 = 20000,
   tp6 = 200, sl6 = 20000,
-  holdMin = 0, // 0 = NO TIME LIMIT (wait until TP or SL hits)
+  holdMin = 0, // 0 = NO per-trade hour cap (strictly capped at cutoffSec = exact Tester end!)
+  cutoffTimeSrv = "",
+  cutoffTimeGst = "",
   orders = []
 }) {
   const data = loadM1AndDerived(terminalRoot, symbol);
@@ -1350,6 +1352,27 @@ function replayAllOrdersOnM1({
   const sTp5 = Math.max(10, Number(tp5) || 100),  sSl5 = Math.max(100, Number(sl5) || 20000);
   const sTp6 = Math.max(10, Number(tp6) || 200),  sSl6 = Math.max(100, Number(sl6) || 20000);
 
+  // Strict Tester end cutoff (so entries AND exits stay 100% inside the exact same Tester period!)
+  let cutoffSec = parseMt4TimeToSec(cutoffTimeSrv, 0);
+  if (!cutoffSec) cutoffSec = parseMt4TimeToSec(cutoffTimeGst, GST_OFFSET_SEC);
+  if (!cutoffSec) {
+    for (const o of orders) {
+      const c = parseMt4TimeToSec(o.closeTimeSrv, 0) || parseMt4TimeToSec(o.closeTimeGst, GST_OFFSET_SEC) || parseMt4TimeToSec(o.openTimeSrv, 0) || parseMt4TimeToSec(o.openTimeGst, GST_OFFSET_SEC);
+      if (c > cutoffSec) cutoffSec = c;
+    }
+  }
+  let cutoffIdx = m1.count - 1;
+  if (cutoffSec > 0) {
+    // Last bar <= cutoffSec
+    let lo = 0, hi = m1.count - 1, ans = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (m1.t[mid] <= cutoffSec) { ans = mid; lo = mid + 1; }
+      else hi = mid - 1;
+    }
+    cutoffIdx = ans;
+  }
+
   const mkAgg = (key, extra = {}) => ({
     ...extra, key,
     trades: 0, matched: 0,
@@ -1357,12 +1380,12 @@ function replayAllOrdersOnM1({
     aW: 0, aGP: 0, aGL: 0, aNet: 0,
     bW: 0, bGP: 0, bGL: 0, bNet: 0,
     cW: 0, cGP: 0, cGL: 0, cNet: 0,
-    dW: 0, dGP: 0, dGL: 0, dNet: 0,
-    eW: 0, eGP: 0, eGL: 0, eNet: 0,
-    fW: 0, fGP: 0, fGL: 0, fNet: 0,
+    dW: 0, dGP: 0, dGL: 0, dNet: 0, dClsCnt: 0, dClsNet: 0, dOpnCnt: 0, dFltNet: 0,
+    eW: 0, eGP: 0, eGL: 0, eNet: 0, eClsCnt: 0, eClsNet: 0, eOpnCnt: 0, eFltNet: 0,
+    fW: 0, fGP: 0, fGL: 0, fNet: 0, fClsCnt: 0, fClsNet: 0, fOpnCnt: 0, fFltNet: 0,
     mfeSum: 0, maeSum: 0, lotsSum: 0
   });
-  const bumpAgg = (ag, lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae) => {
+  const bumpAgg = (ag, lots, mt4Net, rA, rB, rC, rD, stD, rE, stE, rF, stF, mfe, mae) => {
     ag.trades++; ag.lotsSum += lots; ag.mt4Net += mt4Net;
     if (mt4Net > 0) { ag.mt4W++; ag.mt4GP += mt4Net; } else if (mt4Net < 0) ag.mt4GL += Math.abs(mt4Net);
     if (rA !== null) {
@@ -1371,8 +1394,11 @@ function replayAllOrdersOnM1({
       ag.bNet += rB; if (rB > 0) { ag.bW++; ag.bGP += rB; } else if (rB < 0) ag.bGL += Math.abs(rB);
       ag.cNet += rC; if (rC > 0) { ag.cW++; ag.cGP += rC; } else if (rC < 0) ag.cGL += Math.abs(rC);
       ag.dNet += rD; if (rD > 0) { ag.dW++; ag.dGP += rD; } else if (rD < 0) ag.dGL += Math.abs(rD);
+      if (stD === "OPEN") { ag.dOpnCnt++; ag.dFltNet += rD; } else { ag.dClsCnt++; ag.dClsNet += rD; }
       ag.eNet += rE; if (rE > 0) { ag.eW++; ag.eGP += rE; } else if (rE < 0) ag.eGL += Math.abs(rE);
+      if (stE === "OPEN") { ag.eOpnCnt++; ag.eFltNet += rE; } else { ag.eClsCnt++; ag.eClsNet += rE; }
       ag.fNet += rF; if (rF > 0) { ag.fW++; ag.fGP += rF; } else if (rF < 0) ag.fGL += Math.abs(rF);
+      if (stF === "OPEN") { ag.fOpnCnt++; ag.fFltNet += rF; } else { ag.fClsCnt++; ag.fClsNet += rF; }
       ag.mfeSum += mfe; ag.maeSum += mae;
     }
   };
@@ -1392,8 +1418,11 @@ function replayAllOrdersOnM1({
       scBWR: wr(ag.bW, ag.matched), scBNet: ROUND(ag.bNet), scBPF: pf(ag.bGP, ag.bGL),
       scCWR: wr(ag.cW, ag.matched), scCNet: ROUND(ag.cNet), scCPF: pf(ag.cGP, ag.cGL),
       scDWR: wr(ag.dW, ag.matched), scDNet: ROUND(ag.dNet), scDPF: pf(ag.dGP, ag.dGL),
+      scDClosedCnt: ag.dClsCnt, scDClosedNet: ROUND(ag.dClsNet), scDOpenCnt: ag.dOpnCnt, scDFloatNet: ROUND(ag.dFltNet),
       scEWR: wr(ag.eW, ag.matched), scENet: ROUND(ag.eNet), scEPF: pf(ag.eGP, ag.eGL),
+      scEClosedCnt: ag.eClsCnt, scEClosedNet: ROUND(ag.eClsNet), scEOpenCnt: ag.eOpnCnt, scEFloatNet: ROUND(ag.eFltNet),
       scFWR: wr(ag.fW, ag.matched), scFNet: ROUND(ag.fNet), scFPF: pf(ag.fGP, ag.fGL),
+      scFClosedCnt: ag.fClsCnt, scFClosedNet: ROUND(ag.fClsNet), scFOpenCnt: ag.fOpnCnt, scFFloatNet: ROUND(ag.fFltNet),
       diffANet: ROUND(ag.mt4Net - ag.aNet),
       diffBNet: ROUND(ag.mt4Net - ag.bNet),
       diffCNet: ROUND(ag.mt4Net - ag.cNet),
@@ -1404,7 +1433,8 @@ function replayAllOrdersOnM1({
   };
 
   const simSingle = (startIdx, isBuy, entryPx, tpRaw, slRaw, maxBars) => {
-    const endIdx = maxBars > 0 ? Math.min(m1.count - 1, startIdx + maxBars) : (m1.count - 1);
+    const endIdx = maxBars > 0 ? Math.min(cutoffIdx, startIdx + maxBars) : cutoffIdx;
+    if (startIdx > cutoffIdx) return { raw: 0, status: "OPEN", exitIdx: cutoffIdx };
     const tpPx = tpRaw > 0 ? (isBuy ? entryPx + tpRaw : entryPx - tpRaw) : (isBuy ? 1e18 : -1e18);
     const slPx = slRaw > 0 ? (isBuy ? entryPx - slRaw : entryPx + slRaw) : (isBuy ? -1e18 : 1e18);
     for (let j = startIdx; j <= endIdx; j++) {
@@ -1419,7 +1449,7 @@ function replayAllOrdersOnM1({
     }
     const cl = m1.c[endIdx];
     const raw = isBuy ? (cl - entryPx) : (entryPx - (cl + safeSpread));
-    const isOpen = (maxBars <= 0) || ((startIdx + maxBars) >= m1.count);
+    const isOpen = (maxBars <= 0) || (startIdx + maxBars > cutoffIdx);
     return { raw, status: isOpen ? "OPEN" : "TIME_EXIT", exitIdx: endIdx };
   };
 
@@ -1431,6 +1461,7 @@ function replayAllOrdersOnM1({
   let dMinOpen = 0, dMaxClose = 0, dDurSum = 0, dDurMax = 0, dDurCnt = 0, buyCnt = 0, sellCnt = 0;
   let eMinOpen = 0, eMaxClose = 0, eDurSum = 0, eDurMax = 0, eDurCnt = 0;
   let fMinOpen = 0, fMaxClose = 0, fDurSum = 0, fDurMax = 0, fDurCnt = 0;
+  const spansD = [], spansE = [], spansF = [];
   for (const o of orders) {
     const dirStr = String(o.type || "").toUpperCase();
     if (dirStr !== "BUY" && dirStr !== "SELL") continue;
@@ -1469,8 +1500,10 @@ function replayAllOrdersOnM1({
       if (!fMinOpen || oSec < fMinOpen) fMinOpen = oSec;
       if (cSecF > fMaxClose) fMaxClose = cSecF;
       fDurSum += fDur; fDurCnt++; if (fDur > fDurMax) fDurMax = fDur;
-      // Track MFE / MAE over the TP$500/SL$2000 window (or capped 48h when no time limit so giant moves don't distort avg)
-      const endM = safeHold > 0 ? Math.min(m1.count - 1, idx + safeHold) : Math.min(m1.count - 1, resB.exitIdx);
+      spansD.push({ s: idx, e: resD.exitIdx, isBuy, entryPx, lots, open: resD.status === "OPEN" });
+      spansE.push({ s: idx, e: resE.exitIdx, isBuy, entryPx, lots, open: resE.status === "OPEN" });
+      spansF.push({ s: idx, e: resF.exitIdx, isBuy, entryPx, lots, open: resF.status === "OPEN" });
+      const endM = safeHold > 0 ? Math.min(cutoffIdx, idx + safeHold) : Math.min(cutoffIdx, resB.exitIdx);
       for (let j = idx; j <= endM; j++) {
         if (isBuy) {
           const fav = m1.h[j] - entryPx, adv = entryPx - m1.l[j];
@@ -1490,11 +1523,11 @@ function replayAllOrdersOnM1({
       rF = ROUND(resF.raw * lots); stF = resF.status;
     }
 
-    bumpAgg(tot, lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+    bumpAgg(tot, lots, mt4Net, rA, rB, rC, rD, stD, rE, stE, rF, stF, mfe, mae);
     if (!famMap.has(family)) famMap.set(family, mkAgg(family, { family }));
-    bumpAgg(famMap.get(family), lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+    bumpAgg(famMap.get(family), lots, mt4Net, rA, rB, rC, rD, stD, rE, stE, rF, stF, mfe, mae);
     if (!cmtMap.has(comment)) cmtMap.set(comment, mkAgg(comment, { family }));
-    bumpAgg(cmtMap.get(comment), lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+    bumpAgg(cmtMap.get(comment), lots, mt4Net, rA, rB, rC, rD, stD, rE, stE, rF, stF, mfe, mae);
 
     perOrder.push({
       ticket: o.ticket,
@@ -1519,31 +1552,72 @@ function replayAllOrdersOnM1({
     });
   }
 
+  // Compute exact Peak Simultaneous Floating Loss (worst minute-close unrealized P/L across all open orders)
+  const calcMaxFloatLoss = (spans) => {
+    if (!spans.length) return 0;
+    let minBar = cutoffIdx, maxBar = 0;
+    for (const sp of spans) {
+      if (sp.s < minBar) minBar = sp.s;
+      if (sp.e > maxBar) maxBar = sp.e;
+    }
+    const step = (maxBar - minBar) > 25000 ? 15 : ((maxBar - minBar) > 5000 ? 5 : 1);
+    let worst = 0;
+    for (let j = minBar; j <= maxBar; j += step) {
+      const px = m1.c[j];
+      let flt = 0;
+      for (let k = 0; k < spans.length; k++) {
+        const sp = spans[k];
+        if (sp.s <= j && (sp.open ? true : sp.e > j)) {
+          flt += (sp.isBuy ? (px - sp.entryPx) : (sp.entryPx - (px + safeSpread))) * sp.lots;
+        }
+      }
+      if (flt < worst) worst = flt;
+    }
+    // Also check exact cutoff bar
+    const pxEnd = m1.c[cutoffIdx];
+    let fltEnd = 0;
+    for (const sp of spans) {
+      if (sp.open && sp.s <= cutoffIdx) {
+        fltEnd += (sp.isBuy ? (pxEnd - sp.entryPx) : (sp.entryPx - (pxEnd + safeSpread))) * sp.lots;
+      }
+    }
+    if (fltEnd < worst) worst = fltEnd;
+    return ROUND(worst);
+  };
+  const dMaxFloatDD = calcMaxFloatLoss(spansD);
+  const eMaxFloatDD = calcMaxFloatLoss(spansE);
+  const fMaxFloatDD = calcMaxFloatLoss(spansF);
+
   return {
     available: true,
     source,
     symbol,
     spreadRaw: safeSpread,
+    cutoffGst: fmtGst(m1.t[cutoffIdx]),
     params: { tp1: sTp1, sl1: sSl1, tp2: sTp2, sl2: sSl2, tp3: sTp3, sl3: sSl3, tp4: sTp4, sl4: sSl4, tp5: sTp5, sl5: sSl5, tp6: sTp6, sl6: sSl6, holdMin: safeHold },
     summary: {
       ...finAgg(tot),
       buyCount: buyCnt,
       sellCount: sellCnt,
+      cutoffGst: fmtGst(m1.t[cutoffIdx]),
       nodeStartGst: dMinOpen ? fmtGst(dMinOpen) : "",
       nodeEndGst: dMaxClose ? fmtGst(dMaxClose) : "",
       nodeSpanDays: (dMinOpen && dMaxClose) ? ROUND((dMaxClose - dMinOpen) / 86400, 1) : 0,
       nodeAvgDurMin: dDurCnt ? Math.round(dDurSum / dDurCnt) : 0,
       nodeMaxDurMin: dDurMax,
+      nodeMaxFloatDD: dMaxFloatDD,
       nodeEStartGst: eMinOpen ? fmtGst(eMinOpen) : "",
       nodeEEndGst: eMaxClose ? fmtGst(eMaxClose) : "",
       nodeESpanDays: (eMinOpen && eMaxClose) ? ROUND((eMaxClose - eMinOpen) / 86400, 1) : 0,
       nodeEAvgDurMin: eDurCnt ? Math.round(eDurSum / eDurCnt) : 0,
       nodeEMaxDurMin: eDurMax,
+      nodeEMaxFloatDD: eMaxFloatDD,
       nodeFStartGst: fMinOpen ? fmtGst(fMinOpen) : "",
       nodeFEndGst: fMaxClose ? fmtGst(fMaxClose) : "",
       nodeFSpanDays: (fMinOpen && fMaxClose) ? ROUND((fMaxClose - fMinOpen) / 86400, 1) : 0,
       nodeFAvgDurMin: fDurCnt ? Math.round(fDurSum / fDurCnt) : 0,
-      nodeFMaxDurMin: fDurMax
+      nodeFMaxDurMin: fDurMax,
+      nodeFMaxFloatDD: fMaxFloatDD
     },
     byFamily: Array.from(famMap.values()).map(finAgg).sort((a, b) => b.mt4Net - a.mt4Net),
     byComment: Array.from(cmtMap.values()).map(finAgg).sort((a, b) => b.mt4Net - a.mt4Net),
