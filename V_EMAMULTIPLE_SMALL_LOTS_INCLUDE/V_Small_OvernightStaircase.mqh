@@ -87,6 +87,31 @@ int      g_stairHighWarn2ModCount    = 0;
 int      g_stairLowWarnStage         = 0;
 int      g_stairLowWarnStallMin      = 0;
 int      g_stairLowWarn2ModCount     = 0;
+bool     g_stairWasSpikePaused       = false;
+
+// LIVE 8038: Disable ALL staircase logic while Spike signal is active (respects LIVE 8013 auto-release cap)
+bool IsStaircasePausedByActiveSpike()
+{
+   if(!InpStaircaseDisableDuringSpike)
+      return false;
+   if(!(IsType3SpikeActive(false) || s_spikeLifecycleState == 1))
+      return false;
+   datetime nowT = TimeCurrent();
+   datetime lastSpikeAct = s_lastSpikeSignalTime;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(IsSpikeOrderCommentForActiveGate(OrderComment()) && OrderOpenTime() > lastSpikeAct)
+         lastSpikeAct = OrderOpenTime();
+   }
+   if(InpSpikeOnlyMaxLockMinutesNoNewSpike > 0 && lastSpikeAct > 0 && nowT >= lastSpikeAct &&
+      (nowT - lastSpikeAct) >= (InpSpikeOnlyMaxLockMinutesNoNewSpike * 60))
+      return false;
+   return true;
+}
 
 bool IsOvernightStaircaseWindowGST()
 {
@@ -650,7 +675,24 @@ void UpdateOvernightStaircaseGuard()
    {
       if(g_stairWasInWindow || g_stairLowSellBlocked || g_stairHighBuyBlocked)
          ResetOvernightStaircaseState(true);
+      g_stairWasSpikePaused = false;
       return;
+   }
+
+   // LIVE 8038: Disable ALL staircase updates, orders, and W1/W2/W3 monitoring while Spike signal is active
+   if(IsStaircasePausedByActiveSpike())
+   {
+      if(!g_stairWasSpikePaused)
+      {
+         g_stairWasSpikePaused = true;
+         LogEAEvent("INFO", "STAIRCASE_SPIKE_PAUSE", "Spike signal active -> staircase logic paused until spike ends");
+      }
+      return;
+   }
+   if(g_stairWasSpikePaused)
+   {
+      g_stairWasSpikePaused = false;
+      LogEAEvent("INFO", "STAIRCASE_SPIKE_RESUME", "Spike signal cleared -> staircase logic resumed");
    }
 
    bool inWindow = IsOvernightStaircaseWindowGST();
@@ -1265,7 +1307,7 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
 
 void TryExecuteStaircaseStepOrders()
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders)
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders || IsStaircasePausedByActiveSpike())
       return;
    if(InpStaircaseOrderMode == 1)
    {
@@ -1484,7 +1526,7 @@ bool UpdateStaircaseSidewaysWarnStage(bool isUpLadder, datetime nowT, int revMin
 
 void MonitorStaircaseRevCloseSmallLoss()
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableRevLossClose)
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableRevLossClose || IsStaircasePausedByActiveSpike())
       return;
 
    double pct = InpStaircaseRevLossProfitPct;
@@ -1666,7 +1708,7 @@ bool IsStaircaseLotGapWindowGST()
 
 double GetOvernightStaircaseMaxLot(int orderType, string orderComment = "")
 {
-   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || !IsStaircaseLotGapWindowGST())
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || !IsStaircaseLotGapWindowGST() || IsStaircasePausedByActiveSpike())
       return 0.0;
    if(InpStaircaseMaxLotFromN2 <= 0.0 || orderType < 0)
       return 0.0;
@@ -1685,7 +1727,7 @@ double GetOvernightStaircaseMaxLot(int orderType, string orderComment = "")
 
 double GetOvernightStaircaseGapMultiplier(int orderType)
 {
-   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || !IsStaircaseLotGapWindowGST())
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || !IsStaircaseLotGapWindowGST() || IsStaircasePausedByActiveSpike())
       return 1.0;
    if(InpStaircaseGapMultFromN2 <= 1.0 || orderType < 0)
       return 1.0;
@@ -1709,7 +1751,7 @@ double GetOvernightStaircaseGapMultiplier(int orderType)
 // Returns: -1 = TOP->BOTTOM (down staircase L1..LN), +1 = BOTTOM->TOP (up staircase H1..HN), 0 = unclear/sideways
 int GetStaircaseFlowDirection(int minSteps = 2)
 {
-   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST())
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
       return 0;
    int req = (minSteps < 1) ? 1 : minSteps;
    bool downOk = (g_stairLowCount  >= req && !g_stairLowSellBlocked);
@@ -1734,6 +1776,8 @@ int GetStaircaseFlowDirection(int minSteps = 2)
 //   - BUY  confirmed by BOTTOM->TOP up staircase   (sFlow == +1)
 bool IsStaircaseConfirmingBypassBlock(int orderType, string comment, string blockName)
 {
+   if(IsStaircasePausedByActiveSpike())
+      return false;
    if(!InpStaircaseDoubleConfirmAllBlocks && !InpPriorSrBypassOnStaircaseFlow)
       return false;
    if(blockName != "PRIOR_SR" && !InpStaircaseDoubleConfirmAllBlocks)
@@ -1774,7 +1818,7 @@ bool IsStaircaseConfirmingBypassBlock(int orderType, string comment, string bloc
 // Exempts reversal, sideways, range-revisit, stuck-opposite, V, T3, M7, interval & recovery orders.
 bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders)
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders || IsStaircasePausedByActiveSpike())
       return false;
    if(IsSslIntervalPendingComment(comment) || IsAnyRecoveryOrder(0, comment) ||
       StringFind(comment, "STAIR_REVH_", 0) == 0 ||
@@ -1807,7 +1851,7 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
 
 bool IsBlockedByOvernightStaircase(int orderType, string comment)
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableN2BlockAndSLLock || !IsOvernightStaircaseWindowGST())
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableN2BlockAndSLLock || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
       return false;
 
    // Exempt SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN interval pendings

@@ -3300,9 +3300,10 @@ void UpdateDashboard(DailyProtectionState &state)
 // ==========================================================
    bool   stEnabled = InpEnableOvernightStaircaseGuard;
    bool   stInWin   = (stEnabled && IsOvernightStaircaseWindowGST());
-   bool   stAnyBlk  = (stInWin && (g_stairLowSellBlocked || g_stairHighBuyBlocked));
-   color  stHdrClr  = (!stEnabled || !stInWin) ? clrGainsboro : (stAnyBlk ? clrRed : clrLime);
-   string stState   = !stEnabled ? "OFF" : (stAnyBlk ? "BLOCKED" : (stInWin ? "ACTIVE" : "INACTIVE"));
+   bool   stSpkOff  = (stEnabled && IsStaircasePausedByActiveSpike());
+   bool   stAnyBlk  = (stInWin && !stSpkOff && (g_stairLowSellBlocked || g_stairHighBuyBlocked));
+   color  stHdrClr  = (!stEnabled || !stInWin) ? clrGainsboro : (stSpkOff ? clrOrange : (stAnyBlk ? clrRed : clrLime));
+   string stState   = !stEnabled ? "OFF" : (stSpkOff ? "SPIKE OFF" : (stAnyBlk ? "BLOCKED" : (stInWin ? "ACTIVE" : "INACTIVE")));
    string stHdrTxt  = StringFormat("--- STAIRCASE %02d:00-%02d:00 GST [%s] ---",
                                    InpStaircaseStartHourGST, InpStaircaseEndHourGST, stState);
    CreateDashboardPanel(DASH_PREFIX+"SEC_BLK", x, y+346, w, 18, C'28,38,50');
@@ -3445,7 +3446,12 @@ void UpdateDashboard(DailyProtectionState &state)
                    ? StringFormat("O:B%d/S%d", g_stairHighOrdersOpened, g_stairLowOrdersOpened)
                    : "O:OFF";
    int maxWarn = MathMax(g_stairHighWarnStage, g_stairLowWarnStage);
-   if(stInWin && InpStaircaseEnableRevLossClose && maxWarn >= 1)
+   if(stSpkOff)
+     {
+      hlNote = StringFormat("PAUSED: Spike active | %s", ordTag);
+      hlClr  = clrOrange;
+     }
+   else if(stInWin && InpStaircaseEnableRevLossClose && maxWarn >= 1)
      {
       bool hiDom   = (g_stairHighWarnStage >= g_stairLowWarnStage);
       int  wStg    = hiDom ? g_stairHighWarnStage    : g_stairLowWarnStage;
@@ -3472,7 +3478,7 @@ void UpdateDashboard(DailyProtectionState &state)
         }
      }
    stRows[4] = (hlNote != "")
-               ? ((maxWarn >= 1 && InpStaircaseEnableRevLossClose) ? hlNote : StringFormat("HL:%s", hlNote))
+               ? ((stSpkOff || (maxWarn >= 1 && InpStaircaseEnableRevLossClose)) ? hlNote : StringFormat("HL:%s", hlNote))
                : StringFormat("INFO:$%.0f N>=%d %.2fL %.0fxG | %s | SL:%s",
                               InpStaircaseMinStepGapRaw, minLotN, InpStaircaseMaxLotFromN2, InpStaircaseGapMultFromN2,
                               ordTag, (InpStaircaseEnableN2BlockAndSLLock ? "ON" : "OFF"));

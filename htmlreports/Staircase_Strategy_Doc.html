@@ -589,10 +589,11 @@
       <a href="#why-success">3. Why Orders Succeed</a>
       <a href="#why-fail">4. Why Orders Failed</a>
       <a href="#monthly">5. Monthly P/L Chart</a>
-      <a href="#deep-tables">6. Deep Study Tables</a>
-      <a href="#architecture">7. Future EA Blueprint</a>
-      <a href="#presets">8. Presets &amp; .set Config</a>
-      <a href="#checklist">9. Go-Live Checklist</a>
+      <a href="#daywise">6. Day-Wise P/L Report</a>
+      <a href="#deep-tables">7. Deep Study Tables</a>
+      <a href="#architecture">8. Future EA Blueprint</a>
+      <a href="#presets">9. Presets &amp; .set Config</a>
+      <a href="#checklist">10. Go-Live Checklist</a>
     </nav>
     <div class="toc-actions no-print">
       <button type="button" class="btn-doc" id="btn-print">Print / Save PDF</button>
@@ -1011,8 +1012,62 @@
       </div>
     </section>
 
+    <section class="doc-section" id="daywise" tabindex="-1">
+      <h2>6. Day-Wise P/L Report (<code>FOLLOW · MaxOpen=10 · TP=$500</code>)</h2>
+      <p class="sec-lead">Exact GST day-by-day replay across all <strong>305 calendar days</strong> (<code>2026-02-25 → 2026-12-27</code>, <code>$18</code> raw spread, SL-first, zero lookahead) including End-of-Day open float and worst intraday floating loss.</p>
+
+      <div class="filter-bar no-print" style="align-items:center;justify-content:space-between;gap:0.75rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:0.4rem;" role="group" aria-label="Select MaxOpen=10 SL profile">
+          <button type="button" class="chip" data-dw-profile="sl5k" aria-pressed="true">MaxOpen=10 · SL $5,000 ★</button>
+          <button type="button" class="chip" data-dw-profile="sl20k" aria-pressed="false">MaxOpen=10 · SL $20,000</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
+          <label for="dw-month" class="subtitle" style="font-size:0.78rem;">Month:</label>
+          <select id="dw-month" class="btn-doc" style="padding:0.28rem 0.5rem;font-size:0.78rem;">
+            <option value="ALL">All Months</option>
+          </select>
+          <label for="dw-filter" class="subtitle" style="font-size:0.78rem;">Show:</label>
+          <select id="dw-filter" class="btn-doc" style="padding:0.28rem 0.5rem;font-size:0.78rem;">
+            <option value="active">Active Days (Opens/Closes)</option>
+            <option value="all">All 305 Days</option>
+            <option value="green">Green Days Only</option>
+            <option value="red">Red Days Only</option>
+            <option value="sl">SL Hit Days Only</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="dw-kpis" style="margin-block-start:0.2rem;margin-block-end:0.85rem;"></div>
+
+      <div class="chart-box">
+        <p class="chart-title">Daily Cumulative Equity Curve — Solid = True Equity (Incl. Open Float) · Dashed = Realized P/L</p>
+        <svg id="chart-daywise-eq" viewBox="0 0 860 240" role="img" aria-label="Daily cumulative realized P/L and true equity curve including open floating P/L"></svg>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="cap-daywise" class="table-wrapper" style="max-block-size:520px;">
+        <table id="tbl-daywise">
+          <caption id="cap-daywise">Loading day-wise P/L data…</caption>
+          <thead>
+            <tr>
+              <th>Date (GST)</th>
+              <th class="num">Open</th>
+              <th class="num">Close (TP/SL)</th>
+              <th class="num">BUY P/L</th>
+              <th class="num">SELL P/L</th>
+              <th class="num">Day P/L</th>
+              <th class="num">Cum Realized</th>
+              <th class="num">EOD Open (Float)</th>
+              <th class="num">Worst Day Float</th>
+              <th class="num">EOD Equity</th>
+            </tr>
+          </thead>
+          <tbody id="dw-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="doc-section" id="deep-tables" tabindex="-1">
-      <h2>6. Deep Study Reference Tables</h2>
+      <h2>7. Deep Study Reference Tables</h2>
       <p class="sec-lead">Supporting parameter sweeps, return-to-origin probabilities, spread sensitivity, and session breakdowns.</p>
 
       <h3>A. Fixed Origin <code>TOP / BOT</code> Comeback Probability (237 Intraday Ladders ≤ 24h)</h3>
@@ -1095,7 +1150,7 @@
     </section>
 
     <section class="doc-section" id="architecture" tabindex="-1">
-      <h2>7. Future Staircase-Only EA Architecture Blueprint</h2>
+      <h2>8. Future Staircase-Only EA Architecture Blueprint</h2>
       <p class="sec-lead">Build your standalone Staircase-Only EA around this exact single-responsibility pipeline (matching <code>LIVE 8032–8037</code> modules, minus noisy non-staircase filters).</p>
 
       <div class="chart-box">
@@ -1166,7 +1221,7 @@
     </section>
 
     <section class="doc-section" id="presets" tabindex="-1">
-      <h2>8. Recommended Presets &amp; Copy-Ready Parameters</h2>
+      <h2>9. Recommended Presets &amp; Copy-Ready Parameters</h2>
       <p class="sec-lead">Choose one profile based on your account balance and drawdown tolerance. All profiles trade <code>0.01L</code> fixed with max 1 order per staircase step.</p>
 
       <div tabindex="0" role="region" aria-labelledby="cap-presets" class="table-wrapper">
@@ -1268,7 +1323,7 @@ InpStaircaseRevLossProfitPct     = 0.50;   // Max 50% of collected profit today<
     </section>
 
     <section class="doc-section" id="checklist" tabindex="-1">
-      <h2>9. Validation &amp; Go-Live Checklist</h2>
+      <h2>10. Validation &amp; Go-Live Checklist</h2>
       <p class="sec-lead">Tick these off when building and validating your standalone Staircase-Only EA (saved locally in your browser).</p>
       <ul class="checklist" id="go-live-list">
         <li><input type="checkbox" id="ck1"><label for="ck1"><strong>Compile clean:</strong> <code>0 errors</code>, zero new warnings, and verify <code>STAIR_*</code> comments appear cleanly in the Order Comments Leaderboard.</label></li>
@@ -1440,6 +1495,130 @@ InpStaircaseRevLossProfitPct     = 0.50;   // Max 50% of collected profit today<
 
   renderNetChart();
   renderMonthlyChart();
+
+  // ---- Section 6: Day-Wise P/L Report (loads Staircase_DayWise_Data.json) ----
+  let dwData = null;
+  let dwProfile = "sl5k";
+  const fmtSigned = v => (v > 0 ? "+$" : v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtCls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+
+  function renderDayWiseEqChart(rows) {
+    const svg = document.getElementById("chart-daywise-eq");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!rows.length) return;
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs, txt) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+      if (txt !== undefined) el.textContent = txt;
+      return el;
+    };
+    const padL = 62, padR = 18, padT = 16, padB = 28, W = 860, H = 240;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    let minV = 0, maxV = 0;
+    rows.forEach(r => {
+      if (r.cr < minV) minV = r.cr; if (r.cr > maxV) maxV = r.cr;
+      if (r.eq < minV) minV = r.eq; if (r.eq > maxV) maxV = r.eq;
+    });
+    if (maxV === minV) maxV = minV + 100;
+    const margin = (maxV - minV) * 0.08;
+    minV -= margin; maxV += margin;
+    const xAt = i => padL + (rows.length <= 1 ? 0 : (i / (rows.length - 1)) * plotW);
+    const yAt = v => padT + ((maxV - v) / (maxV - minV)) * plotH;
+
+    // Gridlines
+    for (let g = 0; g <= 4; g++) {
+      const gv = minV + (g / 4) * (maxV - minV);
+      const gy = yAt(gv);
+      svg.appendChild(mk("line", { x1: padL, y1: gy, x2: W - padR, y2: gy, stroke: "var(--border)", "stroke-width": 1 }));
+      svg.appendChild(mk("text", { x: padL - 8, y: gy + 4, "text-anchor": "end", fill: "var(--muted)", "font-size": 10 }, (gv >= 0 ? "$" : "-$") + Math.abs(Math.round(gv))));
+    }
+    const y0 = yAt(0);
+    if (y0 >= padT && y0 <= H - padB) {
+      svg.appendChild(mk("line", { x1: padL, y1: y0, x2: W - padR, y2: y0, stroke: "var(--muted)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }));
+    }
+
+    const dReal = rows.map((r, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(r.cr).toFixed(1)}`).join(" ");
+    const dEq = rows.map((r, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(r.eq).toFixed(1)}`).join(" ");
+    svg.appendChild(mk("path", { d: dReal, fill: "none", stroke: "var(--accent)", "stroke-width": 1.6, "stroke-dasharray": "5 3", opacity: "0.85" }));
+    svg.appendChild(mk("path", { d: dEq, fill: "none", stroke: "var(--good)", "stroke-width": 2.3 }));
+
+    // X-axis date ticks (6 labels)
+    const ticks = Math.min(6, rows.length);
+    for (let k = 0; k < ticks; k++) {
+      const idx = ticks === 1 ? 0 : Math.round((k / (ticks - 1)) * (rows.length - 1));
+      svg.appendChild(mk("text", { x: xAt(idx), y: H - 8, "text-anchor": k === 0 ? "start" : k === ticks - 1 ? "end" : "middle", fill: "var(--muted)", "font-size": 10 }, rows[idx].d));
+    }
+  }
+
+  function renderDayWise() {
+    if (!dwData) return;
+    const bundle = dwData[dwProfile];
+    const s = bundle.summary;
+    const month = document.getElementById("dw-month").value;
+    const mode = document.getElementById("dw-filter").value;
+
+    document.getElementById("dw-kpis").innerHTML = [
+      ["True Net (Incl. Float)", fmtSigned(s.trueNet), `Realized ${fmtSigned(s.realized)} · End Float ${fmtSigned(s.endFloat)} (${s.endOpen}o)`, fmtCls(s.trueNet)],
+      ["Green / Red / Flat Days", `${s.greenDays} / ${s.redDays} / ${s.flatDays}`, `${s.activeDays} active days · ${s.totalCloses} closes (${s.totalSL} SL)`, ""],
+      ["Best / Worst Day", fmtSigned(s.bestDay.p), `${s.bestDay.d} · Worst: ${fmtSigned(s.worstDay.p)} (${s.worstDay.d})`, "pos"],
+      ["Worst Intraday Float", fmtSigned(s.worstIntradayFloat), `Avg ${fmtSigned(s.avgPerDay)}/day · Streaks: +${s.maxWinStreak} / -${s.maxLossStreak}`, "neg"]
+    ].map(([lbl, val, sub, cls]) => `<div class="kpi"><div class="kpi-label">${lbl}</div><div class="kpi-value ${cls}">${val}</div><div class="kpi-sub">${sub}</div></div>`).join("");
+
+    const monthRows = month === "ALL" ? bundle.rows : bundle.rows.filter(r => r.d.startsWith(month));
+    renderDayWiseEqChart(monthRows);
+
+    const viewRows = monthRows.filter(r => {
+      if (mode === "all") return true;
+      if (mode === "green") return r.p > 0;
+      if (mode === "red") return r.p < 0;
+      if (mode === "sl") return r.sl > 0;
+      return r.o > 0 || r.c > 0;
+    });
+
+    const lbl = dwProfile === "sl5k" ? "FOLLOW MaxOpen=10 · SL $5,000 / TP $500" : "FOLLOW MaxOpen=10 · SL $20,000 / TP $500";
+    document.getElementById("cap-daywise").textContent = `${lbl} — showing ${viewRows.length} of ${monthRows.length} day(s)`;
+
+    const tbody = document.getElementById("dw-tbody");
+    tbody.innerHTML = viewRows.map(r => {
+      const trCls = r.p < 0 ? ' class="highlight-bad"' : (r.p >= 40 ? ' class="highlight-good"' : "");
+      return `<tr${trCls}>
+        <th>${r.d}</th>
+        <td class="num" data-label="Open">${r.o}</td>
+        <td class="num" data-label="Close (TP/SL)">${r.c} (${r.tp}/${r.sl})</td>
+        <td class="num ${fmtCls(r.b)}" data-label="BUY P/L">${fmtSigned(r.b)}</td>
+        <td class="num ${fmtCls(r.s)}" data-label="SELL P/L">${fmtSigned(r.s)}</td>
+        <td class="num ${fmtCls(r.p)}" data-label="Day P/L">${fmtSigned(r.p)}</td>
+        <td class="num ${fmtCls(r.cr)}" data-label="Cum Realized">${fmtSigned(r.cr)}</td>
+        <td class="num ${r.ef < 0 ? "neg" : ""}" data-label="EOD Open (Float)">${r.eo} (${fmtSigned(r.ef)})</td>
+        <td class="num ${r.wf < -100 ? "neg" : ""}" data-label="Worst Day Float">${fmtSigned(r.wf)}</td>
+        <td class="num ${fmtCls(r.eq)}" data-label="EOD Equity">${fmtSigned(r.eq)}</td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:1rem;">No days match the selected filter.</td></tr>`;
+  }
+
+  document.querySelectorAll("[data-dw-profile]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      dwProfile = btn.dataset.dwProfile;
+      document.querySelectorAll("[data-dw-profile]").forEach(b => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      renderDayWise();
+    });
+  });
+  document.getElementById("dw-month").addEventListener("change", renderDayWise);
+  document.getElementById("dw-filter").addEventListener("change", renderDayWise);
+
+  fetch("/Staircase_DayWise_Data.json", { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(data => {
+      dwData = data;
+      const ms = [...new Set(data.sl5k.rows.map(r => r.d.slice(0, 7)))].sort();
+      const sel = document.getElementById("dw-month");
+      ms.forEach(m => { const opt = document.createElement("option"); opt.value = m; opt.textContent = m; sel.appendChild(opt); });
+      renderDayWise();
+    })
+    .catch(err => {
+      document.getElementById("cap-daywise").textContent = "Could not load /Staircase_DayWise_Data.json (" + err.message + "). Open via http://127.0.0.1:1234/#staircasedoc.";
+    });
 })();
 </script>
 </body>

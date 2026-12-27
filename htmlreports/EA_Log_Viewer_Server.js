@@ -28,6 +28,7 @@ const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
 const STAIRCASE_DOC_FILE = path.join(__dirname, "Staircase_Strategy_Doc.html");
+const STAIRCASE_DAYWISE_FILE = path.join(__dirname, "Staircase_DayWise_Data.json");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
@@ -512,6 +513,20 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not read Staircase_Strategy_Doc.html:", error);
       sendJson(response, 500, { error: "Could not read Staircase_Strategy_Doc.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/Staircase_DayWise_Data.json" || url.pathname === "/api/staircase-daywise") {
+    try {
+      const json = await fs.readFile(STAIRCASE_DAYWISE_FILE);
+      response.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      response.end(json);
+    } catch (error) {
+      sendJson(response, 404, { error: "Staircase_DayWise_Data.json not found." });
     }
     return;
   }
