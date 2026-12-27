@@ -708,6 +708,10 @@ void ManagePriorSrProfitStopLoss()
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
 
+      // LIVE 8040: ALWAYS disable P1/P2 when same-direction staircase is STRONG (N>=3, unarmed/unblocked), even near unbroken H-line
+      if(InpPriorSrStrongStairDisableP1P2 && IsStrongSameDirStaircase(isBuy, InpPriorSrStrongStairMinSteps))
+         continue;
+
       // LIVE 8031 Opt #1 + LIVE 8032: Pause tight P1/P2 SL locks in OPEN AIR while staircase steps WITH winner;
       // re-engage P1/P2 immediately if relaxing within +/-$150 raw of an unbroken H-line ahead!
       if(InpPriorSrPauseTightSLInStairFlow)
@@ -849,6 +853,10 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
       double curSL  = OrderStopLoss();
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
+
+      // LIVE 8040: ALWAYS disable P1-SIG when same-direction staircase is STRONG (N>=3, unarmed/unblocked), even near unbroken H-line
+      if(InpPriorSrStrongStairDisableP1P2 && IsStrongSameDirStaircase(isBuy, InpPriorSrStrongStairMinSteps))
+         continue;
 
       // LIVE 8031 Opt #1 + LIVE 8032: Pause P1-SIG lock in OPEN AIR with staircase; re-engage if relaxing at H-line
       if(InpPriorSrPauseTightSLInStairFlow)

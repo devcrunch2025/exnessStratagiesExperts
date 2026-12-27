@@ -3468,7 +3468,8 @@ void UpdateDashboard(DailyProtectionState &state)
       string rlTagD = ""; double rlLvlD = 0.0;
       if(dFlow != 0 && IsStaircaseRelaxingAtHLine((dFlow == 1), rlTagD, rlLvlD))
         {
-         hlNote = StringFormat("RLX %s %.0f (P1/P2) | %s", rlTagD, rlLvlD, ordTag);
+         bool strongSt = (InpPriorSrStrongStairDisableP1P2 && IsStrongSameDirStaircase((dFlow == 1), InpPriorSrStrongStairMinSteps));
+         hlNote = StringFormat("RLX %s %.0f (%s) | %s", rlTagD, rlLvlD, (strongSt ? "P1/P2 OFF" : "P1/P2"), ordTag);
          hlClr  = clrGold;
         }
       else if(dFlow != 0 && GetStaircaseRevisitTargetHLine(dFlow, rlTagD, rlLvlD))

@@ -1770,6 +1770,18 @@ int GetStaircaseFlowDirection(int minSteps = 2)
    return 0;
 }
 
+// LIVE 8040: True when staircase is STRONG in order direction (N >= minSteps, not armed/reversed/blocked, not paused by Spike)
+bool IsStrongSameDirStaircase(bool isBuy, int minSteps = 3)
+{
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return false;
+   int req = (minSteps < 1) ? 1 : minSteps;
+   int sFlow = GetStaircaseFlowDirection(req);
+   if(isBuy)
+      return (sFlow == 1 && g_stairHighCount >= req && !g_stairHighArmed && !g_stairHighBuyBlocked);
+   return (sFlow == -1 && g_stairLowCount >= req && !g_stairLowArmed && !g_stairLowSellBlocked);
+}
+
 // LIVE 8029: Shared staircase double-confirmation before blocking any BUY/SELL S&R, H-Line, Sweep, or Edge gate.
 // Returns true (= DO NOT BLOCK) when staircase confirms order flow:
 //   - SELL confirmed by TOP->BOTTOM down staircase (sFlow == -1)
