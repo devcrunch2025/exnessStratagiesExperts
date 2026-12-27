@@ -1892,14 +1892,26 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
       StringFind(comment, "V_BUY_", 0) == 0 || StringFind(comment, "V_SELL_", 0) == 0 ||
       StringFind(comment, "T3_", 0) == 0 || StringFind(comment, "M7_", 0) == 0)
       return false;
-   bool isSpk = (IsSpikeFallOrHikeOrderComment(comment) || StringFind(comment, "SPIKE", 0) >= 0);
-   if(isSpk && !InpStaircaseBlockCounterSpikeToo)
-      return false;
-
    bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
    if(!isSell && !isBuy)
       return false;
+
+   bool isSpk = (IsSpikeFallOrHikeOrderComment(comment) || StringFind(comment, "SPIKE", 0) >= 0);
+   if(isSpk)
+   {
+      if(!InpStaircaseBlockCounterSpikeToo)
+         return false;
+      // LIVE 9018: Allow the FIRST spike order in the wave; block from the 2nd spike order onwards!
+      int baseSpkType = isBuy ? OP_BUY : OP_SELL;
+      int activeSpk   = CountActiveSpikeMarketOrders(baseSpkType);
+      bool sameWave   = (s_spikeLifecycleState == 1 && s_lastSpikeSignalDir == (isBuy ? 1 : -1));
+      int spkWaveCnt  = (activeSpk == 0 && !sameWave)
+                        ? 0
+                        : MathMax(activeSpk, (isBuy ? g_spikeWaveOrderCountBuy : g_spikeWaveOrderCountSell));
+      if(spkWaveCnt <= 0)
+         return false;
+   }
 
    int sFlow = GetStaircaseFlowDirection(InpStaircaseCounterBlockMinSteps);
    if((isBuy && sFlow == -1) || (isSell && sFlow == 1))
