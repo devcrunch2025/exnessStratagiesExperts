@@ -1641,10 +1641,10 @@ body {
     </search>
 
     <div class="tablist" role="tablist" aria-label="Report sub-views" id="report-tablist">
-      <button type="button" role="tab" id="tab-overview" aria-selected="true">Overview &amp; Equity</button>
+      <button type="button" role="tab" id="tab-overview" aria-selected="false">Overview &amp; Equity</button>
       <button type="button" role="tab" id="tab-equity" aria-selected="false">Equity Steps &amp; Close Reasons</button>
       <button type="button" role="tab" id="tab-runs" aria-selected="false" hidden>Individual Test Runs</button>
-      <button type="button" role="tab" id="tab-comments" aria-selected="false">Order Comments P&amp;L</button>
+      <button type="button" role="tab" id="tab-comments" aria-selected="true">Order Comments P&amp;L</button>
       <button type="button" role="tab" id="tab-hourly" aria-selected="false">Hourly &amp; Date Matrix</button>
       <button type="button" role="tab" id="tab-combos" aria-selected="false">Combinations &amp; Exit Methods</button>
       <button type="button" role="tab" id="tab-orders" aria-selected="false">Order Lifecycle (Created/Closed)</button>
@@ -1654,13 +1654,14 @@ body {
       <button type="button" role="tab" id="tab-rescue" aria-selected="false">Stalled Rescue</button>
       <button type="button" role="tab" id="tab-payoff" aria-selected="false">Payoff Jar</button>
       <button type="button" role="tab" id="tab-ai" aria-selected="false">AI Orders</button>
+      <button type="button" role="tab" id="tab-nodetest" aria-selected="false" hidden>Node Test Results</button>
       <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
     </div>
 
-    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"></div>
+    <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden="until-found"></div>
     <div id="panel-equity" role="tabpanel" aria-labelledby="tab-equity" hidden="until-found"></div>
     <div id="panel-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
-    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" hidden="until-found"></div>
+    <div id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" tabindex="0"></div>
     <div id="panel-hourly" role="tabpanel" aria-labelledby="tab-hourly" hidden="until-found"></div>
     <div id="panel-combos" role="tabpanel" aria-labelledby="tab-combos" hidden="until-found"></div>
     <div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden="until-found"></div>
@@ -1670,6 +1671,7 @@ body {
     <div id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden="until-found"></div>
     <div id="panel-payoff" role="tabpanel" aria-labelledby="tab-payoff" hidden="until-found"></div>
     <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden="until-found"></div>
+    <div id="panel-nodetest" role="tabpanel" aria-labelledby="tab-nodetest" hidden></div>
     <div id="panel-cpu" role="tabpanel" aria-labelledby="tab-cpu" hidden="until-found"></div>
   </section>
 
@@ -1781,7 +1783,7 @@ body {
 
   const state = {
     route: "demo",
-    subTab: "overview",
+    subTab: "comments",
     meta: null,
     report: null,
     compare: null,
@@ -1846,6 +1848,15 @@ body {
       "IDEA_M1_ASIA_DN_BFADE_S"
     ],
     patFilterId: "ALL",
+    ntFullHistory: false,
+    ntLot: 0.01,
+    ntSpreadRaw: 20,
+    ntData: null,
+    ntLastReqKey: "",
+    ntSelTag: "",
+    ntHoldMin: 0,
+    ntAllData: null,
+    ntSelComment: "",
     patFilterDir: "ALL",
     patFilterStatus: "ALL",
     patFilterSplit: "ALL",
@@ -2003,6 +2014,7 @@ body {
       $("btn-latest-run").hidden = !isTester;
       $("btn-today-runs").hidden = !isTester;
       $("tab-runs").hidden = !isTester;
+      $("tab-nodetest").hidden = !isTester;
       const showCpu = route === "tester" || route === "demo";
       $("tab-cpu").hidden = !showCpu;
       $("tab-rescue").hidden = !showCpu;
@@ -2014,17 +2026,16 @@ body {
       }
       if (!isTester) {
         $("panel-runs").setAttribute("hidden", "");
-        if (state.subTab === "runs") selectSubTab("overview");
+        $("panel-nodetest").setAttribute("hidden", "");
+        if (state.subTab === "runs" || state.subTab === "nodetest") selectSubTab("comments");
       }
       if (!showCpu) {
         $("panel-cpu").setAttribute("hidden", "");
         $("panel-rescue").setAttribute("hidden", "");
         $("panel-payoff").setAttribute("hidden", "");
-        if (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff") selectSubTab("overview");
+        if (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff") selectSubTab("comments");
       }
-      if (isTester || (showCpu && (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff"))) {
-        selectSubTab(state.subTab || "overview");
-      }
+      selectSubTab(state.subTab || "comments");
       loadActiveReport();
     } else if (route === "compare") {
       loadComparison();
@@ -2046,7 +2057,8 @@ body {
   // Sub-tabs management (accessible + hidden="until-found" beforematch sync)
   const tabBtns = Array.from(document.querySelectorAll('#report-tablist [role="tab"]'));
   function selectSubTab(tabKey, focusTab = false) {
-    if (tabKey === "runs" && state.route !== "tester") tabKey = "overview";
+    if (tabKey === "runs" && state.route !== "tester") tabKey = "comments";
+    if (tabKey === "nodetest" && state.route !== "tester") tabKey = "comments";
     if (tabKey === "cpu" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     if (tabKey === "rescue" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
     if (tabKey === "payoff" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
@@ -2080,6 +2092,8 @@ body {
     }
     if (tabKey === "runs" && state.route === "tester") {
       loadTesterRunsBreakdown();
+    } else if (tabKey === "nodetest" && state.route === "tester") {
+      loadNodeTestResultsPanel(false);
     } else if (tabKey === "cpu" && ["tester", "demo"].includes(state.route)) {
       loadCpuPerfPanel();
     } else if (tabKey === "rescue" && ["tester", "demo"].includes(state.route)) {
@@ -3023,7 +3037,8 @@ body {
     state.combosLimit = 150;
     state.equityStepsLimit = 200;
     const env = state.route.toUpperCase();
-    $("panel-overview").innerHTML = `<div class="card">Loading ${esc(env)} report...</div>`;
+    const loadingPanel = $(`panel-${state.subTab || "comments"}`) || $("panel-comments");
+    if (loadingPanel) loadingPanel.innerHTML = `<div class="card">Loading ${esc(env)} report...</div>`;
     await ensureMeta();
     const params = readFilterParams(env);
     let data;
@@ -3039,6 +3054,8 @@ body {
     renderReport(data);
     if (env === "TESTER" && state.subTab === "runs") {
       loadTesterRunsBreakdown();
+    } else if (env === "TESTER" && state.subTab === "nodetest") {
+      loadNodeTestResultsPanel(true);
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "cpu") {
       loadCpuPerfPanel(true);
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "rescue") {
@@ -3572,10 +3589,10 @@ body {
       { key: "netProfit", label: "Net P&L $", type: "number", cls: c => `num ${usdCls(c.netProfit)}`, render: c => fmtUSD(c.netProfit) }
     ], r.commentStats);
 
-    $("panel-comments").innerHTML = `${familyTable}${holdBucketTable}${commentHoldTable}<div class="two-col">
+    $("panel-comments").innerHTML = `${commentTable}${familyTable}${holdBucketTable}${commentHoldTable}<div class="two-col">
       <div class="card"><h2>Top Profitable Order Comments</h2>${renderBars(topWinners, true)}</div>
       <div class="card"><h2>Largest Losing Order Comments</h2>${renderBars(topLosers, false)}</div>
-    </div>${commentTable}`;
+    </div>`;
 
     // 3. Hourly & Date Matrix Panel
     const sortedHours = [...(r.hourlyStats || [])].filter(h => h.trades > 0).sort((a, b) => b.netProfit - a.netProfit);
@@ -4384,6 +4401,226 @@ body {
     return { dateFrom: from, dateTo: to };
   }
 
+  // --- NODE TEST RESULTS (ALL ORDERS Side-by-Side MT4 Tester vs Node.js M1 Replay + Standalone AIPAT_) ---
+  async function loadNodeTestResultsPanel(force = false) {
+    const panel = $("panel-nodetest");
+    if (!panel || state.route !== "tester") return;
+    if (!state.serverHasReportApi || state.offlineFilesMap) {
+      panel.innerHTML = `<div class="banner info"><span>Node Test Results requires the local server (<code>http://127.0.0.1:1234/</code>) to read <code>BTCUSDm1.hst</code>.</span></div>`;
+      return;
+    }
+    const r = state.report;
+    const fp = readFilterParams("TESTER");
+    const sym = r?.sourceStats?.symbol || "BTCUSDm";
+    const resolvedRange = getActiveReportDateRange(r, fp);
+    const useFrom = state.ntFullHistory ? "" : resolvedRange.dateFrom;
+    const useTo = state.ntFullHistory ? "" : resolvedRange.dateTo;
+    if (!state.ntFullHistory && (!useFrom || !useTo)) {
+      panel.innerHTML = `<div class="banner info"><span>Waiting for this Tester run's dates to load — or switch to <strong>Full 11M (Feb–Dec)</strong>.</span><button type="button" class="btn" id="btn-nt-use-full">Run Full 11M</button><button type="button" class="btn" id="btn-nt-retry">Retry</button></div>`;
+      $("btn-nt-use-full")?.addEventListener("click", () => { state.ntFullHistory = true; loadNodeTestResultsPanel(true); });
+      $("btn-nt-retry")?.addEventListener("click", () => loadNodeTestResultsPanel(true));
+      return;
+    }
+    const rawOrders = r?.orders || [];
+    const reqKey = `${r?.runId || "CUR"}|${rawOrders.length}|${sym}|${state.ntSpreadRaw}|${state.ntHoldMin}`;
+    if (!force && state.ntAllData && state.ntLastReqKey === reqKey) {
+      renderNodeTestResultsPanel(state.ntAllData);
+      return;
+    }
+    if (!rawOrders.length) {
+      panel.innerHTML = `<div class="banner info"><span>No closed orders in this Tester run yet.</span><button type="button" class="btn" id="btn-nt-retry">Retry</button></div>`;
+      $("btn-nt-retry")?.addEventListener("click", () => loadNodeTestResultsPanel(true));
+      return;
+    }
+    panel.innerHTML = `<div class="card"><h3>Comparing ALL ${rawOrders.length} MT4 Orders vs Node SL $20000 / TP $500...</h3><p class="kpi-sub">Replaying every order on real <code>${esc(sym)}</code> M1 candles (zero lookahead, $${state.ntSpreadRaw} spread, SL-first)...</p></div>`;
+    try {
+      const famByCmt = new Map();
+      for (const c of (r?.commentStats || [])) famByCmt.set(String(c.comment || ""), String(c.family || "OTHER"));
+      const lightOrders = rawOrders.map(o => {
+        const cm = String(o.normalizedComment || o.cleanComment || o.orderComment || "UNNAMED");
+        return {
+          ticket: o.ticket,
+          type: o.type,
+          lots: o.lots,
+          openTimeSrv: o.openTimeSrv || "",
+          openTimeGst: o.openTimeGst || "",
+          openPrice: o.openPrice,
+          closingFunction: o.closingFunction || "",
+          netProfit: o.netProfit,
+          comment: cm,
+          family: famByCmt.get(cm) || o.family || "OTHER"
+        };
+      });
+      const allRes = await fetch("/api/node-compare-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol: sym, spreadRaw: state.ntSpreadRaw, tp1: 500, sl1: 1000, tp2: 500, sl2: 2000, tp3: 1000, sl3: 2000, tp4: 500, sl4: 20000, tp5: 100, sl5: 20000, tp6: 200, sl6: 20000, holdMin: state.ntHoldMin, orders: lightOrders })
+      });
+      const allData = await allRes.json();
+      if (!allRes.ok) throw new Error(allData.error || `All-orders replay HTTP ${allRes.status}`);
+      if (!allData.available) throw new Error(allData.reason || "No M1 HST candles available.");
+      state.ntAllData = allData;
+      state.ntLastReqKey = reqKey;
+      renderNodeTestResultsPanel(allData);
+    } catch (err) {
+      panel.innerHTML = `<div class="banner warn"><span>Node Test Results error: ${esc(err.message || err)}</span><button type="button" class="btn" id="btn-nt-retry">Retry</button></div>`;
+      $("btn-nt-retry")?.addEventListener("click", () => loadNodeTestResultsPanel(true));
+    }
+  }
+
+  function renderNodeTestResultsPanel(allD) {
+    const panel = $("panel-nodetest");
+    if (!panel || !allD) return;
+    const r = state.report;
+    const s = allD.summary || {};
+    const pr = allD.params || { tp4: 500, sl4: 20000, holdMin: 0 };
+    const holdHrs = !pr.holdMin ? "No Limit" : (pr.holdMin >= 10080 ? `${Math.round(pr.holdMin / 1440)}d` : `${Math.round(pr.holdMin / 60)}h`);
+    const curMeta = (state.meta?.testerRuns || []).find(x => x.runId === r?.runId) || r?.runMeta;
+    const shortVer = curMeta?.shortVersion || extractShortVersion(curMeta?.version || r?.sourceStats?.version || "");
+    const tpLbl = pr.tp4 || 500;
+    const slLbl = pr.sl4 || 20000;
+
+    const topBar = `<div class="card">
+      <div class="ai-toolbar">
+        <div class="ai-ctrl-group">
+          <strong>MT4 Actual · ALL Orders vs Node SL $${slLbl} / TP $${tpLbl}</strong>
+          <span class="pill info">${esc(shortVer || r?.runId || "TESTER")}</span>
+          <span class="pill">${s.matched || 0}/${s.trades || 0} matched</span>
+        </div>
+        <div class="ai-ctrl-group">
+          <label class="ai-inline-label">Max Wait
+            <select id="nt-hold-sel">${[[0,"No Limit (TP/SL)"],[720,"12h"],[1440,"24h"],[2880,"48h"],[10080,"7d"]].map(([m,lbl]) => `<option value="${m}"${state.ntHoldMin === m ? " selected" : ""}>${lbl}</option>`).join("")}</select>
+          </label>
+          <label class="ai-inline-label">Spread $
+            <input id="nt-spread-inp" type="number" min="0" max="300" step="5" value="${esc(state.ntSpreadRaw)}" style="width:60px">
+          </label>
+          <button type="button" class="btn" id="btn-nt-refresh">Refresh</button>
+        </div>
+      </div>
+    </div>`;
+
+    const fmtDurHuman = mins => {
+      const m = Number(mins) || 0;
+      if (m >= 1440) return `${(m / 1440).toFixed(1)}d`;
+      if (m >= 60) return `${(m / 60).toFixed(1)}h`;
+      return `${Math.round(m)}m`;
+    };
+    const mt4OrdersAll = r?.orders || [];
+    let mBuy = 0, mSell = 0, mDurSum = 0, mDurMax = 0, mDurCnt = 0, mMinMs = 0, mMaxMs = 0;
+    const parseDtMs = str => {
+      const mm = String(str || "").trim().match(/^(\d{4})[.\-/](\d{2})[.\-/](\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+      return mm ? Date.UTC(+mm[1], +mm[2] - 1, +mm[3], +mm[4], +mm[5], +(mm[6] || 0)) : 0;
+    };
+    for (const o of mt4OrdersAll) {
+      const tp = String(o.type || "").toUpperCase();
+      if (tp === "BUY") mBuy++; else if (tp === "SELL") mSell++;
+      const dMin = Number(o.durationMin);
+      const oMs = parseDtMs(o.openTimeGst || o.openTimeSrv);
+      const cMs = parseDtMs(o.closeTimeGst || o.closeTimeSrv);
+      if (oMs && (!mMinMs || oMs < mMinMs)) mMinMs = oMs;
+      if (cMs && cMs > mMaxMs) mMaxMs = cMs;
+      const effDur = Number.isFinite(dMin) && dMin >= 0 ? dMin : ((oMs && cMs && cMs >= oMs) ? (cMs - oMs) / 60000 : -1);
+      if (effDur >= 0) { mDurSum += effDur; mDurCnt++; if (effDur > mDurMax) mDurMax = effDur; }
+    }
+    const mAvgDur = mDurCnt ? mDurSum / mDurCnt : 0;
+    const mSpanDays = (mMinMs && mMaxMs && mMaxMs >= mMinMs) ? ((mMaxMs - mMinMs) / 86400000).toFixed(1) : "0.0";
+    const mStartStr = mMinMs ? new Date(mMinMs).toISOString().slice(0, 10) : "—";
+    const mEndStr = mMaxMs ? new Date(mMaxMs).toISOString().slice(0, 10) : "—";
+    const nStartStr = s.nodeStartGst ? s.nodeStartGst.slice(0, 10) : "—";
+    const nEndStr = s.nodeEndGst ? s.nodeEndGst.slice(0, 10) : "—";
+    const nEStartStr = s.nodeEStartGst ? s.nodeEStartGst.slice(0, 10) : "—";
+    const nEEndStr = s.nodeEEndGst ? s.nodeEEndGst.slice(0, 10) : "—";
+    const nFStartStr = s.nodeFStartGst ? s.nodeFStartGst.slice(0, 10) : "—";
+    const nFEndStr = s.nodeFEndGst ? s.nodeFEndGst.slice(0, 10) : "—";
+
+    const kpis = `<div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));">
+      <div class="kpi-card">
+        <span class="kpi-label">MT4 Actual · ALL Orders</span>
+        <span class="kpi-val ${usdCls(s.mt4Net || 0)}">${fmtUSD(s.mt4Net || 0)}</span>
+        <span class="kpi-sub">${s.trades || 0}t · ${s.lots || 0}L · ${s.mt4WR || 0}% WR · PF ${s.mt4PF || 0}</span>
+        <span class="kpi-sub">BUY: <strong>${mBuy}</strong> · SELL: <strong>${mSell}</strong></span>
+        <span class="kpi-sub">Duration: ${mStartStr} → ${mEndStr} (${mSpanDays}d · Avg ${fmtDurHuman(mAvgDur)} · Max ${fmtDurHuman(mDurMax)})</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Node · SL $${slLbl} / TP $100 (${holdHrs})</span>
+        <span class="kpi-val ${usdCls(s.scENet || 0)}">${fmtUSD(s.scENet || 0)}</span>
+        <span class="kpi-sub">${s.scEWR || 0}% WR · PF ${s.scEPF || 0}</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Duration: ${nEStartStr} → ${nEEndStr} (${s.nodeESpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeEAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeEMaxDurMin || 0)})</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Node · SL $${slLbl} / TP $200 (${holdHrs})</span>
+        <span class="kpi-val ${usdCls(s.scFNet || 0)}">${fmtUSD(s.scFNet || 0)}</span>
+        <span class="kpi-sub">${s.scFWR || 0}% WR · PF ${s.scFPF || 0}</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Duration: ${nFStartStr} → ${nFEndStr} (${s.nodeFSpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeFAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeFMaxDurMin || 0)})</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Node · SL $${slLbl} / TP $${tpLbl} (${holdHrs})</span>
+        <span class="kpi-val ${usdCls(s.scDNet || 0)}">${fmtUSD(s.scDNet || 0)}</span>
+        <span class="kpi-sub">${s.scDWR || 0}% WR · PF ${s.scDPF || 0}</span>
+        <span class="kpi-sub">BUY: <strong>${s.buyCount ?? mBuy}</strong> · SELL: <strong>${s.sellCount ?? mSell}</strong></span>
+        <span class="kpi-sub">Duration: ${nStartStr} → ${nEndStr} (${s.nodeSpanDays ?? 0}d · Avg ${fmtDurHuman(s.nodeAvgDurMin || 0)} · Max ${fmtDurHuman(s.nodeMaxDurMin || 0)})</span>
+      </div>
+    </div>`;
+
+    const famTable = buildSortableTable("tbl-nt-families", `Order Families — MT4 Actual vs Node SL $${slLbl} (${(allD.byFamily || []).length})`, [
+      { key: "family", label: "Strategy Family", render: f => `<span class="pill info">${esc(f.family)}</span>` },
+      { key: "trades", label: "Trd", type: "number", cls: "num" },
+      { key: "lots", label: "Lots", type: "number", cls: "num" },
+      { key: "mt4WR", label: "MT4 WR%", type: "number", cls: "num", render: f => `${f.mt4WR}%` },
+      { key: "mt4Net", label: "MT4 Actual $", type: "number", defaultSort: "descending", cls: f => `num ${usdCls(f.mt4Net)}`, render: f => `<strong>${fmtUSD(f.mt4Net)}</strong>` },
+      { key: "scENet", label: "Node TP$100", type: "number", cls: f => `num ${usdCls(f.scENet)}`, render: f => `${fmtUSD(f.scENet)} <span class="kpi-sub">(${f.scEWR}%)</span>` },
+      { key: "scFNet", label: "Node TP$200", type: "number", cls: f => `num ${usdCls(f.scFNet)}`, render: f => `${fmtUSD(f.scFNet)} <span class="kpi-sub">(${f.scFWR}%)</span>` },
+      { key: "scDNet", label: `Node TP$${tpLbl}`, type: "number", cls: f => `num ${usdCls(f.scDNet)}`, render: f => `<strong>${fmtUSD(f.scDNet)}</strong> <span class="kpi-sub">(${f.scDWR}%)</span>` }
+    ], allD.byFamily || []);
+
+    const cmtTable = buildSortableTable("tbl-nt-comments", `ALL Order Comments — MT4 Actual vs Node SL $${slLbl} (${(allD.byComment || []).length})`, [
+      { key: "key", label: "Order Comment", render: c => `<strong class="mono">${esc(c.key)}</strong>` },
+      { key: "family", label: "Family" },
+      { key: "trades", label: "Trd", type: "number", cls: "num" },
+      { key: "mt4WR", label: "MT4 WR%", type: "number", cls: "num", render: c => `${c.mt4WR}%` },
+      { key: "mt4Net", label: "MT4 Actual $", type: "number", defaultSort: "descending", cls: c => `num ${usdCls(c.mt4Net)}`, render: c => `<strong>${fmtUSD(c.mt4Net)}</strong>` },
+      { key: "scENet", label: "Node TP$100", type: "number", cls: c => `num ${usdCls(c.scENet)}`, render: c => fmtUSD(c.scENet) },
+      { key: "scFNet", label: "Node TP$200", type: "number", cls: c => `num ${usdCls(c.scFNet)}`, render: c => fmtUSD(c.scFNet) },
+      { key: "scDNet", label: `Node TP$${tpLbl}`, type: "number", cls: c => `num ${usdCls(c.scDNet)}`, render: c => `<strong>${fmtUSD(c.scDNet)}</strong>` },
+      { key: "key", label: "Tickets", sortable: false, render: c => `<button type="button" class="btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;" data-nt-cmt="${esc(c.key)}">${state.ntSelComment === c.key ? "Hide" : "Orders"}</button>` }
+    ], allD.byComment || []);
+
+    let cmtDrawerHtml = "";
+    if (state.ntSelComment) {
+      const tList = (allD.orders || []).filter(o => o.comment === state.ntSelComment);
+      cmtDrawerHtml = `<div class="card">
+        <div class="ai-section-head"><h3>Ticket-by-Ticket — <span class="mono">${esc(state.ntSelComment)}</span> (${tList.length} Orders)</h3><button type="button" class="btn" id="btn-nt-close-cmt">Close</button></div>
+        ${buildSortableTable("tbl-nt-cmt-orders", `MT4 Actual vs Node SL $${slLbl} / TP $${tpLbl} — ${state.ntSelComment}`, [
+          { key: "ticket", label: "Ticket", type: "number", render: o => `<button type="button" class="link-btn" data-open-ticket="${o.ticket}" data-env="TESTER" data-run="${esc(r?.runId || "")}">#${o.ticket}</button>` },
+          { key: "dir", label: "Dir / Lot", render: o => `<span class="pill ${o.dir === "BUY" ? "good" : "bad"}">${esc(o.dir)}</span> ${o.lots}` },
+          { key: "openTimeGst", label: "Open (GST)", cls: "mono" },
+          { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
+          { key: "closingFn", label: "MT4 Closed By" },
+          { key: "mt4Net", label: "MT4 Actual $", type: "number", cls: o => `num ${usdCls(o.mt4Net)}`, render: o => `<strong>${fmtUSD(o.mt4Net)}</strong>` },
+          { key: "scE", label: "Node TP$100", type: "number", cls: o => `num ${o.scE !== null ? usdCls(o.scE) : "neu"}`, render: o => o.scE !== null ? fmtUSD(o.scE) : "—" },
+          { key: "scF", label: "Node TP$200", type: "number", cls: o => `num ${o.scF !== null ? usdCls(o.scF) : "neu"}`, render: o => o.scF !== null ? fmtUSD(o.scF) : "—" },
+          { key: "scD", label: `Node TP$${tpLbl}`, type: "number", cls: o => `num ${o.scD !== null ? usdCls(o.scD) : "neu"}`, render: o => o.scD !== null ? `<strong>${fmtUSD(o.scD)}</strong> <span class="kpi-sub">${esc(o.scDStatus.replace("_", " "))}</span>` : "NO BAR" }
+        ], tList)}
+      </div>`;
+    }
+
+    panel.innerHTML = `<div class="ai-stack">${topBar}${kpis}${famTable}${cmtTable}${cmtDrawerHtml}</div>`;
+
+    $("nt-hold-sel")?.addEventListener("change", e => { state.ntHoldMin = Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : 0; loadNodeTestResultsPanel(true); });
+    $("nt-spread-inp")?.addEventListener("change", e => { state.ntSpreadRaw = Math.max(0, Math.min(300, Number(e.target.value) || 0)); loadNodeTestResultsPanel(true); });
+    $("btn-nt-refresh")?.addEventListener("click", () => loadNodeTestResultsPanel(true));
+    $("btn-nt-close-cmt")?.addEventListener("click", () => { state.ntSelComment = ""; renderNodeTestResultsPanel(state.ntAllData); });
+    panel.querySelectorAll("[data-nt-cmt]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cm = btn.dataset.ntCmt;
+        state.ntSelComment = state.ntSelComment === cm ? "" : cm;
+        renderNodeTestResultsPanel(state.ntAllData);
+      });
+    });
+  }
+
   async function loadAiPatternsPanel(force = false) {
     const panel = $("panel-ai");
     if (!panel || !["tester", "demo", "live"].includes(state.route)) return;
@@ -4511,7 +4748,7 @@ body {
           <button type="button" class="btn" id="btn-pat-csv">Export CSV</button>
         </div>
       </div>
-      <div class="kpi-sub" style="margin-top:0.35rem;"><strong>Left table:</strong> AI thinks &amp; books <em>virtual</em> profit on ideas <strong>not yet in your EA</strong>. <strong>Right table:</strong> Strategies <strong>already integrated in your EA</strong> (<code>AIPAT_*</code>, Magic <code>6600222</code>, <code>LIVE 8004</code>) comparing real EA orders vs virtual benchmark. Click <strong>Orders</strong> on any row to inspect trades.</div>
+      <div class="kpi-sub" style="margin-top:0.35rem;"><strong>Left table:</strong> AI thinks &amp; books <em>virtual</em> profit on ideas <strong>not yet in your EA</strong>. <strong>Right table:</strong> Strategies <strong>already integrated in your EA</strong> (<code>AIPAT_*</code>, Magic <code>6600222</code>, <code>LIVE 8027</code>) comparing real EA orders vs virtual benchmark. Click <strong>Orders</strong> on any row to inspect trades.</div>
     </div>`;
 
     const kpis = `<div class="kpi-grid">
@@ -4528,25 +4765,25 @@ body {
       </div>
       <div class="kpi-sub">AI monitors candles and books virtual profit ($${d.spreadRaw} spread, zero lookahead). Pick winners to add to EA.</div>
       ${buildSortableTable("tbl-ai-suggestions", "Virtual AI Strategy Suggestions", [
-        { key: "name", label: "Suggested Strategy", render: s => `<div><strong>${esc(s.name)}</strong></div><div class="kpi-sub">${esc(s.rule)}</div>` },
-        { key: "dir", label: "TF / Dir", render: s => `<span class="pill">${esc(s.tf)}</span> <span class="pill ${s.dir === "BUY" ? "good" : "bad"}">${esc(s.dir)}</span>` },
+        { key: "name", label: "Suggested Strategy", render: s => `<div>${s.kind === "COMEBACK" ? `<span class="pill good" style="margin-inline-end:0.35rem;font-size:0.68rem;">Priority #1</span>` : ""}<strong>${esc(s.name)}</strong></div><div class="kpi-sub">${esc(s.rule)}</div>` },
+        { key: "dir", label: "TF / Dir", render: s => `<span class="pill">${esc(s.tf)}</span> <span class="pill ${s.dir === "BUY" ? "good" : (s.dir === "SELL" ? "bad" : "info")}">${esc(s.dir)}</span>` },
         { key: "trades", label: "V.Trd", type: "number", cls: "num", render: s => `${s.trades}${s.openCnt ? ` <span class="pill ai-status-OPEN">${s.openCnt}o</span>` : ""}` },
         { key: "winRate", label: "V.WR%", type: "number", cls: "num", render: s => `${s.winRate}%` },
         { key: "netProfit", label: "Virtual P/L", type: "number", cls: s => `num ${usdCls(s.netProfit)}`, defaultSort: "descending", render: s => `<strong>${fmtUSD(s.netProfit)}</strong>` },
         { key: "profitFactor", label: "PF", type: "number", cls: "num" },
         { key: "id", label: "View", sortable: false, render: s => `<button type="button" class="btn" style="padding:0.2rem 0.5rem;font-size:0.75rem;" data-pat-isolate="${esc(s.id)}">${selId === s.id ? "Hide" : "Orders"}</button>` }
-      ], suggestions, "No suggestion data.")}
+      ], suggestions, "All prior suggestions are now integrated into EA (LIVE 8027). Check AI Thinking below for newly mined candidates.")}
     </div>`;
 
     const rightTable = `<div class="ai-col-card integrated">
       <div class="ai-col-head">
-        <h3>Integrated into EA (AIPAT_ — LIVE 8004)</h3>
+        <h3>Integrated into EA (AIPAT_ — LIVE 8027)</h3>
         <span class="pill good">${integratedRows.length} in EA · Magic 6600222</span>
       </div>
-      <div class="kpi-sub">Already running in <code>V_Small_AIPatternEngine.mqh</code>. Real EA P/L appears after running Tester/Demo on <strong>LIVE 8004+</strong>.</div>
+      <div class="kpi-sub">Already running in <code>V_Small_AIPatternEngine.mqh</code>. Real EA P/L appears after running Tester/Demo on <strong>LIVE 8027+</strong>.</div>
       ${buildSortableTable("tbl-ai-integrated", "Integrated AI Strategies in EA", [
-        { key: "eaTag", label: "EA Strategy (Tag)", render: p => `<div><strong class="mono">${esc(p.eaTag || p.id)}</strong></div><div class="kpi-sub">${esc(p.name)}</div>` },
-        { key: "dir", label: "TF / Dir", render: p => `<span class="pill">${esc(p.tf)}</span> <span class="pill ${p.dir === "BUY" ? "good" : "bad"}">${esc(p.dir)}</span>` },
+        { key: "eaTag", label: "EA Strategy (Tag)", render: p => `<div>${p.kind === "COMEBACK" ? `<span class="pill good" style="margin-inline-end:0.3rem;font-size:0.66rem;">P#1</span>` : ""}<strong class="mono">${esc(p.eaTag || p.id)}</strong></div><div class="kpi-sub">${esc(p.name)}</div>` },
+        { key: "dir", label: "TF / Dir", render: p => `<span class="pill">${esc(p.tf)}</span> <span class="pill ${p.dir === "BUY" ? "good" : (p.dir === "SELL" ? "bad" : "info")}">${esc(p.dir)}</span>` },
         { key: "eaTrades", label: "EA Trd", type: "number", cls: "num" },
         { key: "eaNetProfit", label: "EA Actual $", type: "number", cls: p => `num ${p.eaTrades > 0 ? usdCls(p.eaNetProfit) : "neu"}`, render: p => p.eaTrades > 0 ? `<strong>${fmtUSD(p.eaNetProfit)}</strong>` : `<span class="neu">—</span>` },
         { key: "netProfit", label: "Virtual $", type: "number", cls: p => `num ${usdCls(p.netProfit)}`, defaultSort: "descending", render: p => fmtUSD(p.netProfit) },
@@ -4579,9 +4816,10 @@ body {
           <h3>${isInt ? `EA Strategy` : `Virtual Suggestion`}: ${esc(selStrat.name)} <span class="pill ${isInt ? "good" : "info"}">${isInt ? esc(selStrat.eaTag) : "VIRTUAL"}</span></h3>
           <button type="button" class="btn" id="btn-pat-close-drawer">Close Orders</button>
         </div>
-        <div class="kpi-sub" style="margin-bottom:0.45rem;"><strong>Rule:</strong> ${esc(selStrat.rule)} · TP +$${selStrat.tpRaw} / SL -$${selStrat.slRaw} (${Math.round(selStrat.maxHoldMin / 60)}h max) · Train ${selStrat.trWR}% (PF ${selStrat.trPF}) · Unseen ${selStrat.teWR}% (PF ${selStrat.tePF}) · Win Mo: ${esc(selStrat.winMonths)}</div>
+        <div class="kpi-sub" style="margin-bottom:0.45rem;"><strong>Rule:</strong> ${esc(selStrat.rule)} · ${selStrat.tpRaw > 0 ? `TP +$${selStrat.tpRaw} / SL -$${selStrat.slRaw}` : `TP = Anchor / SL = max($300, 1.5x gap)`} (${Math.round(selStrat.maxHoldMin / 60)}h max) · Train ${selStrat.trWR}% (PF ${selStrat.trPF}) · Unseen ${selStrat.teWR}% (PF ${selStrat.tePF}) · Win Mo: ${esc(selStrat.winMonths)}</div>
         ${realSection}
         ${buildSortableTable("tbl-ai-sel-virt", `Virtual Simulated Orders — ${selStrat.name} (${virtTrades.length})`, [
+          { key: "dir", label: "Dir", render: t => `<span class="pill ${t.dir === "BUY" ? "good" : "bad"}">${esc(t.dir)}</span>` },
           { key: "openGst", label: "Open (GST)", cls: "mono" },
           { key: "openPrice", label: "Open Px", type: "number", cls: "num mono" },
           { key: "closeGst", label: "Close (GST)", cls: "mono" },
@@ -4660,7 +4898,107 @@ body {
       </div>`;
     }
 
-    panel.innerHTML = `<div class="ai-stack">${aiModeBarHtml()}${topBar}${kpis}${thinkingHtml}${dualTables}${drawerHtml}${advDetails}</div>`;
+    // Priority #1: Return-to-Previous-Price (Mean-Reversion) Self-Learning Card
+    const rtp = d.returnToPrice || null;
+    let rtpHtml = "";
+    if (rtp) {
+      const ln = rtp.liveNow;
+      const fmtMin = m => (!m ? "—" : (m >= 60 ? `${(m / 60).toFixed(1)}h` : `${m}m`));
+      const liveBanner = ln ? `<div class="ai-think-step info" style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+        <div><strong>Live Price Magnet (${esc(ln.timeGst)} GST · ${esc(ln.sess)} · ATR $${ln.atr} · EMA200 ${ln.emaSlope1h >= 0 ? "+" : ""}$${ln.emaSlope1h}/h):</strong> BTC <strong>$${ln.price.toFixed(0)}</strong></div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+          <span class="pill ${ln.prev2h.dir === "BUY" ? "good" : (ln.prev2h.dir === "SELL" ? "bad" : "")}">2h-Ago $${ln.prev2h.target.toFixed(0)} (${ln.prev2h.gapRaw >= 0 ? "+" : ""}$${ln.prev2h.gapRaw}) → ${esc(ln.prev2h.dir)} ${ln.prev2h.prob4h !== null ? `${ln.prev2h.prob4h}% in 4h (med ${fmtMin(ln.prev2h.medMin)}, MAE $${ln.prev2h.avgMae})` : "near anchor"}</span>
+          <span class="pill ${ln.ema200.dir === "BUY" ? "good" : (ln.ema200.dir === "SELL" ? "bad" : "")}">EMA200 $${ln.ema200.target.toFixed(0)} (${ln.ema200.gapRaw >= 0 ? "+" : ""}$${ln.ema200.gapRaw}) → ${esc(ln.ema200.dir)} ${ln.ema200.prob4h !== null ? `${ln.ema200.prob4h}% in 4h (med ${fmtMin(ln.ema200.medMin)}, MAE $${ln.ema200.avgMae})` : "near anchor"}</span>
+          ${ln.prev24h ? `<span class="pill ${ln.prev24h.dir === "BUY" ? "good" : (ln.prev24h.dir === "SELL" ? "bad" : "")}">24h-Ago $${ln.prev24h.target.toFixed(0)} (${ln.prev24h.gapRaw >= 0 ? "+" : ""}$${ln.prev24h.gapRaw}) → ${esc(ln.prev24h.dir)} ${ln.prev24h.prob24h !== null ? `${ln.prev24h.prob24h}% in 24h · ${ln.prev24h.prob48h}% in 48h (MAE48 $${ln.prev24h.avgMae48h})` : "near anchor"}</span>` : ""}
+        </div>
+      </div>` : "";
+      const mkMiniTable = (title, rows) => {
+        if (!rows || !rows.length) return `<div class="ai-think-step info"><strong>${esc(title)}</strong><div class="kpi-sub">Not enough bars in this window — click Full 10M.</div></div>`;
+        return `<div class="ai-think-step info" style="padding:0.5rem 0.6rem;overflow-x:auto;">
+          <strong style="display:block;margin-bottom:0.3rem;font-size:0.78rem;text-transform:uppercase;color:var(--text-muted);">${esc(title)}</strong>
+          <table class="data-table" style="font-size:0.76rem;width:100%;">
+            <thead><tr><th>Condition</th><th class="num">N</th><th class="num">1h%</th><th class="num">4h%</th><th class="num">8h%</th><th class="num">Med</th><th class="num">MAE$</th><th class="num">Sim $</th><th class="num">PF</th></tr></thead>
+            <tbody>${rows.map(r => `<tr>
+              <td>${esc(r.label)}</td>
+              <td class="num">${r.n}</td>
+              <td class="num">${r.ret1hPct}%</td>
+              <td class="num"><strong>${r.ret4hPct}%</strong></td>
+              <td class="num">${r.ret8hPct}%</td>
+              <td class="num">${fmtMin(r.medMin)}</td>
+              <td class="num">$${r.avgMaeRaw}</td>
+              <td class="num ${usdCls(r.simNet)}">${fmtUSD(r.simNet)}</td>
+              <td class="num">${r.simPF}</td>
+            </tr>`).join("")}</tbody>
+          </table>
+        </div>`;
+      };
+      const topSetupsHtml = (rtp.prioritySetups && rtp.prioritySetups.length)
+        ? `<div class="ai-rule-list">${rtp.prioritySetups.map((s, idx) => `<div class="ai-rule-item" style="border-inline-start:3px solid ${s.simNet >= 0 ? "var(--good)" : "var(--warn)"};">
+            <div class="ai-rule-head"><span>#${idx + 1} ${esc(s.label)}</span><span class="pill ${s.simNet >= 0 ? "good" : "warn"}">Score ${s.score} · ${s.ret4hPct}% (4h) · PF ${s.simPF} · ${fmtUSD(s.simNet)}</span></div>
+            <div class="ai-rule-detail">${s.n} setups · 1h: ${s.ret1hPct}% · 4h: ${s.ret4hPct}% · 8h: ${s.ret8hPct}% · Median comeback: ${fmtMin(s.medMin)} · Avg overshoot (MAE): $${s.avgMaeRaw}</div>
+          </div>`).join("")}</div>`
+        : `<p class="ai-empty">No qualifying comeback setups in this short window — click Full 10M to see all learned probabilities.</p>`;
+      const tbl24hHtml = (rtp.gap24hRows && rtp.gap24hRows.length)
+        ? `<div class="ai-think-step info" style="padding:0.5rem 0.6rem;overflow-x:auto;">
+            <strong style="display:block;margin-bottom:0.3rem;font-size:0.78rem;text-transform:uppercase;color:var(--text-muted);">By Price Gap vs 24h-Ago (1-Day) — 8h / 12h / 24h / 48h Horizon (Every ${rtp.step24Min || 15}m)</strong>
+            <table class="data-table" style="font-size:0.76rem;width:100%;">
+              <thead><tr><th>Gap vs 24h-Ago</th><th class="num">N</th><th class="num">8h%</th><th class="num">12h%</th><th class="num">24h%</th><th class="num">48h%</th><th class="num">MAE Hit</th><th class="num">MAE 48h</th><th class="num">48h Sim $</th><th class="num">PF</th></tr></thead>
+              <tbody>${rtp.gap24hRows.map(r => `<tr>
+                <td>${esc(r.label)}</td>
+                <td class="num">${r.n}</td>
+                <td class="num">${r.ret8hPct}%</td>
+                <td class="num">${r.ret12hPct}%</td>
+                <td class="num"><strong>${r.ret24hPct}%</strong></td>
+                <td class="num"><strong>${r.ret48hPct}%</strong></td>
+                <td class="num">$${r.avgMaeHit}</td>
+                <td class="num">$${r.avgMae48h}</td>
+                <td class="num ${usdCls(r.simNet)}">${fmtUSD(r.simNet)}</td>
+                <td class="num">${r.simPF}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+          </div>`
+        : "";
+      const flat24Html = (rtp.flatEma24hTest && rtp.flatEma24hTest.length)
+        ? `<div class="ai-think-step info" style="padding:0.5rem 0.6rem;overflow-x:auto;">
+            <strong style="display:block;margin-bottom:0.3rem;font-size:0.78rem;text-transform:uppercase;color:var(--text-muted);">Strict 1-Trade Check · 24h-Ago $1200-2000 · 48h Hold (No SL)</strong>
+            <table class="data-table" style="font-size:0.76rem;width:100%;">
+              <thead><tr><th>Filter</th><th class="num">Trd</th><th class="num">WR%</th><th class="num">Net $</th><th class="num">PF</th><th class="num">Max DD</th><th class="num">Unseen $</th><th class="num">OOS PF</th></tr></thead>
+              <tbody>${rtp.flatEma24hTest.map(r => `<tr>
+                <td>${esc(r.label)}</td>
+                <td class="num">${r.trades}</td>
+                <td class="num">${r.winRate}%</td>
+                <td class="num ${usdCls(r.net)}"><strong>${fmtUSD(r.net)}</strong></td>
+                <td class="num">${r.pf}</td>
+                <td class="num">$${r.maxDd}</td>
+                <td class="num ${usdCls(r.teNet)}">${fmtUSD(r.teNet)}</td>
+                <td class="num">${r.tePF}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+          </div>`
+        : "";
+      rtpHtml = `<div class="ai-think-card" style="border-inline-start-color:var(--good);">
+        <div class="ai-col-head">
+          <h3>Priority #1 · Return-to-Previous-Price Self-Learning Analyzer</h3>
+          <div class="ai-ctrl-group">
+            <span class="pill good">Zero-Lookahead · Every ${rtp.stepMin}m</span>
+            <span class="pill">TP = Anchor · SL = max($300, 1.5× Gap)</span>
+          </div>
+        </div>
+        ${liveBanner}
+        <div class="ai-think-grid">
+          ${mkMiniTable("By Price Gap vs 2h-Ago Price", rtp.gap2hRows)}
+          ${mkMiniTable("By Price Gap vs M1 EMA200 (Yellow Line)", rtp.gapEmaRows)}
+          ${mkMiniTable("By Time (GST) & Momentum ($250+ Gap)", [...(rtp.timeRows || []), ...(rtp.momRows || [])])}
+          <div>
+            <strong style="display:block;margin-bottom:0.35rem;font-size:0.78rem;color:var(--text-muted);text-transform:uppercase;">Top Priority #1 Comeback Setups (Ranked)</strong>
+            ${topSetupsHtml}
+          </div>
+        </div>
+        ${(tbl24hHtml || flat24Html) ? `<div class="ai-think-grid" style="margin-top:0.55rem;">${tbl24hHtml}${flat24Html}</div>` : ""}
+      </div>`;
+    }
+
+    panel.innerHTML = `<div class="ai-stack">${aiModeBarHtml()}${topBar}${kpis}${rtpHtml}${thinkingHtml}${dualTables}${drawerHtml}${advDetails}</div>`;
     wireAiModeBar(panel);
 
     panel.querySelectorAll("[data-pat-scope]").forEach(btn => {

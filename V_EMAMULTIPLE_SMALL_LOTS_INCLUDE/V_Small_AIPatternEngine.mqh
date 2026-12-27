@@ -7,7 +7,7 @@
 #ifndef __V_SMALL_AI_PATTERN_ENGINE_MQH__
 #define __V_SMALL_AI_PATTERN_ENGINE_MQH__
 
-#define AI_PAT_COUNT 12
+#define AI_PAT_COUNT 27
 
 // State tracking (per pattern cooldown & per TF closed-bar gate)
 datetime g_aiLastBarM1  = 0;
@@ -46,6 +46,21 @@ string AiPatComment(int idx)
       case 9: return "AIPAT_M5_LBR_S";
       case 10: return "AIPAT_M15_ASX_S";
       case 11: return "AIPAT_M1_ADF_S";
+      case 12: return "AIPAT_M1_C_E150P";
+      case 13: return "AIPAT_M1_C_E150R";
+      case 14: return "AIPAT_M1_C_P150P";
+      case 15: return "AIPAT_M1_C_E300P";
+      case 16: return "AIPAT_M1_C_P300P";
+      case 17: return "AIPAT_M1_C_P500R";
+      case 18: return "AIPAT_M5_NYFB_B";
+      case 19: return "AIPAT_M5_ASFB_S";
+      case 20: return "AIPAT_M1_LTDF_B";
+      case 21: return "AIPAT_M5_LTHF_S";
+      case 22: return "AIPAT_M15_LDHF_S";
+      case 23: return "AIPAT_M1_C_E300R";
+      case 24: return "AIPAT_M1_C_P300R";
+      case 25: return "AIPAT_M1_C_P1200";
+      case 26: return "AIPAT_M1_C_P2000";
      }
    return "AIPAT_UNK";
   }
@@ -59,13 +74,28 @@ int AiPatMaxHoldMin(int idx)
       case 2:
       case 3:
       case 8:
-      case 10: return 720; // M15: 12h
+      case 10:
+      case 22: return 720; // M15: 12h
       case 4:
-      case 11: return 120; // M1 Asia: 2h
+      case 11:
+      case 20: return 120; // M1 Asia / Late: 2h
       case 5:
       case 6:
-      case 9: return 360; // M5: 6h
+      case 9:
+      case 18:
+      case 19:
+      case 21: return 360; // M5: 6h
       case 7: return 180; // M1 raw300: 3h
+      case 12:
+      case 13:
+      case 14:
+      case 15:
+      case 16:
+      case 17:
+      case 23:
+      case 24:
+      case 25:
+      case 26: return 480; // M1 Priority #1 Comeback: 8h
      }
    return 360;
   }
@@ -298,6 +328,23 @@ void AiEvalM15Patterns(datetime closedBarT)
       string why = StringFormat("M15 Asia %02d:%02d GST Bear Exp Rng=$%.0f (%.1fx ATR) Body=%.0f%%", hG, mG, r1, rel1, br1 * 100.0);
       AiOpenPatternOrder(10, false, 1000.0, 500.0, closedBarT, why);
      }
+
+   // 22: AIPAT_M15_LDHF_S — LIVE 8027: 08:00-13:59 GST, close > prior 20-bar High (>=1.2x ATR, Body>=60%) -> SELL fakeout fade
+   if(InpAiEnableM15LdnBrk20FadeSell && hG >= 8 && hG <= 13 && rel1 >= 1.2 && br1 >= 0.60 && AiCooldownOk(22, 15, 4, closedBarT))
+     {
+      double hi20L = -1.0;
+      for(int s = 2; s <= 21; s++)
+        {
+         double hs = iHigh(Symbol(), PERIOD_M15, s);
+         if(hs > hi20L) hi20L = hs;
+        }
+      if(hi20L > 0.0 && c1 > hi20L)
+        {
+         string why = StringFormat("M15 LDN %02d:%02d GST Broke Hi20=%.1f Rng=$%.0f (%.1fx ATR) Body=%.0f%% -> Fade SELL",
+                                   hG, mG, hi20L, r1, rel1, br1 * 100.0);
+         AiOpenPatternOrder(22, false, 1000.0, 500.0, closedBarT, why);
+        }
+     }
   }
 
 void AiEvalM5Patterns(datetime closedBarT)
@@ -356,6 +403,45 @@ void AiEvalM5Patterns(datetime closedBarT)
          AiOpenPatternOrder(9, false, 600.0, 300.0, closedBarT, why);
         }
      }
+
+   // 18: AIPAT_M5_NYFB_B — LIVE 8027: 14:00-21:59 GST, Bar2 red (>=1.8x ATR, Body>=60%), Bar1 green (Body>=50%, C > Bar2 mid) -> BUY
+   if(InpAiEnableM5NyFailImpBuy && hG >= 14 && hG <= 21 && AiCooldownOk(18, 5, 3, closedBarT))
+     {
+      double mid2 = (o2 + c2) * 0.5;
+      if(rel2 >= 1.8 && br2 >= 0.60 && c2 < o2 && c1 > o1 && br1 >= 0.50 && c1 > mid2)
+        {
+         string why = StringFormat("M5 NY %02d:%02d GST FailedBear %.1fxATR -> Green C>Mid(%.1f) -> BUY", hG, mG, rel2, mid2);
+         AiOpenPatternOrder(18, true, 600.0, 300.0, closedBarT, why);
+        }
+     }
+
+   // 19: AIPAT_M5_ASFB_S — LIVE 8027: 00:00-07:59 GST, Bar2 green (>=1.8x ATR, Body>=60%), Bar1 red (Body>=50%, C < Bar2 mid) -> SELL
+   if(InpAiEnableM5AsiaFailImpSell && hG >= 0 && hG < 8 && AiCooldownOk(19, 5, 3, closedBarT))
+     {
+      double mid2 = (o2 + c2) * 0.5;
+      if(rel2 >= 1.8 && br2 >= 0.60 && c2 > o2 && c1 < o1 && br1 >= 0.50 && c1 < mid2)
+        {
+         string why = StringFormat("M5 Asia %02d:%02d GST FailedBull %.1fxATR -> Red C<Mid(%.1f) -> SELL", hG, mG, rel2, mid2);
+         AiOpenPatternOrder(19, false, 600.0, 300.0, closedBarT, why);
+        }
+     }
+
+   // 21: AIPAT_M5_LTHF_S — LIVE 8027: 22:00-23:59 GST, Close[1] > 20-bar High (>=1.2x ATR, Body>=60%) -> SELL fade
+   if(InpAiEnableM5LateBrk20FadeSell && hG >= 22 && hG <= 23 && rel1 >= 1.2 && br1 >= 0.60 && AiCooldownOk(21, 5, 4, closedBarT))
+     {
+      double hi20Lt = -1.0;
+      for(int s = 2; s <= 21; s++)
+        {
+         double hs = iHigh(Symbol(), PERIOD_M5, s);
+         if(hs > hi20Lt) hi20Lt = hs;
+        }
+      if(hi20Lt > 0.0 && c1 > hi20Lt)
+        {
+         string why = StringFormat("M5 Late %02d:%02d GST Broke Hi20=%.1f Rng=$%.0f (%.1fx ATR) Body=%.0f%% -> Fade SELL",
+                                   hG, mG, hi20Lt, r1, rel1, br1 * 100.0);
+         AiOpenPatternOrder(21, false, 600.0, 300.0, closedBarT, why);
+        }
+     }
   }
 
 void AiEvalM1Patterns(datetime closedBarT)
@@ -407,6 +493,125 @@ void AiEvalM1Patterns(datetime closedBarT)
          string why = StringFormat("M1 Asia Dn %02d:%02d GST WeakBounce Rng=$%.0f (%.1fx ATR) Body=%.0f%% -> SELL",
                                    hG, mG, r1, rel1, br1 * 100.0);
          AiOpenPatternOrder(11, false, 400.0, 200.0, closedBarT, why);
+        }
+     }
+
+   // 20: AIPAT_M1_LTDF_B — LIVE 8027: 22:00-23:59 GST, downtrend (EMA20<100<300 & C<EMA20), big red bar (1.5-2.5x ATR, Body>=65%) -> BUY fade
+   if(InpAiEnableM1LateDnFadeBuy && hG >= 22 && hG <= 23 && rel1 >= 1.5 && rel1 < 2.5 && br1 >= 0.65 && c1 < o1 && AiCooldownOk(20, 1, 15, closedBarT))
+     {
+      double e20L  = iMA(Symbol(), PERIOD_M1, 20,  0, MODE_EMA, PRICE_CLOSE, 1);
+      double e100L = iMA(Symbol(), PERIOD_M1, 100, 0, MODE_EMA, PRICE_CLOSE, 1);
+      double e300L = iMA(Symbol(), PERIOD_M1, 300, 0, MODE_EMA, PRICE_CLOSE, 1);
+      if(e20L < e100L && e100L < e300L && c1 < e20L)
+        {
+         string why = StringFormat("M1 Late Dn %02d:%02d GST SpikeFade Rng=$%.0f (%.1fx ATR) Body=%.0f%% -> Fade BUY",
+                                   hG, mG, r1, rel1, br1 * 100.0);
+         AiOpenPatternOrder(20, true, 400.0, 200.0, closedBarT, why);
+        }
+     }
+
+   // LIVE 8026/8027: Priority #1 Return-to-Previous-Price Comeback Setups (M1, 60m cooldown)
+   // Anchors: EMA200[1] (yellow line) & Close[121] (2h-ago price). Push = bar dir != tradeDir; Rev = bar dir == tradeDir.
+   double spreadNow = MathMax(0.0, MarketInfo(Symbol(), MODE_SPREAD) * Point);
+   int d1 = (c1 > o1) ? 1 : ((c1 < o1) ? -1 : 0);
+   double anc2h = iClose(Symbol(), PERIOD_M1, 121);
+
+   if(hG >= 22 && hG <= 23)
+     {
+      double e200m1 = iMA(Symbol(), PERIOD_M1, 200, 0, MODE_EMA, PRICE_CLOSE, 1);
+      if(e200m1 > 0.0)
+        {
+         double gE = c1 - e200m1;
+         double absE = MathAbs(gE);
+         bool isBuyE = (gE < 0.0);
+         int tDirE = isBuyE ? 1 : -1;
+         bool turnedBackE = (d1 == tDirE);
+         double fbTpE = MathMax(40.0, absE - spreadNow);
+         double fbSlE = MathMax(300.0, absE * 1.5);
+
+         // 12: #1 EMA200 $150-300 Late 22-23 Push
+         if(InpAiEnableRtpE200_150_300_Push && absE >= 150.0 && absE < 300.0 && !turnedBackE && AiCooldownOk(12, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#1 EMA200 %02d:%02d GST Gap=%+.0f Anc=%.1f Push -> %s", hG, mG, gE, e200m1, (isBuyE ? "BUY" : "SELL"));
+            AiOpenPatternOrder(12, isBuyE, fbTpE, fbSlE, closedBarT, why);
+           }
+         // 13: #2 EMA200 $150-300 Late 22-23 Reversal Bar
+         if(InpAiEnableRtpE200_150_300_Rev && absE >= 150.0 && absE < 300.0 && turnedBackE && AiCooldownOk(13, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#2 EMA200 %02d:%02d GST Gap=%+.0f Anc=%.1f RevBar -> %s", hG, mG, gE, e200m1, (isBuyE ? "BUY" : "SELL"));
+            AiOpenPatternOrder(13, isBuyE, fbTpE, fbSlE, closedBarT, why);
+           }
+         // 15: #4 EMA200 $300-500 Late 22-23 Push
+         if(InpAiEnableRtpE200_300_500_Push && absE >= 300.0 && absE < 500.0 && !turnedBackE && AiCooldownOk(15, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#4 EMA200 %02d:%02d GST Gap=%+.0f Anc=%.1f Push -> %s", hG, mG, gE, e200m1, (isBuyE ? "BUY" : "SELL"));
+            AiOpenPatternOrder(15, isBuyE, fbTpE, fbSlE, closedBarT, why);
+           }
+         // 23: EMA200 $300-500 Late 22-23 Reversal Bar (LIVE 8027 — completes EMA200 $300-500 with #15)
+         if(InpAiEnableRtpE200_300_500_Rev && absE >= 300.0 && absE < 500.0 && turnedBackE && AiCooldownOk(23, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP EMA200 %02d:%02d GST Gap=%+.0f Anc=%.1f RevBar -> %s", hG, mG, gE, e200m1, (isBuyE ? "BUY" : "SELL"));
+            AiOpenPatternOrder(23, isBuyE, fbTpE, fbSlE, closedBarT, why);
+           }
+        }
+
+      if(anc2h > 0.0)
+        {
+         double g2 = c1 - anc2h;
+         double abs2 = MathAbs(g2);
+         bool isBuy2 = (g2 < 0.0);
+         int tDir2 = isBuy2 ? 1 : -1;
+         bool turnedBack2 = (d1 == tDir2);
+         double fbTp2 = MathMax(40.0, abs2 - spreadNow);
+         double fbSl2 = MathMax(300.0, abs2 * 1.5);
+
+         // 14: #3 Prev2h $150-300 Late 22-23 Push
+         if(InpAiEnableRtp2h_150_300_Push && abs2 >= 150.0 && abs2 < 300.0 && !turnedBack2 && AiCooldownOk(14, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#3 Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f Push -> %s", hG, mG, g2, anc2h, (isBuy2 ? "BUY" : "SELL"));
+            AiOpenPatternOrder(14, isBuy2, fbTp2, fbSl2, closedBarT, why);
+           }
+         // 16: #5 Prev2h $300-500 Late 22-23 Push
+         if(InpAiEnableRtp2h_300_500_Push && abs2 >= 300.0 && abs2 < 500.0 && !turnedBack2 && AiCooldownOk(16, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#5 Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f Push -> %s", hG, mG, g2, anc2h, (isBuy2 ? "BUY" : "SELL"));
+            AiOpenPatternOrder(16, isBuy2, fbTp2, fbSl2, closedBarT, why);
+           }
+         // 24: Prev2h $300-500 Late 22-23 Reversal Bar (LIVE 8027 — completes Prev2h $300-500 with #16)
+         if(InpAiEnableRtp2h_300_500_Rev && abs2 >= 300.0 && abs2 < 500.0 && turnedBack2 && AiCooldownOk(24, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f RevBar -> %s", hG, mG, g2, anc2h, (isBuy2 ? "BUY" : "SELL"));
+            AiOpenPatternOrder(24, isBuy2, fbTp2, fbSl2, closedBarT, why);
+           }
+         // 17: #6 Prev2h $500-800 Late 22-23 Reversal Bar
+         if(InpAiEnableRtp2h_500_800_Rev && abs2 >= 500.0 && abs2 < 800.0 && turnedBack2 && AiCooldownOk(17, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP#6 Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f RevBar -> %s", hG, mG, g2, anc2h, (isBuy2 ? "BUY" : "SELL"));
+            AiOpenPatternOrder(17, isBuy2, fbTp2, fbSl2, closedBarT, why);
+           }
+        }
+     }
+
+   // LIVE 8027: All-Hours Wide-Gap Prev2h Comeback Rules (25: $1200-2000, 26: $2000+)
+   if(anc2h > 0.0)
+     {
+      double gW = c1 - anc2h;
+      double absW = MathAbs(gW);
+      if(absW >= 1200.0)
+        {
+         bool isBuyW = (gW < 0.0);
+         double fbTpW = MathMax(40.0, absW - spreadNow);
+         double fbSlW = MathMax(300.0, absW * 1.5);
+         if(InpAiEnableRtp2h_1200_2000 && absW < 2000.0 && AiCooldownOk(25, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP AllHr Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f -> %s", hG, mG, gW, anc2h, (isBuyW ? "BUY" : "SELL"));
+            AiOpenPatternOrder(25, isBuyW, fbTpW, fbSlW, closedBarT, why);
+           }
+         if(InpAiEnableRtp2h_2000_Plus && absW >= 2000.0 && AiCooldownOk(26, 1, 60, closedBarT))
+           {
+            string why = StringFormat("RTP AllHr Prev2h %02d:%02d GST Gap=%+.0f Anc=%.1f -> %s", hG, mG, gW, anc2h, (isBuyW ? "BUY" : "SELL"));
+            AiOpenPatternOrder(26, isBuyW, fbTpW, fbSlW, closedBarT, why);
+           }
         }
      }
   }

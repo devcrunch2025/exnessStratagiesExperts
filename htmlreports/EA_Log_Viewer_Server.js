@@ -13,7 +13,7 @@ const {
   summarizeMemory,
   createEmptyMemory
 } = require("./EA_AI_Orders_Engine");
-const { runAiPatternLab } = require("./EA_Candle_Pattern_AI");
+const { runAiPatternLab, replayAllOrdersOnM1 } = require("./EA_Candle_Pattern_AI");
 
 const AI_MEMORY_FILE = path.join(__dirname, "ai_orders_memory.json");
 const candleCache = new Map();
@@ -401,6 +401,43 @@ async function handleRequest(request, response) {
   }
   const url = new URL(request.url, `http://${request.headers.host}`);
 
+  // Local-only POST route for replaying ALL real MT4 orders (every comment & family) on M1 .hst candles
+  if (request.method === "POST" && url.pathname === "/api/node-compare-orders") {
+    try {
+      const body = await readJsonBody(request, 8 * 1024 * 1024);
+      const symbol = String((body && body.symbol) || "BTCUSDm").trim();
+      if (!/^[A-Za-z0-9._-]{1,24}$/.test(symbol)) {
+        sendJson(response, 400, { error: "Invalid symbol parameter." });
+        return;
+      }
+      const orders = Array.isArray(body && body.orders) ? body.orders : [];
+      const result = replayAllOrdersOnM1({
+        terminalRoot: TERMINAL_ROOT,
+        symbol,
+        spreadRaw: body && body.spreadRaw !== undefined ? Number(body.spreadRaw) : 20,
+        tp1: body && body.tp1 ? Number(body.tp1) : 500,
+        sl1: body && body.sl1 ? Number(body.sl1) : 1000,
+        tp2: body && body.tp2 ? Number(body.tp2) : 500,
+        sl2: body && body.sl2 ? Number(body.sl2) : 2000,
+        tp3: body && body.tp3 ? Number(body.tp3) : 1000,
+        sl3: body && body.sl3 ? Number(body.sl3) : 2000,
+        tp4: body && body.tp4 ? Number(body.tp4) : 500,
+        sl4: body && body.sl4 ? Number(body.sl4) : 20000,
+        tp5: body && body.tp5 ? Number(body.tp5) : 100,
+        sl5: body && body.sl5 ? Number(body.sl5) : 20000,
+        tp6: body && body.tp6 ? Number(body.tp6) : 200,
+        sl6: body && body.sl6 ? Number(body.sl6) : 20000,
+        holdMin: body && body.holdMin !== undefined ? Number(body.holdMin) : 0,
+        orders
+      });
+      sendJson(response, 200, result);
+    } catch (error) {
+      console.error("Node ALL-orders replay failed:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Node ALL-orders replay failed." });
+    }
+    return;
+  }
+
   // Local-only POST routes for persistent AI observation memory
   if (request.method === "POST" && (url.pathname === "/api/ai-memory/learn" || url.pathname === "/api/ai-memory/reset")) {
     try {
@@ -428,7 +465,7 @@ async function handleRequest(request, response) {
 
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET, POST");
-    sendJson(response, 405, { error: "Only GET requests are supported (POST allowed for /api/ai-memory/*)." });
+    sendJson(response, 405, { error: "Only GET requests are supported (POST allowed for /api/ai-memory/* and /api/node-compare-orders)." });
     return;
   }
   if (HTML_ROUTES.has(url.pathname)) {

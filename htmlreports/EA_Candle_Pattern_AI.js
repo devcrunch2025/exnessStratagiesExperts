@@ -115,57 +115,148 @@ const AI_PATTERNS = [
     tf: 1, dir: -1, kind: "FADE",
     tpRaw: 400, slRaw: 200, maxHoldMin: 120, cooldownBars: 15,
     rule: "M1 00:00-07:59 GST, downtrend (EMA20<100<300), weak green bounce (1.5-2.5x ATR, Body 30-65%) -> SELL."
-  }
-];
-
-// 9 NEW Virtual AI Suggestion candidates (NOT YET in EA — evaluated virtually so user decides what to integrate!)
-const AI_SUGGESTIONS = [
+  },
+  // --- LIVE 8026: 6 Priority #1 Return-to-Previous-Price Comeback Setups ---
   {
-    id: "IDEA_M5_ASIA_FAIL_IMP_S",
-    eaTag: "",
-    eaStatus: "SUGGESTION",
-    name: "M5 Asia Failed Bull Impulse",
-    tf: 5, dir: -1, kind: "REVERSAL",
-    tpRaw: 600, slRaw: 300, maxHoldMin: 360, cooldownBars: 3,
-    rule: "M5 00:00-07:59 GST, Bar 1 green (>=1.8x ATR, Body >= 60%), Bar 2 red close < Bar 1 midpoint -> SELL."
+    id: "AIPAT_RTP_E200_150_300_P",
+    eaTag: "AIPAT_M1_C_E150P",
+    eaStatus: "INTEGRATED",
+    name: "#1 Comeback: EMA200 $150-300 · Late 22-23 · Push",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $150-$300 from EMA200, bar pushing away -> trade back to EMA200 (EA unified TP$5000/SL$20k+ladder)."
   },
   {
+    id: "AIPAT_RTP_E200_150_300_R",
+    eaTag: "AIPAT_M1_C_E150R",
+    eaStatus: "INTEGRATED",
+    name: "#2 Comeback: EMA200 $150-300 · Late 22-23 · Reversal",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $150-$300 from EMA200, reversal bar -> trade back to EMA200 (EA unified TP$5000/SL$20k+ladder)."
+  },
+  {
+    id: "AIPAT_RTP_2H_150_300_P",
+    eaTag: "AIPAT_M1_C_P150P",
+    eaStatus: "INTEGRATED",
+    name: "#3 Comeback: Prev2h $150-300 · Late 22-23 · Push",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $150-$300 from 2h-ago price, bar pushing away -> trade back to 2h-ago (EA unified TP$5000/SL$20k+ladder)."
+  },
+  {
+    id: "AIPAT_RTP_E200_300_500_P",
+    eaTag: "AIPAT_M1_C_E300P",
+    eaStatus: "INTEGRATED",
+    name: "#4 Comeback: EMA200 $300-500 · Late 22-23 · Push",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $300-$500 from EMA200, bar pushing away -> trade back to EMA200 (EA unified TP$5000/SL$20k+ladder)."
+  },
+  {
+    id: "AIPAT_RTP_2H_300_500_P",
+    eaTag: "AIPAT_M1_C_P300P",
+    eaStatus: "INTEGRATED",
+    name: "#5 Comeback: Prev2h $300-500 · Late 22-23 · Push",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $300-$500 from 2h-ago price, bar pushing away -> trade back to 2h-ago (EA unified TP$5000/SL$20k+ladder)."
+  },
+  {
+    id: "AIPAT_RTP_2H_500_800_R",
+    eaTag: "AIPAT_M1_C_P500R",
+    eaStatus: "INTEGRATED",
+    name: "#6 Comeback: Prev2h $500-800 · Late 22-23 · Reversal",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $500-$800 from 2h-ago price, reversal bar -> trade back to 2h-ago (EA unified TP$5000/SL$20k+ladder)."
+  },
+  // --- LIVE 8027: All 9 remaining suggestions moved into EA (total 27 integrated) ---
+  {
     id: "IDEA_M5_NY_FAIL_IMP_B",
-    eaTag: "",
-    eaStatus: "SUGGESTION",
+    eaTag: "AIPAT_M5_NYFB_B",
+    eaStatus: "INTEGRATED",
     name: "M5 NY Failed Bear Impulse",
     tf: 5, dir: 1, kind: "REVERSAL",
     tpRaw: 600, slRaw: 300, maxHoldMin: 360, cooldownBars: 3,
     rule: "M5 14:00-21:59 GST, Bar 1 red (>=1.8x ATR, Body >= 60%), Bar 2 green close > Bar 1 midpoint -> BUY."
   },
   {
-    id: "IDEA_M15_LDN_BRK20_FADE_S",
-    eaTag: "",
-    eaStatus: "SUGGESTION",
-    name: "M15 London 20-Bar High Fade",
-    tf: 15, dir: -1, kind: "FADE",
-    tpRaw: 1000, slRaw: 500, maxHoldMin: 720, cooldownBars: 4,
-    rule: "M15 08:00-13:59 GST, close > 20-bar High (>=1.2x ATR, Body >= 60%) -> SELL fakeout fade."
+    id: "IDEA_M5_ASIA_FAIL_IMP_S",
+    eaTag: "AIPAT_M5_ASFB_S",
+    eaStatus: "INTEGRATED",
+    name: "M5 Asia Failed Bull Impulse",
+    tf: 5, dir: -1, kind: "REVERSAL",
+    tpRaw: 600, slRaw: 300, maxHoldMin: 360, cooldownBars: 3,
+    rule: "M5 00:00-07:59 GST, Bar 1 green (>=1.8x ATR, Body >= 60%), Bar 2 red close < Bar 1 midpoint -> SELL."
+  },
+  {
+    id: "IDEA_M1_LATE_DN_FADE_B",
+    eaTag: "AIPAT_M1_LTDF_B",
+    eaStatus: "INTEGRATED",
+    name: "M1 Late-Night Downtrend Spike Fade",
+    tf: 1, dir: 1, kind: "FADE",
+    tpRaw: 400, slRaw: 200, maxHoldMin: 120, cooldownBars: 15,
+    rule: "M1 22:00-23:59 GST, downtrend (EMA20<100<300 & C<EMA20), big red bar (1.5-2.5x ATR, Body >= 65%) -> BUY fade."
   },
   {
     id: "IDEA_M5_LATE_BRK20_FADE_S",
-    eaTag: "",
-    eaStatus: "SUGGESTION",
+    eaTag: "AIPAT_M5_LTHF_S",
+    eaStatus: "INTEGRATED",
     name: "M5 Late-Night High Breakout Fade",
     tf: 5, dir: -1, kind: "FADE",
     tpRaw: 600, slRaw: 300, maxHoldMin: 360, cooldownBars: 4,
     rule: "M5 22:00-23:59 GST, close > 20-bar High (>=1.2x ATR, Body >= 60%) -> SELL fade."
   },
   {
-    id: "IDEA_M1_LATE_DN_FADE_B",
-    eaTag: "",
-    eaStatus: "SUGGESTION",
-    name: "M1 Late-Night Downtrend Spike Fade",
-    tf: 1, dir: 1, kind: "FADE",
-    tpRaw: 400, slRaw: 200, maxHoldMin: 120, cooldownBars: 15,
-    rule: "M1 22:00-23:59 GST, downtrend (EMA20<100<300 & C<EMA20), big red bar (1.5-2.5x ATR, Body >= 65%) -> BUY fade."
+    id: "IDEA_M15_LDN_BRK20_FADE_S",
+    eaTag: "AIPAT_M15_LDHF_S",
+    eaStatus: "INTEGRATED",
+    name: "M15 London 20-Bar High Fade",
+    tf: 15, dir: -1, kind: "FADE",
+    tpRaw: 1000, slRaw: 500, maxHoldMin: 720, cooldownBars: 4,
+    rule: "M15 08:00-13:59 GST, close > 20-bar High (>=1.2x ATR, Body >= 60%) -> SELL fakeout fade."
+  },
+  {
+    id: "AIPAT_RTP_E200_300_500_R",
+    eaTag: "AIPAT_M1_C_E300R",
+    eaStatus: "INTEGRATED",
+    name: "Comeback: EMA200 $300-500 · Late 22-23 · Reversal",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $300-$500 from EMA200, reversal bar -> completes EMA200 $300-500 with E300P."
+  },
+  {
+    id: "AIPAT_RTP_2H_300_500_R",
+    eaTag: "AIPAT_M1_C_P300R",
+    eaStatus: "INTEGRATED",
+    name: "Comeback: Prev2h $300-500 · Late 22-23 · Reversal",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 22:00-23:59 GST, $300-$500 from 2h-ago price, reversal bar -> completes Prev2h $300-500 with P300P."
+  },
+  {
+    id: "IDEA_RTP_2H_1200_2000",
+    eaTag: "AIPAT_M1_C_P1200",
+    eaStatus: "INTEGRATED",
+    name: "Comeback: Prev2h $1200-2000 · All Hours",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 any hour, $1200-$2000 away from 2h-ago price -> trade back to 2h-ago price (EA unified TP$5000/SL$20k+ladder)."
+  },
+  {
+    id: "IDEA_RTP_2H_2000_PLUS",
+    eaTag: "AIPAT_M1_C_P2000",
+    eaStatus: "INTEGRATED",
+    name: "Comeback: Prev2h $2000+ · All Hours",
+    tf: 1, dir: 0, kind: "COMEBACK",
+    tpRaw: 0, slRaw: 0, maxHoldMin: 480, cooldownBars: 60,
+    rule: "M1 any hour, >=$2000 away from 2h-ago price -> trade back to 2h-ago price (EA unified TP$5000/SL$20k+ladder)."
   }
 ];
+
+// All prior virtual suggestions are now integrated in EA (LIVE 8027, 27 total)! New mined candidates stay in AI Thinking below.
+const AI_SUGGESTIONS = [];
 
 const ALL_STRATEGIES = [...AI_PATTERNS, ...AI_SUGGESTIONS];
 
@@ -258,9 +349,9 @@ function loadM1AndDerived(terminalRoot, symbol = "BTCUSDm") {
   const buildInd = (bars, pFast, pMid, pSlow) => {
     const n = bars.count;
     const rng = new Float64Array(n), body = new Float64Array(n), dir = new Int8Array(n), atr20 = new Float64Array(n);
-    const eF = new Float64Array(n), eM = new Float64Array(n), eS = new Float64Array(n);
-    const kF = 2 / (pFast + 1), kM = 2 / (pMid + 1), kS = 2 / (pSlow + 1);
-    let s = 0, aF = bars.c[0] || 0, aM = aF, aS = aF;
+    const eF = new Float64Array(n), eM = new Float64Array(n), eS = new Float64Array(n), e200 = new Float64Array(n);
+    const kF = 2 / (pFast + 1), kM = 2 / (pMid + 1), kS = 2 / (pSlow + 1), k200 = 2 / 201;
+    let s = 0, aF = bars.c[0] || 0, aM = aF, aS = aF, a200 = aF;
     for (let i = 0; i < n; i++) {
       rng[i] = bars.h[i] - bars.l[i];
       body[i] = Math.abs(bars.c[i] - bars.o[i]);
@@ -271,9 +362,10 @@ function loadM1AndDerived(terminalRoot, symbol = "BTCUSDm") {
       aF = bars.c[i] * kF + aF * (1 - kF);
       aM = bars.c[i] * kM + aM * (1 - kM);
       aS = bars.c[i] * kS + aS * (1 - kS);
-      eF[i] = aF; eM[i] = aM; eS[i] = aS;
+      a200 = bars.c[i] * k200 + a200 * (1 - k200);
+      eF[i] = aF; eM[i] = aM; eS[i] = aS; e200[i] = a200;
     }
-    return { rng, body, dir, atr20, eF, eM, eS };
+    return { rng, body, dir, atr20, eF, eM, eS, e200 };
   };
 
   const m5 = aggregate(5);
@@ -321,11 +413,46 @@ function parseIsoDateToSec(dateStr, isEnd = false) {
   return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), isEnd ? 23 : 0, isEnd ? 59 : 0, isEnd ? 59 : 0) / 1000);
 }
 
-function checkStrategyMatch(pat, bars, ind, i, r0, br0, d0, rel0, a, hG, minG) {
+function checkStrategyMatch(pat, bars, ind, i, r0, br0, d0, rel0, a, hG, minG, spreadRaw = 20) {
   const id = pat.id;
   const r1 = ind.rng[i - 1], b1 = ind.body[i - 1];
   const br1 = r1 > 0 ? b1 / r1 : 0;
   const hhmm = `${String(hG).padStart(2, "0")}:${String(minG).padStart(2, "0")}`;
+
+  // --- PRIORITY #1: RETURN-TO-PREVIOUS-PRICE (DYNAMIC DIR & ANCHOR TP) ---
+  if (pat.kind === "COMEBACK") {
+    const isEma = id.startsWith("IDEA_RTP_EMA200_") || id.startsWith("AIPAT_RTP_E200_");
+    const lateOnly = !id.startsWith("IDEA_RTP_2H_1200_") && !id.startsWith("IDEA_RTP_2H_2000_");
+    if (lateOnly && hG < 22) return "";
+    const ancPx = isEma ? ind.e200[i] : bars.c[i - 120];
+    if (!Number.isFinite(ancPx) || ancPx <= 0) return "";
+    const gap = bars.c[i] - ancPx;
+    const absGap = Math.abs(gap);
+    let minG = 0, maxG = 1e9, momFilter = "ANY"; // "ANY" | "PUSH" | "REV"
+    if (id === "AIPAT_RTP_E200_150_300_P" || id === "AIPAT_RTP_2H_150_300_P") { minG = 150; maxG = 300; momFilter = "PUSH"; }
+    else if (id === "AIPAT_RTP_E200_150_300_R") { minG = 150; maxG = 300; momFilter = "REV"; }
+    else if (id === "AIPAT_RTP_E200_300_500_P" || id === "AIPAT_RTP_2H_300_500_P") { minG = 300; maxG = 500; momFilter = "PUSH"; }
+    else if (id === "AIPAT_RTP_E200_300_500_R" || id === "AIPAT_RTP_2H_300_500_R") { minG = 300; maxG = 500; momFilter = "REV"; }
+    else if (id === "AIPAT_RTP_2H_500_800_R") { minG = 500; maxG = 800; momFilter = "REV"; }
+    else if (id === "IDEA_RTP_2H_1200_2000") { minG = 1200; maxG = 2000; }
+    else if (id === "IDEA_RTP_2H_2000_PLUS") { minG = 2000; maxG = 1e9; }
+    else return "";
+    if (absGap < minG || absGap >= maxG) return "";
+    const tradeDir = gap > 0 ? -1 : 1;
+    const turnedBack = (d0 === tradeDir);
+    if (momFilter === "PUSH" && turnedBack) return "";
+    if (momFilter === "REV" && !turnedBack) return "";
+    const tpRaw = Math.max(40, Math.round(absGap - spreadRaw));
+    const slRaw = Math.max(300, Math.round(absGap * 1.5));
+    const ancName = isEma ? "EMA200" : "2h-Ago";
+    const momTxt = momFilter === "PUSH" ? " Push" : (momFilter === "REV" ? " Reversal bar" : "");
+    return {
+      dir: tradeDir,
+      tpRaw,
+      slRaw,
+      detail: `${hhmm} GST | Gap ${gap >= 0 ? "+" : ""}$${ROUND(gap, 0)} from ${ancName} $${ROUND(ancPx, 1)}${momTxt} -> ${tradeDir === 1 ? "BUY" : "SELL"} back (TP+$${tpRaw}/SL-$${slRaw})`
+    };
+  }
 
   // --- INTEGRATED EA STRATEGIES (LIVE 7098-7100) ---
   if (id === "AIPAT_M15_PB_SELL") {
@@ -473,14 +600,19 @@ function runAiPatternLab({
       const hG = dtGst.getUTCHours();
       const minG = dtGst.getUTCMinutes();
 
-      const detail = checkStrategyMatch(pat, bars, ind, i, r0, br0, d0, rel0, a, hG, minG);
-      if (!detail) continue;
+      const match = checkStrategyMatch(pat, bars, ind, i, r0, br0, d0, rel0, a, hG, minG, safeSpread);
+      if (!match) continue;
+      const isObj = typeof match === "object";
+      const tradeDir = isObj ? match.dir : pat.dir;
+      const tpRaw = isObj ? match.tpRaw : pat.tpRaw;
+      const slRaw = isObj ? match.slRaw : pat.slRaw;
+      const detail = isObj ? match.detail : match;
 
       const m1EntryIdx = pat.tf === 1 ? (i + 1) : bars.m1Start[i + 1];
       if (singlePosPerPattern && m1EntryIdx <= lastExitM1Idx) continue;
 
       lastSignalBar = i;
-      const sim = simTradeOnM1(m1, m1EntryIdx, pat.dir, pat.tpRaw, pat.slRaw, pat.maxHoldMin, safeSpread, lotScale);
+      const sim = simTradeOnM1(m1, m1EntryIdx, tradeDir, tpRaw, slRaw, pat.maxHoldMin, safeSpread, lotScale);
       lastExitM1Idx = sim.exitIdx;
 
       const holdMin = Math.max(1, Math.round((sim.closeSec - sim.openSec) / 60));
@@ -513,7 +645,7 @@ function runAiPatternLab({
         patternName: pat.name,
         kind: pat.kind,
         tf: `M${pat.tf}`,
-        dir: pat.dir === 1 ? "BUY" : "SELL",
+        dir: tradeDir === 1 ? "BUY" : "SELL",
         lot: safeLot,
         openSec: sim.openSec,
         closeSec: sim.closeSec,
@@ -544,7 +676,7 @@ function runAiPatternLab({
       eaStatus: pat.eaStatus,
       name: pat.name,
       tf: `M${pat.tf}`,
-      dir: pat.dir === 1 ? "BUY" : "SELL",
+      dir: pat.dir === 1 ? "BUY" : (pat.dir === -1 ? "SELL" : "BOTH"),
       kind: pat.kind,
       tpRaw: pat.tpRaw,
       slRaw: pat.slRaw,
@@ -707,18 +839,18 @@ function runAiPatternLab({
       text: `${volRegime} volatility (${m1Stats.cnt.toLocaleString()} M1 bars, net BTC move ${m1Stats.moveRaw >= 0 ? "+" : ""}$${m1Stats.moveRaw}, ${m1Stats.bullPct}% bull / ${m1Stats.bearPct}% bear). Avg bar: M1 $${m1Stats.avgRng} (spread eats ${spreadM1Pct}%), M5 $${m5Stats.avgRng}, M15 $${m15Stats.avgRng} (spread eats ${spreadM15Pct}%). Peak GST hours: ${topHrsTxt}.`
     },
     {
-      step: "2. Scanning 12 Integrated EA Rules",
+      step: `2. Scanning ${integrated.length} Integrated EA Rules`,
       tone: cum >= 0 ? "good" : "bad",
       text: bestInt
         ? `Best EA rule virtually: ${bestInt.eaTag} (${bestInt.trades}t, ${bestInt.winRate}% WR, ${bestInt.netProfit >= 0 ? "+" : ""}$${bestInt.netProfit}).${worstInt && worstInt.netProfit < 0 ? ` Weakest: ${worstInt.eaTag} (${worstInt.trades}t, $${worstInt.netProfit}).` : " No integrated rule lost in this window."}`
         : `No integrated AIPAT_ rule triggered inside this short date window yet — widen dates or check Full 10M.`
     },
     {
-      step: "3. Testing 5 Left Suggestions",
+      step: `3. Testing ${suggestions.length} Left Suggestions`,
       tone: topSug && topSug.netProfit > 0 ? "good" : "info",
       text: topSug && topSug.trades > 0
         ? `Leading virtual suggestion: ${topSug.name} (${topSug.trades}t, ${topSug.winRate}% WR, ${topSug.netProfit >= 0 ? "+" : ""}$${topSug.netProfit}, PF ${topSug.profitFactor}).`
-        : `None of the 5 remaining left-table suggestions fired inside this date range — click Full 10M to compare their long-term track record.`
+        : `None of the ${suggestions.length} left-table suggestions fired inside this date range — click Full 10M to compare their long-term track record.`
     },
     {
       step: "4. Live Pattern Mining (New Findings)",
@@ -735,7 +867,7 @@ function runAiPatternLab({
           ? `Ready to test promoting "${topSug.name}" to EA (virtual PF ${topSug.profitFactor}).`
           : (topSug && topSug.netProfit > 0
             ? `Wait for >=5 trades on "${topSug.name}" (currently ${topSug.trades}t) before adding to EA.`
-            : `Hold current 12 EA rules and keep monitoring new candles.`))
+            : `Hold current ${integrated.length} EA rules and keep monitoring new candles.`))
     }
   ];
 
@@ -751,6 +883,376 @@ function runAiPatternLab({
     avoidWarnings
   };
 
+  // --- PRIORITY #1: RETURN-TO-PREVIOUS-PRICE (MEAN-REVERSION) SELF-LEARNING ANALYZER ---
+  // Measures exact zero-lookahead comeback probability by Price Gap, Time (GST), Momentum, and EMA200 slope
+  const computeReturnToPrice = () => {
+    const n = m1.count;
+    const ema200 = m1Ind.e200;
+
+    const gapBuckets = [
+      { key: "$150-300",   min: 150,  max: 300 },
+      { key: "$300-500",   min: 300,  max: 500 },
+      { key: "$500-800",   min: 500,  max: 800 },
+      { key: "$800-1200",  min: 800,  max: 1200 },
+      { key: "$1200-2000", min: 1200, max: 2000 },
+      { key: "$2000+",     min: 2000, max: 1e9 }
+    ];
+    const bucketKey = (g) => {
+      for (const b of gapBuckets) if (g >= b.min && g < b.max) return b.key;
+      return "";
+    };
+    const mkStat = (label) => ({
+      label, n: 0, h1: 0, h2: 0, h4: 0, h8: 0,
+      retMins: [], maeSum: 0,
+      simT: 0, simW: 0, simGP: 0, simGL: 0, simNet: 0
+    });
+    const bump = (map, k, hitMin, mae, simPnl) => {
+      let s = map.get(k);
+      if (!s) { s = mkStat(k); map.set(k, s); }
+      s.n++;
+      if (hitMin > 0) {
+        if (hitMin <= 60) s.h1++;
+        if (hitMin <= 120) s.h2++;
+        if (hitMin <= 240) s.h4++;
+        if (hitMin <= 480) s.h8++;
+        if (s.retMins.length < 4000) s.retMins.push(hitMin);
+      }
+      s.maeSum += mae;
+      s.simT++; s.simNet += simPnl;
+      if (simPnl > 0) { s.simW++; s.simGP += simPnl; }
+      else if (simPnl < 0) s.simGL += Math.abs(simPnl);
+    };
+    const finalize = (s) => {
+      const sorted = s.retMins.length ? [...s.retMins].sort((a, b) => a - b) : [];
+      const medMin = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+      return {
+        label: s.label,
+        n: s.n,
+        ret1hPct: s.n ? ROUND((s.h1 / s.n) * 100, 1) : 0,
+        ret2hPct: s.n ? ROUND((s.h2 / s.n) * 100, 1) : 0,
+        ret4hPct: s.n ? ROUND((s.h4 / s.n) * 100, 1) : 0,
+        ret8hPct: s.n ? ROUND((s.h8 / s.n) * 100, 1) : 0,
+        medMin,
+        avgMaeRaw: s.n ? ROUND(s.maeSum / s.n, 0) : 0,
+        simWR: s.simT ? ROUND((s.simW / s.simT) * 100, 1) : 0,
+        simNet: ROUND(s.simNet),
+        simPF: s.simGL > 0 ? ROUND(s.simGP / s.simGL) : (s.simGP > 0 ? 9.99 : 0)
+      };
+    };
+
+    const evalAnchor = (i, anchorPx, absGap, dir) => {
+      // dir = +1 (BUY back up to anchorPx), -1 (SELL back down to anchorPx)
+      const entry = m1.o[i + 1];
+      const maxH = Math.min(n - 1, i + 480); // 8h horizon
+      const tpPx = dir === 1 ? anchorPx + safeSpread : anchorPx - safeSpread;
+      const slRaw = Math.max(300, Math.round(absGap * 1.5));
+      const slPx = dir === 1 ? entry + safeSpread - slRaw : entry - safeSpread + slRaw;
+      const tpRaw = Math.max(40, absGap - safeSpread);
+
+      let hitMin = 0, mae = 0, simDone = false, simPnl = 0;
+      for (let j = i + 1; j <= maxH; j++) {
+        if (dir === 1) {
+          const adv = entry - m1.l[j];
+          if (adv > mae) mae = adv;
+          if (!simDone) {
+            if (m1.l[j] <= slPx) { simDone = true; simPnl = -slRaw * lotScale; }
+            else if (m1.h[j] >= tpPx) { simDone = true; simPnl = tpRaw * lotScale; }
+          }
+          if (hitMin === 0 && m1.h[j] >= tpPx) hitMin = j - i;
+        } else {
+          const adv = m1.h[j] - entry;
+          if (adv > mae) mae = adv;
+          if (!simDone) {
+            if (m1.h[j] >= slPx) { simDone = true; simPnl = -slRaw * lotScale; }
+            else if (m1.l[j] <= tpPx) { simDone = true; simPnl = tpRaw * lotScale; }
+          }
+          if (hitMin === 0 && m1.l[j] <= tpPx) hitMin = j - i;
+        }
+        if (hitMin > 0 && simDone) break;
+      }
+      if (!simDone) {
+        const cl = m1.c[maxH];
+        const raw = dir === 1 ? (cl - entry - safeSpread) : (entry - cl - safeSpread);
+        simPnl = raw * lotScale;
+      }
+      return { hitMin, mae: Math.max(0, mae), simPnl };
+    };
+
+    const byGap2h = new Map();
+    const byGapEma = new Map();
+    const byTime = new Map();
+    const byMomentum = new Map();
+    const setupsMap = new Map();
+    const setupLast = new Map();
+    let lastValidIdx = -1;
+
+    // Sample every 5 M1 bars (zero lookahead, fast ~40-80ms on 433k bars)
+    const step = (effTo - effFrom) > 3 * 86400 ? 5 : 2;
+    for (let i = 240; i < n - 2; i += step) {
+      const ts = m1.t[i];
+      if (ts < effFrom) continue;
+      if (ts > effTo) break;
+      lastValidIdx = i;
+
+      const curPx = m1.c[i];
+      const hG = new Date((ts + GST_OFFSET_SEC) * 1000).getUTCHours();
+      const sess = hG < 8 ? "Asia 00-07" : (hG < 14 ? "London 08-13" : (hG < 22 ? "NY 14-21" : "Late 22-23"));
+      const atr = m1Ind.atr20[i];
+      const volTag = atr >= 75 ? "Spike Vol (ATR>=$75)" : (atr >= 45 ? "Normal Vol ($45-75)" : "Quiet Vol (ATR<$45)");
+      const emaSlope1h = Math.abs(ema200[i] - ema200[i - 60]);
+      const slopeTag = emaSlope1h >= 120 ? "Steep EMA (>=$120/h)" : "Flat EMA (<$120/h)";
+      const cDir = m1Ind.dir[i];
+
+      // Anchor A: 2h-Ago Price
+      const anc2h = m1.c[i - 120];
+      const g2h = curPx - anc2h;
+      const abs2h = Math.abs(g2h);
+      const bk2h = bucketKey(abs2h);
+      if (bk2h) {
+        const dir2h = g2h > 0 ? -1 : 1;
+        const turnedBack = (cDir === dir2h);
+        const ev = evalAnchor(i, anc2h, abs2h, dir2h);
+        bump(byGap2h, bk2h, ev.hitMin, ev.mae, ev.simPnl);
+        if (abs2h >= 250) {
+          bump(byTime, sess, ev.hitMin, ev.mae, ev.simPnl);
+          bump(byMomentum, turnedBack ? "Turned Back (Reversal)" : "Still Pushing Away", ev.hitMin, ev.mae, ev.simPnl);
+          bump(byMomentum, volTag, ev.hitMin, ev.mae, ev.simPnl);
+          bump(byMomentum, slopeTag, ev.hitMin, ev.mae, ev.simPnl);
+        }
+        const sKey = `Prev2h|${bk2h}|${sess}|${turnedBack ? "TurnBack" : "Push"}`;
+        if (i - (setupLast.get(sKey) || -9999) >= 60) {
+          setupLast.set(sKey, i);
+          bump(setupsMap, sKey, ev.hitMin, ev.mae, ev.simPnl);
+        }
+      }
+
+      // Anchor B: M1 EMA200 (yellow line)
+      const ancE = ema200[i];
+      const gE = curPx - ancE;
+      const absE = Math.abs(gE);
+      const bkE = bucketKey(absE);
+      if (bkE) {
+        const dirE = gE > 0 ? -1 : 1;
+        const turnedBackE = (cDir === dirE);
+        const evE = evalAnchor(i, ancE, absE, dirE);
+        bump(byGapEma, bkE, evE.hitMin, evE.mae, evE.simPnl);
+        const sKeyE = `EMA200|${bkE}|${sess}|${turnedBackE ? "TurnBack" : "Push"}`;
+        if (i - (setupLast.get(sKeyE) || -9999) >= 60) {
+          setupLast.set(sKeyE, i);
+          bump(setupsMap, sKeyE, evE.hitMin, evE.mae, evE.simPnl);
+        }
+      }
+    }
+
+    // --- 24h-Ago (1-Day) Anchor across 8h / 12h / 24h / 48h horizons ---
+    const byGap24h = new Map();
+    const mk24 = (label) => ({ label, n: 0, h8: 0, h12: 0, h24: 0, h48: 0, hitCnt: 0, maeHitSum: 0, maeAllSum: 0, w48: 0, gp48: 0, gl48: 0, net48: 0 });
+    const step24 = (effTo - effFrom) > 3 * 86400 ? 15 : 5;
+    for (let i = 1440; i < n - 2; i += step24) {
+      const ts = m1.t[i];
+      if (ts < effFrom) continue;
+      if (ts > effTo) break;
+      const anc = m1.c[i - 1440];
+      const g = m1.c[i] - anc;
+      const absG = Math.abs(g);
+      const bk = bucketKey(absG);
+      if (!bk) continue;
+      const isBuy = g < 0;
+      const entry = m1.o[i + 1];
+      const tpPx = isBuy ? anc + safeSpread : anc - safeSpread;
+      const tpRaw = Math.max(40, absG - safeSpread);
+      const max48 = Math.min(n - 1, i + 2880);
+      let hit = 0, maeAll = 0, maeHit = 0, done = false, pnl = 0;
+      for (let j = i + 1; j <= max48; j++) {
+        const adv = isBuy ? (entry - m1.l[j]) : (m1.h[j] - entry);
+        if (adv > maeAll) maeAll = adv;
+        if (hit === 0) {
+          if (adv > maeHit) maeHit = adv;
+          if ((isBuy && m1.h[j] >= tpPx) || (!isBuy && m1.l[j] <= tpPx)) hit = j - i;
+        }
+        if (!done && ((isBuy && m1.h[j] >= tpPx) || (!isBuy && m1.l[j] <= tpPx))) {
+          done = true; pnl = tpRaw * lotScale;
+        }
+        if (hit > 0 && done) break;
+      }
+      if (!done) {
+        const cl = m1.c[max48];
+        pnl = (isBuy ? (cl - entry - safeSpread) : (entry - cl - safeSpread)) * lotScale;
+      }
+      let s = byGap24h.get(bk);
+      if (!s) { s = mk24(bk); byGap24h.set(bk, s); }
+      s.n++;
+      if (hit > 0) {
+        if (hit <= 480) s.h8++;
+        if (hit <= 720) s.h12++;
+        if (hit <= 1440) s.h24++;
+        if (hit <= 2880) s.h48++;
+        s.hitCnt++; s.maeHitSum += Math.max(0, maeHit);
+      }
+      s.maeAllSum += Math.max(0, maeAll);
+      s.net48 += pnl;
+      if (pnl > 0) { s.w48++; s.gp48 += pnl; } else if (pnl < 0) s.gl48 += Math.abs(pnl);
+    }
+    const finalize24 = (s) => ({
+      label: s.label,
+      n: s.n,
+      ret8hPct: s.n ? ROUND((s.h8 / s.n) * 100, 1) : 0,
+      ret12hPct: s.n ? ROUND((s.h12 / s.n) * 100, 1) : 0,
+      ret24hPct: s.n ? ROUND((s.h24 / s.n) * 100, 1) : 0,
+      ret48hPct: s.n ? ROUND((s.h48 / s.n) * 100, 1) : 0,
+      avgMaeHit: s.hitCnt ? ROUND(s.maeHitSum / s.hitCnt, 0) : 0,
+      avgMae48h: s.n ? ROUND(s.maeAllSum / s.n, 0) : 0,
+      simWR: s.n ? ROUND((s.w48 / s.n) * 100, 1) : 0,
+      simNet: ROUND(s.net48),
+      simPF: s.gl48 > 0 ? ROUND(s.gp48 / s.gl48) : (s.gp48 > 0 ? 9.99 : 0)
+    });
+
+    // Strict non-overlapping test: 24h-Ago $1200-2000 · 48h Hold (All vs Flat EMA <$120/h vs Steep EMA >=$120/h)
+    const runStrict24 = (label, slopeMode) => {
+      let exitIdx = -1, lastSig = -9999;
+      let tr = 0, w = 0, net = 0, gp = 0, gl = 0, pk = 0, dd = 0;
+      let teTr = 0, teNet = 0, teGP = 0, teGL = 0;
+      for (let i = 1440; i < n - 2; i++) {
+        const ts = m1.t[i];
+        if (ts < effFrom) continue;
+        if (ts > effTo) break;
+        if (i <= exitIdx || i - lastSig < 60) continue;
+        const anc = m1.c[i - 1440];
+        const g = m1.c[i] - anc, absG = Math.abs(g);
+        if (absG < 1200 || absG >= 2000) continue;
+        const slope1h = Math.abs(ema200[i] - ema200[i - 60]);
+        if (slopeMode === "FLAT" && slope1h >= 120) continue;
+        if (slopeMode === "STEEP" && slope1h < 120) continue;
+        const isBuy = g < 0;
+        const entry = m1.o[i + 1];
+        const tpPx = isBuy ? anc + safeSpread : anc - safeSpread;
+        const tpRaw = Math.max(40, absG - safeSpread);
+        const endIdx = Math.min(n - 1, i + 2880);
+        let done = false, pnl = 0, ex = endIdx;
+        for (let j = i + 1; j <= endIdx; j++) {
+          if ((isBuy && m1.h[j] >= tpPx) || (!isBuy && m1.l[j] <= tpPx)) {
+            done = true; pnl = tpRaw * lotScale; ex = j; break;
+          }
+        }
+        if (!done) {
+          const cl = m1.c[endIdx];
+          pnl = (isBuy ? (cl - entry - safeSpread) : (entry - cl - safeSpread)) * lotScale;
+        }
+        exitIdx = ex; lastSig = i;
+        tr++; net += pnl;
+        if (net > pk) pk = net;
+        if (pk - net > dd) dd = pk - net;
+        if (pnl > 0) { w++; gp += pnl; } else if (pnl < 0) gl += Math.abs(pnl);
+        if (m1.t[i + 1] >= splitSec) {
+          teTr++; teNet += pnl;
+          if (pnl > 0) teGP += pnl; else if (pnl < 0) teGL += Math.abs(pnl);
+        }
+      }
+      return {
+        label, trades: tr,
+        winRate: tr ? ROUND((w / tr) * 100, 1) : 0,
+        net: ROUND(net),
+        pf: gl > 0 ? ROUND(gp / gl) : (gp > 0 ? 9.99 : 0),
+        maxDd: ROUND(dd),
+        teTrades: teTr,
+        teNet: ROUND(teNet),
+        tePF: teGL > 0 ? ROUND(teGP / teGL) : (teGP > 0 ? 9.99 : 0)
+      };
+    };
+    const flatEma24hTest = [
+      runStrict24("All Days (24h-Ago $1200-2000)", "ALL"),
+      runStrict24("Flat EMA Only (<$120/h)", "FLAT"),
+      runStrict24("Steep EMA Only (>=$120/h)", "STEEP")
+    ];
+
+    const orderKeys = gapBuckets.map(b => b.key);
+    const gap2hRows = orderKeys.filter(k => byGap2h.has(k)).map(k => finalize(byGap2h.get(k)));
+    const gapEmaRows = orderKeys.filter(k => byGapEma.has(k)).map(k => finalize(byGapEma.get(k)));
+    const gap24hRows = orderKeys.filter(k => byGap24h.has(k)).map(k => finalize24(byGap24h.get(k)));
+    const timeRows = ["Asia 00-07", "London 08-13", "NY 14-21", "Late 22-23"].filter(k => byTime.has(k)).map(k => finalize(byTime.get(k)));
+    const momRows = ["Turned Back (Reversal)", "Still Pushing Away", "Flat EMA (<$120/h)", "Steep EMA (>=$120/h)", "Quiet Vol (ATR<$45)", "Normal Vol ($45-75)", "Spike Vol (ATR>=$75)"]
+      .filter(k => byMomentum.has(k)).map(k => finalize(byMomentum.get(k)));
+
+    const minSetupN = (effTo - effFrom) > 14 * 86400 ? 15 : 3;
+    const prioritySetups = Array.from(setupsMap.values())
+      .filter(s => s.n >= minSetupN)
+      .map(s => {
+        const f = finalize(s);
+        const [anc, gap, sess, mom] = s.label.split("|");
+        // Empirical Bayes smoothed comeback probability (prior = 55%, pseudo-count = 10)
+        const sm4h = ((s.h4 + 5.5) / (s.n + 10)) * 100;
+        const score = Math.round(Math.min(99, Math.max(1, sm4h * 0.65 + Math.min(25, f.simPF * 12) + Math.min(10, s.n / 12))));
+        return {
+          ...f,
+          anchor: anc,
+          gap,
+          sess,
+          mom,
+          label: `${anc} ${gap} · ${sess} · ${mom === "TurnBack" ? "Reversal Bar" : "Push"}`,
+          score
+        };
+      })
+      .sort((a, b) => (b.simNet > 0 ? 1 : 0) - (a.simNet > 0 ? 1 : 0) || (b.score - a.score) || (b.simPF - a.simPF))
+      .slice(0, 6);
+
+    // Live current-state reading at the end of the selected window
+    let liveNow = null;
+    if (lastValidIdx >= 240) {
+      const i = lastValidIdx;
+      const curPx = ROUND(m1.c[i], 2);
+      const anc2h = ROUND(m1.c[i - 120], 2);
+      const ancE = ROUND(ema200[i], 2);
+      const g2h = ROUND(curPx - anc2h, 0);
+      const gE = ROUND(curPx - ancE, 0);
+      const bk2h = bucketKey(Math.abs(g2h));
+      const bkE = bucketKey(Math.abs(gE));
+      const hG = new Date((m1.t[i] + GST_OFFSET_SEC) * 1000).getUTCHours();
+      const sess = hG < 8 ? "Asia 00-07" : (hG < 14 ? "London 08-13" : (hG < 22 ? "NY 14-21" : "Late 22-23"));
+      const atr = ROUND(m1Ind.atr20[i], 1);
+      const st2 = bk2h && byGap2h.has(bk2h) ? finalize(byGap2h.get(bk2h)) : null;
+      const stE = bkE && byGapEma.has(bkE) ? finalize(byGapEma.get(bkE)) : null;
+      const anc24h = i >= 1440 ? ROUND(m1.c[i - 1440], 2) : null;
+      const g24h = anc24h !== null ? ROUND(curPx - anc24h, 0) : 0;
+      const bk24h = anc24h !== null ? bucketKey(Math.abs(g24h)) : "";
+      const st24 = bk24h && byGap24h.has(bk24h) ? finalize24(byGap24h.get(bk24h)) : null;
+      const slope1h = ROUND(ema200[i] - ema200[i - 60], 0);
+      liveNow = {
+        timeGst: fmtGst(m1.t[i]),
+        price: curPx,
+        sess,
+        atr,
+        emaSlope1h: slope1h,
+        prev2h: { target: anc2h, gapRaw: g2h, dir: g2h > 0 ? "SELL" : (g2h < 0 ? "BUY" : "FLAT"), prob4h: st2 ? st2.ret4hPct : null, prob8h: st2 ? st2.ret8hPct : null, medMin: st2 ? st2.medMin : null, avgMae: st2 ? st2.avgMaeRaw : null },
+        ema200: { target: ancE, gapRaw: gE, dir: gE > 0 ? "SELL" : (gE < 0 ? "BUY" : "FLAT"), prob4h: stE ? stE.ret4hPct : null, prob8h: stE ? stE.ret8hPct : null, medMin: stE ? stE.medMin : null, avgMae: stE ? stE.avgMaeRaw : null },
+        prev24h: anc24h !== null ? { target: anc24h, gapRaw: g24h, dir: g24h > 0 ? "SELL" : (g24h < 0 ? "BUY" : "FLAT"), prob24h: st24 ? st24.ret24hPct : null, prob48h: st24 ? st24.ret48hPct : null, avgMaeHit: st24 ? st24.avgMaeHit : null, avgMae48h: st24 ? st24.avgMae48h : null } : null
+      };
+    }
+
+    return {
+      stepMin: step,
+      step24Min: step24,
+      liveNow,
+      gap2hRows,
+      gapEmaRows,
+      gap24hRows,
+      flatEma24hTest,
+      timeRows,
+      momRows,
+      prioritySetups
+    };
+  };
+  const returnToPrice = computeReturnToPrice();
+
+  // Feed #1 comeback finding right into AI Thinking trace
+  if (returnToPrice.prioritySetups.length) {
+    const topRet = returnToPrice.prioritySetups[0];
+    aiThinking.thoughts.unshift({
+      step: "0. Priority #1 · Comeback to Previous Price",
+      tone: topRet.simNet >= 0 ? "good" : "warn",
+      text: `Top mean-reversion magnet: "${topRet.label}" returned ${topRet.ret4hPct}% within 4h (median ${topRet.medMin}m, avg overshoot $${topRet.avgMaeRaw}, ${topRet.n}x, sim ${topRet.simNet >= 0 ? "+" : ""}$${topRet.simNet}, PF ${topRet.simPF}).`
+    });
+  }
+
   return {
     available: true,
     source,
@@ -764,6 +1266,7 @@ function runAiPatternLab({
     lot: safeLot,
     spreadRaw: safeSpread,
     singlePosPerPattern: Boolean(singlePosPerPattern),
+    returnToPrice,
     aiThinking,
     suggestionsSummary: {
       count: suggestions.length,
@@ -799,8 +1302,258 @@ function runAiPatternLab({
   };
 }
 
+// Replay ALL real MT4 orders (SSL, V-Shape, Spike, Patterns, Sideways, RNGREV, H-Line, ReEntry, AIPAT_, etc.)
+// from their EXACT entry time, price, direction & lot on real M1 .hst candles (zero lookahead, SL-first tiebreak).
+function parseMt4TimeToSec(str, offsetSec = 0) {
+  if (!str) return 0;
+  const m = String(str).trim().match(/^(\d{4})[.\-/](\d{2})[.\-/](\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return 0;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0)) / 1000) - offsetSec;
+}
+
+function findBarIndexGE(arr, count, target) {
+  let lo = 0, hi = count - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (arr[mid] >= target) { ans = mid; hi = mid - 1; }
+    else lo = mid + 1;
+  }
+  return ans;
+}
+
+function replayAllOrdersOnM1({
+  terminalRoot,
+  symbol = "BTCUSDm",
+  spreadRaw = 20,
+  tp1 = 500, sl1 = 1000,
+  tp2 = 500, sl2 = 2000,
+  tp3 = 1000, sl3 = 2000,
+  tp4 = 500, sl4 = 20000,
+  tp5 = 100, sl5 = 20000,
+  tp6 = 200, sl6 = 20000,
+  holdMin = 0, // 0 = NO TIME LIMIT (wait until TP or SL hits)
+  orders = []
+}) {
+  const data = loadM1AndDerived(terminalRoot, symbol);
+  if (!data || !data.m1 || data.m1.count < 10) {
+    return { available: false, reason: `No usable M1 .hst candle file found for ${symbol}.` };
+  }
+  const { m1, source } = data;
+  const safeSpread = Math.max(0, Math.min(300, Number.isFinite(Number(spreadRaw)) ? Number(spreadRaw) : 20));
+  const rawHold = Number(holdMin);
+  const noTimeLimit = !Number.isFinite(rawHold) || rawHold <= 0;
+  const safeHold = noTimeLimit ? 0 : Math.max(60, Math.min(10080, rawHold));
+  const sTp1 = Math.max(50, Number(tp1) || 500),  sSl1 = Math.max(50, Number(sl1) || 1000);
+  const sTp2 = Math.max(50, Number(tp2) || 500),  sSl2 = Math.max(50, Number(sl2) || 2000);
+  const sTp3 = Math.max(50, Number(tp3) || 1000), sSl3 = Math.max(50, Number(sl3) || 2000);
+  const sTp4 = Math.max(50, Number(tp4) || 500),  sSl4 = Math.max(100, Number(sl4) || 20000);
+  const sTp5 = Math.max(10, Number(tp5) || 100),  sSl5 = Math.max(100, Number(sl5) || 20000);
+  const sTp6 = Math.max(10, Number(tp6) || 200),  sSl6 = Math.max(100, Number(sl6) || 20000);
+
+  const mkAgg = (key, extra = {}) => ({
+    ...extra, key,
+    trades: 0, matched: 0,
+    mt4W: 0, mt4GP: 0, mt4GL: 0, mt4Net: 0,
+    aW: 0, aGP: 0, aGL: 0, aNet: 0,
+    bW: 0, bGP: 0, bGL: 0, bNet: 0,
+    cW: 0, cGP: 0, cGL: 0, cNet: 0,
+    dW: 0, dGP: 0, dGL: 0, dNet: 0,
+    eW: 0, eGP: 0, eGL: 0, eNet: 0,
+    fW: 0, fGP: 0, fGL: 0, fNet: 0,
+    mfeSum: 0, maeSum: 0, lotsSum: 0
+  });
+  const bumpAgg = (ag, lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae) => {
+    ag.trades++; ag.lotsSum += lots; ag.mt4Net += mt4Net;
+    if (mt4Net > 0) { ag.mt4W++; ag.mt4GP += mt4Net; } else if (mt4Net < 0) ag.mt4GL += Math.abs(mt4Net);
+    if (rA !== null) {
+      ag.matched++;
+      ag.aNet += rA; if (rA > 0) { ag.aW++; ag.aGP += rA; } else if (rA < 0) ag.aGL += Math.abs(rA);
+      ag.bNet += rB; if (rB > 0) { ag.bW++; ag.bGP += rB; } else if (rB < 0) ag.bGL += Math.abs(rB);
+      ag.cNet += rC; if (rC > 0) { ag.cW++; ag.cGP += rC; } else if (rC < 0) ag.cGL += Math.abs(rC);
+      ag.dNet += rD; if (rD > 0) { ag.dW++; ag.dGP += rD; } else if (rD < 0) ag.dGL += Math.abs(rD);
+      ag.eNet += rE; if (rE > 0) { ag.eW++; ag.eGP += rE; } else if (rE < 0) ag.eGL += Math.abs(rE);
+      ag.fNet += rF; if (rF > 0) { ag.fW++; ag.fGP += rF; } else if (rF < 0) ag.fGL += Math.abs(rF);
+      ag.mfeSum += mfe; ag.maeSum += mae;
+    }
+  };
+  const finAgg = (ag) => {
+    const pf = (gp, gl) => gl > 0 ? ROUND(gp / gl) : (gp > 0 ? 9.99 : 0);
+    const wr = (w, n) => n ? ROUND((w / n) * 100, 1) : 0;
+    return {
+      key: ag.key,
+      family: ag.family || ag.key,
+      trades: ag.trades,
+      matched: ag.matched,
+      lots: ROUND(ag.lotsSum, 2),
+      mt4WR: wr(ag.mt4W, ag.trades),
+      mt4Net: ROUND(ag.mt4Net),
+      mt4PF: pf(ag.mt4GP, ag.mt4GL),
+      scAWR: wr(ag.aW, ag.matched), scANet: ROUND(ag.aNet), scAPF: pf(ag.aGP, ag.aGL),
+      scBWR: wr(ag.bW, ag.matched), scBNet: ROUND(ag.bNet), scBPF: pf(ag.bGP, ag.bGL),
+      scCWR: wr(ag.cW, ag.matched), scCNet: ROUND(ag.cNet), scCPF: pf(ag.cGP, ag.cGL),
+      scDWR: wr(ag.dW, ag.matched), scDNet: ROUND(ag.dNet), scDPF: pf(ag.dGP, ag.dGL),
+      scEWR: wr(ag.eW, ag.matched), scENet: ROUND(ag.eNet), scEPF: pf(ag.eGP, ag.eGL),
+      scFWR: wr(ag.fW, ag.matched), scFNet: ROUND(ag.fNet), scFPF: pf(ag.fGP, ag.fGL),
+      diffANet: ROUND(ag.mt4Net - ag.aNet),
+      diffBNet: ROUND(ag.mt4Net - ag.bNet),
+      diffCNet: ROUND(ag.mt4Net - ag.cNet),
+      diffDNet: ROUND(ag.mt4Net - ag.dNet),
+      avgMfe: ag.matched ? ROUND(ag.mfeSum / ag.matched, 0) : 0,
+      avgMae: ag.matched ? ROUND(ag.maeSum / ag.matched, 0) : 0
+    };
+  };
+
+  const simSingle = (startIdx, isBuy, entryPx, tpRaw, slRaw, maxBars) => {
+    const endIdx = maxBars > 0 ? Math.min(m1.count - 1, startIdx + maxBars) : (m1.count - 1);
+    const tpPx = tpRaw > 0 ? (isBuy ? entryPx + tpRaw : entryPx - tpRaw) : (isBuy ? 1e18 : -1e18);
+    const slPx = slRaw > 0 ? (isBuy ? entryPx - slRaw : entryPx + slRaw) : (isBuy ? -1e18 : 1e18);
+    for (let j = startIdx; j <= endIdx; j++) {
+      if (isBuy) {
+        if (m1.l[j] <= slPx) return { raw: -slRaw, status: "SL_HIT", exitIdx: j };
+        if (m1.h[j] >= tpPx) return { raw: tpRaw, status: "TP_HIT", exitIdx: j };
+      } else {
+        // SELL exits on Ask (= Bid + spread)
+        if (m1.h[j] + safeSpread >= slPx) return { raw: -slRaw, status: "SL_HIT", exitIdx: j };
+        if (m1.l[j] + safeSpread <= tpPx) return { raw: tpRaw, status: "TP_HIT", exitIdx: j };
+      }
+    }
+    const cl = m1.c[endIdx];
+    const raw = isBuy ? (cl - entryPx) : (entryPx - (cl + safeSpread));
+    const isOpen = (maxBars <= 0) || ((startIdx + maxBars) >= m1.count);
+    return { raw, status: isOpen ? "OPEN" : "TIME_EXIT", exitIdx: endIdx };
+  };
+
+  const tot = mkAgg("ALL");
+  const famMap = new Map();
+  const cmtMap = new Map();
+  const perOrder = [];
+
+  let dMinOpen = 0, dMaxClose = 0, dDurSum = 0, dDurMax = 0, dDurCnt = 0, buyCnt = 0, sellCnt = 0;
+  let eMinOpen = 0, eMaxClose = 0, eDurSum = 0, eDurMax = 0, eDurCnt = 0;
+  let fMinOpen = 0, fMaxClose = 0, fDurSum = 0, fDurMax = 0, fDurCnt = 0;
+  for (const o of orders) {
+    const dirStr = String(o.type || "").toUpperCase();
+    if (dirStr !== "BUY" && dirStr !== "SELL") continue;
+    const isBuy = dirStr === "BUY";
+    if (isBuy) buyCnt++; else sellCnt++;
+    const lots = Math.max(0.01, Number(o.lots) || 0.01);
+    const mt4Net = Number(o.netProfit) || 0;
+    const comment = String(o.comment || o.normalizedComment || o.cleanComment || "UNNAMED").trim() || "UNNAMED";
+    const family = String(o.family || "OTHER").trim() || "OTHER";
+    let openSec = parseMt4TimeToSec(o.openTimeSrv, 0);
+    if (!openSec) openSec = parseMt4TimeToSec(o.openTimeGst, GST_OFFSET_SEC);
+    const idx = openSec > 0 ? findBarIndexGE(m1.t, m1.count, openSec) : -1;
+
+    let rA = null, rB = null, rC = null, rD = null, rE = null, rF = null, stA = "NO_BAR", stB = "NO_BAR", stC = "NO_BAR", stD = "NO_BAR", stE = "NO_BAR", stF = "NO_BAR", mfe = 0, mae = 0, dDurMin = 0, dCloseGst = "";
+    let entryPx = Number(o.openPrice) || 0;
+    if (idx >= 0 && idx < m1.count) {
+      if (entryPx <= 0) entryPx = isBuy ? m1.o[idx] + safeSpread : m1.o[idx];
+      const resA = simSingle(idx, isBuy, entryPx, sTp1, sSl1, safeHold);
+      const resB = simSingle(idx, isBuy, entryPx, sTp2, sSl2, safeHold);
+      const resC = simSingle(idx, isBuy, entryPx, sTp3, sSl3, safeHold);
+      const resD = simSingle(idx, isBuy, entryPx, sTp4, sSl4, safeHold);
+      const resE = simSingle(idx, isBuy, entryPx, sTp5, sSl5, safeHold);
+      const resF = simSingle(idx, isBuy, entryPx, sTp6, sSl6, safeHold);
+      const oSec = m1.t[idx];
+      const cSecD = m1.t[resD.exitIdx];
+      dDurMin = Math.max(0, Math.round((cSecD - oSec) / 60));
+      dCloseGst = fmtGst(cSecD);
+      if (!dMinOpen || oSec < dMinOpen) dMinOpen = oSec;
+      if (cSecD > dMaxClose) dMaxClose = cSecD;
+      dDurSum += dDurMin; dDurCnt++; if (dDurMin > dDurMax) dDurMax = dDurMin;
+      const cSecE = m1.t[resE.exitIdx], eDur = Math.max(0, Math.round((cSecE - oSec) / 60));
+      if (!eMinOpen || oSec < eMinOpen) eMinOpen = oSec;
+      if (cSecE > eMaxClose) eMaxClose = cSecE;
+      eDurSum += eDur; eDurCnt++; if (eDur > eDurMax) eDurMax = eDur;
+      const cSecF = m1.t[resF.exitIdx], fDur = Math.max(0, Math.round((cSecF - oSec) / 60));
+      if (!fMinOpen || oSec < fMinOpen) fMinOpen = oSec;
+      if (cSecF > fMaxClose) fMaxClose = cSecF;
+      fDurSum += fDur; fDurCnt++; if (fDur > fDurMax) fDurMax = fDur;
+      // Track MFE / MAE over the TP$500/SL$2000 window (or capped 48h when no time limit so giant moves don't distort avg)
+      const endM = safeHold > 0 ? Math.min(m1.count - 1, idx + safeHold) : Math.min(m1.count - 1, resB.exitIdx);
+      for (let j = idx; j <= endM; j++) {
+        if (isBuy) {
+          const fav = m1.h[j] - entryPx, adv = entryPx - m1.l[j];
+          if (fav > mfe) mfe = fav;
+          if (adv > mae) mae = adv;
+        } else {
+          const fav = entryPx - (m1.l[j] + safeSpread), adv = (m1.h[j] + safeSpread) - entryPx;
+          if (fav > mfe) mfe = fav;
+          if (adv > mae) mae = adv;
+        }
+      }
+      rA = ROUND(resA.raw * lots); stA = resA.status;
+      rB = ROUND(resB.raw * lots); stB = resB.status;
+      rC = ROUND(resC.raw * lots); stC = resC.status;
+      rD = ROUND(resD.raw * lots); stD = resD.status;
+      rE = ROUND(resE.raw * lots); stE = resE.status;
+      rF = ROUND(resF.raw * lots); stF = resF.status;
+    }
+
+    bumpAgg(tot, lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+    if (!famMap.has(family)) famMap.set(family, mkAgg(family, { family }));
+    bumpAgg(famMap.get(family), lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+    if (!cmtMap.has(comment)) cmtMap.set(comment, mkAgg(comment, { family }));
+    bumpAgg(cmtMap.get(comment), lots, mt4Net, rA, rB, rC, rD, rE, rF, mfe, mae);
+
+    perOrder.push({
+      ticket: o.ticket,
+      comment,
+      family,
+      dir: dirStr,
+      lots,
+      openTimeGst: o.openTimeGst || o.openTimeSrv || "",
+      openPrice: ROUND(entryPx, 2),
+      closingFn: o.closingFunction || "",
+      mt4Net: ROUND(mt4Net),
+      scA: rA, scAStatus: stA,
+      scB: rB, scBStatus: stB,
+      scC: rC, scCStatus: stC,
+      scD: rD, scDStatus: stD,
+      scE: rE, scEStatus: stE,
+      scF: rF, scFStatus: stF,
+      scDDurMin: dDurMin,
+      scDCloseGst: dCloseGst,
+      mfeRaw: ROUND(mfe, 0),
+      maeRaw: ROUND(mae, 0)
+    });
+  }
+
+  return {
+    available: true,
+    source,
+    symbol,
+    spreadRaw: safeSpread,
+    params: { tp1: sTp1, sl1: sSl1, tp2: sTp2, sl2: sSl2, tp3: sTp3, sl3: sSl3, tp4: sTp4, sl4: sSl4, tp5: sTp5, sl5: sSl5, tp6: sTp6, sl6: sSl6, holdMin: safeHold },
+    summary: {
+      ...finAgg(tot),
+      buyCount: buyCnt,
+      sellCount: sellCnt,
+      nodeStartGst: dMinOpen ? fmtGst(dMinOpen) : "",
+      nodeEndGst: dMaxClose ? fmtGst(dMaxClose) : "",
+      nodeSpanDays: (dMinOpen && dMaxClose) ? ROUND((dMaxClose - dMinOpen) / 86400, 1) : 0,
+      nodeAvgDurMin: dDurCnt ? Math.round(dDurSum / dDurCnt) : 0,
+      nodeMaxDurMin: dDurMax,
+      nodeEStartGst: eMinOpen ? fmtGst(eMinOpen) : "",
+      nodeEEndGst: eMaxClose ? fmtGst(eMaxClose) : "",
+      nodeESpanDays: (eMinOpen && eMaxClose) ? ROUND((eMaxClose - eMinOpen) / 86400, 1) : 0,
+      nodeEAvgDurMin: eDurCnt ? Math.round(eDurSum / eDurCnt) : 0,
+      nodeEMaxDurMin: eDurMax,
+      nodeFStartGst: fMinOpen ? fmtGst(fMinOpen) : "",
+      nodeFEndGst: fMaxClose ? fmtGst(fMaxClose) : "",
+      nodeFSpanDays: (fMinOpen && fMaxClose) ? ROUND((fMaxClose - fMinOpen) / 86400, 1) : 0,
+      nodeFAvgDurMin: fDurCnt ? Math.round(fDurSum / fDurCnt) : 0,
+      nodeFMaxDurMin: fDurMax
+    },
+    byFamily: Array.from(famMap.values()).map(finAgg).sort((a, b) => b.mt4Net - a.mt4Net),
+    byComment: Array.from(cmtMap.values()).map(finAgg).sort((a, b) => b.mt4Net - a.mt4Net),
+    orders: perOrder
+  };
+}
+
 module.exports = {
   AI_PATTERNS,
   AI_SUGGESTIONS,
-  runAiPatternLab
+  runAiPatternLab,
+  replayAllOrdersOnM1
 };
