@@ -217,6 +217,13 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    int    cmd   = isBuy ? OP_BUY : OP_SELL;
    color  clr   = isBuy ? clrAqua : clrMagenta;
 
+   // LIVE 9020: Block AI patterns in Staircase-Only mode (raw OrderSend bypasses SafeOrderSend)
+   if(!IsAllowedInStaircaseOnlyMode(patCmt))
+      return false;
+   // LIVE 9028: Block SELL near E-LOW / BUY near E-HIGH (+/-$100, Spike exempt)
+   if(IsBlockedByELowEHigh100Zone(cmd, price, patCmt))
+      return false;
+
    // LIVE 9015: Shared same-side gap across ALL pattern-family orders (raw OrderSend bypasses SafeOrderSend)
    double patGap = 0.0, patNearPx = 0.0;
    int    patNearTkt = -1;

@@ -40,6 +40,7 @@ bool     g_stairHighBuyBlocked    = false;
 datetime g_stairHighLastPivotTime = 0;
 
 datetime g_stairLastBarTime       = 0;
+datetime g_stairContLastBarTime   = 0;
 bool     g_stairWasInWindow       = false;
 int      g_stairBuyBlockHits      = 0;
 int      g_stairSellBlockHits     = 0;
@@ -157,6 +158,7 @@ void ResetOvernightStaircaseState(bool deleteObjs = true)
    ArrayInitialize(g_stairHighTimes, 0);
 
    g_stairLastBarTime       = 0;
+   g_stairContLastBarTime   = 0;
    g_stairWasInWindow       = false;
    g_stairBuyBlockHits      = 0;
    g_stairSellBlockHits     = 0;
@@ -732,7 +734,10 @@ void UpdateOvernightStaircaseGuard()
    }
 
    if(Time[0] == g_stairLastBarTime)
+   {
+      ProtectOrdersNearL1H1();
       return;
+   }
    g_stairLastBarTime = Time[0];
 
    double minGap = MathMax(20.0, InpStaircaseMinStepGapRaw);
@@ -922,6 +927,7 @@ void UpdateOvernightStaircaseGuard()
 
    TryExecuteStaircaseStepOrders();
    MonitorStaircaseRevCloseSmallLoss();
+   ProtectOrdersNearL1H1();
 }
 
 // LIVE 8033: Execute strictly 1 max order per confirmed staircase step based on staircase flow & H-line observation
@@ -1358,6 +1364,116 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
    }
 }
 
+// LIVE 9025: While in FOLLOW mode (Mode 0) and 0 open STAIR_* market orders exist, send 1 new order
+// every new M1 candle in the active staircase direction (respects H-line relax zone & trading gates).
+void TryExecuteStaircaseFollowContinueWhenEmpty()
+{
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders || !InpStaircaseKeepOrderingWhenEmpty)
+      return;
+   if(InpStaircaseOrderMode != 0 || IsStaircasePausedByActiveSpike())
+      return;
+   if(Time[0] == g_stairContLastBarTime)
+      return;
+
+   int openStairCnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int ot = OrderType();
+      if((ot == OP_BUY || ot == OP_SELL) && StringFind(OrderComment(), "STAIR_", 0) == 0)
+         openStairCnt++;
+   }
+   if(openStairCnt > 0)
+      return;
+
+   int minSteps = MathMax(2, InpStaircaseOrderMinSteps);
+   int sFlow    = GetStaircaseFlowDirection(minSteps);
+   if(sFlow == 0)
+      return;
+
+   bool   isBuy   = (sFlow == 1);
+   int    cnt     = isBuy ? g_stairHighCount       : g_stairLowCount;
+   bool   armed   = isBuy ? g_stairHighArmed       : g_stairLowArmed;
+   bool   blocked = isBuy ? g_stairHighBuyBlocked  : g_stairLowSellBlocked;
+   string sideLbl = isBuy ? "BUY" : "SELL";
+   string stepTag = (isBuy ? "H" : "L") + IntegerToString(cnt);
+
+   if(cnt < minSteps || armed || blocked)
+      return;
+   if(isBuy  && Close[1] < g_stairHighPrices[cnt - 2])
+      return;
+   if(!isBuy && Close[1] > g_stairLowPrices[cnt - 2])
+      return;
+
+   string rlTag = "";
+   double rlLvl = 0.0;
+   if(InpStaircaseUseHLineRelaxZone && IsStaircaseRelaxingAtHLine(isBuy, rlTag, rlLvl))
+   {
+      string holdTxt = StringFormat("WAIT BRK %s %.0f", rlTag, rlLvl);
+      if(isBuy) g_stairHighOrderStatus = holdTxt;
+      else      g_stairLowOrderStatus  = holdTxt;
+      return;
+   }
+
+   if(!EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
+      return;
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+
+   RefreshRates();
+   double lots = NormalizeLots((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01);
+   if(lots <= 0.0)
+      return;
+
+   int    orderType = isBuy ? OP_BUY : OP_SELL;
+   double entryPx   = isBuy ? Ask : Bid;
+   double minStop   = GetRequiredStopDistance();
+   string cmt       = StringFormat("STAIR_%s_%s_C", sideLbl, stepTag);
+   double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
+   double tpDist    = MathMax(minStop, GetDynamicTakeProfitRawPriceGap(cmt));
+   double slPx      = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
+   double tpPx      = NormalizeDouble(isBuy ? (entryPx + tpDist) : (entryPx - tpDist), Digits);
+
+   string tgtTag = "";
+   double tgtLvl = 0.0;
+   bool hasTgt = GetStaircaseRevisitTargetHLine(sFlow, tgtTag, tgtLvl);
+   string tgtTxt = hasTgt ? StringFormat("TGT %s %.2f ($%.0f)", tgtTag, tgtLvl, MathAbs(tgtLvl - entryPx)) : "NO H-LINE AHEAD";
+   string why = StringFormat("Staircase CONT %s %s (No open STAIR_ orders, new M1 candle) | %s | TP=%.2f SL=%.2f",
+                             (isBuy ? "BOTTOM->TOP" : "TOP->BOTTOM"), stepTag, tgtTxt, tpPx, slPx);
+
+   g_stairContLastBarTime = Time[0];
+   int tkt = SafeOrderSend(Symbol(), orderType, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber,
+                           (isBuy ? clrDodgerBlue : clrOrangeRed), "StaircaseStepOrders", why);
+   if(tkt > 0)
+   {
+      if(isBuy)
+      {
+         g_stairHighLastOrdSeq  = g_stairHighSeq;
+         g_stairHighPendSeq     = 0;
+         g_stairHighOrdersOpened++;
+         g_stairHighOrderStatus = "CONT " + stepTag;
+      }
+      else
+      {
+         g_stairLowLastOrdSeq   = g_stairLowSeq;
+         g_stairLowPendSeq      = 0;
+         g_stairLowOrdersOpened++;
+         g_stairLowOrderStatus  = "CONT " + stepTag;
+      }
+      LogEAEvent("INFO", isBuy ? "STAIR_BUY_CONT_OPENED" : "STAIR_SELL_CONT_OPENED",
+                 StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+   }
+   else
+   {
+      string retryTxt = "RETRY C_" + stepTag;
+      if(isBuy) g_stairHighOrderStatus = retryTxt;
+      else      g_stairLowOrderStatus  = retryTxt;
+   }
+}
+
 void TryExecuteStaircaseStepOrders()
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders || IsStaircasePausedByActiveSpike())
@@ -1370,6 +1486,7 @@ void TryExecuteStaircaseStepOrders()
    }
    TryExecuteStaircaseStepOrderForSide(false); // Mode 0 FOLLOW: Down staircase (L2..LN -> SELL)
    TryExecuteStaircaseStepOrderForSide(true);  // Mode 0 FOLLOW: Up staircase   (H2..HN -> BUY)
+   TryExecuteStaircaseFollowContinueWhenEmpty(); // LIVE 9024: Keep sending 1 new signal per candle when no order exists
 }
 
 // LIVE 8035: Monitor & close opposite losing order when |loss| < half of profit collected today
@@ -1924,6 +2041,265 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
       return true;
    }
    return false;
+}
+
+// LIVE 9019: Confirm Range Revisit reversal (RNGREV_BUY / RNGREV_SELL) using staircase structure.
+// Fail-open when staircase guard is disabled, outside window, or paused by active Spike.
+// For BUY  (after E-LOW/L-LOW):  LOW ladder L(N>=req) reclaimed L(N-1) live (Close[1] > L(N-1))
+//                                OR active un-reversed HIGH ladder H(N>=req) is stepping up (not broken below L(N)).
+// For SELL (after E-HIGH/H-HIGH): HIGH ladder H(N>=req) broke below H(N-1) live (Close[1] < H(N-1))
+//                                OR active un-reversed LOW ladder L(N>=req) is stepping down (not broken above H(N)).
+bool IsStaircaseConfirmingRngRevReversal(bool isBuy, int minSteps, string &outReason)
+{
+   outReason = "";
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+   {
+      outReason = "staircase off/paused (fail-open)";
+      return true;
+   }
+   int req = (minSteps < 2) ? 2 : minSteps;
+   if(isBuy)
+   {
+      bool lowBrokenDown = (g_stairLowCount >= 1 && Close[1] < g_stairLowPrices[g_stairLowCount - 1]);
+      if(lowBrokenDown)
+      {
+         outReason = StringFormat("LOW L%d broken down (Close[1]=%.2f < %.2f)",
+                                  g_stairLowCount, Close[1], g_stairLowPrices[g_stairLowCount - 1]);
+         return false;
+      }
+      if(g_stairLowCount >= req && Close[1] > g_stairLowPrices[g_stairLowCount - 2])
+      {
+         outReason = StringFormat("L%d reclaimed L%d (Close[1]=%.2f > %.2f)",
+                                  g_stairLowCount, g_stairLowCount - 1,
+                                  Close[1], g_stairLowPrices[g_stairLowCount - 2]);
+         return true;
+      }
+      bool upActive = (g_stairHighCount >= req && !g_stairHighArmed && !g_stairHighBuyBlocked &&
+                       (g_stairLowCount < req || g_stairHighLastPivotTime >= g_stairLowLastPivotTime));
+      if(upActive)
+      {
+         outReason = StringFormat("UP ladder H%d active", g_stairHighCount);
+         return true;
+      }
+      if(g_stairLowCount >= req)
+         outReason = StringFormat("L%d not reclaimed L%d yet (Close[1]=%.2f <= %.2f)",
+                                  g_stairLowCount, g_stairLowCount - 1,
+                                  Close[1], g_stairLowPrices[g_stairLowCount - 2]);
+      else
+         outReason = StringFormat("no staircase reverse yet (L=%d, H=%d < %d)",
+                                  g_stairLowCount, g_stairHighCount, req);
+      return false;
+   }
+
+   bool highBrokenUp = (g_stairHighCount >= 1 && Close[1] > g_stairHighPrices[g_stairHighCount - 1]);
+   if(highBrokenUp)
+   {
+      outReason = StringFormat("HIGH H%d broken up (Close[1]=%.2f > %.2f)",
+                               g_stairHighCount, Close[1], g_stairHighPrices[g_stairHighCount - 1]);
+      return false;
+   }
+   if(g_stairHighCount >= req && Close[1] < g_stairHighPrices[g_stairHighCount - 2])
+   {
+      outReason = StringFormat("H%d broke H%d (Close[1]=%.2f < %.2f)",
+                               g_stairHighCount, g_stairHighCount - 1,
+                               Close[1], g_stairHighPrices[g_stairHighCount - 2]);
+      return true;
+   }
+   bool dnActive = (g_stairLowCount >= req && !g_stairLowArmed && !g_stairLowSellBlocked &&
+                    (g_stairHighCount < req || g_stairLowLastPivotTime >= g_stairHighLastPivotTime));
+   if(dnActive)
+   {
+      outReason = StringFormat("DN ladder L%d active", g_stairLowCount);
+      return true;
+   }
+   if(g_stairHighCount >= req)
+      outReason = StringFormat("H%d not broken H%d yet (Close[1]=%.2f >= %.2f)",
+                               g_stairHighCount, g_stairHighCount - 1,
+                               Close[1], g_stairHighPrices[g_stairHighCount - 2]);
+   else
+      outReason = StringFormat("no staircase reverse yet (L=%d, H=%d < %d)",
+                               g_stairLowCount, g_stairHighCount, req);
+   return false;
+}
+
+// LIVE 9032: When live price enters +/-$100 raw of L1 or H1, protect equity on ALL open non-Spike
+// winning orders (incl. STAIR_*) by locking SL at live +/-$50 raw (or OpenPrice BE if closer).
+// Never widens SL and never places SL on the loss side.
+void ProtectOrdersNearL1H1()
+{
+   if(!InpEnableOvernightStaircaseGuard || !InpStairL1H1ProtectEnabled || InpStairL1H1ProtectRangeRaw <= 0.0)
+      return;
+   if(!IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return;
+   if(g_stairLowCount < 1 && g_stairHighCount < 1)
+      return;
+
+   RefreshRates();
+   double midPx    = (Bid + Ask) * 0.5;
+   double rangeRaw = InpStairL1H1ProtectRangeRaw;
+   string hitTag   = "";
+   double hitLvl   = 0.0;
+   double bestDist = DBL_MAX;
+
+   if(g_stairLowCount >= 1 && g_stairLowPrices[0] > 0.0)
+   {
+      double dL = MathAbs(midPx - g_stairLowPrices[0]);
+      if(dL <= rangeRaw && dL < bestDist)
+      {
+         bestDist = dL;
+         hitTag   = "L1";
+         hitLvl   = g_stairLowPrices[0];
+      }
+   }
+   if(g_stairHighCount >= 1 && g_stairHighPrices[0] > 0.0)
+   {
+      double dH = MathAbs(midPx - g_stairHighPrices[0]);
+      if(dH <= rangeRaw && dH < bestDist)
+      {
+         bestDist = dH;
+         hitTag   = "H1";
+         hitLvl   = g_stairHighPrices[0];
+      }
+   }
+   if(hitTag == "")
+      return;
+
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double lockGap    = MathMax(minStopDist, InpStairL1H1ProtectSLGapRaw);
+   double improveEps = Point * 5.0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int ot = OrderType();
+      if(ot != OP_BUY && ot != OP_SELL)
+         continue;
+
+      string oCmt = OrderComment();
+      if(IsSpikeIndependentForStaircaseGate(oCmt))
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL <= 0.0)
+         continue;
+
+      int    tkt    = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double newSL  = 0.0;
+      string lockKind = "";
+
+      if(ot == OP_BUY)
+      {
+         if(Bid <= openPx)
+            continue;
+         double candLive = NormalizeDouble(Bid - lockGap, Digits);
+         if(candLive >= openPx)
+         {
+            newSL    = candLive;
+            lockKind = StringFormat("Live-$%.0f", lockGap);
+         }
+         else if((Bid - openPx) >= minStopDist)
+         {
+            newSL    = NormalizeDouble(openPx, Digits);
+            lockKind = "BE";
+         }
+         else
+            continue;
+
+         if((Bid - newSL) < minStopDist)
+            continue;
+         if(curSL > 0.0 && newSL <= curSL + improveEps)
+            continue;
+      }
+      else
+      {
+         if(Ask >= openPx)
+            continue;
+         double candLive = NormalizeDouble(Ask + lockGap, Digits);
+         if(candLive <= openPx)
+         {
+            newSL    = candLive;
+            lockKind = StringFormat("Live+$%.0f", lockGap);
+         }
+         else if((openPx - Ask) >= minStopDist)
+         {
+            newSL    = NormalizeDouble(openPx, Digits);
+            lockKind = "BE";
+         }
+         else
+            continue;
+
+         if((newSL - Ask) < minStopDist)
+            continue;
+         if(curSL > 0.0 && newSL >= curSL - improveEps)
+            continue;
+      }
+
+      string reason = StringFormat("Near %s %.2f (Dist=$%.0f <= $%.0f): protect equity %s (PL=+$%.2f)",
+                                   hitTag, hitLvl, bestDist, rangeRaw, lockKind, netPL);
+      if(SafeOrderModify(tkt, openPx, newSL, curTP, 0, (ot == OP_BUY ? clrAqua : clrMagenta),
+                         "StairL1H1ProtectSL", reason))
+      {
+         PrintFormat(">>> [L1/H1 PROTECT SL] #%d %s (%s) SL -> %s | %s",
+                     tkt, (ot == OP_BUY ? "BUY" : "SELL"), oCmt, DoubleToString(newSL, Digits), reason);
+      }
+   }
+}
+
+// LIVE 9031: Spike orders are ALWAYS independent and bypass Staircase-only / Staircase-active gating.
+bool IsSpikeIndependentForStaircaseGate(string comment)
+{
+   return (StringFind(comment, "SPIKE") >= 0 ||
+           StringFind(comment, "SPK_REV_", 0) == 0 ||
+           StringFind(comment, "M7_", 0) == 0 ||
+           IsSpikeFallOrHikeOrderComment(comment));
+}
+
+// LIVE 9031: True while a directional staircase signal is actively running (not armed/blocked/reclaimed past N-1, not Spike-paused).
+bool IsStaircaseSignalActive()
+{
+   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return false;
+   int minSteps = MathMax(2, InpStaircaseOrderMinSteps);
+   int sFlow    = GetStaircaseFlowDirection(minSteps);
+   if(sFlow == 0)
+      return false;
+   bool isUp    = (sFlow == 1);
+   int  cnt     = isUp ? g_stairHighCount : g_stairLowCount;
+   bool armed   = isUp ? g_stairHighArmed : g_stairLowArmed;
+   bool blocked = isUp ? g_stairHighBuyBlocked : g_stairLowSellBlocked;
+   if(cnt < minSteps || armed || blocked)
+      return false;
+   if(isUp && Close[1] < g_stairHighPrices[cnt - 2])
+      return false;
+   if(!isUp && Close[1] > g_stairLowPrices[cnt - 2])
+      return false;
+   return true;
+}
+
+// LIVE 9020/9031: Master gate for Staircase exclusivity.
+//   - Spike orders are ALWAYS allowed (independent, open anytime).
+//   - When InpStaircaseOnlyOrders=true: ONLY STAIR_* + Spike open.
+//   - When InpStaircaseExclusiveWhenActive=true & IsStaircaseSignalActive(): ONLY STAIR_* + Spike open;
+//     when no staircase signal is active, other orders open normally.
+bool IsAllowedInStaircaseOnlyMode(string comment, string createCaller = "")
+{
+   if(IsSpikeIndependentForStaircaseGate(comment))
+      return true;
+   bool isStairOrd = (StringFind(comment, "STAIR_", 0) == 0 &&
+                      (createCaller == "" || createCaller == "StaircaseStepOrders" || createCaller == "StaircaseRevHomeOptB"));
+   if(InpStaircaseOnlyOrders)
+      return isStairOrd;
+   if(InpStaircaseExclusiveWhenActive && IsStaircaseSignalActive())
+      return isStairOrd;
+   return true;
 }
 
 bool IsBlockedByOvernightStaircase(int orderType, string comment)

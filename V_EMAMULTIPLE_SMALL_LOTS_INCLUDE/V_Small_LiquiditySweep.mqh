@@ -1753,6 +1753,10 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
    sellLot = ClampNewOrderMaxLot(sellLot, "EQH-R Short", OP_SELL);
    if(IsBlockedBySameSideLosingCap(OP_SELL, sellLot, "EQH-R Short", true))
       return -1;
+   if(!IsAllowedInStaircaseOnlyMode("EQH-R Short"))
+      return -1;
+   if(IsBlockedByELowEHigh100Zone(OP_SELL, Bid, "EQH-R Short"))
+      return -1;
    int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, "EQH-R Short", MagicNumber, 0, SellColor);
    if(ticket < 0)
      {
@@ -1927,6 +1931,10 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    int recErr = 0;
    recLots = ClampNewOrderMaxLot(recLots, recComment);
    if(IsBlockedNonSpikeDuringActiveSpike(orderType, recComment, true))
+      return -1;
+   if(!IsAllowedInStaircaseOnlyMode(recComment))
+      return -1;
+   if(IsBlockedByELowEHigh100Zone(orderType, livePrice, recComment))
       return -1;
    int recTicket = OrderSend(Symbol(), orderType, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, 0, arrowColor);
    if(recTicket < 0)
@@ -2559,6 +2567,10 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
    int finalErr = 0;
    buyLot = ClampNewOrderMaxLot(buyLot, "EQH-G Long", OP_BUY);
    if(IsBlockedBySameSideLosingCap(OP_BUY, buyLot, "EQH-G Long", true))
+      return -1;
+   if(!IsAllowedInStaircaseOnlyMode("EQH-G Long"))
+      return -1;
+   if(IsBlockedByELowEHigh100Zone(OP_BUY, Ask, "EQH-G Long"))
       return -1;
    int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, "EQH-G Long", MagicNumber, 0, BuyColor);
    if(ticket < 0)
@@ -3290,6 +3302,10 @@ void Check1HourHorizontalLinePendingOrders()
                double sellLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-R 1h Pending");
                if(IsBlockedNonSpikeDuringActiveSpike(pendingType, "EQH-R 1h Pending", true))
                   return;
+               if(!IsAllowedInStaircaseOnlyMode("EQH-R 1h Pending"))
+                  return;
+               if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-R 1h Pending"))
+                  return;
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3396,6 +3412,10 @@ void Check1HourHorizontalLinePendingOrders()
                double baseLot = (InpHLine1HourBuyLotBase > 0.0) ? InpHLine1HourBuyLotBase : 0.03;
                double buyLot = ClampNewOrderMaxLot(NormalizeLots(baseLot * mult), "EQH-G 1h Pending");
                if(IsBlockedNonSpikeDuringActiveSpike(pendingType, "EQH-G 1h Pending", true))
+                  return;
+               if(!IsAllowedInStaircaseOnlyMode("EQH-G 1h Pending"))
+                  return;
+               if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-G 1h Pending"))
                   return;
 
                ResetLastError();

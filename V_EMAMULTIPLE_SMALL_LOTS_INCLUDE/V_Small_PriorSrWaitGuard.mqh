@@ -355,6 +355,35 @@ void RecordPriorSrLevel(double price, datetime lvlTime, bool isSupport, string t
    g_srLvlAllowBlock[dst] = allowEntryBlock;
   }
 
+// LIVE 9023: Forget all older E-LOW/L-LOW (or E-HIGH/H-HIGH) slots and store only the single 24h extreme.
+void ReplacePriorSrExtremeLevel(bool isSupport, double price, datetime lvlTime, string tag)
+  {
+   if(price <= 0.0 || lvlTime <= 0)
+      return;
+   string tag1 = isSupport ? "E-LOW" : "E-HIGH";
+   string tag2 = isSupport ? "L-LOW" : "H-HIGH";
+   int keep = 0;
+   for(int i = 0; i < g_srLvlCount; i++)
+     {
+      bool isOldExtreme = (g_srLvlIsSupport[i] == isSupport &&
+                           (g_srLvlTag[i] == tag1 || g_srLvlTag[i] == tag2));
+      if(isOldExtreme)
+         continue;
+      if(keep != i)
+        {
+         g_srLvlPrice[keep]      = g_srLvlPrice[i];
+         g_srLvlTime[keep]       = g_srLvlTime[i];
+         g_srLvlIsSupport[keep]  = g_srLvlIsSupport[i];
+         g_srLvlTag[keep]        = g_srLvlTag[i];
+         g_srLvlBroken[keep]     = g_srLvlBroken[i];
+         g_srLvlAllowBlock[keep] = g_srLvlAllowBlock[i];
+        }
+      keep++;
+     }
+   g_srLvlCount = keep;
+   RecordPriorSrLevel(price, lvlTime, isSupport, tag, true);
+  }
+
 bool IsPriorSrWaitGatedOrder(string comment)
   {
    // SPIKE orders are ALWAYS exempt (special spike signal)
@@ -519,6 +548,51 @@ bool GetStaircaseRevisitTargetHLine(int sFlow, string &outTag, double &outLvl)
    return (outLvl > 0.0);
   }
 
+// LIVE 9028: Hard +/-$100 range block around E-LOW (blocks ALL SELL) & E-HIGH (blocks ALL BUY).
+// Exempts ONLY Spike orders. Never bypassed by staircase, sideways, SSL 30m, or STKOPP_.
+bool IsBlockedByELowEHigh100Zone(int orderType, double proposedPrice, string comment)
+  {
+   if(!InpEnableELowEHigh100Block || InpELowEHighBlockRangeRaw <= 0.0)
+      return false;
+   if(IsPriorSrSpikeExemptOrder(comment))
+      return false;
+
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuy && !isSell)
+      return false;
+
+   double rangeRaw = InpELowEHighBlockRangeRaw;
+   double livePx   = isBuy ? Ask : Bid;
+   double checkPx  = (proposedPrice > 0.0) ? proposedPrice : livePx;
+   double lvl      = isSell
+                     ? ((g_single24hELowPrice > 0.0) ? g_single24hELowPrice : g_rngRevLowLevel)
+                     : ((g_single24hEHighPrice > 0.0) ? g_single24hEHighPrice : g_rngRevHighLevel);
+   if(lvl <= 0.0)
+      return false;
+
+   double dLive  = MathAbs(livePx - lvl);
+   double dCheck = MathAbs(checkPx - lvl);
+   if(dLive <= rangeRaw || dCheck <= rangeRaw)
+     {
+      string sideStr = isBuy ? "BUY" : "SELL";
+      string tag     = isSell ? "E-LOW" : "E-HIGH";
+      string banner  = StringFormat("%s BLOCKED | %s $%.0f RANGE", sideStr, tag, rangeRaw);
+      string reason  = StringFormat("Lvl=%.2f (Dist=$%.0f <= $%.0f) | '%s' (Spike exempt)",
+                                    lvl, MathMin(dLive, dCheck), rangeRaw, comment);
+      static datetime s_lastEhEl100LogT = 0;
+      datetime nowT = TimeCurrent();
+      if(s_lastEhEl100LogT == 0 || (nowT - s_lastEhEl100LogT) >= 60 || nowT < s_lastEhEl100LogT)
+        {
+         s_lastEhEl100LogT = nowT;
+         RecordLastOrderCreationBlock(banner, reason, orderType, comment);
+         PrintFormat(">>> [E-LOW/E-HIGH $%.0f BLOCK] %s | %s", rangeRaw, banner, reason);
+        }
+      return true;
+     }
+   return false;
+  }
+
 bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string comment)
   {
    if(!InpEnablePriorSrWaitGuard)
@@ -558,6 +632,10 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
       if(eqMinAgeSec > 0 &&
          (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G") &&
          nowT >= g_srLvlTime[i] && (nowT - g_srLvlTime[i]) < eqMinAgeSec)
+         continue;
+      // LIVE 9028: E-LOW / E-HIGH are strictly enforced by IsBlockedByELowEHigh100Zone() (+/-$100, Spike exempt)
+      if(InpEnableELowEHigh100Block &&
+         (g_srLvlTag[i] == "E-LOW" || g_srLvlTag[i] == "E-HIGH"))
          continue;
       if(IsPriorSrLevelBroken(i, breakoutRaw, confirmBars))
          continue;
@@ -668,7 +746,15 @@ bool IsPriorSrProfitSLBlockedByEmaAngle()
    return (absAng >= minA && absAng <= maxA);
   }
 
-// LIVE 9012/9013: Allowed while Sideways Box is active OR while L1/H1 staircase step is active (unless Spike-paused).
+// LIVE 9026: Exempt STAIR_* orders from ALL PriorSrProfitSL (P1, P2-SR, P2-BE, P1-SIG)
+bool IsPriorSrStaircaseExemptOrder(string cmt)
+  {
+   if(!InpPriorSrExemptStaircaseOrders)
+      return false;
+   return (StringFind(cmt, "STAIR_", 0) == 0);
+  }
+
+// LIVE 9012/9013/9026: Allowed while Sideways Box is active OR while ONLY L1/H1 staircase exists (neither ladder past step 1).
 bool IsPriorSrProfitSLAllowedContext()
   {
    if(!InpPriorSrProfitSLOnlyInSideways)
@@ -679,7 +765,8 @@ bool IsPriorSrProfitSLAllowedContext()
       InpEnableOvernightStaircaseGuard &&
       IsOvernightStaircaseWindowGST() &&
       !IsStaircasePausedByActiveSpike() &&
-      (g_stairLowCount == 1 || g_stairHighCount == 1))
+      ((g_stairLowCount == 1 && g_stairHighCount <= 1) ||
+       (g_stairHighCount == 1 && g_stairLowCount <= 1)))
       return true;
    return false;
   }
@@ -726,6 +813,9 @@ void ManagePriorSrProfitStopLoss()
          continue;
       // LIVE 9007: Exempt STKOPP_* rescue hedges (uses own pair-close +$0.50 & orphan trail)
       if(IsPriorSrStuckOppExemptOrder(cmt))
+         continue;
+      // LIVE 9026: Exempt STAIR_* orders from ALL P1, P2-SR & P2-BE profit SL locks
+      if(IsPriorSrStaircaseExemptOrder(cmt))
          continue;
       // LIVE 7092/8003: All other non-SPIKE orders (incl. Recovery / AIPAT_*) included in profit-side SL locking
 
@@ -878,6 +968,9 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       // LIVE 9007: Exempt STKOPP_* rescue hedges from P1-SIG tightening too
       if(IsPriorSrStuckOppExemptOrder(OrderComment()))
+         continue;
+      // LIVE 9026: Exempt STAIR_* orders from P1-SIG tightening too
+      if(IsPriorSrStaircaseExemptOrder(OrderComment()))
          continue;
 
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
