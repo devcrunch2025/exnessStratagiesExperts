@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "42.51"
+#property version     "42.55"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -53,8 +53,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
   int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-9053 100GAP (42.51) HLineCloseOpp5Per001";
+string glbVersion      = "LIVE 9057 EmaExtChartIcons LIVE 9056 EmaExtPauseOnSpike LIVE 9055 EmaExtBypassAllStairGates LIVE 9054 EmaTopBotPend500 LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-9057 100GAP (42.55) EmaExtChartIcons";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -550,6 +550,18 @@ int EMAFlipwaitingtimeMinutes =10;// 29; // Wait time after an EMA flip before r
 int SSLPeriod = 10;
 bool InpUseEMA200Filter = false;
 int  InpEMA200Period =300;// 200;//30;//200;
+// --- LIVE 9054: EMA Top SELL / EMA Down BUY Pending Orders (Method A + Method B) ---
+bool   InpEnableEmaExtremeOrders     = true;  // LIVE 9054: Place 1 pending SELL STOP per EMA TOP & 1 BUY STOP per EMA LOW
+bool   InpEmaExtEnableMethodA        = true;  // LIVE 9054: Method A — yellow EMA curve swing high/low pivot
+int    InpEmaExtMethodAPivotBars     = 10;    // LIVE 9054: Method A pivot strength (bars each side; ~2.9/day on June M1)
+double InpEmaExtMethodAMinTurnRaw    = 5.0;   // LIVE 9054: Method A min raw $ EMA turn on both sides of pivot
+bool   InpEmaExtEnableMethodB        = true;  // LIVE 9054: Method B — price stretch extreme away from EMA + break confirm
+double InpEmaExtMethodBMinDistRaw    = 600.0; // LIVE 9054: Method B min raw $ stretch above/below EMA300 (~22/day on June M1)
+double InpEmaExtLotBase              = 0.01;  // LIVE 9054: Base lot scaled by balancelomultipler
+double InpEmaExtStopLossRaw          = 500.0; // LIVE 9054: Raw $ stop loss distance from entry price
+double InpEmaExtPendingGapRaw        = 0.0;   // LIVE 9054: Pending gap (0 = use GetSSLLongShortPendingGapRaw())
+bool   InpEmaExtExemptExclusiveGates = true;  // LIVE 9054: Exempt EMAA_/EMAB_ from STAIRCASE/E-LOW/E-HIGH exclusive blocks (keeps regular same-side min gap)
+bool   InpEmaExtShowIcons            = true;  // LIVE 9057: Draw EMA-HI/EMA-LO (Method A) and ES-HI/ES-LO (Method B) icons on chart
 int  InpEMAPriceShift = 0;
 bool ShowEMALine = true;
 color EMALineColor = clrGold;
@@ -19800,6 +19812,7 @@ void OnTick()
    _mpUs = MP_Begin();
    ManageRangeRevisitReversalOrders();
    UpdateOvernightStaircaseGuard();
+   ProcessEmaExtremePendingOrders();
    UpdateSidewaysBoxEngine();
    MP_End(MP_RNGREV_MANAGE, _mpUs);
    if(!IsOptimization())
@@ -22022,6 +22035,8 @@ bool IsELowEHighOrderAllowedComment(string comment)
       StringFind(comment, "PAT_", 0) == 0 ||
       StringFind(comment, "AIPAT_", 0) == 0 ||
       StringFind(comment, "RNGREV_", 0) == 0)
+      return true;
+   if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
       return true;
    return false;
   }
@@ -26750,7 +26765,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isSslIntervalOrder = IsSslIntervalPendingComment(comment);
    bool isSidewaysOrder    = (StringFind(comment, "SDW_", 0) == 0);
    bool isStaircaseOrder   = (StringFind(comment, "STAIR_", 0) == 0);
-   if(!isSslIntervalOrder && !isSidewaysOrder && !isStaircaseOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
+   bool isEmaExtOrder      = (InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment));
+   if(!isSslIntervalOrder && !isSidewaysOrder && !isStaircaseOrder && !isEmaExtOrder && IsDayResumeFirstOrderBlockedByWeakEma(orderType, comment, true))
       return -1;
    bool isVShapeReverseOrder   = (StringFind(comment, "V_BUY_") == 0 || StringFind(comment, "V_SELL_") == 0);
    bool isSfpTrapOrder         = (StringFind(comment, "SFP_BUY_") == 0 || StringFind(comment, "SFP_SELL_") == 0 ||
@@ -26763,7 +26779,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
    bool isStuckOppOrder        = (StringFind(comment, "STKOPP_", 0) == 0);
    bool isDirectProfitOrder    = (isVShapeReverseOrder || isSfpTrapOrder || isSpikeEndRevOrder || isStuckOppOrder);
    bool isRngRevOrder       = (StringFind(comment, "RNGREV_", 0) == 0);
-   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder || isStaircaseOrder);
+   bool isPatternNoEmaCheck = (isDirectProfitOrder || isNamedPatternOrder || isRsbOrder || isTrendExhaustionOrder || isMomOrder || isRngRevOrder || isSslIntervalOrder || isSidewaysOrder || isStaircaseOrder || isEmaExtOrder);
    if(!isDirectProfitOrder && !isSslIntervalOrder && !isSidewaysOrder && !isStaircaseOrder && !IsOrderCreationAllowedByTypeSwitches(comment, true, orderType))
       return -1;
    if(!isPatternNoEmaCheck && IsBlockedByCounterEmaSteepAngle(GetOrderDirectionFromType(orderType), orderType, true, comment))
@@ -28878,6 +28894,8 @@ bool IsAllowedPendingDeleteCaller(string deleteCaller)
    if(InpSidewaysDeleteAllPendingsOnStart && deleteCaller == "SidewaysBoxPendingCleanup")
       return true;
    if(InpStaircaseUsePendingOrders && deleteCaller == "StaircasePendingCleanup")
+      return true;
+   if(InpEnableEmaExtremeOrders && deleteCaller == "EmaExtremePendingCleanup")
       return true;
    return false;
   }
@@ -39828,6 +39846,7 @@ bool IsEmaDistanceReduced50PercentSinceFlipold(int orderType = -1)
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_PriorSrWaitGuard.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_AIPatternEngine.mqh"
 #include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_InitOrderProtect.mqh"
+#include "V_EMAMULTIPLE_SMALL_LOTS_INCLUDE/V_Small_EmaExtremeOrders.mqh"
 
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+

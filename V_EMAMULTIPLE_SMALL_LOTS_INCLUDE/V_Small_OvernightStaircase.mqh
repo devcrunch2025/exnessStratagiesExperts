@@ -2283,6 +2283,8 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders || !IsStaircaseSignalActive())
       return false;
+   if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
+      return false;
    if(IsSslIntervalPendingComment(comment) || IsAnyRecoveryOrder(0, comment) ||
       StringFind(comment, "STAIR_REVH_", 0) == 0 ||
       StringFind(comment, "SPK_REV_", 0) == 0 || StringFind(comment, "RNGREV_", 0) == 0 ||
@@ -2584,6 +2586,8 @@ bool IsAllowedInStaircaseOnlyMode(string comment, string createCaller = "")
 {
    if(IsSpikeIndependentForStaircaseGate(comment))
       return true;
+   if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
+      return true;
    bool isStairOrd = (StringFind(comment, "STAIR_", 0) == 0 &&
                       (createCaller == "" || createCaller == "StaircaseStepOrders" || createCaller == "StaircaseRevHomeOptB"));
    if(InpStaircaseOnlyOrders)
@@ -2596,6 +2600,8 @@ bool IsAllowedInStaircaseOnlyMode(string comment, string createCaller = "")
 bool IsBlockedByOvernightStaircase(int orderType, string comment)
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableN2BlockAndSLLock || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return false;
+   if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
       return false;
 
    // Exempt SPIKE_*, SPK_REV_*, M7_*, and SSL 30MIN/60MIN interval pendings
