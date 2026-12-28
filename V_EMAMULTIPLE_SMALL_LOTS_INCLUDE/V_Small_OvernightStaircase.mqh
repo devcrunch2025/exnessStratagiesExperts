@@ -16,7 +16,7 @@
 #ifndef __V_SMALL_OVERNIGHT_STAIRCASE_MQH__
 #define __V_SMALL_OVERNIGHT_STAIRCASE_MQH__
 
-#define STAIR_MAX_LEVELS 20
+#define STAIR_MAX_LEVELS 50 // LIVE 9042: Raised pivot history cap from 20 to 50
 #define STAIR_OBJ_PREFIX "EA_STAIR_"
 
 // LOW ladder (protects against late SELLs after bottom reversal)
