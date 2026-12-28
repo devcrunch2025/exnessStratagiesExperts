@@ -2027,14 +2027,18 @@ double GetOvernightStaircaseMaxLot(int orderType, string orderComment = "")
       return 0.0;
    if(InpStaircaseMaxLotFromN2 <= 0.0 || orderType < 0)
       return 0.0;
+   // LIVE 9043: Apply staircase max-lot rule only while staircase signal is active
+   if(!IsStaircaseSignalActive())
+      return 0.0;
 
    int  minLotN = MathMax(1, InpStaircaseLotCapMinLevels);
+   int  sFlow   = GetStaircaseFlowDirection(minLotN);
    bool isSell  = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isBuy   = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
 
-   if(isSell && g_stairLowCount >= minLotN)
+   if(isSell && sFlow == -1)
       return InpStaircaseMaxLotFromN2;
-   if(isBuy && g_stairHighCount >= minLotN)
+   if(isBuy && sFlow == 1)
       return InpStaircaseMaxLotFromN2;
 
    return 0.0;
@@ -2046,31 +2050,39 @@ double GetOvernightStaircaseGapMultiplier(int orderType)
       return 1.0;
    if(InpStaircaseGapMultFromN2 <= 1.0 || orderType < 0)
       return 1.0;
+   // LIVE 9043: Apply staircase 2x counter-trend gap rule only while staircase signal is active
+   if(!IsStaircaseSignalActive())
+      return 1.0;
 
    int  minGapN = MathMax(1, InpStaircaseLotCapMinLevels);
+   int  sFlow   = GetStaircaseFlowDirection(minGapN);
    bool isSell  = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    bool isBuy   = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
 
    // Counter-trend spacing protection:
-   // - Market moving UP   (HIGH ladder N >= 2) -> 2x gap for SELL orders only
-   // - Market moving DOWN (LOW ladder  N >= 2) -> 2x gap for BUY orders only
-   if(isSell && g_stairHighCount >= minGapN)
+   // - Active UP staircase   (sFlow == +1) -> 2x gap for SELL orders only
+   // - Active DOWN staircase (sFlow == -1) -> 2x gap for BUY orders only
+   if(isSell && sFlow == 1)
       return InpStaircaseGapMultFromN2;
-   if(isBuy && g_stairLowCount >= minGapN)
+   if(isBuy && sFlow == -1)
       return InpStaircaseGapMultFromN2;
 
    return 1.0;
 }
 
-// LIVE 8028: Read current staircase direction from previous steps (no EMA angle needed)
-// Returns: -1 = TOP->BOTTOM (down staircase L1..LN), +1 = BOTTOM->TOP (up staircase H1..HN), 0 = unclear/sideways
+// LIVE 8028/9043: Read ACTIVE staircase direction from previous steps (no EMA angle needed).
+// Returns: -1 = active TOP->BOTTOM (unarmed/unblocked, Close[1] <= L(N-1)),
+//          +1 = active BOTTOM->TOP (unarmed/unblocked, Close[1] >= H(N-1)),
+//           0 = inactive/stalled/reclaimed/sideways.
 int GetStaircaseFlowDirection(int minSteps = 2)
 {
    if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
       return 0;
    int req = (minSteps < 1) ? 1 : minSteps;
-   bool downOk = (g_stairLowCount  >= req && !g_stairLowSellBlocked);
-   bool upOk   = (g_stairHighCount >= req && !g_stairHighBuyBlocked);
+   bool downOk = (g_stairLowCount  >= req && !g_stairLowSellBlocked && !g_stairLowArmed &&
+                  (g_stairLowCount < 2  || Close[1] <= g_stairLowPrices[g_stairLowCount - 2]));
+   bool upOk   = (g_stairHighCount >= req && !g_stairHighBuyBlocked && !g_stairHighArmed &&
+                  (g_stairHighCount < 2 || Close[1] >= g_stairHighPrices[g_stairHighCount - 2]));
    if(downOk && !upOk)
       return -1;
    if(upOk && !downOk)
@@ -2085,10 +2097,10 @@ int GetStaircaseFlowDirection(int minSteps = 2)
    return 0;
 }
 
-// LIVE 8040: True when staircase is STRONG in order direction (N >= minSteps, not armed/reversed/blocked, not paused by Spike)
+// LIVE 8040/9043: True when staircase signal is ACTIVE and STRONG in order direction (N >= minSteps)
 bool IsStrongSameDirStaircase(bool isBuy, int minSteps = 3)
 {
-   if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+   if(!IsStaircaseSignalActive())
       return false;
    int req = (minSteps < 1) ? 1 : minSteps;
    int sFlow = GetStaircaseFlowDirection(req);
@@ -2097,13 +2109,11 @@ bool IsStrongSameDirStaircase(bool isBuy, int minSteps = 3)
    return (sFlow == -1 && g_stairLowCount >= req && !g_stairLowArmed && !g_stairLowSellBlocked);
 }
 
-// LIVE 8029: Shared staircase double-confirmation before blocking any BUY/SELL S&R, H-Line, Sweep, or Edge gate.
-// Returns true (= DO NOT BLOCK) when staircase confirms order flow:
-//   - SELL confirmed by TOP->BOTTOM down staircase (sFlow == -1)
-//   - BUY  confirmed by BOTTOM->TOP up staircase   (sFlow == +1)
+// LIVE 8029/9043: Shared staircase double-confirmation before blocking any BUY/SELL S&R, H-Line, Sweep, or Edge gate.
+// Returns true (= DO NOT BLOCK) only when staircase signal is ACTIVE and confirms order flow.
 bool IsStaircaseConfirmingBypassBlock(int orderType, string comment, string blockName)
 {
-   if(IsStaircasePausedByActiveSpike())
+   if(!IsStaircaseSignalActive())
       return false;
    if(!InpStaircaseDoubleConfirmAllBlocks && !InpPriorSrBypassOnStaircaseFlow)
       return false;
@@ -2145,7 +2155,7 @@ bool IsStaircaseConfirmingBypassBlock(int orderType, string comment, string bloc
 // Exempts reversal, sideways, range-revisit, stuck-opposite, V, T3, M7, interval & recovery orders.
 bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders || IsStaircasePausedByActiveSpike())
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders || !IsStaircaseSignalActive())
       return false;
    if(IsSslIntervalPendingComment(comment) || IsAnyRecoveryOrder(0, comment) ||
       StringFind(comment, "STAIR_REVH_", 0) == 0 ||
