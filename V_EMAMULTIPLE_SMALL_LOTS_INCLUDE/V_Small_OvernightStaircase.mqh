@@ -999,6 +999,73 @@ void UpdateOvernightStaircaseGuard()
    ProtectOrdersNearL1H1();
 }
 
+// LIVE 9050: Return +(0.01 * mult) lot boost for new STAIR_* orders when any opposite STAIR_* market order
+// with base lot == (0.01 * mult) is > $500 raw price distance in the loss direction (BUY: Open-Bid>$500, SELL: Ask-Open>$500).
+double GetStaircaseOppLossLotAdd(int orderType, string orderComment = "")
+{
+   if(!InpStaircaseOppLossLotBoostEnable || InpStaircaseOppLossDistRaw <= 0.0 || InpStaircaseOppLossAddLot <= 0.0)
+      return 0.0;
+   if(orderComment != "" && StringFind(orderComment, "STAIR_", 0) != 0)
+      return 0.0;
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuy && !isSell)
+      return 0.0;
+
+   double mult      = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double baseUnit  = NormalizeLots(((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01) * mult);
+   double addScaled = NormalizeLots(InpStaircaseOppLossAddLot * mult);
+   if(baseUnit <= 0.0 || addScaled <= 0.0)
+      return 0.0;
+
+   int prevTkt = OrderTicket();
+   RefreshRates();
+   int oppType = isBuy ? OP_SELL : OP_BUY;
+   bool matched = false;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != oppType)
+         continue;
+      if(StringFind(OrderComment(), "STAIR_", 0) != 0)
+         continue;
+      if(MathAbs(OrderLots() - baseUnit) > 1e-6)
+         continue;
+      double lossDist = (oppType == OP_BUY) ? (OrderOpenPrice() - Bid) : (Ask - OrderOpenPrice());
+      if(lossDist > InpStaircaseOppLossDistRaw)
+      {
+         matched = true;
+         break;
+      }
+   }
+   if(prevTkt > 0 && !OrderSelect(prevTkt, SELECT_BY_TICKET))
+      prevTkt = 0;
+
+   return matched ? addScaled : 0.0;
+}
+
+double GetEffectiveStaircaseOrderLot(bool isBuy, string orderComment)
+{
+   double mult    = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double baseLot = NormalizeLots(((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01) * mult);
+   double addLot  = GetStaircaseOppLossLotAdd(isBuy ? OP_BUY : OP_SELL, orderComment);
+   double effLot  = NormalizeLots(baseLot + addLot);
+   if(addLot > 0.0)
+   {
+      static datetime s_lastStairBoostLogT = 0;
+      datetime nowB = TimeCurrent();
+      if(s_lastStairBoostLogT == 0 || (nowB - s_lastStairBoostLogT) >= 60 || nowB < s_lastStairBoostLogT)
+      {
+         s_lastStairBoostLogT = nowB;
+         PrintFormat(">>> [STAIRCASE OPP LOSS LOT BOOST] '%s' %s lot %.2f -> %.2f (opp STAIR_%s %.2fL > $%.0f raw loss dist | mult=%.0fX)",
+                     orderComment, (isBuy ? "BUY" : "SELL"), baseLot, effLot,
+                     (isBuy ? "SELL" : "BUY"), baseLot, InpStaircaseOppLossDistRaw, mult);
+      }
+   }
+   return effLot;
+}
+
 // LIVE 8033: Execute strictly 1 max order per confirmed staircase step based on staircase flow & H-line observation
 // LIVE 9014/9015: Strict min raw $ price gap between same-side STAIR_* and pattern-family orders (BUY vs BUY, SELL vs SELL).
 bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string stepTag, int pendSeq, int &loggedSeqRef)
@@ -1263,7 +1330,7 @@ void TryExecuteStaircaseStepOrderForSide(bool isBuy)
       return;
 
    RefreshRates();
-   double lots = NormalizeLots((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01);
+   double lots = GetEffectiveStaircaseOrderLot(isBuy, "STAIR_" + sideLbl + "_" + stepTag);
    if(lots <= 0.0)
       return;
 
@@ -1490,7 +1557,7 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
    if(GetTotalEAOrders() >= MaxOpenOrders)
       return;
 
-   double lots = NormalizeLots((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01);
+   double lots = GetEffectiveStaircaseOrderLot(orderBuy, "STAIR_REVH_" + (orderBuy ? "BUY_" : "SELL_") + stepTag);
    if(lots <= 0.0)
       return;
 
@@ -1622,7 +1689,7 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
       return;
 
    RefreshRates();
-   double lots = NormalizeLots((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01);
+   double lots = GetEffectiveStaircaseOrderLot(isBuy, "STAIR_" + sideLbl + "_" + stepTag + "_C");
    if(lots <= 0.0)
       return;
 
