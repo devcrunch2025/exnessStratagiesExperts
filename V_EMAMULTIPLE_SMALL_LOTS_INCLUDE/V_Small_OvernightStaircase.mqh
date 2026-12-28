@@ -974,6 +974,109 @@ bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string ste
    return false;
 }
 
+// LIVE 9034: Staircase pending-order helpers (uses SSL pending gap + regular SSL SL/TP; max 1 per side; cleanup on flip / N-1 reclaim)
+int CountActiveStaircasePendings(bool isBuy)
+{
+   int cnt = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(StringFind(OrderComment(), "STAIR_", 0) != 0)
+         continue;
+      int ot = OrderType();
+      if(isBuy  && (ot == OP_BUYSTOP || ot == OP_BUYLIMIT))
+         cnt++;
+      if(!isBuy && (ot == OP_SELLSTOP || ot == OP_SELLLIMIT))
+         cnt++;
+   }
+   return cnt;
+}
+
+void DeleteStaircasePendingsForSide(bool isBuy, string reason)
+{
+   int tkts[];
+   int n = 0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(StringFind(OrderComment(), "STAIR_", 0) != 0)
+         continue;
+      int ot = OrderType();
+      bool match = isBuy ? (ot == OP_BUYSTOP || ot == OP_BUYLIMIT)
+                         : (ot == OP_SELLSTOP || ot == OP_SELLLIMIT);
+      if(!match)
+         continue;
+      ArrayResize(tkts, n + 1);
+      tkts[n++] = OrderTicket();
+   }
+   for(int k = 0; k < n; k++)
+   {
+      if(SafeOrderDelete(tkts[k], clrOrange, "StaircasePendingCleanup", reason))
+         LogEAEvent("INFO", "STAIR_PEND_DELETED",
+                    StringFormat("#%d %s pending deleted | %s", tkts[k], (isBuy ? "BUY" : "SELL"), reason));
+   }
+}
+
+void CleanupStaircasePendingOrders()
+{
+   if(!InpStaircaseUsePendingOrders)
+      return;
+   int minSteps = MathMax(2, InpStaircaseOrderMinSteps);
+   if(InpStaircaseOrderMode == 1)
+   {
+      bool highOk = (g_stairHighCount >= minSteps && Close[1] < g_stairHighPrices[g_stairHighCount - 2]);
+      bool lowOk  = (g_stairLowCount  >= minSteps && Close[1] > g_stairLowPrices[g_stairLowCount - 2]);
+      if(!highOk) DeleteStaircasePendingsForSide(false, "STAIR REVH SELL invalidated");
+      if(!lowOk)  DeleteStaircasePendingsForSide(true,  "STAIR REVH BUY invalidated");
+      return;
+   }
+
+   int sFlow = GetStaircaseFlowDirection(minSteps);
+   if(sFlow == 1)
+   {
+      DeleteStaircasePendingsForSide(false, "Staircase flipped UP -> delete opposite SELL pending");
+      if(g_stairHighArmed || g_stairHighBuyBlocked || g_stairHighCount < minSteps ||
+         Close[1] < g_stairHighPrices[g_stairHighCount - 2])
+         DeleteStaircasePendingsForSide(true, "UP staircase reclaimed H(N-1) / stalled");
+   }
+   else if(sFlow == -1)
+   {
+      DeleteStaircasePendingsForSide(true, "Staircase flipped DOWN -> delete opposite BUY pending");
+      if(g_stairLowArmed || g_stairLowSellBlocked || g_stairLowCount < minSteps ||
+         Close[1] > g_stairLowPrices[g_stairLowCount - 2])
+         DeleteStaircasePendingsForSide(false, "DOWN staircase reclaimed L(N-1) / stalled");
+   }
+   else
+   {
+      DeleteStaircasePendingsForSide(true,  "Staircase flow inactive / reclaimed N-1");
+      DeleteStaircasePendingsForSide(false, "Staircase flow inactive / reclaimed N-1");
+   }
+}
+
+void ResolveStaircaseOrderTypeAndPrice(bool isBuy, int &outOrderType, double &outEntryPx)
+{
+   RefreshRates();
+   if(!InpStaircaseUsePendingOrders)
+   {
+      outOrderType = isBuy ? OP_BUY : OP_SELL;
+      outEntryPx   = isBuy ? Ask : Bid;
+      return;
+   }
+   double minStop = GetRequiredStopDistance();
+   int    pendOp  = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
+   double pendGap = GetSSLLongShortPendingGapRaw(pendOp, false);
+   if(pendGap < minStop)
+      pendGap = minStop;
+   outOrderType = pendOp;
+   outEntryPx   = NormalizeDouble(isBuy ? (Ask + pendGap) : (Bid - pendGap), Digits);
+}
+
 void TryExecuteStaircaseStepOrderForSide(bool isBuy)
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders)
@@ -1096,8 +1199,18 @@ void TryExecuteStaircaseStepOrderForSide(bool isBuy)
    if(lots <= 0.0)
       return;
 
+   if(InpStaircaseUsePendingOrders && InpStaircaseMaxPendPerSide > 0 &&
+      CountActiveStaircasePendings(isBuy) >= InpStaircaseMaxPendPerSide)
+   {
+      string pTxt = "PEND FULL " + stepTag;
+      if(isBuy) g_stairHighOrderStatus = pTxt;
+      else      g_stairLowOrderStatus  = pTxt;
+      return;
+   }
+
    int    orderType = isBuy ? OP_BUY : OP_SELL;
    double entryPx   = isBuy ? Ask : Bid;
+   ResolveStaircaseOrderTypeAndPrice(isBuy, orderType, entryPx);
    bool   gapBlk    = isBuy
                       ? IsStaircaseOrderBlockedBySameTypeGap(true,  entryPx, stepTag, pendSeq, g_stairHighWaitLoggedSeq)
                       : IsStaircaseOrderBlockedBySameTypeGap(false, entryPx, stepTag, pendSeq, g_stairLowWaitLoggedSeq);
@@ -1313,7 +1426,17 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
    if(lots <= 0.0)
       return;
 
+   if(InpStaircaseUsePendingOrders && InpStaircaseMaxPendPerSide > 0 &&
+      CountActiveStaircasePendings(orderBuy) >= InpStaircaseMaxPendPerSide)
+   {
+      string pTxtR = "PEND FULL " + stepTag;
+      if(isUpLadder) g_stairHighOrderStatus = pTxtR;
+      else           g_stairLowOrderStatus  = pTxtR;
+      return;
+   }
+
    int    orderType = orderBuy ? OP_BUY : OP_SELL;
+   ResolveStaircaseOrderTypeAndPrice(orderBuy, orderType, entryPx);
    bool   gapBlkR   = isUpLadder
                       ? IsStaircaseOrderBlockedBySameTypeGap(orderBuy, entryPx, stepTag, pendSeq, g_stairHighWaitLoggedSeq)
                       : IsStaircaseOrderBlockedBySameTypeGap(orderBuy, entryPx, stepTag, pendSeq, g_stairLowWaitLoggedSeq);
@@ -1383,7 +1506,8 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       int ot = OrderType();
-      if((ot == OP_BUY || ot == OP_SELL) && StringFind(OrderComment(), "STAIR_", 0) == 0)
+      if((ot == OP_BUY || ot == OP_SELL || ot == OP_BUYSTOP || ot == OP_SELLSTOP) &&
+         StringFind(OrderComment(), "STAIR_", 0) == 0)
          openStairCnt++;
    }
    if(openStairCnt > 0)
@@ -1428,8 +1552,13 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
    if(lots <= 0.0)
       return;
 
+   if(InpStaircaseUsePendingOrders && InpStaircaseMaxPendPerSide > 0 &&
+      CountActiveStaircasePendings(isBuy) >= InpStaircaseMaxPendPerSide)
+      return;
+
    int    orderType = isBuy ? OP_BUY : OP_SELL;
    double entryPx   = isBuy ? Ask : Bid;
+   ResolveStaircaseOrderTypeAndPrice(isBuy, orderType, entryPx);
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_%s_%s_C", sideLbl, stepTag);
    double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
@@ -1478,6 +1607,7 @@ void TryExecuteStaircaseStepOrders()
 {
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableOrders || IsStaircasePausedByActiveSpike())
       return;
+   CleanupStaircasePendingOrders(); // LIVE 9034: Delete opposite/stale STAIR_* pendings on flip or N-1 reclaim
    if(InpStaircaseOrderMode == 1)
    {
       TryExecuteStaircaseRevHomeOrderForSide(false); // Down ladder L(N-1) reclaim -> BUY back to TOP/EMA200
