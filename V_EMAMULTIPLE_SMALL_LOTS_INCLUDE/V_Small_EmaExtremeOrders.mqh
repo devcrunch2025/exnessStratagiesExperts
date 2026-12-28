@@ -11,6 +11,7 @@
 #define __V_SMALL_EMA_EXTREME_ORDERS_MQH__
 
 datetime g_emaExtLastBarTime       = 0;
+bool     g_emaExtIconsBackfilled   = false;
 datetime g_emaExtLastATopTime      = 0;
 datetime g_emaExtLastALowTime      = 0;
 double   g_emaExtATopPendPeak      = 0.0;
@@ -35,14 +36,15 @@ bool IsEmaExtremeOrderComment(string comment)
 }
 
 // LIVE 9057: Draw EMA High / Low signal icons & compact labels on chart (EMA-HI/EMA-LO = Method A, ES-HI/ES-LO = Method B)
-void DrawEmaExtremeIcon(string idTag, datetime t, double refPrice, bool isTop, string labelTxt, color clr, int arrowCode, string tip)
+void DrawEmaExtremeIcon(string idTag, datetime t, double refPrice, bool isTop, string labelTxt, color clr, int arrowCode, string tip, int atrShift = 1)
 {
    if(!InpEmaExtShowIcons || IsOptimization() || t <= 0 || refPrice <= 0.0)
       return;
    if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting && g_dailyEquityTradingBlocked)
       return;
 
-   double atr1 = iATR(Symbol(), Period(), 14, 1);
+   if(atrShift < 1) atrShift = 1;
+   double atr1 = iATR(Symbol(), Period(), 14, atrShift);
    double padI = MathMax(Point * 70.0, atr1 * 0.40);
    double padT = MathMax(Point * 155.0, atr1 * 0.95);
    double yArr = isTop ? (refPrice + padI) : (refPrice - padI);
@@ -192,10 +194,163 @@ int PlaceEmaExtremePendingOrder(bool isBuy, string cmtPrefix, double refExtremeP
    return tkt;
 }
 
+// LIVE 9058: Backfill historical EMA-HI/EMA-LO (Method A) and ES-HI/ES-LO (Method B) icons on load (icons only; no orders)
+void BackfillEmaExtremeIcons()
+{
+   if(g_emaExtIconsBackfilled)
+      return;
+   if(!InpEmaExtShowIcons || InpEmaExtIconBackfillBars <= 0 || IsOptimization())
+   {
+      g_emaExtIconsBackfilled = true;
+      return;
+   }
+   if((IsTesting() || IsOptimization()) && InpHideVisualsWhenPausedInTesting && g_dailyEquityTradingBlocked)
+      return;
+
+   int pivN = MathMax(2, InpEmaExtMethodAPivotBars);
+   int maxAvail = Bars - InpEMA200Period - 5;
+   if(maxAvail < pivN * 2 + 5)
+      return;
+
+   int count = MathMin(maxAvail, InpEmaExtIconBackfillBars + pivN + 2);
+   double emaArr[];
+   ArrayResize(emaArr, count);
+   // Index 0 = oldest shift (count), index (count-1) = shift 1
+   for(int i = 0; i < count; i++)
+   {
+      int s = count - i;
+      emaArr[i] = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, s);
+   }
+
+   int cntA = 0, cntB = 0;
+
+   // Method A backfill: yellow EMA curve swing pivots
+   if(InpEmaExtEnableMethodA)
+   {
+      double minTurn = MathMax(0.0, InpEmaExtMethodAMinTurnRaw);
+      for(int i = pivN; i < count - pivN; i++)
+      {
+         int s = count - i;
+         int confShift = s - pivN;
+         if(confShift < 1)
+            continue;
+         double emaPiv = emaArr[i];
+         if(emaPiv <= 0.0)
+            continue;
+         bool isTop = true, isLow = true;
+         for(int j = 1; j <= pivN; j++)
+         {
+            if(emaPiv <= emaArr[i - j] || emaPiv < emaArr[i + j]) isTop = false;
+            if(emaPiv >= emaArr[i - j] || emaPiv > emaArr[i + j]) isLow = false;
+         }
+         double emaL = emaArr[i - pivN];
+         double emaR = emaArr[i + pivN];
+         datetime pivT = Time[s];
+         double confEmaDist = (emaArr[i + pivN] > 0.0) ? MathAbs(Close[confShift] - emaArr[i + pivN]) : 0.0;
+         if(InpEmaExtMinEmaDistanceRaw > 0.0 && confEmaDist < InpEmaExtMinEmaDistanceRaw)
+            continue;
+
+         if(isTop && (minTurn <= 0.0 || ((emaPiv - emaL) >= minTurn && (emaPiv - emaR) >= minTurn)))
+         {
+            if(Close[confShift] < Close[confShift + 1] || Close[confShift] < emaPiv)
+            {
+               string rsnA = StringFormat("EMA%d TOP pivot %.2f @ %s (turn $%.1f/$%.1f) [HIST]",
+                                          InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaPiv - emaL, emaPiv - emaR);
+               DrawEmaExtremeIcon("ATOP", pivT, emaPiv, true, "EMA-HI", clrGold, 226, rsnA, s);
+               cntA++;
+            }
+         }
+         if(isLow && (minTurn <= 0.0 || ((emaL - emaPiv) >= minTurn && (emaR - emaPiv) >= minTurn)))
+         {
+            if(Close[confShift] > Close[confShift + 1] || Close[confShift] > emaPiv)
+            {
+               string rsnAL = StringFormat("EMA%d LOW pivot %.2f @ %s (turn $%.1f/$%.1f) [HIST]",
+                                           InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaL - emaPiv, emaR - emaPiv);
+               DrawEmaExtremeIcon("ALOW", pivT, emaPiv, false, "EMA-LO", clrAqua, 225, rsnAL, s);
+               cntA++;
+            }
+         }
+      }
+   }
+
+   // Method B backfill: price stretch extremes away from EMA300 + reversal close confirm
+   if(InpEmaExtEnableMethodB && InpEmaExtMethodBMinDistRaw > 0.0)
+   {
+      int st = 0;
+      double pk = 0.0, tr = 0.0;
+      datetime pkT = 0, trT = 0, lastTop = 0, lastLow = 0;
+      int pkShift = 1, trShift = 1;
+      double minD = InpEmaExtMethodBMinDistRaw;
+
+      for(int i = 1; i < count; i++)
+      {
+         int s = count - i;
+         double ema1 = emaArr[i];
+         if(ema1 <= 0.0)
+            continue;
+         double dist = Close[s] - ema1;
+
+         if(dist >= minD)
+         {
+            if(st != 1)
+            {
+               st = 1; pk = High[s]; pkT = Time[s]; pkShift = s;
+            }
+            else if(High[s] > pk)
+            {
+               pk = High[s]; pkT = Time[s]; pkShift = s;
+            }
+            else if(pkT != lastTop && Close[s] < Low[s + 1] && Close[s] < Close[s + 1])
+            {
+               string rsnB = StringFormat("EMA%d stretch TOP +$%.0f (Peak=%.2f @ %s) [HIST]",
+                                          InpEMA200Period, pk - ema1, pk, TimeToString(pkT, TIME_MINUTES));
+               DrawEmaExtremeIcon("BTOP", pkT, pk, true, "ES-HI", clrOrangeRed, 242, rsnB, pkShift);
+               lastTop = pkT;
+               st = 0;
+               cntB++;
+            }
+         }
+         else if(dist <= -minD)
+         {
+            if(st != -1)
+            {
+               st = -1; tr = Low[s]; trT = Time[s]; trShift = s;
+            }
+            else if(Low[s] < tr)
+            {
+               tr = Low[s]; trT = Time[s]; trShift = s;
+            }
+            else if(trT != lastLow && Close[s] > High[s + 1] && Close[s] > Close[s + 1])
+            {
+               string rsnBL = StringFormat("EMA%d stretch LOW -$%.0f (Trough=%.2f @ %s) [HIST]",
+                                           InpEMA200Period, ema1 - tr, tr, TimeToString(trT, TIME_MINUTES));
+               DrawEmaExtremeIcon("BLOW", trT, tr, false, "ES-LO", clrSpringGreen, 241, rsnBL, trShift);
+               lastLow = trT;
+               st = 0;
+               cntB++;
+            }
+         }
+         else if(MathAbs(dist) < minD * 0.5)
+         {
+            st = 0;
+         }
+      }
+   }
+
+   g_emaExtIconsBackfilled = true;
+   if(!IsTesting() && !IsOptimization())
+      ChartRedraw(0);
+   LogEAEvent("INFO", "EMA_EXTREME_BACKFILL",
+              StringFormat("Backfilled EMA extreme icons (bars=%d | MethodA=%d | MethodB=%d | MinTurn=$%.1f | MinDist=$%.0f | icons only)",
+                           count, cntA, cntB, InpEmaExtMethodAMinTurnRaw, InpEmaExtMethodBMinDistRaw));
+}
+
 void ProcessEmaExtremePendingOrders()
 {
    if(!InpEnableEmaExtremeOrders || !EAStartupComplete || Bars < InpEMA200Period + InpEmaExtMethodAPivotBars * 2 + 5)
       return;
+   if(!g_emaExtIconsBackfilled)
+      BackfillEmaExtremeIcons();
    if(Time[0] == g_emaExtLastBarTime)
       return;
 
@@ -206,6 +361,16 @@ void ProcessEmaExtremePendingOrders()
       return;
 
    g_emaExtLastBarTime = Time[0];
+
+   // LIVE 9063: Require minimum raw $ |Close[1] - EMA300| before evaluating Method A / Method B signals & orders
+   double curEma1    = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+   double curEmaDist = (curEma1 > 0.0) ? MathAbs(Close[1] - curEma1) : 0.0;
+   if(InpEmaExtMinEmaDistanceRaw > 0.0 && curEmaDist < InpEmaExtMinEmaDistanceRaw)
+   {
+      if(InpEmaExtMethodBMinDistRaw > 0.0 && curEmaDist < InpEmaExtMethodBMinDistRaw * 0.5)
+         g_emaExtBState = 0;
+      return;
+   }
 
    // ===== METHOD A: Yellow EMA300 curve confirmed swing high (TOP->SELL) / swing low (LOW->BUY) =====
    if(InpEmaExtEnableMethodA)

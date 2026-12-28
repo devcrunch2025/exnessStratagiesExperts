@@ -1353,7 +1353,7 @@ void TryExecuteStaircaseStepOrderForSide(bool isBuy)
       return;
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_%s_%s", sideLbl, stepTag);
-   double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
+   double slDist    = MathMax(minStop, ((InpStaircaseOrderStopLossRaw > 0.0) ? InpStaircaseOrderStopLossRaw : GetDynamicStopLossRawPriceGap(cmt)));
    double tpDist    = MathMax(minStop, GetDynamicTakeProfitRawPriceGap(cmt));
    double slPx      = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
    double tpPx      = NormalizeDouble(isBuy ? (entryPx + tpDist) : (entryPx - tpDist), Digits);
@@ -1579,7 +1579,7 @@ void TryExecuteStaircaseRevHomeOrderForSide(bool isUpLadder)
       return;
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_REVH_%s_%s", sideLbl, stepTag);
-   double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
+   double slDist    = MathMax(minStop, ((InpStaircaseOrderStopLossRaw > 0.0) ? InpStaircaseOrderStopLossRaw : GetDynamicStopLossRawPriceGap(cmt)));
    double tpDist    = InpStaircaseRevHomeUseHomeAsTP
                       ? MathMax(minStop, distHome)
                       : MathMax(minStop, GetDynamicTakeProfitRawPriceGap(cmt));
@@ -1702,7 +1702,7 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
    ResolveStaircaseOrderTypeAndPrice(isBuy, orderType, entryPx);
    double minStop   = GetRequiredStopDistance();
    string cmt       = StringFormat("STAIR_%s_%s_C", sideLbl, stepTag);
-   double slDist    = MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
+   double slDist    = MathMax(minStop, ((InpStaircaseOrderStopLossRaw > 0.0) ? InpStaircaseOrderStopLossRaw : GetDynamicStopLossRawPriceGap(cmt)));
    double tpDist    = MathMax(minStop, GetDynamicTakeProfitRawPriceGap(cmt));
    double slPx      = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
    double tpPx      = NormalizeDouble(isBuy ? (entryPx + tpDist) : (entryPx - tpDist), Digits);
@@ -1967,8 +1967,25 @@ bool UpdateStaircaseSidewaysWarnStage(bool isUpLadder, datetime nowT, int revMin
 
 void MonitorStaircaseRevCloseSmallLoss()
 {
+   // LIVE 9062: PERMANENTLY DISABLED per user request
+   g_stairRevLossStatus = "DISABLED";
+   return;
+
    if(!InpEnableOvernightStaircaseGuard || !InpStaircaseEnableRevLossClose || IsStaircasePausedByActiveSpike())
       return;
+
+   // LIVE 9061: Run W1/W2/W3 reversal loss monitor ONLY after staircase signal is OFF
+   if(InpStaircaseRevLossOnlyWhenSignalOff && IsStaircaseSignalActive())
+   {
+      g_stairHighWarnStage     = 0;
+      g_stairLowWarnStage      = 0;
+      g_stairHighWarnStallMin  = 0;
+      g_stairLowWarnStallMin   = 0;
+      g_stairHighWarn2ModCount = 0;
+      g_stairLowWarn2ModCount  = 0;
+      g_stairRevLossStatus     = "WAIT STAIR OFF";
+      return;
+   }
 
    double pct = InpStaircaseRevLossProfitPct;
    if(pct <= 0.0 || pct > 1.0)
