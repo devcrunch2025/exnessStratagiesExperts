@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "42.44"
+#property version     "42.46"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -53,19 +53,19 @@ CheckBasketProfitClose  Total open basket profit
   bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
   int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-9046 100GAP (42.44) ELowHighExclusiveMode";
+string glbVersion      = "LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-9048 100GAP (42.46) HLineMinBounce150";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 bool   InpEnforceGlobalMinSameOrderGap = true; // LIVE 9038: Enforce MinimumSameOrderGapRawMatched between ALL BUY vs BUY and ALL SELL vs SELL orders (incl. AIPAT_, STAIR_, SSL, raw OrderSend)
-double StopLossRawPriceGap =20000;//10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
+double StopLossRawPriceGap =20000;//5000;//1000;//20000;//10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap
 int AccountMultiplierLOT =2000;//1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
 double InpMaxOrderLotSize        = 0.02;  // Strict max lot size (0.02 * mult) for ALL non-SSL order types; SSL Long/Short may exceed via float-loss boost
 bool   InpMaxOrderLotScaleByMult = true;  // Always scale max lot cap by balancelomultipler (0.02 * mult: 1X=0.02, 2X=0.04)
 
 
-double firstRawGap =20000;// 10000;//5000;//2500.0;//5000;// partial close lot 0.01 raw gap starting 
+double firstRawGap =20000;//5000;//1000;//20000;// 10000;//5000;//2500.0;//5000;// partial close lot 0.01 raw gap starting 
 double rawGapStep  = 2500.0;
 
 double InpSSLOrderLotSize = 0.01; // Starting lot size (0.01 * balancelomultipler) for regular SSL orders
@@ -488,8 +488,8 @@ bool   g_trendExhaustionPatternWasActive = false; // One entry attempt per conti
 // =========================================================================
 // FLIP Basket Support Order Settings (Ported from V-ScalpingBot.mq4)
 // =========================================================================
-double FLIPBasketSupportStopLossRaw =20000;//1000;//10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
-double FlipBaksetOrderStopLossRaw = 20000;//1000;//10000;//200.0;   // Alias matching FlipBakset naming
+double FLIPBasketSupportStopLossRaw =20000;//5000;//1000;//20000;//1000;//10000;//4000;// FLIP-specific raw SL gap; 0 falls back to StopLossRawPriceGap
+double FlipBaksetOrderStopLossRaw = 20000;//5000;//1000;//20000;//1000;//10000;//200.0;   // Alias matching FlipBakset naming
 double FlipBaksetOrderStopLossUSD = 200.0;   // Kept for backward compatibility
 bool   InpEnableFLIPBasketSupportOrders =false;// true;//false; // Disabled: Do not create FLIPBasketSupport orders
 bool   OnlyAllowFLIPBasketSupportOrders = false; // TEST ISOLATION: When true, blocks ALL orders in SafeOrderSend except FLIPBasketSupport
@@ -585,6 +585,8 @@ int    InpSweepPivotLen                = 3;      // Pivot Strength (bars each si
 int    InpLsdSweepMaxDisplayMinutes    = 0;      // LSD Line Max Display Minutes (0 = Real-Time from Pivot 1 until Swept/Mitigated)
 int    InpSweepExtendBars              = 15;     // Extend Liquidity Levels (bars forward on M1 = 15 min)
 double InpSweepToleranceATR            = 0.15;   // Equal High/Low ATR Tolerance (multiplier of ATR 14)
+double InpSweepMinBounceRaw            = 150.0;  // LIVE 9048: Min raw $ bounce/drop between Pivot 1 & Pivot 2 to form EQH-R / EQL-G line (0 = off)
+int    InpSweepMinPivotBarGap          = 0;      // LIVE 9048: Optional min bars between Pivot 1 & Pivot 2 (0 = off; June test showed barGap>=15 drops 92% of lines)
 bool   InpShowSweepLevels              = true;   // Show Liquidity Levels (EQH / EQL lines)
 bool   InpShowSweepLabels              = true;   // Show Sweep Text Badges on Chart
 bool   InpShowLiquidityPivotCircles    = true;   // Show only confirmed EQH/EQL pivot circles
@@ -775,6 +777,8 @@ bool   InpLineBreakoutTightenProfitOnly  = true;  // LIVE 9035: Red/GreenLineEnd
 bool   InpBlockCounterStrongEmaEntries   = true;  // LIVE 9035: Block STAIR_BUY/SSL Long when EMADir=-1 & Angle30<=-2deg (and SELL mirror in strong bull)
 double InpBlockCounterStrongEmaAngleDeg  = 2.0;   // LIVE 9035: Min |EMA30 angle| to block counter-trend STAIR_* / SSL Long/Short entries
 bool   InpStaircaseStopOrdersAtMaxLevels = false; // LIVE 9041/9042: false = keep creating STAIR_* step/cont orders at STAIR_MAX_LEVELS (50) sliding cap (was true in 9035)
+bool   InpStaircaseLocalReversalReset    = true;  // LIVE 9047 (Option A): Re-seed fresh opposite ladder from peak/trough when active ladder breaks N-1 (offset=2) or N-2 (offset=3)
+int    InpStaircaseLocalResetOffset      = 2;     // LIVE 9047: 2 = break of N-1 step, 3 = break of N-2 step
 double InpStaircaseRevHomeMinDistRaw     = 250.0; // LIVE 8036: Min raw $ distance from home (BOT/TOP or EMA200) to open Return-to-Home order
 double InpStaircaseRevHomeMaxDistRaw     = 1200.0;// LIVE 8036: Max raw $ distance from home (0=no cap; avoids >$1200 runaway breakouts)
 bool   InpStaircaseRevHomeUseHomeAsTP    = false; // LIVE 8036: FALSE=unified EA exits (TP/SL + ladder + P1/P2) | TRUE=TP directly at home price
@@ -1216,7 +1220,7 @@ double InpLsdRecoveryTriggerLossUSD         = 1.0;   // Min loss in USD (>$1.00)
 double InpLsdRecoveryLevelToleranceRaw      = 50.0;  // Max raw distance ($50) from EQL/EQH line to trigger recovery
 double InpLsdRecoveryLotMultiplier          = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpLsdRecoveryBasketProfitUSD        = 0.50;  // Net profit target in USD (>$0.50) to close parent + recovery basket
-double InpLsdRecoveryStopLossRaw            = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 2 Recovery order
+double InpLsdRecoveryStopLossRaw            = 20000;//5000;//1000;//20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 2 Recovery order
 double InpLsdRecoveryTakeProfitRaw          = 4000;//3000;//500.0; // TakeProfit raw points ($500) for Type 2 Recovery order
 int    InpLsdRecoveryMaxActiveOrders        = 1;     // Max simultaneous active Type 2 Recovery orders (default 1)
 
@@ -1234,7 +1238,7 @@ double InpType3MinEmaDistanceRaw            = 100.0; // Min raw distance ($100 r
 double InpType3TriggerLossUSD               = 2.0;   // Min loss in USD (>$2.00) on parent order (Mode 1 trigger)
 double InpType3LotMultiplier                = 2.0;   // Recovery lot multiplier (2x parent lot)
 double InpType3BasketProfitUSD              = 1.0;   // Net profit target in USD ($1.00) to close parent + recovery basket
-double InpType3StopLossRaw                  = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 3 Recovery order
+double InpType3StopLossRaw                  = 20000;//5000;//1000;//20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Type 3 Recovery order
 double InpType3TakeProfitRaw                = 10000;; // TakeProfit raw points ($500) for Type 3 Recovery order
 int    InpType3MaxActiveOrders              = 1;     // Max simultaneous active Type 3 Recovery orders (default 1)
 
@@ -1249,7 +1253,7 @@ double InpHedgeRecoveryMinAdverseGap        = 150.0; // Min adverse distance ($1
 int    InpHedgeRecoveryMinElapsedMin        = 15;    // Min elapsed minutes after trend flip confirming new trend
 double InpHedgeRecoveryLotMultiplier        = 2.0;   // Hedge recovery lot multiplier (2.0x parent lot)
 double InpHedgeRecoveryBasketProfitUSD      = 2.0;   // Net profit target in USD ($2.00) to close parent + hedge basket
-double InpHedgeRecoveryStopLossRaw          = 20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Hedge Recovery order
+double InpHedgeRecoveryStopLossRaw          = 20000;//5000;//1000;//20000;//4000;//3000;//300.0; // StopLoss raw points ($20000) for Hedge Recovery order
 double InpHedgeRecoveryTakeProfitRaw        = 10000;; // TakeProfit raw points ($500) for Hedge Recovery order
 int    InpHedgeRecoveryMaxActiveOrders      = 1;     // Max simultaneous active Hedge Recovery orders (default 1)
 
@@ -1260,7 +1264,7 @@ double InpReverse100MinLossUSD              = 0.0;   // Minimum floating loss US
 double InpReverse100LotMultiplier           = 2.0;   // Opposite reverse order lot multiplier (2.0 = 2X parent open lot)
 int    InpReverse100MaxActiveOrders         = 2;     // Max simultaneous active _REV reverse orders allowed at a time (1-2 recommended)
 double InpReverse100BasketProfitUSD         = 2.0;   // Combined Parent + 2X Reverse basket net profit target ($2.00) via ManageRecoveryBasket
-double InpReverse100StopLossRaw             = 20000;//10000;//4000.0;//3000.0;// Initial StopLoss raw distance ($20000)
+double InpReverse100StopLossRaw             = 20000;//5000;//1000;//20000;//10000;//4000.0;//3000.0;// Initial StopLoss raw distance ($20000)
 double InpReverse100TakeProfitRaw           = 10000;; // Initial TakeProfit raw distance ($500)
 bool   InpReverse100IncludeHorizontal       = true;  // Include Horizontal line orders (EQH / EQL) as qualifying parents
 bool   InpReverse100IncludeFlipSupport      = false; // Exclude internal non-horizontal FLIPBasketSupport orders (default false)
@@ -1797,7 +1801,7 @@ double OriginalStopLossUSD = 30;//0;//6;//4;
 //+------------------------------------------------------------------+
 double SpikeFallHikeStopLossRawPriceGap = 20000.0;//5000.0*2;//5000.0; // Initial raw SL gap ($20000 = -$200.00/0.01L) for Spike/Fall/Hike orders
 bool   InpEnableDynamicStopLossRawPriceGap = true;   // Route StopLoss distance through GetDynamicStopLossRawPriceGap()
-double InpStopLossLowAngleRawPriceGap      = 20000;//10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
+double InpStopLossLowAngleRawPriceGap      = 20000;//5000;//1000;//20000;//10000;//1000.0; // Legacy compatibility (synchronized to StopLossRawPriceGap)
 double InpStopLossLowAngleThreshold        = 3.0;    // Legacy compatibility (degrees)
 double TakeProfitRawPriceGap = 10000;;  // Raw price gap ($10000 BTC price points) for regular order TakeProfit
 double InpSpikeOrderTakeProfitRawPriceGap = 250.0; // Server-first raw TP gap ($250 = +$2.50/0.01L) for Spike orders (was 1000)
@@ -2120,8 +2124,8 @@ double RecoveryLotMultiplier = 2;
 int MaxRecoveryOrders =10;// 5;//1;
 double RecoveryBasketProfitUSD = 1;
 double RecoveryMinDistanceRaw =300;//1000;//1000;//100;//20;// 200.0;
-double RecoveryStopLossDistanceRaw =20000;//4000;//3000;//300;// 200.0; // Raw price gap ($20000) for Recovery order StopLoss
-double RecoveryStopLossRaw         =20000;//4000;//3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
+double RecoveryStopLossDistanceRaw =20000;//5000;//1000;//20000;//4000;//3000;//300;// 200.0; // Raw price gap ($20000) for Recovery order StopLoss
+double RecoveryStopLossRaw         =20000;//5000;//1000;//20000;//4000;//3000;//300;// 200.0; // Alias matching RecoveryStopLossDistanceRaw
 
 double DayProfitLadder1Amount = 5;
 

@@ -537,6 +537,57 @@ void StaircaseDrawVisuals()
 }
 
 // LIVE 8034: Replay recent closed bars on startup so existing staircases & icons appear immediately (no retroactive orders)
+// LIVE 9047 (Option A): Re-seed fresh opposite ladder from peak/trough when UP/DN ladder breaks N-1 (offset=2) or N-2 (offset=3).
+bool ApplyStaircaseLocalReversalReset(double closePx, bool logEvent, bool &ioVisualDirty)
+{
+   if(!InpStaircaseLocalReversalReset)
+      return false;
+   int off = MathMax(2, InpStaircaseLocalResetOffset);
+   int minReq = MathMax(off, InpStaircaseMinLevels);
+   bool didReset = false;
+
+   if(g_stairHighCount >= minReq && closePx < g_stairHighPrices[g_stairHighCount - off])
+   {
+      int      m      = g_stairHighCount;
+      double   peakPx = g_stairHighPrices[m - 1];
+      datetime peakT  = g_stairHighTimes[m - 1];
+      if(g_stairLowTopTime < peakT)
+      {
+         StaircaseResetLowLadder(peakPx, peakT);
+         g_stairLowLastPivotTime = peakT;
+         g_stairLowReason        = StringFormat("Fresh from H%d peak", m);
+         ioVisualDirty           = true;
+         didReset                = true;
+         if(logEvent)
+            LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_LOW",
+                       StringFormat("H%d broke below H%d (%.2f | Close[1]=%.2f) -> fresh LOW ladder seeded @ TOP=%.2f (%s)",
+                                    m, m - off + 1, g_stairHighPrices[m - off], closePx, peakPx,
+                                    TimeToString(peakT, TIME_DATE|TIME_MINUTES)));
+      }
+   }
+
+   if(g_stairLowCount >= minReq && closePx > g_stairLowPrices[g_stairLowCount - off])
+   {
+      int      n     = g_stairLowCount;
+      double   botPx = g_stairLowPrices[n - 1];
+      datetime botT  = g_stairLowTimes[n - 1];
+      if(g_stairHighBotTime < botT)
+      {
+         StaircaseResetHighLadder(botPx, botT);
+         g_stairHighLastPivotTime = botT;
+         g_stairHighReason        = StringFormat("Fresh from L%d bottom", n);
+         ioVisualDirty            = true;
+         didReset                 = true;
+         if(logEvent)
+            LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_HIGH",
+                       StringFormat("L%d broke above L%d (%.2f | Close[1]=%.2f) -> fresh HIGH ladder seeded @ BOT=%.2f (%s)",
+                                    n, n - off + 1, g_stairLowPrices[n - off], closePx, botPx,
+                                    TimeToString(botT, TIME_DATE|TIME_MINUTES)));
+      }
+   }
+   return didReset;
+}
+
 void StaircaseBackfillFromHistory(int lookbackBars)
 {
    int swingS = MathMax(1, InpStaircaseSwingStrength);
@@ -667,6 +718,9 @@ void StaircaseBackfillFromHistory(int lookbackBars)
             }
          }
       }
+
+      bool dummyVis = false;
+      ApplyStaircaseLocalReversalReset(Close[barIdx], false, dummyVis);
    }
 
    // Mark historical steps as already seen so NO retroactive orders fire on startup
@@ -932,8 +986,13 @@ void UpdateOvernightStaircaseGuard()
       }
    }
 
+   bool didLocalReset = ApplyStaircaseLocalReversalReset(Close[1], true, visualDirty);
    if(visualDirty)
+   {
+      if(didLocalReset)
+         StaircaseDeleteVisuals();
       StaircaseDrawVisuals();
+   }
 
    TryExecuteStaircaseStepOrders();
    MonitorStaircaseRevCloseSmallLoss();

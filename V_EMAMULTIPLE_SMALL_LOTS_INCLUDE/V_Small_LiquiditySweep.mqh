@@ -4941,28 +4941,54 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Highs (EQH-R)
                   double confirmedEqHigh = (lastPhPrice + ph) * 0.5;
-                  DrawLiquidityPivotCircleWithMinGap(lastPhTime, lastPhPrice, true, lastDrawnRedCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[phBar], ph, true, lastDrawnRedCirclePrice);
-
-                  // If an older unswept line was running, freeze it at this pivot
-                  if(curHighLineName != "")
-                     ObjectSet(curHighLineName, OBJPROP_TIME2, Time[phBar]);
-
-                  if(InpShowSweepLevels)
+                  // LIVE 9048: Filter small micro-chop EQH-R lines before forming (min bounce/drop & optional bar gap)
+                  bool eqhPassFilter = true;
+                  if(InpSweepMinBounceRaw > 0.0 || InpSweepMinPivotBarGap > 0)
                     {
-                     curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
-
-                     // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
-                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
-                     curHighMarkerName = eqhMarker;
-                     UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, initEndTime, confirmedEqHigh,
-                                                        eqhMarker, Time[phBar], confirmedEqHigh + phAtr * 0.25,
-                                                        "EQH-R", InpBslSweepColor);
+                     int lastPhIdx = iBarShift(Symbol(), Period(), lastPhTime, false);
+                     int barGapH   = (lastPhIdx >= phBar) ? (lastPhIdx - phBar) : 0;
+                     if(InpSweepMinPivotBarGap > 0 && barGapH < InpSweepMinPivotBarGap)
+                        eqhPassFilter = false;
+                     if(eqhPassFilter && InpSweepMinBounceRaw > 0.0)
+                       {
+                        double maxDropH = 0.0;
+                        if(lastPhIdx > phBar)
+                          {
+                           for(int bkH = phBar; bkH <= lastPhIdx; bkH++)
+                             {
+                              double dH = confirmedEqHigh - Low[bkH];
+                              if(dH > maxDropH) maxDropH = dH;
+                             }
+                          }
+                        if(maxDropH < InpSweepMinBounceRaw)
+                           eqhPassFilter = false;
+                       }
                     }
-                  activeEqHighPrice = confirmedEqHigh;
-                  activeEqHighStart = lastPhTime;
-                  OnDetectedLiquidityHLine(lastPhTime, confirmedEqHigh, true);
+                  if(eqhPassFilter)
+                    {
+                     DrawLiquidityPivotCircleWithMinGap(lastPhTime, lastPhPrice, true, lastDrawnRedCirclePrice);
+                     DrawLiquidityPivotCircleWithMinGap(Time[phBar], ph, true, lastDrawnRedCirclePrice);
+
+                     // If an older unswept line was running, freeze it at this pivot
+                     if(curHighLineName != "")
+                        ObjectSet(curHighLineName, OBJPROP_TIME2, Time[phBar]);
+
+                     if(InpShowSweepLevels)
+                       {
+                        curHighLineName = LSD_PREFIX + "EQH_" + IntegerToString((int)lastPhTime);
+
+                        // REAL START TIME: Starts at Pivot 1 (lastPhTime) and extends across Pivot 2
+                        datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
+                        string eqhMarker = LSD_PREFIX + "EQH_M_" + IntegerToString((int)Time[phBar]);
+                        curHighMarkerName = eqhMarker;
+                        UpsertHorizontalSweepLineAndMarker(curHighLineName, lastPhTime, initEndTime, confirmedEqHigh,
+                                                           eqhMarker, Time[phBar], confirmedEqHigh + phAtr * 0.25,
+                                                           "EQH-R", InpBslSweepColor);
+                       }
+                     activeEqHighPrice = confirmedEqHigh;
+                     activeEqHighStart = lastPhTime;
+                     OnDetectedLiquidityHLine(lastPhTime, confirmedEqHigh, true);
+                    }
                  }
               }
             lastPhPrice = ph;
@@ -5003,28 +5029,54 @@ void UpdateLiquiditySweepDetectorOnChart()
                  {
                   // MATCH CONFIRMED! Equal Lows (EQH-G)
                   double confirmedEqLow = (lastPlPrice + pl) * 0.5;
-                  DrawLiquidityPivotCircleWithMinGap(lastPlTime, lastPlPrice, false, lastDrawnGreenCirclePrice);
-                  DrawLiquidityPivotCircleWithMinGap(Time[plBar], pl, false, lastDrawnGreenCirclePrice);
-
-                  // If an older unswept line was running, freeze it at this pivot
-                  if(curLowLineName != "")
-                     ObjectSet(curLowLineName, OBJPROP_TIME2, Time[plBar]);
-
-                  if(InpShowSweepLevels)
+                  // LIVE 9048: Filter small micro-chop EQL-G lines before forming (min bounce/drop & optional bar gap)
+                  bool eqlPassFilter = true;
+                  if(InpSweepMinBounceRaw > 0.0 || InpSweepMinPivotBarGap > 0)
                     {
-                     curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
-
-                     // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
-                     datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
-                     string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
-                     curLowMarkerName = eqlMarker;
-                     UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, initEndTime, confirmedEqLow,
-                                                        eqlMarker, Time[plBar], confirmedEqLow - plAtr * 0.25,
-                                                        "EQL-G", InpSslSweepColor);
+                     int lastPlIdx = iBarShift(Symbol(), Period(), lastPlTime, false);
+                     int barGapL   = (lastPlIdx >= plBar) ? (lastPlIdx - plBar) : 0;
+                     if(InpSweepMinPivotBarGap > 0 && barGapL < InpSweepMinPivotBarGap)
+                        eqlPassFilter = false;
+                     if(eqlPassFilter && InpSweepMinBounceRaw > 0.0)
+                       {
+                        double maxBncL = 0.0;
+                        if(lastPlIdx > plBar)
+                          {
+                           for(int bkL = plBar; bkL <= lastPlIdx; bkL++)
+                             {
+                              double dL = High[bkL] - confirmedEqLow;
+                              if(dL > maxBncL) maxBncL = dL;
+                             }
+                          }
+                        if(maxBncL < InpSweepMinBounceRaw)
+                           eqlPassFilter = false;
+                       }
                     }
-                  activeEqLowPrice = confirmedEqLow;
-                  activeEqLowStart = lastPlTime;
-                  OnDetectedLiquidityHLine(lastPlTime, confirmedEqLow, false);
+                  if(eqlPassFilter)
+                    {
+                     DrawLiquidityPivotCircleWithMinGap(lastPlTime, lastPlPrice, false, lastDrawnGreenCirclePrice);
+                     DrawLiquidityPivotCircleWithMinGap(Time[plBar], pl, false, lastDrawnGreenCirclePrice);
+
+                     // If an older unswept line was running, freeze it at this pivot
+                     if(curLowLineName != "")
+                        ObjectSet(curLowLineName, OBJPROP_TIME2, Time[plBar]);
+
+                     if(InpShowSweepLevels)
+                       {
+                        curLowLineName = LSD_PREFIX + "EQL_" + IntegerToString((int)lastPlTime);
+
+                        // REAL START TIME: Starts at Pivot 1 (lastPlTime) and extends across Pivot 2
+                        datetime initEndTime = (i == 0) ? (Time[0] + Period() * 60) : Time[i];
+                        string eqlMarker = LSD_PREFIX + "EQL_M_" + IntegerToString((int)Time[plBar]);
+                        curLowMarkerName = eqlMarker;
+                        UpsertHorizontalSweepLineAndMarker(curLowLineName, lastPlTime, initEndTime, confirmedEqLow,
+                                                           eqlMarker, Time[plBar], confirmedEqLow - plAtr * 0.25,
+                                                           "EQL-G", InpSslSweepColor);
+                       }
+                     activeEqLowPrice = confirmedEqLow;
+                     activeEqLowStart = lastPlTime;
+                     OnDetectedLiquidityHLine(lastPlTime, confirmedEqLow, false);
+                    }
                  }
               }
             lastPlPrice = pl;
