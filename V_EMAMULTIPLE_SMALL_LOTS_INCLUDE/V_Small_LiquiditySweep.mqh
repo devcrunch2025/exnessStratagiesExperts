@@ -2411,38 +2411,44 @@ void CheckNewRedLineCloseBuyAndOpenSell()
 
          if(openBuyCount > 0)
            {
-            bool closeAll = (totalBuyPL >= -maxLossUSD);
-
+            // LIVE 9053: Per-order close limit — floating loss < ($5.00 per 0.01 lot)
+            RefreshRates();
+            double per001LimB = (InpCloseBuyMaxLossUSD > 0.0) ? InpCloseBuyMaxLossUSD : 5.0;
             for(int b = 0; b < ArraySize(buyTickets); b++)
               {
                int tkt = buyTickets[b];
                double pl = buyPLs[b];
+               if(!OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+                  continue;
 
-               if(closeAll || pl >= -maxLossUSD)
+               double oLots       = OrderLots();
+               double maxLossOrdB = per001LimB * (oLots / 0.01);
+               double lossDistRaw = OrderOpenPrice() - Bid;
+               bool   distOk      = (InpCloseBuyMaxLossDistRaw <= 0.0 || lossDistRaw <= InpCloseBuyMaxLossDistRaw);
+               bool   plOk        = (pl > -maxLossOrdB);
+
+               if(distOk && plOk)
                  {
-                  if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+                  if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqhRedLine"))
+                     continue;
+                  Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(oLots, 2),
+                        " P/L=$", DoubleToString(pl, 2), " (P/L > -$", DoubleToString(maxLossOrdB, 2), " limit)");
+                  if(!SafeOrderCloseMarket(tkt, oLots, Slippage, clrYellow, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY"))
                     {
-                     if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqhRedLine"))
-                        continue;
-                     Print(">>> [NEW RED LINE] Closing BUY Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
-                           " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY"))
+                     double eqhBuyLots = oLots, eqhBuyPL = OrderProfit() + OrderSwap() + OrderCommission();
+                     double eqhClosePx = NormalizeDouble(Bid, Digits);
+                     bool closeRes = OrderClose(tkt, eqhBuyLots, eqhClosePx, Slippage, clrYellow);
+                     if(closeRes)
                        {
-                        double eqhBuyLots = OrderLots(), eqhBuyPL = OrderProfit() + OrderSwap() + OrderCommission();
-                        double eqhClosePx = NormalizeDouble(Bid, Digits);
-                        bool closeRes = OrderClose(tkt, eqhBuyLots, eqhClosePx, Slippage, clrYellow);
-                        if(closeRes)
-                          {
-                           RecordOrderCloseReasonWithCaller(tkt, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
-                           LogOrderPartialCloseEvent(tkt, eqhBuyLots, eqhBuyLots, eqhClosePx, eqhBuyPL, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
-                          }
+                        RecordOrderCloseReasonWithCaller(tkt, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
+                        LogOrderPartialCloseEvent(tkt, eqhBuyLots, eqhBuyLots, eqhClosePx, eqhBuyPL, "OnNewEqhRedLine", "New EQH-R Red line closed opposite BUY");
                        }
                     }
                  }
                else
                  {
-                  Print(">>> [NEW RED LINE] BUY Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
-                        " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+                  Print(">>> [NEW RED LINE] BUY Order #", tkt, " kept open: Lots=", DoubleToString(oLots, 2),
+                        " P/L=$", DoubleToString(pl, 2), " (Limit: P/L > -$", DoubleToString(maxLossOrdB, 2), ")");
                  }
               }
            }
@@ -2849,38 +2855,39 @@ void CheckNewGreenLineCloseSellAndOpenBuy()
 
          if(openSellCount > 0)
            {
-            bool closeAll = (totalSellPL >= -maxLossUSD);
-
+            // LIVE 9053: Per-order close limit — floating loss < ($5.00 per 0.01 lot)
+            double per001LimS = (InpCloseSellMaxLossUSD > 0.0) ? InpCloseSellMaxLossUSD : 5.0;
             for(int s = 0; s < ArraySize(sellTickets); s++)
               {
                int tkt = sellTickets[s];
                double pl = sellPLs[s];
+               if(!OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+                  continue;
+               double oLotsS      = OrderLots();
+               double maxLossOrdS = per001LimS * (oLotsS / 0.01);
 
-               if(closeAll || pl >= -maxLossUSD)
+               if(pl > -maxLossOrdS)
                  {
-                  if(OrderSelect(tkt, SELECT_BY_TICKET, MODE_TRADES))
+                  if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqlGreenLine"))
+                     continue;
+                  Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(oLotsS, 2),
+                        " P/L=$", DoubleToString(pl, 2), " (P/L > -$", DoubleToString(maxLossOrdS, 2), " limit)");
+                  if(!SafeOrderCloseMarket(tkt, oLotsS, Slippage, clrYellow, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL"))
                     {
-                     if(IsInitProtectedOrderBlockedForClose(tkt, OrderComment(), "OnNewEqlGreenLine"))
-                        continue;
-                     Print(">>> [NEW GREEN LINE] Closing SELL Order #", tkt, " Lots=", DoubleToString(OrderLots(), 2),
-                           " P/L=$", DoubleToString(pl, 2), " (Loss < $", DoubleToString(maxLossUSD, 2), " limit)");
-                     if(!SafeOrderCloseMarket(tkt, OrderLots(), Slippage, clrYellow, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL"))
+                     double eqlSellLots = oLotsS, eqlSellPL = OrderProfit() + OrderSwap() + OrderCommission();
+                     double eqlClosePx = NormalizeDouble(Ask, Digits);
+                     bool closeRes = OrderClose(tkt, eqlSellLots, eqlClosePx, Slippage, clrYellow);
+                     if(closeRes)
                        {
-                        double eqlSellLots = OrderLots(), eqlSellPL = OrderProfit() + OrderSwap() + OrderCommission();
-                        double eqlClosePx = NormalizeDouble(Ask, Digits);
-                        bool closeRes = OrderClose(tkt, eqlSellLots, eqlClosePx, Slippage, clrYellow);
-                        if(closeRes)
-                          {
-                           RecordOrderCloseReasonWithCaller(tkt, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
-                           LogOrderPartialCloseEvent(tkt, eqlSellLots, eqlSellLots, eqlClosePx, eqlSellPL, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
-                          }
+                        RecordOrderCloseReasonWithCaller(tkt, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
+                        LogOrderPartialCloseEvent(tkt, eqlSellLots, eqlSellLots, eqlClosePx, eqlSellPL, "OnNewEqlGreenLine", "New EQL-G Green line closed opposite SELL");
                        }
                     }
                  }
                else
                  {
-                  Print(">>> [NEW GREEN LINE] SELL Order #", tkt, " kept open: P/L=$", DoubleToString(pl, 2),
-                        " (Loss exceeds $", DoubleToString(maxLossUSD, 2), " limit)");
+                  Print(">>> [NEW GREEN LINE] SELL Order #", tkt, " kept open: Lots=", DoubleToString(oLotsS, 2),
+                        " P/L=$", DoubleToString(pl, 2), " (Limit: P/L > -$", DoubleToString(maxLossOrdS, 2), ")");
                  }
               }
            }
