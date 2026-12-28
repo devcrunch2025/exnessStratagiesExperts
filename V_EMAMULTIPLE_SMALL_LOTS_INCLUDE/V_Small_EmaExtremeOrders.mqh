@@ -152,12 +152,51 @@ void CleanupInvalidatedEmaExtremePendings()
    }
 }
 
+// LIVE 9065: Block EMAA_/EMAB_ orders while an unbroken opposite staircase is active (wait until L(N-1)/H(N-1) is broken)
+bool IsEmaExtremeBlockedByUnbrokenOppStaircase(bool isBuy, string &outReason)
+{
+   outReason = "";
+   if(!InpEmaExtWaitOppStairBreak || !InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return false;
+   int minSteps = MathMax(2, InpStaircaseOrderMinSteps);
+   if(isBuy)
+   {
+      if(g_stairLowCount >= minSteps && !g_stairLowSellBlocked && !g_stairLowArmed &&
+         Close[1] <= g_stairLowPrices[g_stairLowCount - 2])
+      {
+         outReason = StringFormat("Unbroken DOWN staircase L%d (L%d=%.2f not reclaimed, Close[1]=%.2f)",
+                                  g_stairLowCount, g_stairLowCount - 1, g_stairLowPrices[g_stairLowCount - 2], Close[1]);
+         return true;
+      }
+   }
+   else
+   {
+      if(g_stairHighCount >= minSteps && !g_stairHighBuyBlocked && !g_stairHighArmed &&
+         Close[1] >= g_stairHighPrices[g_stairHighCount - 2])
+      {
+         outReason = StringFormat("Unbroken UP staircase H%d (H%d=%.2f not broken, Close[1]=%.2f)",
+                                  g_stairHighCount, g_stairHighCount - 1, g_stairHighPrices[g_stairHighCount - 2], Close[1]);
+         return true;
+      }
+   }
+   return false;
+}
+
 int PlaceEmaExtremePendingOrder(bool isBuy, string cmtPrefix, double refExtremePx, string reasonTxt)
 {
    if(!EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
       return -1;
    if(GetTotalEAOrders() >= MaxOpenOrders)
       return -1;
+
+   string oppStairRsn = "";
+   if(IsEmaExtremeBlockedByUnbrokenOppStaircase(isBuy, oppStairRsn))
+   {
+      int blkOp = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
+      RecordLastOrderCreationBlock((isBuy ? "BUY BLOCKED | UNBROKEN DN STAIR" : "SELL BLOCKED | UNBROKEN UP STAIR"),
+                                   oppStairRsn, blkOp, cmtPrefix);
+      return -1;
+   }
 
    int pendType = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
    if(FindActiveEmaExtremePending(cmtPrefix, pendType) > 0)
@@ -399,16 +438,24 @@ void ProcessEmaExtremePendingOrders()
             // Confirm price already below peak candle close/momentum before placing SELL STOP
             if(Close[1] < Close[2] || Close[1] < emaPiv)
             {
-               int hiBar = iHighest(Symbol(), Period(), MODE_HIGH, pivN * 2 + 1, 1);
-               double peakPx = (hiBar >= 1) ? High[hiBar] : High[pivIdx];
-               string rsnA = StringFormat("EMA%d TOP pivot %.2f @ %s (turn $%.1f/$%.1f)",
-                                          InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaPiv - emaL, emaPiv - emaR);
-               DrawEmaExtremeIcon("ATOP", pivT, emaPiv, true, "EMA-HI", clrGold, 226, rsnA);
-               int tkt = PlaceEmaExtremePendingOrder(false, "EMAA_TOP_SELL", peakPx, rsnA);
-               if(tkt > 0)
+               string oppBlkAT = "";
+               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(false, oppBlkAT))
                {
-                  g_emaExtLastATopTime = pivT;
-                  g_emaExtATopPendPeak = peakPx;
+                  RecordLastOrderCreationBlock("SELL BLOCKED | UNBROKEN UP STAIR", oppBlkAT, OP_SELLSTOP, "EMAA_TOP_SELL");
+               }
+               else
+               {
+                  int hiBar = iHighest(Symbol(), Period(), MODE_HIGH, pivN * 2 + 1, 1);
+                  double peakPx = (hiBar >= 1) ? High[hiBar] : High[pivIdx];
+                  string rsnA = StringFormat("EMA%d TOP pivot %.2f @ %s (turn $%.1f/$%.1f)",
+                                             InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaPiv - emaL, emaPiv - emaR);
+                  DrawEmaExtremeIcon("ATOP", pivT, emaPiv, true, "EMA-HI", clrGold, 226, rsnA);
+                  int tkt = PlaceEmaExtremePendingOrder(false, "EMAA_TOP_SELL", peakPx, rsnA);
+                  if(tkt > 0)
+                  {
+                     g_emaExtLastATopTime = pivT;
+                     g_emaExtATopPendPeak = peakPx;
+                  }
                }
             }
          }
@@ -417,16 +464,24 @@ void ProcessEmaExtremePendingOrders()
          {
             if(Close[1] > Close[2] || Close[1] > emaPiv)
             {
-               int loBar = iLowest(Symbol(), Period(), MODE_LOW, pivN * 2 + 1, 1);
-               double troughPx = (loBar >= 1) ? Low[loBar] : Low[pivIdx];
-               string rsnAL = StringFormat("EMA%d LOW pivot %.2f @ %s (turn $%.1f/$%.1f)",
-                                           InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaL - emaPiv, emaR - emaPiv);
-               DrawEmaExtremeIcon("ALOW", pivT, emaPiv, false, "EMA-LO", clrAqua, 225, rsnAL);
-               int tkt = PlaceEmaExtremePendingOrder(true, "EMAA_LOW_BUY", troughPx, rsnAL);
-               if(tkt > 0)
+               string oppBlkAL = "";
+               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(true, oppBlkAL))
                {
-                  g_emaExtLastALowTime   = pivT;
-                  g_emaExtALowPendTrough = troughPx;
+                  RecordLastOrderCreationBlock("BUY BLOCKED | UNBROKEN DN STAIR", oppBlkAL, OP_BUYSTOP, "EMAA_LOW_BUY");
+               }
+               else
+               {
+                  int loBar = iLowest(Symbol(), Period(), MODE_LOW, pivN * 2 + 1, 1);
+                  double troughPx = (loBar >= 1) ? Low[loBar] : Low[pivIdx];
+                  string rsnAL = StringFormat("EMA%d LOW pivot %.2f @ %s (turn $%.1f/$%.1f)",
+                                              InpEMA200Period, emaPiv, TimeToString(pivT, TIME_MINUTES), emaL - emaPiv, emaR - emaPiv);
+                  DrawEmaExtremeIcon("ALOW", pivT, emaPiv, false, "EMA-LO", clrAqua, 225, rsnAL);
+                  int tkt = PlaceEmaExtremePendingOrder(true, "EMAA_LOW_BUY", troughPx, rsnAL);
+                  if(tkt > 0)
+                  {
+                     g_emaExtLastALowTime   = pivT;
+                     g_emaExtALowPendTrough = troughPx;
+                  }
                }
             }
          }
@@ -458,15 +513,23 @@ void ProcessEmaExtremePendingOrders()
             else if(g_emaExtBPeakTime != g_emaExtLastBTopTime &&
                     Close[1] < Low[2] && Close[1] < Close[2])
             {
-               string rsnB = StringFormat("EMA%d stretch TOP +$%.0f (Peak=%.2f @ %s, Close[1]=%.2f < Low[2]=%.2f)",
-                                          InpEMA200Period, g_emaExtBPeakPx - ema1, g_emaExtBPeakPx,
-                                          TimeToString(g_emaExtBPeakTime, TIME_MINUTES), Close[1], Low[2]);
-               DrawEmaExtremeIcon("BTOP", g_emaExtBPeakTime, g_emaExtBPeakPx, true, "ES-HI", clrOrangeRed, 242, rsnB);
-               int tkt = PlaceEmaExtremePendingOrder(false, "EMAB_TOP_SELL", g_emaExtBPeakPx, rsnB);
-               g_emaExtLastBTopTime = g_emaExtBPeakTime;
-               g_emaExtBState       = 0;
-               if(tkt > 0)
-                  g_emaExtBTopPendPeak = g_emaExtBPeakPx;
+               string oppBlkBT = "";
+               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(false, oppBlkBT))
+               {
+                  RecordLastOrderCreationBlock("SELL BLOCKED | UNBROKEN UP STAIR", oppBlkBT, OP_SELLSTOP, "EMAB_TOP_SELL");
+               }
+               else
+               {
+                  string rsnB = StringFormat("EMA%d stretch TOP +$%.0f (Peak=%.2f @ %s, Close[1]=%.2f < Low[2]=%.2f)",
+                                             InpEMA200Period, g_emaExtBPeakPx - ema1, g_emaExtBPeakPx,
+                                             TimeToString(g_emaExtBPeakTime, TIME_MINUTES), Close[1], Low[2]);
+                  DrawEmaExtremeIcon("BTOP", g_emaExtBPeakTime, g_emaExtBPeakPx, true, "ES-HI", clrOrangeRed, 242, rsnB);
+                  int tkt = PlaceEmaExtremePendingOrder(false, "EMAB_TOP_SELL", g_emaExtBPeakPx, rsnB);
+                  g_emaExtLastBTopTime = g_emaExtBPeakTime;
+                  g_emaExtBState       = 0;
+                  if(tkt > 0)
+                     g_emaExtBTopPendPeak = g_emaExtBPeakPx;
+               }
             }
          }
          else if(dist <= -minD)
@@ -485,15 +548,23 @@ void ProcessEmaExtremePendingOrders()
             else if(g_emaExtBTroughTime != g_emaExtLastBLowTime &&
                     Close[1] > High[2] && Close[1] > Close[2])
             {
-               string rsnBL = StringFormat("EMA%d stretch LOW -$%.0f (Trough=%.2f @ %s, Close[1]=%.2f > High[2]=%.2f)",
-                                           InpEMA200Period, ema1 - g_emaExtBTroughPx, g_emaExtBTroughPx,
-                                           TimeToString(g_emaExtBTroughTime, TIME_MINUTES), Close[1], High[2]);
-               DrawEmaExtremeIcon("BLOW", g_emaExtBTroughTime, g_emaExtBTroughPx, false, "ES-LO", clrSpringGreen, 241, rsnBL);
-               int tkt = PlaceEmaExtremePendingOrder(true, "EMAB_LOW_BUY", g_emaExtBTroughPx, rsnBL);
-               g_emaExtLastBLowTime = g_emaExtBTroughTime;
-               g_emaExtBState       = 0;
-               if(tkt > 0)
-                  g_emaExtBLowPendTrough = g_emaExtBTroughPx;
+               string oppBlkBL = "";
+               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(true, oppBlkBL))
+               {
+                  RecordLastOrderCreationBlock("BUY BLOCKED | UNBROKEN DN STAIR", oppBlkBL, OP_BUYSTOP, "EMAB_LOW_BUY");
+               }
+               else
+               {
+                  string rsnBL = StringFormat("EMA%d stretch LOW -$%.0f (Trough=%.2f @ %s, Close[1]=%.2f > High[2]=%.2f)",
+                                              InpEMA200Period, ema1 - g_emaExtBTroughPx, g_emaExtBTroughPx,
+                                              TimeToString(g_emaExtBTroughTime, TIME_MINUTES), Close[1], High[2]);
+                  DrawEmaExtremeIcon("BLOW", g_emaExtBTroughTime, g_emaExtBTroughPx, false, "ES-LO", clrSpringGreen, 241, rsnBL);
+                  int tkt = PlaceEmaExtremePendingOrder(true, "EMAB_LOW_BUY", g_emaExtBTroughPx, rsnBL);
+                  g_emaExtLastBLowTime = g_emaExtBTroughTime;
+                  g_emaExtBState       = 0;
+                  if(tkt > 0)
+                     g_emaExtBLowPendTrough = g_emaExtBTroughPx;
+               }
             }
          }
          else if(MathAbs(dist) < minD * 0.5)
