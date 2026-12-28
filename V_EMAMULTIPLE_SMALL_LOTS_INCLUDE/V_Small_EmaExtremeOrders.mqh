@@ -99,57 +99,59 @@ int FindActiveEmaExtremePending(string prefix, int pendType)
    return found;
 }
 
+// LIVE 9077: Signed minimum distance from EMA300 (BUY must be >= minDist BELOW EMA, SELL must be >= minDist ABOVE EMA)
+bool IsEmaExtremeSignedDistOk(bool isBuy, double price, double emaVal, double &outSignedDist)
+{
+   outSignedDist = isBuy ? (emaVal - price) : (price - emaVal);
+   if(InpEmaExtMinEmaDistanceRaw <= 0.0)
+      return true;
+   return (emaVal > 0.0 && outSignedDist >= InpEmaExtMinEmaDistanceRaw);
+}
+
+void CleanupOneEmaExtremePending(string cmtPrefix, int pendType, bool isBuy, double &refPendPx, double curEma1)
+{
+   if(refPendPx <= 0.0)
+      return;
+   int tkt = FindActiveEmaExtremePending(cmtPrefix, pendType);
+   if(tkt <= 0)
+   {
+      refPendPx = 0.0;
+      return;
+   }
+   bool brokenExtreme = isBuy ? (Close[1] < refPendPx) : (Close[1] > refPendPx);
+   if(brokenExtreme)
+   {
+      string why = isBuy ? StringFormat("%s invalidated (Close[1]=%.2f < Trough=%.2f)", cmtPrefix, Close[1], refPendPx)
+                         : StringFormat("%s invalidated (Close[1]=%.2f > Peak=%.2f)", cmtPrefix, Close[1], refPendPx);
+      if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup", why))
+         refPendPx = 0.0;
+      return;
+   }
+   // LIVE 9077: Cancel unfilled pending if either Close[1] or pending entry is no longer >= $500 on the proper side of EMA300
+   if(InpEmaExtMinEmaDistanceRaw > 0.0 && curEma1 > 0.0 && OrderSelect(tkt, SELECT_BY_TICKET))
+   {
+      double ordPx = OrderOpenPrice();
+      double dClose = 0.0, dEntry = 0.0;
+      bool okClose = IsEmaExtremeSignedDistOk(isBuy, Close[1], curEma1, dClose);
+      bool okEntry = IsEmaExtremeSignedDistOk(isBuy, ordPx,    curEma1, dEntry);
+      if(!okClose || !okEntry)
+      {
+         string sideTxt = isBuy ? "below" : "above";
+         string why = StringFormat("%s cancelled: EMA dist < $%.0f %s EMA300 (CloseDist=$%.1f, EntryDist=$%.1f, Entry=%.2f, EMA=%.2f)",
+                                   cmtPrefix, InpEmaExtMinEmaDistanceRaw, sideTxt, dClose, dEntry, ordPx, curEma1);
+         if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup", why))
+            refPendPx = 0.0;
+      }
+   }
+}
+
 void CleanupInvalidatedEmaExtremePendings()
 {
-   int tkt;
-   if(g_emaExtATopPendPeak > 0.0)
-   {
-      tkt = FindActiveEmaExtremePending("EMAA_TOP_SELL", OP_SELLSTOP);
-      if(tkt <= 0)
-         g_emaExtATopPendPeak = 0.0;
-      else if(Close[1] > g_emaExtATopPendPeak)
-      {
-         if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup",
-                            StringFormat("EMAA_TOP_SELL invalidated (Close[1]=%.2f > Peak=%.2f)", Close[1], g_emaExtATopPendPeak)))
-            g_emaExtATopPendPeak = 0.0;
-      }
-   }
-   if(g_emaExtALowPendTrough > 0.0)
-   {
-      tkt = FindActiveEmaExtremePending("EMAA_LOW_BUY", OP_BUYSTOP);
-      if(tkt <= 0)
-         g_emaExtALowPendTrough = 0.0;
-      else if(Close[1] < g_emaExtALowPendTrough)
-      {
-         if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup",
-                            StringFormat("EMAA_LOW_BUY invalidated (Close[1]=%.2f < Trough=%.2f)", Close[1], g_emaExtALowPendTrough)))
-            g_emaExtALowPendTrough = 0.0;
-      }
-   }
-   if(g_emaExtBTopPendPeak > 0.0)
-   {
-      tkt = FindActiveEmaExtremePending("EMAB_TOP_SELL", OP_SELLSTOP);
-      if(tkt <= 0)
-         g_emaExtBTopPendPeak = 0.0;
-      else if(Close[1] > g_emaExtBTopPendPeak)
-      {
-         if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup",
-                            StringFormat("EMAB_TOP_SELL invalidated (Close[1]=%.2f > Peak=%.2f)", Close[1], g_emaExtBTopPendPeak)))
-            g_emaExtBTopPendPeak = 0.0;
-      }
-   }
-   if(g_emaExtBLowPendTrough > 0.0)
-   {
-      tkt = FindActiveEmaExtremePending("EMAB_LOW_BUY", OP_BUYSTOP);
-      if(tkt <= 0)
-         g_emaExtBLowPendTrough = 0.0;
-      else if(Close[1] < g_emaExtBLowPendTrough)
-      {
-         if(SafeOrderDelete(tkt, clrOrange, "EmaExtremePendingCleanup",
-                            StringFormat("EMAB_LOW_BUY invalidated (Close[1]=%.2f < Trough=%.2f)", Close[1], g_emaExtBLowPendTrough)))
-            g_emaExtBLowPendTrough = 0.0;
-      }
-   }
+   double curEma1 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+   CleanupOneEmaExtremePending("EMAA_TOP_SELL", OP_SELLSTOP, false, g_emaExtATopPendPeak,   curEma1);
+   CleanupOneEmaExtremePending("EMAA_LOW_BUY",  OP_BUYSTOP,  true,  g_emaExtALowPendTrough, curEma1);
+   CleanupOneEmaExtremePending("EMAB_TOP_SELL", OP_SELLSTOP, false, g_emaExtBTopPendPeak,   curEma1);
+   CleanupOneEmaExtremePending("EMAB_LOW_BUY",  OP_BUYSTOP,  true,  g_emaExtBLowPendTrough, curEma1);
 }
 
 // LIVE 9065: Block EMAA_/EMAB_ orders while an unbroken opposite staircase is active (wait until L(N-1)/H(N-1) is broken)
@@ -182,12 +184,35 @@ bool IsEmaExtremeBlockedByUnbrokenOppStaircase(bool isBuy, string &outReason)
    return false;
 }
 
+// LIVE 9079: Block new EMAA_/EMAB_ orders while current EMA-flip area has seen a Spike signal (until EMADirection flips)
+bool IsEmaExtremeBlockedBySpikeInEmaFlip(string &outReason)
+{
+   outReason = "";
+   if(!InpEmaExtBlockOnSpikeUntilEmaFlip)
+      return false;
+   if(!g_blockProfitReEntryAfterSpikeUntilEmaFlip)
+      return false;
+   outReason = StringFormat("Spike detected in this EMA-flip leg at %s (EMADir=%+d) -> EMAA_/EMAB_ blocked until EMA flips",
+                            TimeToString(g_profitReEntrySpikeBlockTime, TIME_DATE|TIME_MINUTES),
+                            g_profitReEntrySpikeBlockEmaDir);
+   return true;
+}
+
 int PlaceEmaExtremePendingOrder(bool isBuy, string cmtPrefix, double refExtremePx, string reasonTxt)
 {
    if(!EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
       return -1;
    if(GetTotalEAOrders() >= MaxOpenOrders)
       return -1;
+
+   string spkFlipRsn = "";
+   if(IsEmaExtremeBlockedBySpikeInEmaFlip(spkFlipRsn))
+   {
+      int blkOpS = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
+      RecordLastOrderCreationBlock((isBuy ? "BUY BLOCKED | SPIKE IN EMA FLIP" : "SELL BLOCKED | SPIKE IN EMA FLIP"),
+                                   spkFlipRsn, blkOpS, cmtPrefix);
+      return -1;
+   }
 
    string oppStairRsn = "";
    if(IsEmaExtremeBlockedByUnbrokenOppStaircase(isBuy, oppStairRsn))
@@ -209,6 +234,25 @@ int PlaceEmaExtremePendingOrder(bool isBuy, string cmtPrefix, double refExtremeP
       pendGap = minStop;
 
    double entryPx = NormalizeDouble(isBuy ? (Ask + pendGap) : (Bid - pendGap), Digits);
+
+   // LIVE 9077: Enforce signed min distance from EMA300 on BOTH Close[1] and pending entryPx (BUY below EMA, SELL above EMA)
+   if(InpEmaExtMinEmaDistanceRaw > 0.0)
+   {
+      double curEma1 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+      double dClose = 0.0, dEntry = 0.0;
+      bool okClose = IsEmaExtremeSignedDistOk(isBuy, Close[1], curEma1, dClose);
+      bool okEntry = IsEmaExtremeSignedDistOk(isBuy, entryPx,  curEma1, dEntry);
+      if(!okClose || !okEntry)
+      {
+         string gate = StringFormat("%s BLOCKED | EMA DIST < $%.0f", (isBuy ? "BUY" : "SELL"), InpEmaExtMinEmaDistanceRaw);
+         string why  = StringFormat("Need >= $%.0f %s EMA300 (EMA=%.2f | Close[1]=%.2f Dist=$%.1f | Entry=%.2f Dist=$%.1f)",
+                                    InpEmaExtMinEmaDistanceRaw, (isBuy ? "below" : "above"),
+                                    curEma1, Close[1], dClose, entryPx, dEntry);
+         RecordLastOrderCreationBlock(gate, why, pendType, cmtPrefix);
+         return -1;
+      }
+   }
+
    double slDist  = MathMax(minStop, ((InpEmaExtStopLossRaw > 0.0) ? InpEmaExtStopLossRaw : 500.0));
    double tpDist  = MathMax(minStop, GetDynamicTakeProfitRawPriceGap(cmtPrefix));
    double slPx    = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
@@ -285,11 +329,12 @@ void BackfillEmaExtremeIcons()
          double emaL = emaArr[i - pivN];
          double emaR = emaArr[i + pivN];
          datetime pivT = Time[s];
-         double confEmaDist = (emaArr[i + pivN] > 0.0) ? MathAbs(Close[confShift] - emaArr[i + pivN]) : 0.0;
-         if(InpEmaExtMinEmaDistanceRaw > 0.0 && confEmaDist < InpEmaExtMinEmaDistanceRaw)
-            continue;
+         double confEma = emaArr[i + pivN];
+         double dTopConf = 0.0, dLowConf = 0.0;
+         bool topDistOk = IsEmaExtremeSignedDistOk(false, Close[confShift], confEma, dTopConf);
+         bool lowDistOk = IsEmaExtremeSignedDistOk(true,  Close[confShift], confEma, dLowConf);
 
-         if(isTop && (minTurn <= 0.0 || ((emaPiv - emaL) >= minTurn && (emaPiv - emaR) >= minTurn)))
+         if(isTop && topDistOk && (minTurn <= 0.0 || ((emaPiv - emaL) >= minTurn && (emaPiv - emaR) >= minTurn)))
          {
             if(Close[confShift] < Close[confShift + 1] || Close[confShift] < emaPiv)
             {
@@ -299,7 +344,7 @@ void BackfillEmaExtremeIcons()
                cntA++;
             }
          }
-         if(isLow && (minTurn <= 0.0 || ((emaL - emaPiv) >= minTurn && (emaR - emaPiv) >= minTurn)))
+         if(isLow && lowDistOk && (minTurn <= 0.0 || ((emaL - emaPiv) >= minTurn && (emaR - emaPiv) >= minTurn)))
          {
             if(Close[confShift] > Close[confShift + 1] || Close[confShift] > emaPiv)
             {
@@ -401,6 +446,21 @@ void ProcessEmaExtremePendingOrders()
 
    g_emaExtLastBarTime = Time[0];
 
+   // LIVE 9079: Do not create EMAA_/EMAB_ orders if the current EMA-flip area has seen a Spike signal (until EMADirection flips)
+   string spkFlipRsnBar = "";
+   if(IsEmaExtremeBlockedBySpikeInEmaFlip(spkFlipRsnBar))
+   {
+      static datetime s_lastEmaExtSpkFlipLogT = 0;
+      if(s_lastEmaExtSpkFlipLogT != g_profitReEntrySpikeBlockTime)
+      {
+         s_lastEmaExtSpkFlipLogT = g_profitReEntrySpikeBlockTime;
+         RecordLastOrderCreationBlock("EMAEXT BLOCKED | SPIKE IN EMA FLIP", spkFlipRsnBar, OP_BUYSTOP, "EMAA/EMAB");
+         PrintFormat(">>> [EMA_EXTREME BLOCKED] %s", spkFlipRsnBar);
+      }
+      g_emaExtBState = 0;
+      return;
+   }
+
    // LIVE 9063: Require minimum raw $ |Close[1] - EMA300| before evaluating Method A / Method B signals & orders
    double curEma1    = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
    double curEmaDist = (curEma1 > 0.0) ? MathAbs(Close[1] - curEma1) : 0.0;
@@ -438,8 +498,16 @@ void ProcessEmaExtremePendingOrders()
             // Confirm price already below peak candle close/momentum before placing SELL STOP
             if(Close[1] < Close[2] || Close[1] < emaPiv)
             {
+               double dAT = 0.0;
                string oppBlkAT = "";
-               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(false, oppBlkAT))
+               if(!IsEmaExtremeSignedDistOk(false, Close[1], curEma1, dAT))
+               {
+                  RecordLastOrderCreationBlock(StringFormat("SELL BLOCKED | EMA DIST < $%.0f", InpEmaExtMinEmaDistanceRaw),
+                                               StringFormat("Need >= $%.0f above EMA300 (EMA=%.2f | Close[1]=%.2f | SignedDist=$%.1f)",
+                                                            InpEmaExtMinEmaDistanceRaw, curEma1, Close[1], dAT),
+                                               OP_SELLSTOP, "EMAA_TOP_SELL");
+               }
+               else if(IsEmaExtremeBlockedByUnbrokenOppStaircase(false, oppBlkAT))
                {
                   RecordLastOrderCreationBlock("SELL BLOCKED | UNBROKEN UP STAIR", oppBlkAT, OP_SELLSTOP, "EMAA_TOP_SELL");
                }
@@ -464,8 +532,16 @@ void ProcessEmaExtremePendingOrders()
          {
             if(Close[1] > Close[2] || Close[1] > emaPiv)
             {
+               double dAL = 0.0;
                string oppBlkAL = "";
-               if(IsEmaExtremeBlockedByUnbrokenOppStaircase(true, oppBlkAL))
+               if(!IsEmaExtremeSignedDistOk(true, Close[1], curEma1, dAL))
+               {
+                  RecordLastOrderCreationBlock(StringFormat("BUY BLOCKED | EMA DIST < $%.0f", InpEmaExtMinEmaDistanceRaw),
+                                               StringFormat("Need >= $%.0f below EMA300 (EMA=%.2f | Close[1]=%.2f | SignedDist=$%.1f)",
+                                                            InpEmaExtMinEmaDistanceRaw, curEma1, Close[1], dAL),
+                                               OP_BUYSTOP, "EMAA_LOW_BUY");
+               }
+               else if(IsEmaExtremeBlockedByUnbrokenOppStaircase(true, oppBlkAL))
                {
                   RecordLastOrderCreationBlock("BUY BLOCKED | UNBROKEN DN STAIR", oppBlkAL, OP_BUYSTOP, "EMAA_LOW_BUY");
                }

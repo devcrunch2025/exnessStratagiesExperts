@@ -511,6 +511,15 @@
       text-align: start;
       flex-shrink: 0;
     }
+    #live-rules-9076 tbody td {
+      display: block;
+      text-align: start;
+      overflow-wrap: anywhere;
+    }
+    #live-rules-9076 tbody td::before {
+      display: block;
+      margin-block-end: 0.2rem;
+    }
   }
 
   .chart-box {
@@ -608,7 +617,7 @@
           <h1>Staircase-Only EA Strategy Blueprint</h1>
           <p class="subtitle">Empirical 10.1-month standalone study explaining <strong>why staircase orders succeed</strong>, <strong>why they failed</strong>, and the exact rules to build a future <strong>Staircase-Only EA</strong>.</p>
         </div>
-        <span class="pill info">Ref Build: LIVE 8037 (v41.97)</span>
+        <span class="pill info">Ref Study: LIVE 8037 (v41.97) · Live EA Sync: LIVE 9076 (v42.74)</span>
       </div>
       <div class="meta-badges">
         <span class="pill">BTCUSDm · M1 · 438,162 Bars</span>
@@ -646,6 +655,86 @@
         Staircases are a genuine structural edge — <strong>not</strong> luck. On identical <code>$500 TP / $20,000 SL</code> exits and nearly identical trade counts (~635 trades), <strong>FOLLOW (Mode 0)</strong> turned random's <strong>-$2,347 loss</strong> into <strong>+$1,911 True Net profit</strong> (positive in both <code>IS Feb–Jul</code> and <code>OOS Aug–Dec</code>, and positive in both <code>BUY</code> and <code>SELL</code>). Use <strong>FOLLOW (Mode 0)</strong> as the <strong>core engine</strong>, protect risk with <strong><code>SL = $1,000</code> (or `MaxO ≤ 8` + `W2` Safety SL)</strong>, and keep <strong>Option B</strong> strictly optional for <strong>London `08–13 GST` with `W2`</strong>.
       </div>
     </header>
+
+    <section class="doc-section" id="live-rules-9076" tabindex="-1">
+      <h2>Live Open &amp; Close Rules Sync <span style="white-space:nowrap;">(<code>LIVE 9076 / v42.74</code>)</span></h2>
+      <p class="sec-lead">Historical backtest tables below reflect the <strong><code>LIVE 8037</code></strong> benchmark study unchanged. The table below summarizes the <strong>active production rules</strong> currently compiled into <code>V_EMAMULTIPLE_SMALL_LOTS.ex4</code> (<code>LIVE 9076 / v42.74</code>).</p>
+      <div tabindex="0" role="region" aria-labelledby="cap-live-9076" class="table-wrapper">
+        <table>
+          <caption id="cap-live-9076">Current Live Open &amp; Close Order Rules (LIVE 9076 / v42.74)</caption>
+          <thead>
+            <tr>
+              <th>Area</th>
+              <th>Rule / Parameter</th>
+              <th>Status</th>
+              <th>Current Live Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Open · Staircase</th>
+              <td data-label="Rule / Parameter"><code>InpStaircaseOrderLotSize = 0.02</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">24h window (<code>00:00–00:00 GST</code>), max 50 levels (no cap stop), local reset at <code>N-1</code>, pending stops (<code>1/side</code>), <code>MinSameGap = $100</code>, <strong>SL <code>$20,000</code></strong>, <strong>TP <code>$10,000</code></strong>, opp-loss boost <code>+0.01×m</code> (&gt;$500), continuation <code>*_C</code> when 0 open. Exclusive when active (Spike &amp; <code>EMAA_/EMAB_</code> exempt).</td>
+            </tr>
+            <tr>
+              <th>Open · EMA Extreme</th>
+              <td data-label="Rule / Parameter"><code>EMAA_*</code> / <code>EMAB_*</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior"><code>0.01×m</code>, <strong>SL <code>$20,000</code></strong>. Method A (<code>piv=10, turn ≥$5</code>) + Method B (<code>stretch ≥$600</code>), global <code>|Close[1]-EMA300| ≥ $500</code>, blocked while opposite staircase unbroken, paused on Spike, 1440-bar icon backfill.</td>
+            </tr>
+            <tr>
+              <th>Open · E-LOW / E-HIGH</th>
+              <td data-label="Rule / Parameter"><code>InpEnableELowEHighDefensiveMode</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">24h single lowest/highest (45m window). Allows only SSL, <code>STAIR_*</code>, <code>PAT_*</code>, <code>AIPAT_*</code>, <code>RNGREV_*</code>, Spike, and <code>EMAA_/EMAB_</code>. <strong>SL <code>$20,000</code></strong>, 2× pending gap, 2× min same-order gap, suffix tag <code>E-LOW</code>/<code>E-HIGH</code>.</td>
+            </tr>
+            <tr>
+              <th>Open · H-Line Filter</th>
+              <td data-label="Rule / Parameter"><code>InpSweepMinBounceRaw = 150.0</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">Requires ≥$150 bounce/drop between Pivot 1 &amp; Pivot 2 before drawing confirmed <code>EQH-R</code>/<code>EQL-G</code> circles/lines.</td>
+            </tr>
+            <tr>
+              <th>Close · Staircase End</th>
+              <td data-label="Rule / Parameter"><code>StairEndPartialClose</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">Partial-closes <strong><code>0.01×m</code></strong> off open <code>0.02×m+</code> <code>STAIR_*</code> orders <strong>only</strong> on <strong><code>N-2 BLOCKED</code></strong> or full <strong><code>TOP/BOT</code> reset</strong> (skips <code>N-1 ARMED</code>). Tracks <code>from #&lt;parent&gt;</code> remainder as <code>STAIR_*</code>.</td>
+            </tr>
+            <tr>
+              <th>Close · Step 2 Opp</th>
+              <td data-label="Rule / Parameter"><code>StairStep2CloseOpp</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior"><code>L2</code> (prior <code>H ≥ 6</code>) closes only opposite <code>STAIR_*</code> BUY; <code>H2</code> (prior <code>L ≥ 6</code>) closes only opposite <code>STAIR_*</code> SELL. Skips while <code>L2/H2</code> is blocked by strong counter EMA (±2.0°).</td>
+            </tr>
+            <tr>
+              <th>Close · Last Small Profit</th>
+              <td data-label="Rule / Parameter"><code>StairLastSmallProfit</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">Closes <code>0.01×m</code> partial-closed remainder or <code>ARMED/BLOCKED</code> <code>STAIR_*</code> order once net profit ≥ <strong><code>+$0.50 × mult</code></strong>.</td>
+            </tr>
+            <tr>
+              <th>Close · H-Line Opp</th>
+              <td data-label="Rule / Parameter"><code>OnNewEqhRedLine</code> / <code>OnNewEqlGreenLine</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior">Immediate close on new confirmed <code>EQH-R</code> (BUY) / <code>EQL-G</code> (SELL) when loss <strong><code>&lt; $5.00 per 0.01L</code></strong>. Respects <code>InitOrderProtect</code>.</td>
+            </tr>
+            <tr>
+              <th>Close · L1/H1 &amp; P1/P2</th>
+              <td data-label="Rule / Parameter"><code>StairL1H1ProtectSL</code> / <code>PriorSrProfitSL</code></td>
+              <td data-label="Status"><span class="pill good">ACTIVE</span></td>
+              <td data-label="Current Live Behavior"><code>L1/H1</code> ±$100 locks profit SL ($50 cushion / BE) on non-Spike winners. <code>STAIR_*</code> orders are exempt from <code>P1/P2/P2-BE/P1-SIG</code> (<code>LIVE 9026</code>); <code>P1/P2</code> disabled inside angle band 3°–6° (<code>LIVE 9027</code>).</td>
+            </tr>
+            <tr>
+              <th>Close · Disabled</th>
+              <td data-label="Rule / Parameter"><code>RevLossClose</code> / <code>EmaFlipClose</code></td>
+              <td data-label="Status"><span class="pill bad">DISABLED</span></td>
+              <td data-label="Current Live Behavior"><code>InpStaircaseEnableRevLossClose = false</code> (permanently hard-off in <code>LIVE 9062</code>); <code>InpEmaFlipCloseSmallLossAndProfit = false</code> (<code>LIVE 9076</code>); <code>VShapeVisitCloseAll</code>, <code>StalledRescue</code>, <code>PayoffJar</code>, <code>MaxLossCap001</code> all OFF.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
     <section class="doc-section" id="comparison" tabindex="-1">
       <h2>2. Core 10.1-Month Head-to-Head Results</h2>

@@ -3635,7 +3635,15 @@ void ManageSpikeBucketSide(int dirType, double bucketPL, double bucketLots,
      }
 
    // Server-first Rule 5: close un-locked dead Spike orders past max hold time (DEMO edge is <5m)
-   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0)
+   // LIVE 9085/9086: Pause SpikeMaxHoldClose while between prior 24h E-LOW/E-HIGH lines (when InpSpikeMaxHoldPauseRevOnly=false)
+   bool spkMhPausedByEHL = false;
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0 && InpSpikeMaxHoldPauseUntilEHL && !InpSpikeMaxHoldPauseRevOnly)
+     {
+      double mhHi = 0.0, mhLo = 0.0;
+      if(GetPrior24hHighLowCached(false, mhHi, mhLo) && Bid > mhLo && Ask < mhHi)
+         spkMhPausedByEHL = true;
+     }
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0 && !spkMhPausedByEHL)
      {
       datetime mhNow = TimeCurrent();
       int mhMaxSec   = InpSpikeMaxHoldMinutes * 60;
@@ -3866,7 +3874,15 @@ void ManageSpikeProfitLadder()
    double mult = (InpSpikeLadderUseMultiplier && balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
 
    // Apply the same 5-minute un-locked max-hold cut to SPK_REV_* orders (stops 10h -$10 drags)
-   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0)
+   // LIVE 9085: Pause SpikeMaxHoldClose while price is strictly between prior 24h E-LOW and E-HIGH lines
+   bool revMhPausedByEHL = false;
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0 && InpSpikeMaxHoldPauseUntilEHL)
+     {
+      double rvHi = 0.0, rvLo = 0.0;
+      if(GetPrior24hHighLowCached(false, rvHi, rvLo) && Bid > rvLo && Ask < rvHi)
+         revMhPausedByEHL = true;
+     }
+   if(InpSpikeEnableMaxHoldClose && InpSpikeMaxHoldMinutes > 0 && !revMhPausedByEHL)
      {
       int revMaxSec = InpSpikeMaxHoldMinutes * 60;
       for(int rv = OrdersTotal() - 1; rv >= 0; rv--)

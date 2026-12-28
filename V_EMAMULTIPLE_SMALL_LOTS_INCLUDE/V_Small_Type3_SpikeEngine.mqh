@@ -66,6 +66,10 @@ double   g_spikeStartPriceBull         = 0.0;
 double   g_spikeStartPriceBear         = 0.0;
 double   g_spikePriorHighAtStart       = 0.0;
 double   g_spikePriorLowAtStart        = 0.0;
+// LIVE 9080: Snapshot prior 24h High/Low and wave start time at SPIKE_START for SPK_REV clean-break filter
+datetime g_spikeWaveStartTime          = 0;
+double   g_spikePrior24hHighAtStart    = 0.0;
+double   g_spikePrior24hLowAtStart     = 0.0;
 datetime g_spikeLastBreakLogTime       = 0;
 
 //+------------------------------------------------------------------+
@@ -117,6 +121,9 @@ void ResetSpikeLifecycleState()
    g_spikeStartPriceBear       = 0.0;
    g_spikePriorHighAtStart     = 0.0;
    g_spikePriorLowAtStart      = 0.0;
+   g_spikeWaveStartTime        = 0;
+   g_spikePrior24hHighAtStart  = 0.0;
+   g_spikePrior24hLowAtStart   = 0.0;
    g_spikeLastBreakLogTime     = 0;
    g_emaMismatchReversalBuyArmed = false;
    g_emaMismatchReversalBuyOrderCreated = false;
@@ -289,6 +296,8 @@ void RecordType3SpikeWaveOrderCreated(int dir)
 void CaptureSpikeStartSnapshot(int dir, double detectPrice)
   {
    int lb = MathMax(5, InpSpikeBreakoutLookbackBars);
+   int lb24 = (int)MathCeil((MathMax(1, InpSpikeEndRev24hLookbackHrs) * 60.0) / MathMax(1, Period()));
+   g_spikeWaveStartTime = TimeCurrent();
    RefreshRates();
    double startPx = (detectPrice > 0.0) ? detectPrice : ((dir >= 0) ? Ask : Bid);
    int baseOrdType = (dir >= 0) ? OP_BUY : OP_SELL;
@@ -297,33 +306,51 @@ void CaptureSpikeStartSnapshot(int dir, double detectPrice)
 
    if(dir >= 0)
      {
-      g_spikeStartPriceBull   = NormalizeDouble(startPx, Digits);
-      g_spikePriorHighAtStart = 0.0;
+      g_spikeStartPriceBull      = NormalizeDouble(startPx, Digits);
+      g_spikePriorHighAtStart    = 0.0;
+      g_spikePrior24hHighAtStart = 0.0;
+      g_spikePrior24hLowAtStart  = 0.0;
       if(Bars > lb + 3)
         {
          int hiIdx = iHighest(Symbol(), Period(), MODE_HIGH, lb, 2);
          if(hiIdx >= 0)
             g_spikePriorHighAtStart = NormalizeDouble(High[hiIdx], Digits);
         }
+      if(Bars > 5)
+        {
+         int eff24 = MathMin(Bars - 3, MathMax(10, lb24));
+         int hi24 = iHighest(Symbol(), Period(), MODE_HIGH, eff24, 2);
+         if(hi24 >= 0)
+            g_spikePrior24hHighAtStart = NormalizeDouble(High[hi24], Digits);
+        }
       g_spikeStartPriceBear  = 0.0;
       g_spikePriorLowAtStart = 0.0;
-      PrintFormat(">>> [SPIKE START SNAPSHOT] BULL StartPx=%.2f | PriorHigh(%db)=%.2f",
-                  g_spikeStartPriceBull, lb, g_spikePriorHighAtStart);
+      PrintFormat(">>> [SPIKE START SNAPSHOT] BULL StartPx=%.2f | PriorHigh(%db)=%.2f | Prior24hHigh=%.2f",
+                  g_spikeStartPriceBull, lb, g_spikePriorHighAtStart, g_spikePrior24hHighAtStart);
      }
    else
      {
-      g_spikeStartPriceBear  = NormalizeDouble(startPx, Digits);
-      g_spikePriorLowAtStart = 0.0;
+      g_spikeStartPriceBear      = NormalizeDouble(startPx, Digits);
+      g_spikePriorLowAtStart     = 0.0;
+      g_spikePrior24hLowAtStart  = 0.0;
+      g_spikePrior24hHighAtStart = 0.0;
       if(Bars > lb + 3)
         {
          int loIdx = iLowest(Symbol(), Period(), MODE_LOW, lb, 2);
          if(loIdx >= 0)
             g_spikePriorLowAtStart = NormalizeDouble(Low[loIdx], Digits);
         }
+      if(Bars > 5)
+        {
+         int eff24L = MathMin(Bars - 3, MathMax(10, lb24));
+         int lo24 = iLowest(Symbol(), Period(), MODE_LOW, eff24L, 2);
+         if(lo24 >= 0)
+            g_spikePrior24hLowAtStart = NormalizeDouble(Low[lo24], Digits);
+        }
       g_spikeStartPriceBull   = 0.0;
       g_spikePriorHighAtStart = 0.0;
-      PrintFormat(">>> [SPIKE START SNAPSHOT] BEAR StartPx=%.2f | PriorLow(%db)=%.2f",
-                  g_spikeStartPriceBear, lb, g_spikePriorLowAtStart);
+      PrintFormat(">>> [SPIKE START SNAPSHOT] BEAR StartPx=%.2f | PriorLow(%db)=%.2f | Prior24hLow=%.2f",
+                  g_spikeStartPriceBear, lb, g_spikePriorLowAtStart, g_spikePrior24hLowAtStart);
      }
   }
 

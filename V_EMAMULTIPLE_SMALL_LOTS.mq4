@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "42.74"
+#property version     "42.85"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -53,8 +53,8 @@ CheckBasketProfitClose  Total open basket profit
   bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
   int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 9076 DisableEmaFlipClose LIVE 9075 EmaFlipProfCap050 LIVE 9074 EmaFlipCloseLoss5SmProf LIVE 9073 StairLastClose050 LIVE 9072 StairEndOnBlkOnly LIVE 9071 StairLot02EndHalf01 LIVE 9070 EmaLowHighSL20000 LIVE 9069 StairStep2CloseStairOnly LIVE 9068 StairStep2MinPrev6 LIVE 9067 StairStep2CloseOpp LIVE 9066 StairOrderSL20000 LIVE 9065 EmaExtWaitOppStairBreak LIVE 9064 StairOrderSL1000 LIVE 9063 EmaExtMinEmaDist500 LIVE 9062 DisableStairRevLossPerm LIVE 9061 StairRevLossWaitOff LIVE 9060 StairWarn5_10_15 LIVE 9059 EnableStairRevLossClose LIVE 9058 EmaExtIconBackfill LIVE 9057 EmaExtChartIcons LIVE 9056 EmaExtPauseOnSpike LIVE 9055 EmaExtBypassAllStairGates LIVE 9054 EmaTopBotPend500 LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-9076 100GAP (42.74) DisableEmaFlipClose";
+string glbVersion      = "LIVE 1000 SpkMaxHold10m LIVE 9086 SpkMaxHoldPauseRevOnly LIVE 9085 SpkMaxHoldWaitEHL LIVE 9084 ThickELowEHighLines LIVE 9083 Spike24hHLTP500Step100Cls LIVE 9082 StairBuyWaitReclaimEma300 LIVE 9081 Near24hHLBuffersProtect LIVE 9080 SpkRevSkip24hBrk250 LIVE 9079 EmaExtBlockSpikeUntilFlip LIVE 9078 DailyTgtClampBalFloat10 LIVE 9077 EmaExtSignedDist500 LIVE 9076 DisableEmaFlipClose LIVE 9075 EmaFlipProfCap050 LIVE 9074 EmaFlipCloseLoss5SmProf LIVE 9073 StairLastClose050 LIVE 9072 StairEndOnBlkOnly LIVE 9071 StairLot02EndHalf01 LIVE 9070 EmaLowHighSL20000 LIVE 9069 StairStep2CloseStairOnly LIVE 9068 StairStep2MinPrev6 LIVE 9067 StairStep2CloseOpp LIVE 9066 StairOrderSL20000 LIVE 9065 EmaExtWaitOppStairBreak LIVE 9064 StairOrderSL1000 LIVE 9063 EmaExtMinEmaDist500 LIVE 9062 DisableStairRevLossPerm LIVE 9061 StairRevLossWaitOff LIVE 9060 StairWarn5_10_15 LIVE 9059 EnableStairRevLossClose LIVE 9058 EmaExtIconBackfill LIVE 9057 EmaExtChartIcons LIVE 9056 EmaExtPauseOnSpike LIVE 9055 EmaExtBypassAllStairGates LIVE 9054 EmaTopBotPend500 LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-1000 100GAP (42.85) SpkMaxHold10m";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
@@ -117,6 +117,8 @@ double InpDayEqHitLiveSLBufferRaw         = 50.0;  // Raw price buffer behind li
 double DailyEquitySafetyFloor      =300;//100;//100;//5;// 50;//($500 -450) coming back to this close all the orders. 10;//5;//2;//5;//2;//20;//10;//5;//5.0; // Dedicated Safety Floor buffer below resume equity ($5.0 * multiplier)
 double DailyEquityRetraceFloorPct  = 50.0; // Baseline retrace floor % (Ratchets UP: <$20*m->50%, >=$20*m->60%, >=$30*m->70%, >=$40*m->80%; never below baseline)
 double DailyEquityMaxLossUSD       =0;//300;//200;// 1000;//200.0; // DISABLED (0 = off): Adverse Day Protection
+bool   InpDailyTargetClampToBalOnFloatLoss  = true;  // LIVE 9078: When floating loss > $10 & target > AccountBalance(), clamp target to AccountBalance()
+double InpDailyTargetClampToBalFloatLossUSD = 10.0;  // LIVE 9078: Floating loss threshold (AccountBalance - AccountEquity > $10) to clamp target to AccountBalance()
 bool   ResumeDayTradingOnEmaDirectionChange =true;//false;// true; // Auto-resume Day Equity trading when EMAdirection changed
 bool   InpResumeOnEmaFlipSslAngle2          = true;          // Resume after EMA flip when SSL confirms and abs EMA angle > 2 deg
 bool   ResumeDayTradingOnStrongAngleSSL     = true; // Disabled (V-SMALL-1149): Do not auto-resume on Cond 1 (>=4 deg angle) or Cond 2 (<=2 deg + H-Line)
@@ -557,12 +559,13 @@ int    InpEmaExtMethodAPivotBars     = 10;    // LIVE 9054: Method A pivot stren
 double InpEmaExtMethodAMinTurnRaw    = 5.0;   // LIVE 9054: Method A min raw $ EMA turn on both sides of pivot
 bool   InpEmaExtEnableMethodB        = true;  // LIVE 9054: Method B — price stretch extreme away from EMA + break confirm
 double InpEmaExtMethodBMinDistRaw    = 600.0; // LIVE 9054: Method B min raw $ stretch above/below EMA300 (~22/day on June M1)
-double InpEmaExtMinEmaDistanceRaw    = 500.0; // LIVE 9063: Global min raw $ |Close[1] - EMA300| required in ProcessEmaExtremePendingOrders (0=off)
+double InpEmaExtMinEmaDistanceRaw    = 500.0; // LIVE 9063/9077: Signed min raw $ from EMA300 (BUY >=$500 BELOW, SELL >=$500 ABOVE; checked on Close[1], entryPx & pending cleanup)
 double InpEmaExtLotBase              = 0.01;  // LIVE 9054: Base lot scaled by balancelomultipler
 double InpEmaExtStopLossRaw          = 20000.0; // LIVE 9070: Raw $ stop loss distance from entry price (was $500)
 double InpEmaExtPendingGapRaw        = 0.0;   // LIVE 9054: Pending gap (0 = use GetSSLLongShortPendingGapRaw())
 bool   InpEmaExtExemptExclusiveGates = true;  // LIVE 9054: Exempt EMAA_/EMAB_ from STAIRCASE/E-LOW/E-HIGH exclusive blocks (keeps regular same-side min gap)
 bool   InpEmaExtWaitOppStairBreak    = true;  // LIVE 9065: Block EMAA_/EMAB_ orders while opposite staircase is unbroken (wait for L(N-1)/H(N-1) break)
+bool   InpEmaExtBlockOnSpikeUntilEmaFlip = true; // LIVE 9079: Block new EMAA_/EMAB_ orders when current EMA-flip area had a Spike signal, until EMADirection flips
 bool   InpEmaExtShowIcons            = true;  // LIVE 9057: Draw EMA-HI/EMA-LO (Method A) and ES-HI/ES-LO (Method B) icons on chart
 int    InpEmaExtIconBackfillBars     = 1440;  // LIVE 9058: Backfill historical EMA-HI/EMA-LO & ES-HI/ES-LO icons on load (icons only; 0=off)
 int  InpEMAPriceShift = 0;
@@ -803,6 +806,8 @@ double InpStairL1H1ProtectRangeRaw       = 100.0; // LIVE 9032: Raw $ proximity 
 double InpStairL1H1ProtectSLGapRaw       = 50.0;  // LIVE 9032: Profit SL cushion ($50 raw from live price, clamped to OpenPrice BE; never loss side)
 bool   InpLineBreakoutTightenProfitOnly  = true;  // LIVE 9035: Red/GreenLineEndedBreakout100 tighten ONLY profitable orders (SL never on loss side)
 bool   InpBlockCounterStrongEmaEntries   = true;  // LIVE 9035: Block STAIR_BUY/SSL Long when EMADir=-1 & Angle30<=-2deg (and SELL mirror in strong bull)
+bool   InpStairBuyWaitReclaimEma300      = true;  // LIVE 9082: Block STAIR_BUY_* (incl. *_C) when EMADir==-1 until Close[1] > EMA300
+bool   InpStairSellWaitBreakBelowEma300  = false; // LIVE 9082: Optional mirror for STAIR_SELL_* when EMADir==+1 until Close[1] < EMA300 (off by default)
 double InpBlockCounterStrongEmaAngleDeg  = 2.0;   // LIVE 9035: Min |EMA30 angle| to block counter-trend STAIR_* / SSL Long/Short entries
 bool   InpStaircaseStopOrdersAtMaxLevels = false; // LIVE 9041/9042: false = keep creating STAIR_* step/cont orders at STAIR_MAX_LEVELS (50) sliding cap (was true in 9035)
 bool   InpStaircaseLocalReversalReset    = true;  // LIVE 9047 (Option A): Re-seed fresh opposite ladder from peak/trough when active ladder breaks N-1 (offset=2) or N-2 (offset=3)
@@ -2026,6 +2031,21 @@ double InpSpikeEndReverseStopLossRaw         = 20000.0;//5000.0*2;//5000.0; // I
 double InpSpikeEndReverseTakeProfitRaw       = 250.0; // Server-first TP ($250 raw = +$2.50/0.01L; lowered from 500)
 bool   InpAllowSpikeReverseInOnlySpike       = true;  // False = exclude SPK_REV_* when InpOnlySpikeOrders = true
 int    InpSpikeEndReverseMaxActivePerSide    = 1;//2;     // Max active SPK_REV_* orders per side
+bool   InpSpikeEndRevSkipIfBroke24hHL        = true;  // LIVE 9080: Skip SPK_REV_* if spike broke cleanly beyond prior 24h E-LOW/E-HIGH
+double InpSpikeEndRev24hBreakTolRaw          = 250.0; // LIVE 9080: Raw $ overshoot beyond prior 24h E-LOW/E-HIGH treated as clean break
+int    InpSpikeEndRev24hLookbackHrs          = 24;    // LIVE 9080: Lookback hours prior to SPIKE_START for SPK_REV break check
+bool   InpNear24hHLGuardEnable               = true;  // LIVE 9081: Enable prior 24h E-LOW/E-HIGH approach buffers + minor-profit protection
+double InpNear24hHLSpikeBlockBufferRaw       = 1000.0;// LIVE 9081: Block new Spike orders while approaching prior 24h H/L (0 < dist <= $1000)
+double InpNear24hHLRegBlockBufferRaw         = 200.0; // LIVE 9081: Block new regular orders & trigger minor-profit protect within $200 of prior 24h H/L
+bool   InpNear24hHLRegBlockBothSides         = false; // LIVE 9081: False = approaching side only (SELL near LOW, BUY near HIGH); True = both sides
+bool   InpNear24hHLMinorProfitProtect        = true;  // LIVE 9081: Lock minor-profit SL when live price is within $200 of prior 24h H/L
+double InpNear24hHLMinorProfitMinUSD         = 0.50;  // LIVE 9081: Min floating net profit (x balancelomultipler) to lock SL near prior 24h H/L
+double InpNear24hHLMinorProfitSLGapRaw       = 50.0;  // LIVE 9081: Profit SL cushion ($50 raw from live price, clamped to BE; never loss side)
+bool   InpNear24hHLSpikeServerTPEnable       = true;  // LIVE 9083: Layer 1 - Cap Spike TP at prior 24h H/L minus $500 raw on order creation (server-first)
+double InpNear24hHLSpikeTPGapRaw             = 500.0; // LIVE 9083: Raw $ buffer before prior 24h H/L for Spike TP cap & Layer 3 profit close
+bool   InpNear24hHLSpikeStepSLEnable         = true;  // LIVE 9083: Layer 2 - Trail Spike SL every $100 raw step (Step1=BE, Step2=+$100, ...)
+double InpNear24hHLSpikeStepSLRaw            = 100.0; // LIVE 9083: Raw $ step size for Spike trailing SL
+bool   InpNear24hHLSpikeCloseNearWall        = true;  // LIVE 9083: Layer 3 - Market-close profitable Spike order still open <= $500 from prior 24h H/L
 //double InpSpikeEndReverseMinGapRaw           = 100;//500;//100.0; // Minimum raw price gap between same-side SPK_REV_* orders
 bool   InpType3LockSpikeCreationOnSpikeEnd    = false;//true;  // SPIKE END Rule: Lock new BUY spikes (Bullish) / SELL spikes (Bearish) until new spike starts
 bool   InpType3SpikeEndRequireStrongEmaForClose = true;  // SPIKE END Rule: Require EMA to be STRONG (!IsEmaWEAK) if close on SPIKE END is enabled
@@ -2042,7 +2062,9 @@ double InpSpikeServerMinSLModifyJumpRaw       = 100.0; // Min $100 raw SL jump b
 bool   InpSpikeBlockStackWhenBucketGreen      = true;  // Stop late 0.0m stacking once same-side Spike bucket is already green
 double InpSpikeBlockStackMinProfitUSD         = 1.50;  // Skip adding new Spike order once same-side bucket PL >= $1.50 * mult
 bool   InpSpikeEnableMaxHoldClose             = true;  // Close un-locked dead Spike orders after max hold time
-int    InpSpikeMaxHoldMinutes                 = 5;     // Max hold minutes for Spike orders not locked in profit (matches DEMO <5m edge)
+int    InpSpikeMaxHoldMinutes                 = 10;    // LIVE 9087: Max hold minutes for unlocked Spike orders (was 5m; SPK_REV_* stays paused between prior 24h E-LOW/E-HIGH lines)
+bool   InpSpikeMaxHoldPauseUntilEHL           = true;  // LIVE 9085: Pause SpikeMaxHoldClose until live price touches prior 24h E-LOW or E-HIGH line
+bool   InpSpikeMaxHoldPauseRevOnly            = true;  // LIVE 9086: True = pause 5m cut for SPK_REV_* ONLY (keep 5m cut active for SPIKE continuation)
 double InpSpikeLadderProtectPct               = 80.0;  // Default protection below $20 peak (80% -> min $0.80*m at $1, $1.60*m at $2)
 bool   InpEnableSpikeTieredProtectPct         = true;  // Use explicit tier percentages, including a lower percentage in the $20-$40 band
 double InpSpikeTier2ProfitUSD                 = 20.0;  // At $20 * multiplier peak, use 70% protection until the $40 tier
@@ -10103,6 +10125,8 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
       return -1;
    if(IsBlockedByGlobalMinSameOrderGap(pendingType, price, comment))
       return -1;
+   if(IsBlockedByNearPrior24hHL(pendingType, price, comment))
+      return -1;
 
    int ticket = -1;
    int maxAttempts = 3;
@@ -10119,6 +10143,7 @@ int SendFLIPBasketSupportOrder(int pendingType, double lots, double price, doubl
 
    lots = ClampNewOrderMaxLot(lots, comment, pendingType);
    ApplyELowEHighDefensiveSL(pendingType, price, stopLoss, comment);
+   ApplyNear24hHLSpikeServerTP(pendingType, price, takeProfit, comment);
    ApplyELowEHighCommentTag(comment);
    for(int attempt = 0; attempt < maxAttempts; attempt++)
      {
@@ -17189,6 +17214,59 @@ bool IsDailyEquityStopReached()
    if(g_dailyEquityNextStepBaseEquity > 0.0)
       g_dailyEquityNextStepTarget = g_dailyEquityNextStepBaseEquity + stepUSD;
 
+// LIVE 9078: When floating loss > $10 and active Daily Equity Target > AccountBalance(), clamp target down to AccountBalance()
+   double curBal = AccountBalance();
+   if(InpDailyTargetClampToBalOnFloatLoss && curBal > 0.0 && (curBal - curEquity) > InpDailyTargetClampToBalFloatLossUSD)
+     {
+      double floatLossUSD = curBal - curEquity;
+      if(g_dailyEquityIsResumedLeg && InpResumeDayTradingTargetMode == RESUME_MODE_TRAIL_STEP)
+        {
+         double activeResTgt = (g_dailyEquityNextStepTarget > 0.0) ? g_dailyEquityNextStepTarget : (g_dailyEquityResumeEquity + stepUSD);
+         if(activeResTgt > curBal + 0.01)
+           {
+            double oldResTgt = activeResTgt;
+            g_dailyEquityNextStepTarget     = curBal;
+            g_dailyEquityNextStepBaseEquity = curBal - stepUSD;
+            // Only lower resume equity before Step #1 hits (after Step #1, resume equity acts as BE floor)
+            if(!g_dailyEquityResumedStepHit && g_dailyEquityResumeEquity > curBal)
+               g_dailyEquityResumeEquity = curBal;
+            PrintFormat(">>> [DAILY TARGET CLAMPED TO BALANCE (RESUMED)] FloatLoss=-$%.2f (> $%.2f) | OldTarget=$%.2f -> NewTarget=Bal=$%.2f | CurEq=$%.2f",
+                        floatLossUSD, InpDailyTargetClampToBalFloatLossUSD, oldResTgt, curBal, curEquity);
+            LogEAEvent("INFO", "DAILY_EQUITY_TARGET_CLAMP_BAL",
+                       StringFormat("Phase=RESUMED | FloatPL=-$%.2f | OldTarget=$%.2f -> NewTarget=$%.2f (Bal) | Eq=$%.2f",
+                                    floatLossUSD, oldResTgt, curBal, curEquity));
+           }
+        }
+      else if(!g_dailyEquityTargetHitToday)
+        {
+         if(targetEquity > curBal + 0.01)
+           {
+            double oldTgt = targetEquity;
+            double tgtMult = GetDailyEquityAmountMultiplier();
+            g_dayOpeningBalance            = curBal - (dailyTarget * tgtMult);
+            g_dailyEquityFixedTargetEquity = curBal;
+            targetEquity                   = curBal;
+            SaveDailyEquityTargetState();
+            PrintFormat(">>> [DAILY TARGET CLAMPED TO BALANCE (PHASE 1)] FloatLoss=-$%.2f (> $%.2f) | OldTarget=$%.2f -> NewTarget=Bal=$%.2f | CurEq=$%.2f",
+                        floatLossUSD, InpDailyTargetClampToBalFloatLossUSD, oldTgt, curBal, curEquity);
+            LogEAEvent("INFO", "DAILY_EQUITY_TARGET_CLAMP_BAL",
+                       StringFormat("Phase=PHASE1 | FloatPL=-$%.2f | OldTarget=$%.2f -> NewTarget=$%.2f (Bal) | Eq=$%.2f",
+                                    floatLossUSD, oldTgt, curBal, curEquity));
+           }
+        }
+      else if(g_dailyEquityNextStepTarget > curBal + 0.01)
+        {
+         double oldStepTgt = g_dailyEquityNextStepTarget;
+         g_dailyEquityNextStepTarget     = curBal;
+         g_dailyEquityNextStepBaseEquity = curBal - stepUSD;
+         PrintFormat(">>> [DAILY TARGET CLAMPED TO BALANCE (PHASE 2)] FloatLoss=-$%.2f (> $%.2f) | OldTarget=$%.2f -> NewTarget=Bal=$%.2f | CurEq=$%.2f",
+                     floatLossUSD, InpDailyTargetClampToBalFloatLossUSD, oldStepTgt, curBal, curEquity);
+         LogEAEvent("INFO", "DAILY_EQUITY_TARGET_CLAMP_BAL",
+                    StringFormat("Phase=PHASE2 | FloatPL=-$%.2f | OldTarget=$%.2f -> NewTarget=$%.2f (Bal) | Eq=$%.2f",
+                                 floatLossUSD, oldStepTgt, curBal, curEquity));
+        }
+     }
+
 // Track peak equity once target is hit today
    if(g_dailyEquityTargetHitToday && curEquity > g_dailyEquityPeakEquity)
       g_dailyEquityPeakEquity = curEquity;
@@ -19897,6 +19975,8 @@ void OnTick()
    UpdateOvernightStaircaseGuard();
    ProcessEmaExtremePendingOrders();
    UpdateSidewaysBoxEngine();
+   ProtectMinorProfitsNearPrior24hHL();
+   ManageSpikeOrdersNearPrior24hHL();
    MP_End(MP_RNGREV_MANAGE, _mpUs);
    if(!IsOptimization())
      {
@@ -22145,6 +22225,358 @@ bool IsBlockedByELowEHighOtherOrderGate(int orderType, string comment)
       PrintFormat(">>> [E-LOW/E-HIGH EXCLUSIVE] %s | %s", banner, reason);
      }
    return true;
+  }
+
+// LIVE 9081: Cached prior 24h High/Low strictly before current/last closed bar (shift >= 2).
+// Does NOT modify E-LOW/E-HIGH detection or defensive mode.
+bool GetPrior24hHighLowCached(bool forSpike, double &outHi, double &outLo)
+  {
+   outHi = 0.0;
+   outLo = 0.0;
+   if(Bars < 10)
+      return false;
+
+   static datetime s_cacheBarT = 0;
+   static double   s_cacheHi   = 0.0;
+   static double   s_cacheLo   = 0.0;
+   if(s_cacheBarT != Time[0] || s_cacheHi <= 0.0 || s_cacheLo <= 0.0)
+     {
+      int lb = (int)MathCeil((MathMax(1, InpSpikeEndRev24hLookbackHrs) * 60.0) / MathMax(1, Period()));
+      int eff = MathMin(Bars - 3, MathMax(10, lb));
+      int hiIdx = iHighest(Symbol(), Period(), MODE_HIGH, eff, 2);
+      int loIdx = iLowest(Symbol(),  Period(), MODE_LOW,  eff, 2);
+      if(hiIdx >= 0) s_cacheHi = High[hiIdx];
+      if(loIdx >= 0) s_cacheLo = Low[loIdx];
+      s_cacheBarT = Time[0];
+     }
+
+   outHi = s_cacheHi;
+   outLo = s_cacheLo;
+   if(forSpike)
+     {
+      if(g_spikePrior24hHighAtStart > 0.0) outHi = g_spikePrior24hHighAtStart;
+      if(g_spikePrior24hLowAtStart  > 0.0) outLo = g_spikePrior24hLowAtStart;
+     }
+   return (outHi > 0.0 && outLo > 0.0);
+  }
+
+// LIVE 9081: Block new Spike orders within $1000 approaching prior 24h High/Low (allow after break),
+// and block new regular orders within $200 approaching prior 24h High/Low. Leaves SPK_REV_* to LIVE 9080.
+bool IsBlockedByNearPrior24hHL(int orderType, double proposedEntryPrice, string comment)
+  {
+   if(!InpNear24hHLGuardEnable)
+      return false;
+   if(StringFind(comment, "SPK_REV_", 0) == 0)
+      return false;
+
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuy && !isSell)
+      return false;
+
+   bool isSpikeOrd = IsSpikeIndependentForStaircaseGate(comment);
+   double priorHi = 0.0, priorLo = 0.0;
+   if(!GetPrior24hHighLowCached(isSpikeOrd, priorHi, priorLo))
+      return false;
+
+   RefreshRates();
+   double checkPx = (proposedEntryPrice > 0.0) ? proposedEntryPrice : (isBuy ? Ask : Bid);
+   bool blocked = false;
+   string gate = "", why = "";
+
+   if(isSpikeOrd)
+     {
+      double buf = InpNear24hHLSpikeBlockBufferRaw;
+      if(buf > 0.0)
+        {
+         if(isBuy)
+           {
+            double distHi = priorHi - checkPx;
+            if(distHi > 0.0 && distHi <= buf)
+              {
+               blocked = true;
+               gate = "BUY SPIKE BLOCKED | NEAR 24hHIGH";
+               why  = StringFormat("Dist=$%.1f <= $%.0f below prior 24hHigh=%.2f (Px=%.2f) -> wait for break ('%s')",
+                                   distHi, buf, priorHi, checkPx, comment);
+              }
+           }
+         else
+           {
+            double distLo = checkPx - priorLo;
+            if(distLo > 0.0 && distLo <= buf)
+              {
+               blocked = true;
+               gate = "SELL SPIKE BLOCKED | NEAR 24hLOW";
+               why  = StringFormat("Dist=$%.1f <= $%.0f above prior 24hLow=%.2f (Px=%.2f) -> wait for break ('%s')",
+                                   distLo, buf, priorLo, checkPx, comment);
+              }
+           }
+        }
+     }
+   else
+     {
+      double bufR = InpNear24hHLRegBlockBufferRaw;
+      if(bufR > 0.0)
+        {
+         double distHi = priorHi - checkPx;
+         double distLo = checkPx - priorLo;
+         bool hitHi = InpNear24hHLRegBlockBothSides ? (MathAbs(distHi) <= bufR) : (distHi >= 0.0 && distHi <= bufR);
+         bool hitLo = InpNear24hHLRegBlockBothSides ? (MathAbs(distLo) <= bufR) : (distLo >= 0.0 && distLo <= bufR);
+         if(isBuy && hitHi)
+           {
+            blocked = true;
+            gate = "BUY BLOCKED | NEAR 24hHIGH $200";
+            why  = StringFormat("Dist=$%.1f <= $%.0f to prior 24hHigh=%.2f (Px=%.2f) ('%s')",
+                                MathAbs(distHi), bufR, priorHi, checkPx, comment);
+           }
+         else if(isSell && hitLo)
+           {
+            blocked = true;
+            gate = "SELL BLOCKED | NEAR 24hLOW $200";
+            why  = StringFormat("Dist=$%.1f <= $%.0f to prior 24hLow=%.2f (Px=%.2f) ('%s')",
+                                MathAbs(distLo), bufR, priorLo, checkPx, comment);
+           }
+         else if(InpNear24hHLRegBlockBothSides && ((isBuy && hitLo) || (isSell && hitHi)))
+           {
+            blocked = true;
+            string nm = isBuy ? "24hLOW" : "24hHIGH";
+            double lv = isBuy ? priorLo : priorHi;
+            double dv = isBuy ? MathAbs(distLo) : MathAbs(distHi);
+            gate = StringFormat("%s BLOCKED | NEAR %s $200", (isBuy ? "BUY" : "SELL"), nm);
+            why  = StringFormat("Dist=$%.1f <= $%.0f to prior %s=%.2f (Px=%.2f) ('%s')", dv, bufR, nm, lv, checkPx, comment);
+           }
+        }
+     }
+
+   if(!blocked)
+      return false;
+
+   static datetime s_lastNear24hBlkLogT = 0;
+   datetime nowN = TimeCurrent();
+   if(s_lastNear24hBlkLogT == 0 || (nowN - s_lastNear24hBlkLogT) >= 60 || nowN < s_lastNear24hBlkLogT)
+     {
+      s_lastNear24hBlkLogT = nowN;
+      RecordLastOrderCreationBlock(gate, why, orderType, comment);
+      PrintFormat(">>> [NEAR 24h H/L BLOCK] %s | %s", gate, why);
+     }
+   return true;
+  }
+
+// LIVE 9081: When live price is within $200 of prior 24h High/Low, protect minor profits on open winning orders
+// by locking SL at live +/-$50 raw (clamped to OpenPrice BE; never widens SL and never places SL on loss side).
+void ProtectMinorProfitsNearPrior24hHL()
+  {
+   if(!InpNear24hHLGuardEnable || !InpNear24hHLMinorProfitProtect || InpNear24hHLRegBlockBufferRaw <= 0.0)
+      return;
+
+   double priorHi = 0.0, priorLo = 0.0;
+   if(!GetPrior24hHighLowCached(false, priorHi, priorLo))
+      return;
+
+   RefreshRates();
+   double midPx = (Bid + Ask) * 0.5;
+   double dHi   = MathAbs(midPx - priorHi);
+   double dLo   = MathAbs(midPx - priorLo);
+   double buf   = InpNear24hHLRegBlockBufferRaw;
+   if(dHi > buf && dLo > buf)
+      return;
+
+   string hitTag = (dLo <= dHi) ? "24hLOW" : "24hHIGH";
+   double hitLvl = (dLo <= dHi) ? priorLo : priorHi;
+   double hitDst = (dLo <= dHi) ? dLo : dHi;
+
+   int    mult       = (balancelomultipler > 0) ? balancelomultipler : 1;
+   double minProfUSD = MathMax(0.0, InpNear24hHLMinorProfitMinUSD) * mult;
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double lockGap    = MathMax(minStopDist, InpNear24hHLMinorProfitSLGapRaw);
+   double improveEps = Point * 5.0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int ot = OrderType();
+      if(ot != OP_BUY && ot != OP_SELL)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL < minProfUSD)
+         continue;
+
+      int    tkt    = OrderTicket();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double newSL  = 0.0;
+      string kind   = "";
+
+      if(ot == OP_BUY)
+        {
+         if(Bid <= openPx)
+            continue;
+         double candLive = NormalizeDouble(Bid - lockGap, Digits);
+         if(candLive >= openPx)
+           { newSL = candLive; kind = StringFormat("Live-$%.0f", lockGap); }
+         else if((Bid - openPx) >= minStopDist)
+           { newSL = NormalizeDouble(openPx, Digits); kind = "BE"; }
+         else
+            continue;
+         if(curSL > 0.0 && newSL <= curSL + improveEps)
+            continue;
+        }
+      else
+        {
+         if(Ask >= openPx)
+            continue;
+         double candLive = NormalizeDouble(Ask + lockGap, Digits);
+         if(candLive <= openPx)
+           { newSL = candLive; kind = StringFormat("Live+$%.0f", lockGap); }
+         else if((openPx - Ask) >= minStopDist)
+           { newSL = NormalizeDouble(openPx, Digits); kind = "BE"; }
+         else
+            continue;
+         if(curSL > 0.0 && newSL >= curSL - improveEps)
+            continue;
+        }
+
+      string why = StringFormat("Near prior %s %.2f (Dist=$%.0f <= $%.0f): minor-profit protect %s (PL=+$%.2f)",
+                                hitTag, hitLvl, hitDst, buf, kind, netPL);
+      SafeOrderModify(tkt, openPx, newSL, curTP, 0, clrGold, "Near24hHLMinorProfitSL", why);
+     }
+  }
+
+// LIVE 9083: Layer 1 (server-first at creation) - Cap Spike TP to $500 raw before prior 24h H/L when opened inside the range.
+// Never widens an already tighter TP (e.g. keeps $250 scalp TP when room-$500 is wider). Excludes SPK_REV_*.
+void ApplyNear24hHLSpikeServerTP(int orderType, double entryPx, double &ioTP, string comment)
+  {
+   if(!InpNear24hHLGuardEnable || !InpNear24hHLSpikeServerTPEnable || InpNear24hHLSpikeTPGapRaw <= 0.0 || entryPx <= 0.0)
+      return;
+   if(!IsSpikeIndependentForStaircaseGate(comment) || StringFind(comment, "SPK_REV_", 0) == 0)
+      return;
+
+   bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+   bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+   if(!isBuy && !isSell)
+      return;
+
+   double priorHi = 0.0, priorLo = 0.0;
+   if(!GetPrior24hHighLowCached(true, priorHi, priorLo))
+      return;
+
+   double minStopDist = GetRequiredStopDistance();
+   double gapRaw = InpNear24hHLSpikeTPGapRaw;
+   if(isBuy && entryPx < priorHi)
+     {
+      double wallTP = NormalizeDouble(priorHi - gapRaw, Digits);
+      if(wallTP >= entryPx + minStopDist && (ioTP <= 0.0 || wallTP < ioTP))
+        {
+         PrintFormat(">>> [NEAR 24h H/L SPIKE TP] '%s' BUY TP capped %.2f -> %.2f ($%.0f before prior 24hHigh=%.2f)",
+                     comment, ioTP, wallTP, gapRaw, priorHi);
+         ioTP = wallTP;
+        }
+     }
+   else if(isSell && entryPx > priorLo)
+     {
+      double wallTP = NormalizeDouble(priorLo + gapRaw, Digits);
+      if(wallTP <= entryPx - minStopDist && (ioTP <= 0.0 || wallTP > ioTP))
+        {
+         PrintFormat(">>> [NEAR 24h H/L SPIKE TP] '%s' SELL TP capped %.2f -> %.2f ($%.0f before prior 24hLow=%.2f)",
+                     comment, ioTP, wallTP, gapRaw, priorLo);
+         ioTP = wallTP;
+        }
+     }
+  }
+
+// LIVE 9083: Layer 2 ($100 step trailing SL) + Layer 3 (fail-safe market close <= $500 from prior 24h H/L if profitable).
+// Excludes SPK_REV_*; never widens SL and never places SL on the loss side.
+void ManageSpikeOrdersNearPrior24hHL()
+  {
+   if(!InpNear24hHLGuardEnable || (!InpNear24hHLSpikeStepSLEnable && !InpNear24hHLSpikeCloseNearWall))
+      return;
+
+   double priorHi = 0.0, priorLo = 0.0;
+   if(!GetPrior24hHighLowCached(true, priorHi, priorLo))
+      return;
+
+   RefreshRates();
+   double minStopDist = GetRequiredStopDistance();
+   if(minStopDist < Point * 10.0)
+      minStopDist = Point * 10.0;
+   double stepRaw    = MathMax(10.0, InpNear24hHLSpikeStepSLRaw);
+   double closeGap   = MathMax(0.0, InpNear24hHLSpikeTPGapRaw);
+   double improveEps = Point * 5.0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int ot = OrderType();
+      if(ot != OP_BUY && ot != OP_SELL)
+         continue;
+
+      string cmt = OrderComment();
+      if(!IsSpikeIndependentForStaircaseGate(cmt) || StringFind(cmt, "SPK_REV_", 0) == 0)
+         continue;
+
+      int    tkt    = OrderTicket();
+      double lots   = OrderLots();
+      double openPx = OrderOpenPrice();
+      double curSL  = OrderStopLoss();
+      double curTP  = OrderTakeProfit();
+      double netPL  = OrderProfit() + OrderSwap() + OrderCommission();
+      bool   isBuy  = (ot == OP_BUY);
+
+      bool   openedInside = isBuy ? (openPx < priorHi) : (openPx > priorLo);
+      double distToWall   = isBuy ? (priorHi - Bid)    : (Ask - priorLo);
+      double favMove      = isBuy ? (Bid - openPx)     : (openPx - Ask);
+
+      // Layer 3: Fail-safe profit close if still open <= $500 from prior 24h H/L (covers server lag / network glitches)
+      if(InpNear24hHLSpikeCloseNearWall && closeGap > 0.0 && openedInside && netPL > 0.0 && distToWall <= closeGap)
+        {
+         string wTag = isBuy ? "24hHIGH" : "24hLOW";
+         double wLvl = isBuy ? priorHi : priorLo;
+         string cRsn = StringFormat("Spike near prior %s %.2f (Dist=$%.1f <= $%.0f): fail-safe profit close (PL=+$%.2f)",
+                                    wTag, wLvl, distToWall, closeGap, netPL);
+         if(SafeOrderCloseMarket(tkt, lots, Slippage, clrLime, "Near24hHLSpikeClose", cRsn))
+            PrintFormat(">>> [NEAR 24h H/L SPIKE CLOSE] #%d '%s' | %s", tkt, cmt, cRsn);
+         continue;
+        }
+
+      // Layer 2: Trail SL forward every $100 raw favorable step (Step 1=BE, Step 2=+$100, Step 3=+$200, ...)
+      if(InpNear24hHLSpikeStepSLEnable && favMove >= stepRaw && netPL > 0.0)
+        {
+         int stepIdx = (int)MathFloor(favMove / stepRaw);
+         double lockOff = (stepIdx - 1) * stepRaw;
+         double newSL = 0.0;
+         if(isBuy)
+           {
+            double candSL = NormalizeDouble(openPx + lockOff, Digits);
+            double maxSL  = NormalizeDouble(Bid - minStopDist, Digits);
+            if(candSL > maxSL) candSL = maxSL;
+            if(candSL < openPx) continue;
+            if(curSL > 0.0 && candSL <= curSL + improveEps) continue;
+            newSL = candSL;
+           }
+         else
+           {
+            double candSL = NormalizeDouble(openPx - lockOff, Digits);
+            double minSL  = NormalizeDouble(Ask + minStopDist, Digits);
+            if(candSL < minSL) candSL = minSL;
+            if(candSL > openPx) continue;
+            if(curSL > 0.0 && candSL >= curSL - improveEps) continue;
+            newSL = candSL;
+           }
+         string sRsn = StringFormat("Spike $%.0f-step #%d (Fav=$%.0f -> Lock=$%.0f%s, PL=+$%.2f)",
+                                    stepRaw, stepIdx, favMove, lockOff, (stepIdx == 1 ? " BE" : ""), netPL);
+         SafeOrderModify(tkt, openPx, newSL, curTP, 0, clrAqua, "Near24hHLSpikeStepSL", sRsn);
+        }
+     }
   }
 
 // LIVE 9038/9044: Enforce MinimumSameOrderGapRawMatched (2x while E-LOW/E-HIGH active) across ALL order types (BUY vs BUY, SELL vs SELL),
@@ -26773,6 +27205,8 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
       return -1;
    if(IsBlockedByGlobalMinSameOrderGap(orderType, price, comment))
       return -1;
+   if(IsBlockedByNearPrior24hHL(orderType, price, comment))
+      return -1;
    // LIVE 9035: Block counter-strong-EMA STAIR_* & SSL Long/Short entries (prevents crash BUYs like #27, #72, #75)
    if(InpBlockCounterStrongEmaEntries && InpBlockCounterStrongEmaAngleDeg > 0.0 &&
       (StringFind(comment, "STAIR_BUY_", 0) == 0 || StringFind(comment, "STAIR_SELL_", 0) == 0 ||
@@ -26795,6 +27229,30 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
                                          EMADirection, ang30, InpBlockCounterStrongEmaAngleDeg, comment);
             RecordLastOrderCreationBlock(ceSide + " BLOCKED | STRONG COUNTER EMA", ceRsn, orderType, comment);
             PrintFormat(">>> [STRONG COUNTER-EMA BLOCK] %s | %s", ceSide, ceRsn);
+           }
+         return -1;
+        }
+     }
+   // LIVE 9082: Wait for STAIR_BUY_* (incl. *_C) to reclaim EMA300 (Close[1] > EMA300) when EMADir == -1 (prevents #58/#56 crash BUYs)
+   if((InpStairBuyWaitReclaimEma300 && StringFind(comment, "STAIR_BUY_", 0) == 0 && EMADirection == -1) ||
+      (InpStairSellWaitBreakBelowEma300 && StringFind(comment, "STAIR_SELL_", 0) == 0 && EMADirection == 1))
+     {
+      double ema1St = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+      bool isStBuy = (StringFind(comment, "STAIR_BUY_", 0) == 0);
+      bool notReclaimed = (ema1St > 0.0) && (isStBuy ? (Close[1] <= ema1St) : (Close[1] >= ema1St));
+      if(notReclaimed)
+        {
+         static datetime s_lastStairEmaRecLogT = 0;
+         datetime nowSER = TimeCurrent();
+         if(s_lastStairEmaRecLogT == 0 || (nowSER - s_lastStairEmaRecLogT) >= 60 || nowSER < s_lastStairEmaRecLogT)
+           {
+            s_lastStairEmaRecLogT = nowSER;
+            string sSide = isStBuy ? "BUY" : "SELL";
+            string sGate = isStBuy ? "BUY BLOCKED | WAIT EMA300 RECLAIM" : "SELL BLOCKED | WAIT BELOW EMA300";
+            string sRsn  = StringFormat("EMADir=%+d | Close[1]=%.2f %s EMA300=%.2f -> wait reclaim for '%s'",
+                                        EMADirection, Close[1], (isStBuy ? "<=" : ">="), ema1St, comment);
+            RecordLastOrderCreationBlock(sGate, sRsn, orderType, comment);
+            PrintFormat(">>> [STAIR EMA300 RECLAIM GATE] %s | %s", sSide, sRsn);
            }
          return -1;
         }
@@ -27615,6 +28073,7 @@ int SafeOrderSend(string symbol,int orderType,double lots,double price,int slipp
 
    // LIVE 9044/9045: Cap/set SL to $500 raw gap & tag comment (E-LOW / E-HIGH / E-LH) while E-LOW/E-HIGH is active
    ApplyELowEHighDefensiveSL(orderType, sendPrice, safeSL, comment);
+   ApplyNear24hHLSpikeServerTP(orderType, sendPrice, takeProfit, comment);
    ApplyELowEHighCommentTag(comment);
 
    if(safeSL>0.0 && !PrepareStopLossForOrder(orderType,sendPrice,safeSL))
@@ -30700,7 +31159,7 @@ void DrawSingle24hELowEHighMarker(bool isLowSide, int extremeShift, double extre
    ObjectCreate(0, txtName, OBJ_TEXT, 0, extTime, textPx);
    ObjectSetString(0, txtName, OBJPROP_TEXT, label);
    ObjectSetString(0, txtName, OBJPROP_FONT, "Arial Bold");
-   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 10);
    ObjectSetInteger(0, txtName, OBJPROP_COLOR, clr);
    ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, isLowSide ? ANCHOR_TOP : ANCHOR_BOTTOM);
    ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
@@ -30708,16 +31167,34 @@ void DrawSingle24hELowEHighMarker(bool isLowSide, int extremeShift, double extre
    ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
    ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tip);
 
+   // LIVE 9084: Thick solid E-LOW / E-HIGH horizontal line (MT4 requires STYLE_SOLID for width > 1)
    string lineName = baseKey + "LINE";
    ObjectCreate(0, lineName, OBJ_TREND, 0, extTime, extremePx, endTime, extremePx);
    ObjectSetInteger(0, lineName, OBJPROP_COLOR, clr);
-   ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_DOT);
-   ObjectSetInteger(0, lineName, OBJPROP_WIDTH, 1);
-   ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, lineName, OBJPROP_STYLE, STYLE_SOLID);
+   ObjectSetInteger(0, lineName, OBJPROP_WIDTH, 3);
+   ObjectSetInteger(0, lineName, OBJPROP_RAY_RIGHT, true);
    ObjectSetInteger(0, lineName, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, lineName, OBJPROP_HIDDEN, true);
-   ObjectSetInteger(0, lineName, OBJPROP_BACK, true);
+   ObjectSetInteger(0, lineName, OBJPROP_BACK, false);
    ObjectSetString(0, lineName, OBJPROP_TOOLTIP, tip);
+
+   // Right-edge compact label at live bar so E-LOW / E-HIGH price is always readable
+   string rTxtName = baseKey + "RTXT";
+   string rLabel   = StringFormat(" %s %.2f", label, extremePx);
+   if(ObjectFind(0, rTxtName) < 0)
+      ObjectCreate(0, rTxtName, OBJ_TEXT, 0, endTime, extremePx);
+   else
+      ObjectMove(0, rTxtName, 0, endTime, extremePx);
+   ObjectSetString(0, rTxtName, OBJPROP_TEXT, rLabel);
+   ObjectSetString(0, rTxtName, OBJPROP_FONT, "Arial Bold");
+   ObjectSetInteger(0, rTxtName, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, rTxtName, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, rTxtName, OBJPROP_ANCHOR, isLowSide ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+   ObjectSetInteger(0, rTxtName, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, rTxtName, OBJPROP_HIDDEN, true);
+   ObjectSetInteger(0, rTxtName, OBJPROP_BACK, false);
+   ObjectSetString(0, rTxtName, OBJPROP_TOOLTIP, tip);
   }
 
 void UpdateSingle24hELowEHigh(bool allowTrading)
@@ -30780,7 +31257,12 @@ void UpdateSingle24hELowEHigh(bool allowTrading)
      {
       string lowLine = PREFIX + "RNGREV_L_SINGLE_LINE";
       if(ObjectFind(0, lowLine) >= 0)
+        {
          ObjectMove(0, lowLine, 1, Time[0], lowPx);
+         string lowRTxt = PREFIX + "RNGREV_L_SINGLE_RTXT";
+         if(ObjectFind(0, lowRTxt) >= 0)
+            ObjectMove(0, lowRTxt, 0, Time[0], lowPx);
+        }
       else
          DrawSingle24hELowEHighMarker(true, lowShift, lowPx, barsBack, false);
      }
@@ -30819,7 +31301,12 @@ void UpdateSingle24hELowEHigh(bool allowTrading)
      {
       string highLine = PREFIX + "RNGREV_H_SINGLE_LINE";
       if(ObjectFind(0, highLine) >= 0)
+        {
          ObjectMove(0, highLine, 1, Time[0], highPx);
+         string highRTxt = PREFIX + "RNGREV_H_SINGLE_RTXT";
+         if(ObjectFind(0, highRTxt) >= 0)
+            ObjectMove(0, highRTxt, 0, Time[0], highPx);
+        }
       else
          DrawSingle24hELowEHighMarker(false, highShift, highPx, barsBack, false);
      }
@@ -32426,6 +32913,54 @@ int CreateSpikeEndReverseOrder(int spikeDir, datetime endTime)
 
    RefreshRates();
    double entryPrice = NormalizeDouble((revDir == 1) ? Ask : Bid, Digits);
+
+// LIVE 9080: Skip SPK_REV_* when the ended spike broke cleanly beyond prior 24h E-LOW/E-HIGH (82% continuation / -$75 to -$115 in 11m study)
+   if(InpSpikeEndRevSkipIfBroke24hHL && Bars > 10)
+     {
+      double priorRef = (spikeDir > 0) ? g_spikePrior24hHighAtStart : g_spikePrior24hLowAtStart;
+      int startShift = (g_spikeWaveStartTime > 0) ? iBarShift(Symbol(), Period(), g_spikeWaveStartTime, false) : 1;
+      if(startShift < 1) startShift = 1;
+      if(startShift > Bars - 3) startShift = Bars - 3;
+
+      // Fallback if snapshot is unavailable (e.g. EA reloaded mid-spike)
+      if(priorRef <= 0.0)
+        {
+         int lb24F = (int)MathCeil((MathMax(1, InpSpikeEndRev24hLookbackHrs) * 60.0) / MathMax(1, Period()));
+         int baseShift = MathMin(Bars - 2, startShift + 1);
+         int eff24F = MathMin(Bars - baseShift - 1, MathMax(10, lb24F));
+         if(eff24F > 1)
+           {
+            int idxRef = (spikeDir > 0) ? iHighest(Symbol(), Period(), MODE_HIGH, eff24F, baseShift)
+                                        : iLowest(Symbol(), Period(), MODE_LOW,  eff24F, baseShift);
+            if(idxRef >= 0)
+               priorRef = (spikeDir > 0) ? High[idxRef] : Low[idxRef];
+           }
+        }
+
+      if(priorRef > 0.0)
+        {
+         int waveBars = startShift + 1; // include current bar 0
+         int extIdx = (spikeDir > 0) ? iHighest(Symbol(), Period(), MODE_HIGH, waveBars, 0)
+                                     : iLowest(Symbol(), Period(), MODE_LOW,  waveBars, 0);
+         double waveExtPx = (extIdx >= 0) ? ((spikeDir > 0) ? High[extIdx] : Low[extIdx]) : entryPrice;
+         double endPx = Close[1];
+         double wickOver = (spikeDir > 0) ? (waveExtPx - priorRef) : (priorRef - waveExtPx);
+         double endOver  = (spikeDir > 0) ? (endPx - priorRef)     : (priorRef - endPx);
+         double tol      = MathMax(0.0, InpSpikeEndRev24hBreakTolRaw);
+         if(wickOver > tol || endOver > 0.0)
+           {
+            string lvlName = (spikeDir > 0) ? "24hHIGH" : "24hLOW";
+            string gate = StringFormat("%s BLOCKED | SPK_REV BROKE %s", side, lvlName);
+            string why  = StringFormat("Spike broke prior %s=%.2f (WaveExt=%.2f WickOver=$%.1f Tol=$%.0f | EndClose=%.2f EndOver=$%.1f)",
+                                       lvlName, priorRef, waveExtPx, wickOver, tol, endPx, endOver);
+            RecordLastOrderCreationBlock(gate, why, orderType, orderComment);
+            LogEAEvent("INFO", "SPIKE_REV_SKIPPED_24H_BRK", StringFormat("%s | %s", orderComment, why));
+            PrintFormat(">>> [SPIKE END REVERSE SKIPPED] %s | %s", orderComment, why);
+            return -1;
+           }
+        }
+     }
+
    if(InpSpikeEndReverseMinGapRaw > 0.0 && !HasMinimumSameOrderGap(orderType, InpSpikeEndReverseMinGapRaw, entryPrice))
       return -1;
 

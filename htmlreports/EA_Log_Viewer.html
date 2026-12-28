@@ -6810,23 +6810,25 @@ body {
     if (!container) return;
 
     const kpiHtml = `<div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 7038</div><div class="kpi-sub">v40.99 · Staircase22-14 ($100, N>=2: 0.01L &amp; Opp 2xG, Blk/SL=OFF)</div></div>
+      <div class="kpi-card"><div class="kpi-label">EA Version</div><div class="kpi-val">LIVE 9076</div><div class="kpi-sub">v42.74 · Open &amp; Close Rules Synced · 24h Staircase (00:00–00:00 GST)</div></div>
       <div class="kpi-card"><div class="kpi-label">AccountMultiplierLOT</div><div class="kpi-val">1000</div><div class="kpi-sub">MathFloor(Balance / 1000) · 2X at $2,000+ · Base=LastFlatBal</div></div>
-      <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">Live SL ($50 buf) + Del Pendings · No EMA:STRONG wait</div></div>
-      <div class="kpi-card"><div class="kpi-label">Retrace Floor (UP)</div><div class="kpi-val">50% → 80%</div><div class="kpi-sub">Ratchets UP at $20/$30/$40 × m (never drops)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal Collector</div><div class="kpi-val">$2 / 50%</div><div class="kpi-sub">Live SL ($25 jump) + close ALL · Pauses in active Spike</div></div>
-      <div class="kpi-card"><div class="kpi-label">SL / TP / Gap / MaxLot</div><div class="kpi-val">10000 / 200</div><div class="kpi-sub">MaxLoss=OFF · MaxLot=0.04×m · M6 Win=Live SL · SFP=OFF</div></div>
+      <div class="kpi-card"><div class="kpi-label">Staircase Open / End</div><div class="kpi-val">0.02 → 0.01L</div><div class="kpi-sub">Partial-close 0.01×m on N-2 BLK / reset · Step2 close opp (prev≥6)</div></div>
+      <div class="kpi-card"><div class="kpi-label">Day Target / Step</div><div class="kpi-val">$1 / $1</div><div class="kpi-sub">Live SL ($50 buf) + Del Pendings · Retrace Floor 50%→80%</div></div>
+      <div class="kpi-card"><div class="kpi-label">Eq &gt; Bal &amp; H-Line</div><div class="kpi-val">$2 / $5/0.01L</div><div class="kpi-sub">Eq&gt;Bal 50% (paused in Spike) · EQH-R/EQL-G close opp &lt;$5/0.01L</div></div>
+      <div class="kpi-card"><div class="kpi-label">SL / TP / Gap / MaxLot</div><div class="kpi-val">20k / 10k / $100</div><div class="kpi-sub">STAIR/EMA/E-LH SL=$20k · MaxLot=0.02×m · EmaFlipCls=OFF</div></div>
     </div>`;
 
     const toolbarHtml = `<div class="card">
       <div class="rules-search-bar">
         <div class="field">
           <label for="rules-search-input">Search Across All Reference Tables</label>
-          <input type="search" id="rules-search-input" placeholder="e.g. M6, RSB, V_BUY, Spike, 200, EQ>BAL, 500, 6001...">
+          <input type="search" id="rules-search-input" placeholder="e.g. STAIR, EMAA, EMAB, E-LOW, EQH-R, 20000, 0.50, 0.02, Spike, P1/P2...">
         </div>
         <button type="button" class="btn btn-sm" id="btn-rules-clear-search">Clear Search</button>
       </div>
       <div class="rules-toc" role="navigation" aria-label="Jump to reference table">
+        <a class="btn btn-sm" href="#sec-open-rules" data-rules-jump="sec-open-rules">Open Order Rules</a>
+        <a class="btn btn-sm" href="#sec-close-rules" data-rules-jump="sec-close-rules">Close Order Rules</a>
         <a class="btn btn-sm" href="#sec-mult" data-rules-jump="sec-mult">1. Balance Multiplier</a>
         <a class="btn btn-sm" href="#sec-ind-ladder" data-rules-jump="sec-ind-ladder">2. Individual Profit Ladder</a>
         <a class="btn btn-sm" href="#sec-m6" data-rules-jump="sec-m6">3. M6 Combination Table</a>
@@ -6838,6 +6840,64 @@ body {
         <a class="btn btn-sm" href="#sec-visual-guides" data-rules-jump="sec-visual-guides">9. Visual Signal Guides</a>
       </div>
       <div id="rules-search-count" class="kpi-sub" style="margin-block-start:0.45rem;"></div>
+    </div>`;
+
+    // 0A. Open Order Rules & Regulations (LIVE 9076 / v42.74)
+    const openOrderRows = [
+      { family: "Global Entry Gates", status: "ACTIVE", lot: "Max 0.02×m (non-SSL)", sltp: "SL $20k / TP $10k", rule: "MaxOpenOrders=100, InpMaxSameSideOrdersTotal=20. Global MinimumSameOrderGapRawMatched=$100 between same-side orders (BUY vs BUY, SELL vs SELL). InpBlockCounterStrongEmaEntries=true (±2.0° angle)." },
+      { family: "STAIR_* (FOLLOW Mode 0)", status: "ACTIVE", lot: "0.02×m (+0.01×m boost)", sltp: "SL $20,000 / TP $10,000", rule: "24h window (00:00–00:00 GST), max 50 levels (no cap stop), MinStepGap=$100, SwingStrength=3. Pending BUYSTOP/SELLSTOP (max 1/side, SSL gap), MinSameGap=$100 (excluded from $2000 pattern gap). Continuation *_C opens every new M1 candle when 0 STAIR_* orders exist & signal active. Local reversal reset re-seeds fresh opposite ladder at N-1. Opp-loss boost adds +0.01×m when opposite 0.02×m STAIR_* is >$500 raw loss." },
+      { family: "STAIRCASE Exclusive Gate", status: "ACTIVE", lot: "N/A (Gate)", sltp: "N/A", rule: "InpStaircaseExclusiveWhenActive=true (InpStaircaseOnlyOrders=false): while staircase signal is active (not armed/blocked/strong-counter-EMA/Spike-paused), ONLY STAIR_*, Spike, and EMAA_/EMAB_ open; all other orders wait until staircase turns inactive." },
+      { family: "EMAA_ / EMAB_ (EMA Extreme)", status: "ACTIVE", lot: "0.01×m", sltp: "SL $20,000 / Reg TP", rule: "Method A (EMA300 pivot, piv=10, turn ≥$5) & Method B (price stretch ≥$600 + break confirm). Global gate |Close[1]-EMA300| ≥ $500 (LIVE 9063). 1 pending/extreme (auto-deletes if peak/trough broken). Exempt from STAIRCASE & E-LOW/E-HIGH exclusive blocks, keeps regular same-side min gap. Paused during active Spike. Blocked while opposite staircase is unbroken (waits for L(N-1)/H(N-1) break, LIVE 9065). Icons: EMA-HI/EMA-LO & ES-HI/ES-LO (1440-bar startup backfill, icons only)." },
+      { family: "E-LOW / E-HIGH Defensive Mode", status: "ACTIVE", lot: "Per strategy", sltp: "SL $20,000 (no clamp)", rule: "InpUseSingle24hELowEHigh=true (single lowest E-LOW & highest E-HIGH in 24h), 45m active window. InpELowEHighBlockOtherOrders=true: allows ONLY SSL, STAIR_*, PAT_*, AIPAT_*, RNGREV_ + Spike + EMAA_/EMAB_; blocks all other orders. Applies 2x pending gap, 2x MinimumSameOrderGapRawMatched, and suffix tag ' E-LOW' / ' E-HIGH'. Old $100 range block is OFF (LIVE 9044)." },
+      { family: "SPIKE_* (Type 3 Independent)", status: "ACTIVE", lot: "0.02–0.04×m (cap)", sltp: "Spike Ladder (TP $1k)", rule: "InpSpikeOrderMinGapUSD=$500. Always independent: bypasses STAIRCASE ACTIVE and E-LOW/E-HIGH exclusive blocks. While active, pauses Staircase & new EMAA_/EMAB_ creation (10m cap). Allow 1st counter-spike; block 2nd+." },
+      { family: "SSL Long / Short & MOM / CEMA", status: "ACTIVE", lot: "0.01×m (+float boost)", sltp: "SL $20k / TP $10k", rule: "Standard SSL crossover entries (InpEnableSslFloatingLossLotBoost=true). Allowed when staircase inactive or in E-LOW/E-HIGH defensive mode. InpEnableSSL30MinBothSides=false (30m pair OFF). InpDisableProfitReEntryOnHighLowSignal=true & OnActiveHLine=true & AfterSpikeUntilEmaFlip=true." },
+      { family: "H-Line Circles (EQH-R / EQL-G)", status: "ACTIVE", lot: "Gate / Filter", sltp: "N/A", rule: "InpSweepMinBounceRaw=$150 minimum bounce/drop between Pivot 1 & Pivot 2 before drawing confirmed circle/line or triggering H-line signals (LIVE 9048). Filters noisy micro-lines." },
+      { family: "SDW_BUY / SDW_SELL (Sideways)", status: "ACTIVE", lot: "0.01L (unscaled)", sltp: "SL $20k / TP $10k", rule: "Box $300–$1000 width, |EMA angle| ≤2°, ±$25 edge entry band, requires matching pattern confirm (≤15m), blocks opposite orders at edge, deletes pending orders on box start." },
+      { family: "PAT_* / AIPAT_* / RSB_* / TRAP_*", status: "ACTIVE", lot: "0.01×m", sltp: "SL $20k / Reg TP", rule: "Pattern family orders share $100 global min same-side gap (PAT_/AIPAT_/RNGREV_ allowed in E-LOW/E-HIGH). SFP_* is OFF; M7_* Two-Way is OFF; RECOVERY_* is OFF." }
+    ];
+    const openRulesHtml = `<div class="card rules-section" id="sec-open-rules">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.65rem;">
+        <h2 style="margin:0;">Open Order Rules &amp; Regulations (<code>LIVE 9076 / v42.74</code>)</h2>
+        <span class="pill good">Verified from EA Source</span>
+      </div>
+      ${buildSortableTable("tbl-ref-open-rules", "Active Entry Gates, Lot Sizing, Pending Rules & Exemptions", [
+        { key: "family", label: "Order Type / Gate", render: r => `<strong>${esc(r.family)}</strong>` },
+        { key: "status", label: "Status", render: r => statusPill(r.status) },
+        { key: "lot", label: "Lot Rule", render: r => `<code>${esc(r.lot)}</code>` },
+        { key: "sltp", label: "SL / TP", render: r => `<code>${esc(r.sltp)}</code>` },
+        { key: "rule", label: "Exact Conditions & Regulations" }
+      ], openOrderRows)}
+    </div>`;
+
+    // 0B. Close Order Rules & Regulations (LIVE 9076 / v42.74)
+    const closeOrderRows = [
+      { name: "OnNewEqhRedLine / OnNewEqlGreenLine", status: "ACTIVE", scope: "OP_BUY on EQH-R / OP_SELL on EQL-G", trigger: "Immediate on new confirmed H-line (≥$150 bounce)", action: "Closes opposite orders whose loss is < $5.00 per 0.01L (0.01L: <$5, 0.02L: <$10, 0.03L: <$15). Respects InitOrderProtect. (LIVE 9052/9053)" },
+      { name: "StairEndPartialClose", status: "ACTIVE", scope: "STAIR_* market orders ≥0.02×m", trigger: "Staircase completely stopped (N-2 BLOCKED or full TOP/BOT reset; skips N-1 ARMED)", action: "Partial-closes 0.01×m ONCE per order, leaving 0.01×m open. Tracks spawned 'from #<parent>' remainder ticket via g_stairPartialChildTkts[] + MODE_HISTORY so EA keeps treating it as STAIR_*. (LIVE 9071/9072)" },
+      { name: "StairStep2CloseOpp", status: "ACTIVE", scope: "Opposite STAIR_* market orders ONLY (incl. remainders)", trigger: "L2 confirms (prev H ≥6) → BUY | H2 confirms (prev L ≥6) → SELL", action: "Closes opposite STAIR_* orders once per L2/H2 (excludes Spike & non-STAIR_ orders). Skips if L2/H2 itself is blocked by STRONG COUNTER EMA (±2.0°). (LIVE 9067/9068/9069/9072)" },
+      { name: "StairLastSmallProfit", status: "ACTIVE", scope: "STAIR_* remainder (0.01×m) or ARMED/BLOCKED STAIR_*", trigger: "Floating net profit ≥ +$0.50 × balancelomultipler", action: "Closes order to lock small profit at end/remainder stage. Active unbroken 0.02×m staircase orders keep riding normal Profit Ladder / Eq>Bal. (LIVE 9073)" },
+      { name: "StairL1H1ProtectSL", status: "ACTIVE", scope: "Non-Spike profitable orders", trigger: "Live price within ±$100 of L1 or H1", action: "Tightens broker SL to live ±$50 raw (or BE if closer) to protect equity near first shelf. (LIVE 9032)" },
+      { name: "EqAboveBalProfitCollect / LiveSL", status: "ACTIVE", scope: "All EA orders (paused in active Spike)", trigger: "(Equity − Balance) ≥ $2.00×m; 50% retrace floor", action: "Tightens live SL ($25 min jump) to lock 50% of peak floating profit and closes ALL orders if floor breached." },
+      { name: "DailyEquity Target / Step / Retrace", status: "ACTIVE", scope: "All EA orders", trigger: "Target $1 / Step $1 (×m × basketMult); Floor 50%→80%", action: "Target/Step tightens ALL open SLs ($50 buf) & deletes pendings; Retrace floor closes ALL & resumes. DailyEquityMaxLossUSD=0 (OFF)." },
+      { name: "ManageProfitLadderWithRawPriceGap", status: "ACTIVE", scope: "OP_BUY / OP_SELL (excl. Recovery)", trigger: "Every $200 raw favorable move", action: "Steps profit SL forward by EMA angle band (≤3°: step×$50; 3–6°: move−$150; >6°: move−$100). Paused on aligned runners until opposite circle/weak EMA/flip." },
+      { name: "PriorSrProfitSL (P1 / P2 / P2-BE / P1-SIG)", status: "ACTIVE", scope: "Non-STAIR_* profitable orders", trigger: "Revisit / cross of prior S/R levels", action: "EXEMPT: STAIR_* orders (LIVE 9026). DISABLED inside EMA angle band 3°–6° (LIVE 9027). P2-BE follows P1/P2 disable rules." },
+      { name: "InitOrderProtect (Reload Guard)", status: "ACTIVE", scope: "Pre-reload live market orders", trigger: "EA init/reload with existing open orders", action: "Blocks EA market closes on pre-reload orders until unlock balance/equity target is reached (LIVE 9004)." },
+      { name: "Broker Hard Stop Loss", status: "ACTIVE", scope: "Regular, STAIR_*, EMAA_/EMAB_, E-LOW/E-HIGH", trigger: "Broker SL price hit", action: "$20,000 raw distance (-$200/0.01L) for regular, STAIR_* (LIVE 9066), EMAA_/EMAB_, and E-LOW/E-HIGH defensive mode (LIVE 9070)." },
+      { name: "MonitorStaircaseRevCloseSmallLoss (W1/W2/W3)", status: "DISABLED", scope: "Staircase sideways/reversal monitor", trigger: "HARD-OFF (return; at top of function)", action: "PERMANENTLY DISABLED in LIVE 9062 (InpStaircaseEnableRevLossClose=false) — cannot activate even from an old .set file." },
+      { name: "CloseOrdersOnEmaFlipSmallLossOrProfit", status: "DISABLED", scope: "Any order (-$5 < PL < +$0.50 per 0.01L)", trigger: "InpEmaFlipCloseSmallLossAndProfit = false", action: "DISABLED in LIVE 9076 (built in 9074/9075, then turned off). Pending opposite delete on EMA flip stays ON." },
+      { name: "Legacy Loss Cuts (All OFF)", status: "DISABLED", scope: "Various", trigger: "Config flags = false / 0", action: "MaxLossCap001Lots, 90PctSLAdverseCutDoubleSL, EmaFlipHalfDistPartialCut, CircleLossOppositeClose, VShapeSameOrderVisitCloseAllOrders (LIVE 9029), StalledRescue (LIVE 9030), PayoffJar (LIVE 9005), HourlySideLossCut check defaults." }
+    ];
+    const closeRulesHtml = `<div class="card rules-section" id="sec-close-rules">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.65rem;">
+        <h2 style="margin:0;">Close Order Rules &amp; Regulations (<code>LIVE 9076 / v42.74</code>)</h2>
+        <span class="pill info">Active &amp; Disabled Exits</span>
+      </div>
+      ${buildSortableTable("tbl-ref-close-rules", "All Active Profit Exits, Partial Closes, SL Protections & Disabled Loss Cuts", [
+        { key: "name", label: "Exit Function / Rule", render: r => `<code>${esc(r.name)}</code>` },
+        { key: "status", label: "Status", render: r => statusPill(r.status) },
+        { key: "scope", label: "Applies To" },
+        { key: "trigger", label: "Trigger" },
+        { key: "action", label: "Exact Behavior & Build Tag" }
+      ], closeOrderRows)}
     </div>`;
 
     // 1. Balance Multiplier section (with interactive simulator)
@@ -7097,8 +7157,8 @@ body {
 
     const visualGuidesHtml = `<div class="card rules-section" id="sec-visual-guides">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.5rem;margin-block-end:0.65rem;">
-        <h2 style="margin:0;">9. Visual Signal Guides — Live <code>RNGREV</code> &amp; Overnight Staircase (<code>22:00–14:00 GST</code>)</h2>
-        <span class="pill good">STAIRCASE: ACTIVE (LIVE 7038 · Blk/SL OFF)</span>
+        <h2 style="margin:0;">9. Visual Signal Guides — Live <code>RNGREV</code> &amp; Staircase (<code>00:00–00:00 GST · 24h</code>)</h2>
+        <span class="pill good">STAIRCASE: ACTIVE (LIVE 9076 · 0.02→0.01L · SL $20k)</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-block-end:0.65rem;" id="vg-main-tabs">
         <button type="button" class="btn btn-sm active" data-vg-tab="low_ladder">ACTIVE: SELL Block (LOW 1..N)</button>
@@ -7120,7 +7180,7 @@ body {
         </div>
       </div>
       <div style="margin-block-start:0.95rem;"></div>
-      ${buildSortableTable("tbl-ref-staircase", "Overnight Staircase Rules (ACTIVE in LIVE 7038 — 22:00–14:00 GST, $100 Step Gap, N>=2: 0.01L & Counter-Trend 2x Gap)", [
+      ${buildSortableTable("tbl-ref-staircase", "Overnight Staircase Rules (Historical LIVE 7038 Baseline — see Open/Close Rules & Banner below for LIVE 9076)", [
         { key: "step", label: "Step", render: r => `<strong>${esc(r.step)}</strong>` },
         { key: "side", label: "Applies To", render: r => `<span class="pill ${r.side.includes("SELL") ? "bad" : (r.side.includes("BUY") ? "good" : "info")}">${esc(r.side)}</span>` },
         { key: "trigger", label: "Trigger Condition (22:00–14:00 GST)" },
@@ -7137,11 +7197,11 @@ body {
         { step: "8. Full Flip / End", side: "BOTH", trigger: "Price breaks TOP/BOTTOM extreme OR Dubai time reaches 14:00 GST", action: "Resets ladder & clears block, lot cap, 2x gap, and chart objects cleanly." }
       ])}
       <div class="banner info" style="margin-block-start:0.85rem;">
-        <span><strong>Confirmed LIVE 7038 Settings:</strong> Window <code>22:00–14:00 GST</code> (16h) · Dynamic <code>N &gt;= 3</code>, Min Step Gap <code>$100</code> · From <code>N &gt;= 2</code>: strict <strong>Max <code>0.01 LOT</code></strong> (unscaled, same side) &amp; <strong>Counter-Trend <code>2x</code> <code>MinimumSameOrderGapRawMatched</code> (<code>$400</code> floor: UP → SELL, DOWN → BUY)</strong> · <strong>Step 5 (N-2 Entry Block &amp; <code>$100</code> Winner SL Lock): DISABLED</strong> (<code>InpStaircaseEnableN2BlockAndSLLock = false</code>).</span>
+        <span><strong>Current LIVE 9076 (v42.74) Settings:</strong> Window <code>00:00–00:00 GST</code> (24h) · Max Levels <code>50</code> (no cap stop), Min Step Gap <code>$100</code> · <code>STAIR_*</code> Lot <code>0.02×m</code> (opp-loss boost <code>+0.01×m</code> &gt;$500), <strong>SL <code>$20,000</code></strong>, MinSameGap <code>$100</code> · Partial-close <code>0.01×m</code> ONLY on <strong>N-2 BLOCKED / TOP-BOT reset</strong> (keeps <code>STAIR_</code> identity on remainder) · Opposite <code>L2/H2</code> close <code>STAIR_*</code> ONLY if prior ≥6 steps &amp; not blocked by strong counter EMA · Last/remainder small-profit close <code>+$0.50×m</code> · <code>RevLossClose</code> permanently OFF · <code>EmaFlipClose</code> OFF.</span>
       </div>
     </div>`;
 
-    container.innerHTML = `${kpiHtml}${toolbarHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}${lotMatrixHtml}${spikeRulesHtml}${visualGuidesHtml}`;
+    container.innerHTML = `${kpiHtml}${toolbarHtml}${openRulesHtml}${closeRulesHtml}${multHtml}${indHtml}${m6Html}${dayHtml}${orderTypesHtml}${blockedHtml}${lotMatrixHtml}${spikeRulesHtml}${visualGuidesHtml}`;
     rulesRendered = true;
 
     initVisualGuides(container);
