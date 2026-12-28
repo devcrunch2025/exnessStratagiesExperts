@@ -2892,10 +2892,30 @@ bool IsSpikeIndependentForStaircaseGate(string comment)
            IsSpikeFallOrHikeOrderComment(comment));
 }
 
+// LIVE 1005: True while inside the N-minute (default 60m = 1h) post-SPIKE_END cooldown blocking new STAIR_* orders
+bool IsStaircaseOrdersBlockedPostSpike(int &outRemainMin)
+{
+   outRemainMin = 0;
+   if(InpStaircaseBlockAfterSpikeMinutes <= 0 || s_lastSpikeEndTime <= 0)
+      return false;
+   datetime nowT = TimeCurrent();
+   if(nowT < s_lastSpikeEndTime)
+      return false;
+   int elapsedSec = (int)(nowT - s_lastSpikeEndTime);
+   int limitSec   = InpStaircaseBlockAfterSpikeMinutes * 60;
+   if(elapsedSec >= limitSec)
+      return false;
+   outRemainMin = (int)MathCeil((limitSec - elapsedSec) / 60.0);
+   return true;
+}
+
 // LIVE 9031: True while a directional staircase signal is actively running (not armed/blocked/reclaimed past N-1, not Spike-paused).
 bool IsStaircaseSignalActive()
 {
    if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return false;
+   int remPostSpk = 0;
+   if(IsStaircaseOrdersBlockedPostSpike(remPostSpk))
       return false;
    int minSteps = MathMax(2, InpStaircaseOrderMinSteps);
    int sFlow    = GetStaircaseFlowDirection(minSteps);

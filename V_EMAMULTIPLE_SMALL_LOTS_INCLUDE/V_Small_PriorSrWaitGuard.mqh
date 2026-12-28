@@ -771,7 +771,7 @@ bool IsPriorSrProfitSLAllowedContext()
    return false;
   }
 
-void ManagePriorSrProfitStopLoss()
+void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
   {
    if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
       return;
@@ -804,6 +804,8 @@ void ManagePriorSrProfitStopLoss()
 
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      if(onlyOrderType != -1 && oType != onlyOrderType)
          continue;
 
       int    tkt = OrderTicket();
@@ -942,8 +944,17 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
    if(!IsConnected() || TradeOperationFailedThisTick || GetTotalEAOrders() <= 0)
       return;
 
+   // LIVE 1004: Filter P1/P2/P2-BE/P1-SIG strictly to opposite-direction orders when enabled (BUY sig -> SELL, SELL sig -> BUY)
+   int oppOrdType = -1;
+   if(InpPriorSrProfitSLOppositeOnly)
+     {
+      if(sigDir > 0)      oppOrdType = OP_SELL;
+      else if(sigDir < 0) oppOrdType = OP_BUY;
+      else                return;
+     }
+
    // Step 1: Lock at tightest E-HIGH/H-HIGH/E-LOW/L-LOW/EQH-R/EQL-G/V/V-R level first
-   ManagePriorSrProfitStopLoss();
+   ManagePriorSrProfitStopLoss(oppOrdType);
 
    // Step 2: Tighten ALL open winners (both BUY and SELL, > $0.50 * mult) to live-$50 profit SL
    RefreshRates();
@@ -962,6 +973,8 @@ void ProtectProfitOrdersOnOppositeSignal(int sigDir, string sigLabel, bool skipG
          continue;
       int oType = OrderType();
       if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      if(oppOrdType != -1 && oType != oppOrdType)
          continue;
       // LIVE 8015: Exempt Spike orders from signal-flip profit SL tightening too
       if(IsPriorSrSpikeExemptOrder(OrderComment()))
