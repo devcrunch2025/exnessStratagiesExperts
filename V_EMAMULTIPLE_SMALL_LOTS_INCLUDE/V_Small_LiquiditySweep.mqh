@@ -1757,9 +1757,14 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(IsBlockedByELowEHigh100Zone(OP_SELL, Bid, "EQH-R Short"))
       return -1;
+   if(IsBlockedByELowEHighOtherOrderGate(OP_SELL, "EQH-R Short"))
+      return -1;
    if(IsBlockedByGlobalMinSameOrderGap(OP_SELL, Bid, "EQH-R Short"))
       return -1;
-   int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, "EQH-R Short", MagicNumber, 0, SellColor);
+   ApplyELowEHighDefensiveSL(OP_SELL, Bid, stopLoss, "EQH-R Short");
+   string eqhRSendCmt = "EQH-R Short";
+   ApplyELowEHighCommentTag(eqhRSendCmt);
+   int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, eqhRSendCmt, MagicNumber, 0, SellColor);
    if(ticket < 0)
      {
       finalErr = GetLastError();
@@ -1767,7 +1772,7 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       if(finalErr == 130 || finalErr == 4107)
         {
          ResetLastError();
-         ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, 0, 0, "EQH-R Short", MagicNumber, 0, SellColor);
+         ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, 0, 0, eqhRSendCmt, MagicNumber, 0, SellColor);
          if(ticket < 0)
             finalErr = GetLastError();
          else
@@ -1938,8 +1943,12 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
       return -1;
    if(IsBlockedByELowEHigh100Zone(orderType, livePrice, recComment))
       return -1;
+   if(IsBlockedByELowEHighOtherOrderGate(orderType, recComment))
+      return -1;
    if(IsBlockedByGlobalMinSameOrderGap(orderType, livePrice, recComment))
       return -1;
+   ApplyELowEHighDefensiveSL(orderType, livePrice, recSL, recComment);
+   ApplyELowEHighCommentTag(recComment);
    int recTicket = OrderSend(Symbol(), orderType, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, 0, arrowColor);
    if(recTicket < 0)
      {
@@ -2576,9 +2585,14 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       return -1;
    if(IsBlockedByELowEHigh100Zone(OP_BUY, Ask, "EQH-G Long"))
       return -1;
+   if(IsBlockedByELowEHighOtherOrderGate(OP_BUY, "EQH-G Long"))
+      return -1;
    if(IsBlockedByGlobalMinSameOrderGap(OP_BUY, Ask, "EQH-G Long"))
       return -1;
-   int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, "EQH-G Long", MagicNumber, 0, BuyColor);
+   ApplyELowEHighDefensiveSL(OP_BUY, Ask, stopLoss, "EQH-G Long");
+   string eqhGSendCmt = "EQH-G Long";
+   ApplyELowEHighCommentTag(eqhGSendCmt);
+   int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, eqhGSendCmt, MagicNumber, 0, BuyColor);
    if(ticket < 0)
      {
       finalErr = GetLastError();
@@ -2586,7 +2600,7 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
       if(finalErr == 130 || finalErr == 4107)
         {
          ResetLastError();
-         ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, 0, 0, "EQH-G Long", MagicNumber, 0, BuyColor);
+         ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, 0, 0, eqhGSendCmt, MagicNumber, 0, BuyColor);
          if(ticket < 0)
             finalErr = GetLastError();
          else
@@ -3312,18 +3326,23 @@ void Check1HourHorizontalLinePendingOrders()
                   return;
                if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-R 1h Pending"))
                   return;
+               if(IsBlockedByELowEHighOtherOrderGate(pendingType, "EQH-R 1h Pending"))
+                  return;
                if(IsBlockedByGlobalMinSameOrderGap(pendingType, targetPrice, "EQH-R 1h Pending"))
                   return;
+               ApplyELowEHighDefensiveSL(pendingType, targetPrice, stopLoss, "EQH-R 1h Pending");
+               string eqhR1hCmt = "EQH-R 1h Pending";
+               ApplyELowEHighCommentTag(eqhR1hCmt);
 
                ResetLastError();
-               int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
+               int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, eqhR1hCmt, MagicNumber, 0, SellColor);
                if(tkt < 0)
                  {
                   int err = GetLastError();
                   if(err == 130 || err == 4107)
                     {
                      ResetLastError();
-                     tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, 0, 0, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
+                     tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, 0, 0, eqhR1hCmt, MagicNumber, 0, SellColor);
                      if(tkt > 0)
                        {
                         RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-R 1H Resistance Pending", "OpenedWithoutSLTP_AddingAfter");
@@ -3425,18 +3444,23 @@ void Check1HourHorizontalLinePendingOrders()
                   return;
                if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-G 1h Pending"))
                   return;
+               if(IsBlockedByELowEHighOtherOrderGate(pendingType, "EQH-G 1h Pending"))
+                  return;
                if(IsBlockedByGlobalMinSameOrderGap(pendingType, targetPrice, "EQH-G 1h Pending"))
                   return;
+               ApplyELowEHighDefensiveSL(pendingType, targetPrice, stopLoss, "EQH-G 1h Pending");
+               string eqhG1hCmt = "EQH-G 1h Pending";
+               ApplyELowEHighCommentTag(eqhG1hCmt);
 
                ResetLastError();
-               int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);
+               int tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, stopLoss, takeProfit, eqhG1hCmt, MagicNumber, 0, BuyColor);
                if(tkt < 0)
                  {
                   int err = GetLastError();
                   if(err == 130 || err == 4107)
                     {
                      ResetLastError();
-                     tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, 0, 0, "EQH-G 1h Pending", MagicNumber, 0, BuyColor);
+                     tkt = OrderSend(Symbol(), pendingType, buyLot, targetPrice, Slippage, 0, 0, eqhG1hCmt, MagicNumber, 0, BuyColor);
                      if(tkt > 0)
                        {
                         RegisterCreatedOrderLifecycle(tkt, "Check1HourHLinePending", "EQH-G 1H Support Pending", "OpenedWithoutSLTP_AddingAfter");
@@ -4102,9 +4126,9 @@ bool IsHLineEmaDistBypassOrder(string comment)
    datetime dummyStart = 0;
    double   dummyPx    = 0.0;
    double   dummyDist  = 0.0;
-   if(comment == "EQH-R Short")
+   if(StringFind(comment, "EQH-R Short", 0) == 0)
       return IsQualifyingHLineEmaDistSetup(-1, dummyStart, dummyPx, dummyDist);
-   if(comment == "EQH-G Long")
+   if(StringFind(comment, "EQH-G Long", 0) == 0)
       return IsQualifyingHLineEmaDistSetup(1, dummyStart, dummyPx, dummyDist);
    return false;
   }

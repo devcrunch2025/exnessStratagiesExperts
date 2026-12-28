@@ -633,8 +633,8 @@ bool IsBlockedByPriorSrWaitGuard(int orderType, double proposedPrice, string com
          (g_srLvlTag[i] == "EQH-R" || g_srLvlTag[i] == "EQL-G") &&
          nowT >= g_srLvlTime[i] && (nowT - g_srLvlTime[i]) < eqMinAgeSec)
          continue;
-      // LIVE 9028: E-LOW / E-HIGH are strictly enforced by IsBlockedByELowEHigh100Zone() (+/-$100, Spike exempt)
-      if(InpEnableELowEHigh100Block &&
+      // LIVE 9028/9044: Never block E-LOW / E-HIGH via PriorSrWaitGuard (defensive SL=$500 + 2x gaps handle them)
+      if((InpEnableELowEHigh100Block || InpEnableELowEHighDefensiveMode) &&
          (g_srLvlTag[i] == "E-LOW" || g_srLvlTag[i] == "E-HIGH"))
          continue;
       if(IsPriorSrLevelBroken(i, breakoutRaw, confirmBars))

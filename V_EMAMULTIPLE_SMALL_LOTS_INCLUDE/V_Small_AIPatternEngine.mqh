@@ -226,6 +226,9 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    // LIVE 9038: Enforce MinimumSameOrderGapRawMatched across ALL BUY/BUY and SELL/SELL orders
    if(IsBlockedByGlobalMinSameOrderGap(cmd, price, patCmt))
       return false;
+   // LIVE 9044/9045: Set/cap SL to $500 raw gap & tag comment while E-LOW/E-HIGH is active
+   ApplyELowEHighDefensiveSL(cmd, price, slPx, patCmt);
+   ApplyELowEHighCommentTag(patCmt);
 
    // LIVE 9015: Shared same-side gap across ALL pattern-family orders (raw OrderSend bypasses SafeOrderSend)
    double patGap = 0.0, patNearPx = 0.0;
