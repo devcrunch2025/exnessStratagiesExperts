@@ -254,7 +254,8 @@ void StaircaseResetHighLadder(double botPrice, datetime botTime)
 
 void StaircaseAppendLow(double price, datetime t, bool queueOrder = true)
 {
-   if(g_stairLowCount >= STAIR_MAX_LEVELS)
+   bool wasMaxLow = (g_stairLowCount >= STAIR_MAX_LEVELS);
+   if(wasMaxLow)
    {
       for(int i = 0; i < STAIR_MAX_LEVELS - 1; i++)
       {
@@ -267,7 +268,7 @@ void StaircaseAppendLow(double price, datetime t, bool queueOrder = true)
    g_stairLowTimes[g_stairLowCount]  = t;
    g_stairLowCount++;
    g_stairLowLastPivotTime = t;
-   if(queueOrder)
+   if(queueOrder && (!InpStaircaseStopOrdersAtMaxLevels || !wasMaxLow))
    {
       g_stairLowSeq++;
       g_stairLowPendSeq     = g_stairLowSeq;
@@ -280,11 +281,16 @@ void StaircaseAppendLow(double price, datetime t, bool queueOrder = true)
       g_stairLowWarnStallMin    = 0;
       g_stairLowWarn2ModCount   = 0;
    }
+   else if(queueOrder && wasMaxLow && InpStaircaseStopOrdersAtMaxLevels)
+   {
+      g_stairLowOrderStatus = StringFormat("MAX L%d", STAIR_MAX_LEVELS);
+   }
 }
 
 void StaircaseAppendHigh(double price, datetime t, bool queueOrder = true)
 {
-   if(g_stairHighCount >= STAIR_MAX_LEVELS)
+   bool wasMaxHigh = (g_stairHighCount >= STAIR_MAX_LEVELS);
+   if(wasMaxHigh)
    {
       for(int i = 0; i < STAIR_MAX_LEVELS - 1; i++)
       {
@@ -297,7 +303,7 @@ void StaircaseAppendHigh(double price, datetime t, bool queueOrder = true)
    g_stairHighTimes[g_stairHighCount]  = t;
    g_stairHighCount++;
    g_stairHighLastPivotTime = t;
-   if(queueOrder)
+   if(queueOrder && (!InpStaircaseStopOrdersAtMaxLevels || !wasMaxHigh))
    {
       g_stairHighSeq++;
       g_stairHighPendSeq     = g_stairHighSeq;
@@ -309,6 +315,10 @@ void StaircaseAppendHigh(double price, datetime t, bool queueOrder = true)
       g_stairHighWarnStage       = 0;
       g_stairHighWarnStallMin    = 0;
       g_stairHighWarn2ModCount   = 0;
+   }
+   else if(queueOrder && wasMaxHigh && InpStaircaseStopOrdersAtMaxLevels)
+   {
+      g_stairHighOrderStatus = StringFormat("MAX H%d", STAIR_MAX_LEVELS);
    }
 }
 
@@ -934,9 +944,8 @@ void UpdateOvernightStaircaseGuard()
 // LIVE 9014/9015: Strict min raw $ price gap between same-side STAIR_* and pattern-family orders (BUY vs BUY, SELL vs SELL).
 bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string stepTag, int pendSeq, int &loggedSeqRef)
 {
-   double minGap = InpEnableSharedPatternOrderGap
-                   ? MathMax(InpStaircaseOrderMinSameGapRaw, InpPatternMinOrderGapRaw)
-                   : InpStaircaseOrderMinSameGapRaw;
+   // LIVE 9036: STAIR_* uses only InpStaircaseOrderMinSameGapRaw (excluded from shared $2000 pattern gap)
+   double minGap = InpStaircaseOrderMinSameGapRaw;
    if(minGap <= 0.0 || entryPx <= 0.0)
       return false;
 
@@ -947,7 +956,7 @@ bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string ste
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       string oc = OrderComment();
-      if(InpEnableSharedPatternOrderGap ? !IsPatternFamilyOrderComment(oc) : (StringFind(oc, "STAIR_", 0) != 0))
+      if(StringFind(oc, "STAIR_", 0) != 0)
          continue;
       int ot = OrderType();
       bool sameDir = isBuy
@@ -1527,6 +1536,12 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
 
    if(cnt < minSteps || armed || blocked)
       return;
+   if(InpStaircaseStopOrdersAtMaxLevels && cnt >= STAIR_MAX_LEVELS)
+   {
+      if(isBuy) g_stairHighOrderStatus = StringFormat("MAX H%d", STAIR_MAX_LEVELS);
+      else      g_stairLowOrderStatus  = StringFormat("MAX L%d", STAIR_MAX_LEVELS);
+      return;
+   }
    if(isBuy  && Close[1] < g_stairHighPrices[cnt - 2])
       return;
    if(!isBuy && Close[1] > g_stairLowPrices[cnt - 2])
@@ -2411,6 +2426,16 @@ bool IsStaircaseSignalActive()
       return false;
    if(!isUp && Close[1] > g_stairLowPrices[cnt - 2])
       return false;
+   // LIVE 9041: Prevent deadlock if max-level cap is manually enabled OR active direction is blocked by STRONG COUNTER EMA
+   if(InpStaircaseStopOrdersAtMaxLevels && cnt >= STAIR_MAX_LEVELS)
+      return false;
+   if(InpBlockCounterStrongEmaEntries && InpBlockCounterStrongEmaAngleDeg > 0.0)
+   {
+      double ang30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      if((isUp  && EMADirection == -1 && ang30 <= -InpBlockCounterStrongEmaAngleDeg) ||
+         (!isUp && EMADirection ==  1 && ang30 >=  InpBlockCounterStrongEmaAngleDeg))
+         return false;
+   }
    return true;
 }
 

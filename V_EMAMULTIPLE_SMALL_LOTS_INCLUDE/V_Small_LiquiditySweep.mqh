@@ -1757,6 +1757,8 @@ int SendLsdRedLineSellOrder(double sellLot, double linePrice = 0.0)
       return -1;
    if(IsBlockedByELowEHigh100Zone(OP_SELL, Bid, "EQH-R Short"))
       return -1;
+   if(IsBlockedByGlobalMinSameOrderGap(OP_SELL, Bid, "EQH-R Short"))
+      return -1;
    int ticket = OrderSend(Symbol(), OP_SELL, sellLot, Bid, Slippage, stopLoss, takeProfit, "EQH-R Short", MagicNumber, 0, SellColor);
    if(ticket < 0)
      {
@@ -1935,6 +1937,8 @@ int CreateHorizontalLineRecoveryOrder(int parentTicket, int orderType, double li
    if(!IsAllowedInStaircaseOnlyMode(recComment))
       return -1;
    if(IsBlockedByELowEHigh100Zone(orderType, livePrice, recComment))
+      return -1;
+   if(IsBlockedByGlobalMinSameOrderGap(orderType, livePrice, recComment))
       return -1;
    int recTicket = OrderSend(Symbol(), orderType, recLots, livePrice, Slippage, recSL, recTP, recComment, MagicNumber, 0, arrowColor);
    if(recTicket < 0)
@@ -2571,6 +2575,8 @@ int SendLsdGreenLineBuyOrder(double buyLot, double linePrice = 0.0)
    if(!IsAllowedInStaircaseOnlyMode("EQH-G Long"))
       return -1;
    if(IsBlockedByELowEHigh100Zone(OP_BUY, Ask, "EQH-G Long"))
+      return -1;
+   if(IsBlockedByGlobalMinSameOrderGap(OP_BUY, Ask, "EQH-G Long"))
       return -1;
    int ticket = OrderSend(Symbol(), OP_BUY, buyLot, Ask, Slippage, stopLoss, takeProfit, "EQH-G Long", MagicNumber, 0, BuyColor);
    if(ticket < 0)
@@ -3306,6 +3312,8 @@ void Check1HourHorizontalLinePendingOrders()
                   return;
                if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-R 1h Pending"))
                   return;
+               if(IsBlockedByGlobalMinSameOrderGap(pendingType, targetPrice, "EQH-R 1h Pending"))
+                  return;
 
                ResetLastError();
                int tkt = OrderSend(Symbol(), pendingType, sellLot, targetPrice, Slippage, stopLoss, takeProfit, "EQH-R 1h Pending", MagicNumber, 0, SellColor);
@@ -3416,6 +3424,8 @@ void Check1HourHorizontalLinePendingOrders()
                if(!IsAllowedInStaircaseOnlyMode("EQH-G 1h Pending"))
                   return;
                if(IsBlockedByELowEHigh100Zone(pendingType, targetPrice, "EQH-G 1h Pending"))
+                  return;
+               if(IsBlockedByGlobalMinSameOrderGap(pendingType, targetPrice, "EQH-G 1h Pending"))
                   return;
 
                ResetLastError();
@@ -3549,6 +3559,14 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                   continue;
                  }
 
+               // LIVE 9035: Profit-only guard — never tighten SL on losing SELLs (prevents mass loss hits like #441)
+               if(InpLineBreakoutTightenProfitOnly)
+                 {
+                  double rNetPL = OrderProfit() + OrderSwap() + OrderCommission();
+                  if(rNetPL <= 0.0 || targetSL >= OrderOpenPrice())
+                     continue;
+                 }
+
                double curSL = OrderStopLoss();
                // NEVER widen an existing StopLoss: for SELL, targetSL must be strictly lower (tighter) than curSL
                if(curSL > 0.0 && targetSL >= curSL)
@@ -3636,6 +3654,14 @@ void ManageHorizontalLineEndedBreakoutStopLoss()
                  {
                   Print(">>> [GREEN LINE BREAKOUT SKIPPED] BUY #", OrderTicket(), " is guarded by EMA Flip Breathing SL.");
                   continue;
+                 }
+
+               // LIVE 9035: Profit-only guard — never tighten SL on losing BUYs (prevents June 24 -$606 mass SL hit)
+               if(InpLineBreakoutTightenProfitOnly)
+                 {
+                  double gNetPL = OrderProfit() + OrderSwap() + OrderCommission();
+                  if(gNetPL <= 0.0 || targetSL <= OrderOpenPrice())
+                     continue;
                  }
 
                double curSL = OrderStopLoss();

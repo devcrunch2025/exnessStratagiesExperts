@@ -223,6 +223,9 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    // LIVE 9028: Block SELL near E-LOW / BUY near E-HIGH (+/-$100, Spike exempt)
    if(IsBlockedByELowEHigh100Zone(cmd, price, patCmt))
       return false;
+   // LIVE 9038: Enforce MinimumSameOrderGapRawMatched across ALL BUY/BUY and SELL/SELL orders
+   if(IsBlockedByGlobalMinSameOrderGap(cmd, price, patCmt))
+      return false;
 
    // LIVE 9015: Shared same-side gap across ALL pattern-family orders (raw OrderSend bypasses SafeOrderSend)
    double patGap = 0.0, patNearPx = 0.0;

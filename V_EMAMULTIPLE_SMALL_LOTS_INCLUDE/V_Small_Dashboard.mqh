@@ -301,7 +301,7 @@ void DeleteLeftLiveOrdersDashboardObjects(bool keepDayEqTarget = false)
       string name=ObjectName(0,i,-1,-1);
       if(StringFind(name,LEFT_LIVE_PREFIX,0)==0)
         {
-         if(keepDayEqTarget && StringFind(name, "DEQTGT", 0) >= 0)
+         if(keepDayEqTarget && (StringFind(name, "DEQTGT", 0) >= 0 || StringFind(name, "DEQINFO", 0) >= 0))
             continue;
          ObjectDelete(0,name);
         }
@@ -3696,7 +3696,11 @@ void ToggleDashboardsVisibility()
       if(ShowDashboard)
          UpdateDashboard(activeState);
       if(ShowLeftLiveOrdersDashboard)
+        {
+         // LIVE 9039: Delete kept DEQTGT/DEQINFO before recreating BG so target rows always render ON TOP of BG (MT4 creation order)
+         DeleteLeftLiveOrdersDashboardObjects(false);
          UpdateLeftLiveOrdersDashboard(true);
+        }
      }
 
    if(ShowTopCenterDubaiTime)
