@@ -58,7 +58,9 @@ int      g_stairLowLastOrdSeq       = 0;
 datetime g_stairLowLastOrdPivotTime = 0;
 int      g_stairLowOrdersOpened     = 0;
 int      g_stairLowWaitLoggedSeq    = 0;
-datetime g_stairLowRevBreakBarTime  = 0;
+int      g_stairLowLastOppCloseSeq     = 0;
+int      g_stairLowSeededFromHighCount = 0;
+datetime g_stairLowRevBreakBarTime     = 0;
 string   g_stairLowOrderStatus      = "IDLE";
 
 int      g_stairHighSeq              = 0;
@@ -71,7 +73,9 @@ int      g_stairHighLastOrdSeq       = 0;
 datetime g_stairHighLastOrdPivotTime = 0;
 int      g_stairHighOrdersOpened     = 0;
 int      g_stairHighWaitLoggedSeq    = 0;
-datetime g_stairHighRevBreakBarTime  = 0;
+int      g_stairHighLastOppCloseSeq    = 0;
+int      g_stairHighSeededFromLowCount = 0;
+datetime g_stairHighRevBreakBarTime    = 0;
 string   g_stairHighOrderStatus      = "IDLE";
 
 // LIVE 8035: Confirmed staircase reversal loss-close monitor (< half of today's collected profit)
@@ -88,6 +92,177 @@ int      g_stairHighWarn2ModCount    = 0;
 int      g_stairLowWarnStage         = 0;
 int      g_stairLowWarnStallMin      = 0;
 int      g_stairLowWarn2ModCount     = 0;
+
+// LIVE 9071: Track partial-closed STAIR_* parents & spawned "from #<ticket>" 0.01L children so EA keeps treating remainders as STAIR_*
+int      g_stairPartialDoneTkts[];
+int      g_stairPartialChildTkts[];
+
+int ParseParentTicketFromComment(string cmt)
+{
+   int pos = StringFind(cmt, "from #", 0);
+   if(pos < 0)
+      return -1;
+   string tail = StringSubstr(cmt, pos + 6);
+   int endIdx = 0;
+   while(endIdx < StringLen(tail))
+   {
+      int ch = StringGetCharacter(tail, endIdx);
+      if(ch < '0' || ch > '9')
+         break;
+      endIdx++;
+   }
+   if(endIdx <= 0)
+      return -1;
+   return (int)StringToInteger(StringSubstr(tail, 0, endIdx));
+}
+
+bool IsStaircaseTicketPartialClosed(int ticket)
+{
+   for(int i = 0; i < ArraySize(g_stairPartialDoneTkts); i++)
+      if(g_stairPartialDoneTkts[i] == ticket)
+         return true;
+   return false;
+}
+
+void RecordStaircasePartialClose(int oldTicket, int newChildTicket)
+{
+   if(oldTicket > 0 && !IsStaircaseTicketPartialClosed(oldTicket))
+   {
+      int n = ArraySize(g_stairPartialDoneTkts);
+      ArrayResize(g_stairPartialDoneTkts, n + 1);
+      g_stairPartialDoneTkts[n] = oldTicket;
+   }
+   if(newChildTicket > 0)
+   {
+      bool exists = false;
+      for(int j = 0; j < ArraySize(g_stairPartialChildTkts); j++)
+         if(g_stairPartialChildTkts[j] == newChildTicket) { exists = true; break; }
+      if(!exists)
+      {
+         int m = ArraySize(g_stairPartialChildTkts);
+         ArrayResize(g_stairPartialChildTkts, m + 1);
+         g_stairPartialChildTkts[m] = newChildTicket;
+      }
+   }
+}
+
+// Returns true for STAIR_* orders AND MT4 partial-close remainder tickets whose comment became "from #<parentTicket>"
+bool IsStaircaseOrderRecord(int ticket, string comment)
+{
+   if(StringFind(comment, "STAIR_", 0) == 0)
+      return true;
+   if(ticket > 0)
+   {
+      for(int k = 0; k < ArraySize(g_stairPartialChildTkts); k++)
+         if(g_stairPartialChildTkts[k] == ticket)
+            return true;
+   }
+   string curCmt = comment;
+   int prevSel = OrderTicket();
+   bool found = false;
+   for(int hop = 0; hop < 4; hop++)
+   {
+      int parentTkt = ParseParentTicketFromComment(curCmt);
+      if(parentTkt <= 0)
+         break;
+      if(!OrderSelect(parentTkt, SELECT_BY_TICKET, MODE_HISTORY))
+         break;
+      curCmt = OrderComment();
+      if(StringFind(curCmt, "STAIR_", 0) == 0)
+      {
+         found = true;
+         break;
+      }
+   }
+   if(prevSel > 0 && !OrderSelect(prevSel, SELECT_BY_TICKET))
+      prevSel = 0;
+   return found;
+}
+
+// LIVE 9071: When a staircase ends (N-1 armed / N-2 blocked), partial-close 0.01*mult off open 0.02*mult+ STAIR_* orders
+// and track the spawned "from #<parent>" remainder ticket so all EA staircase rules continue seamlessly.
+int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
+{
+   if(!InpStaircaseEndPartialCloseEnable || !EAStartupComplete || !EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
+      return 0;
+
+   double mult       = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double closeBase  = (InpStaircaseEndPartialCloseLot > 0.0) ? InpStaircaseEndPartialCloseLot : 0.01;
+   double closeLot   = NormalizeLots(closeBase * mult);
+   double minFullLot = NormalizeLots(((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.02) * mult);
+   double minBroker  = MarketInfo(Symbol(), MODE_MINLOT);
+   if(minBroker <= 0.0)
+      minBroker = 0.01;
+   if(closeLot <= 0.0 || minFullLot <= closeLot)
+      return 0;
+
+   int targetType = isBuySide ? OP_BUY : OP_SELL;
+   int tkts[];
+   double lotsArr[];
+   string cmts[];
+   int cnt = 0;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != targetType)
+         continue;
+      int tkt = OrderTicket();
+      string cmt = OrderComment();
+      if(!IsStaircaseOrderRecord(tkt, cmt))
+         continue;
+      if(IsStaircaseTicketPartialClosed(tkt))
+         continue;
+      double curLot = OrderLots();
+      if(curLot < minFullLot - 1e-6)
+         continue;
+      if((curLot - closeLot) < minBroker - 1e-6)
+         continue;
+      ArrayResize(tkts, cnt + 1);
+      ArrayResize(lotsArr, cnt + 1);
+      ArrayResize(cmts, cnt + 1);
+      tkts[cnt]    = tkt;
+      lotsArr[cnt] = curLot;
+      cmts[cnt]    = cmt;
+      cnt++;
+   }
+
+   int done = 0;
+   for(int k = 0; k < cnt; k++)
+   {
+      int    oldTkt  = tkts[k];
+      double oldLot  = lotsArr[k];
+      double remLot  = NormalizeLots(oldLot - closeLot);
+      string origCmt = cmts[k];
+      string why     = StringFormat("Staircase end (%s): partial-close %.2fL of %.2fL '%s' (leave %.2fL tracked as STAIR_)",
+                                    tag, closeLot, oldLot, origCmt, remLot);
+      if(SafeOrderCloseMarket(oldTkt, closeLot, Slippage, (isBuySide ? clrGold : clrOrange), "StairEndPartialClose", why))
+      {
+         int newChildTkt = -1;
+         string parentMarker = "from #" + IntegerToString(oldTkt);
+         for(int j = OrdersTotal() - 1; j >= 0; j--)
+         {
+            if(!OrderSelect(j, SELECT_BY_POS, MODE_TRADES))
+               continue;
+            if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != targetType)
+               continue;
+            if(StringFind(OrderComment(), parentMarker, 0) >= 0)
+            {
+               newChildTkt = OrderTicket();
+               break;
+            }
+         }
+         RecordStaircasePartialClose(oldTkt, newChildTkt);
+         done++;
+         LogEAEvent("INFO", "STAIR_END_PARTIAL_CLOSE",
+                    StringFormat("#%d '%s' closed %.2fL -> remainder #%d (%.2fL, comment='%s', tracked as STAIR_) | %s",
+                                 oldTkt, origCmt, closeLot, newChildTkt, remLot,
+                                 (newChildTkt > 0 ? parentMarker : "N/A"), tag));
+      }
+   }
+   return done;
+}
 bool     g_stairWasSpikePaused       = false;
 
 // LIVE 8038: Disable ALL staircase logic while Spike signal is active (respects LIVE 8013 auto-release cap)
@@ -175,7 +350,9 @@ void ResetOvernightStaircaseState(bool deleteObjs = true)
    g_stairLowLastOrdPivotTime = 0;
    g_stairLowOrdersOpened     = 0;
    g_stairLowWaitLoggedSeq    = 0;
-   g_stairLowRevBreakBarTime  = 0;
+   g_stairLowLastOppCloseSeq     = 0;
+   g_stairLowSeededFromHighCount = 0;
+   g_stairLowRevBreakBarTime     = 0;
    g_stairLowOrderStatus      = "IDLE";
 
    g_stairHighSeq              = 0;
@@ -188,7 +365,9 @@ void ResetOvernightStaircaseState(bool deleteObjs = true)
    g_stairHighLastOrdPivotTime = 0;
    g_stairHighOrdersOpened     = 0;
    g_stairHighWaitLoggedSeq    = 0;
-   g_stairHighRevBreakBarTime  = 0;
+   g_stairHighLastOppCloseSeq    = 0;
+   g_stairHighSeededFromLowCount = 0;
+   g_stairHighRevBreakBarTime    = 0;
    g_stairHighOrderStatus      = "IDLE";
 
    g_stairRevLossLastCloseTime = 0;
@@ -199,6 +378,8 @@ void ResetOvernightStaircaseState(bool deleteObjs = true)
    g_stairLowWarnStage         = 0;
    g_stairLowWarnStallMin      = 0;
    g_stairLowWarn2ModCount     = 0;
+   ArrayResize(g_stairPartialDoneTkts, 0);
+   ArrayResize(g_stairPartialChildTkts, 0);
    if(IsTesting())
    {
       g_stairRevLossDayKey        = 0;
@@ -554,6 +735,7 @@ bool ApplyStaircaseLocalReversalReset(double closePx, bool logEvent, bool &ioVis
       if(g_stairLowTopTime < peakT)
       {
          StaircaseResetLowLadder(peakPx, peakT);
+         g_stairLowSeededFromHighCount = m;
          g_stairLowLastPivotTime = peakT;
          g_stairLowReason        = StringFormat("Fresh from H%d peak", m);
          ioVisualDirty           = true;
@@ -574,6 +756,7 @@ bool ApplyStaircaseLocalReversalReset(double closePx, bool logEvent, bool &ioVis
       if(g_stairHighBotTime < botT)
       {
          StaircaseResetHighLadder(botPx, botT);
+         g_stairHighSeededFromLowCount = n;
          g_stairHighLastPivotTime = botT;
          g_stairHighReason        = StringFormat("Fresh from L%d bottom", n);
          ioVisualDirty            = true;
@@ -816,6 +999,8 @@ void UpdateOvernightStaircaseGuard()
          LogEAEvent("INFO", "STAIRCASE_SELL_UNLOCKED",
                     StringFormat("Full flip above TOP HIGH %.2f (Close[1]=%.2f) -> LOW ladder reset",
                                  g_stairLowTopPrice, Close[1]));
+      if(g_stairLowCount >= 1)
+         StaircasePartialCloseOnEnd(false, StringFormat("LOW%d_FULL_RESET", g_stairLowCount));
       StaircaseResetLowLadder(High[1], Time[1]);
       g_stairLowReason = "Unblocked - broke past top";
       visualDirty = true;
@@ -882,6 +1067,7 @@ void UpdateOvernightStaircaseGuard()
             g_stairLowReason      = "Bounced past 2nd step";
             visualDirty           = true;
             string tag = StringFormat("LOW%d->LOW%d", g_stairLowCount, g_stairLowCount - 2);
+            StaircasePartialCloseOnEnd(false, tag + "_END_BLK");
             int mods = StaircaseTightenOppositeWinners(OP_SELL, InpStaircaseLockProfitSLGapRaw, tag);
             LogEAEvent("WARN", "STAIRCASE_SELL_BLOCKED",
                        StringFormat("%s reclaimed | L%d=%.2f L%d=%.2f L%d=%.2f Close[1]=%.2f | SELL blocked & %d winner SL locked",
@@ -906,6 +1092,8 @@ void UpdateOvernightStaircaseGuard()
          LogEAEvent("INFO", "STAIRCASE_BUY_UNLOCKED",
                     StringFormat("Full flip below BOTTOM LOW %.2f (Close[1]=%.2f) -> HIGH ladder reset",
                                  g_stairHighBotPrice, Close[1]));
+      if(g_stairHighCount >= 1)
+         StaircasePartialCloseOnEnd(true, StringFormat("HIGH%d_FULL_RESET", g_stairHighCount));
       StaircaseResetHighLadder(Low[1], Time[1]);
       g_stairHighReason = "Unblocked - broke past bottom";
       visualDirty = true;
@@ -969,6 +1157,7 @@ void UpdateOvernightStaircaseGuard()
             g_stairHighReason     = "Dropped past 2nd step";
             visualDirty           = true;
             string hTag = StringFormat("HIGH%d->HIGH%d", g_stairHighCount, g_stairHighCount - 2);
+            StaircasePartialCloseOnEnd(true, hTag + "_END_BLK");
             int hMods = StaircaseTightenOppositeWinners(OP_BUY, InpStaircaseLockProfitSLGapRaw, hTag);
             LogEAEvent("WARN", "STAIRCASE_BUY_BLOCKED",
                        StringFormat("%s dropped | H%d=%.2f H%d=%.2f H%d=%.2f Close[1]=%.2f | BUY blocked & %d winner SL locked",
@@ -994,9 +1183,150 @@ void UpdateOvernightStaircaseGuard()
       StaircaseDrawVisuals();
    }
 
+   CloseOppositeOrdersOnSecondStaircase();
+   CloseLastStaircaseOrderSmallProfit();
    TryExecuteStaircaseStepOrders();
    MonitorStaircaseRevCloseSmallLoss();
    ProtectOrdersNearL1H1();
+}
+
+// LIVE 9073: Close last/ended STAIR_* order (when ladder is armed/blocked) OR any partial-closed 0.01*mult remainder
+// once its floating net profit reaches >= $0.50 * balancelomultipler.
+void CloseLastStaircaseOrderSmallProfit()
+{
+   if(!InpStairLastOrderSmallProfEnable || InpStairLastOrderMinProfitUSD <= 0.0 ||
+      !EAStartupComplete || !EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
+      return;
+
+   double mult      = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double minProfit = InpStairLastOrderMinProfitUSD * mult;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int ot = OrderType();
+      if(ot != OP_BUY && ot != OP_SELL)
+         continue;
+      int    tkt = OrderTicket();
+      string cmt = OrderComment();
+      if(!IsStaircaseOrderRecord(tkt, cmt))
+         continue;
+
+      bool isRemainder = (StringFind(cmt, "STAIR_", 0) != 0); // partial-closed "from #<parent>" 0.01*mult child
+      bool sideEnded   = (ot == OP_BUY) ? (g_stairHighArmed || g_stairHighBuyBlocked)
+                                        : (g_stairLowArmed  || g_stairLowSellBlocked);
+      if(!isRemainder && !sideEnded)
+         continue;
+
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      if(netPL < minProfit)
+         continue;
+
+      double lots = OrderLots();
+      string tag  = isRemainder ? "REMAINDER" : (ot == OP_BUY ? (g_stairHighBuyBlocked ? "HIGH_BLK" : "HIGH_ARMED")
+                                                              : (g_stairLowSellBlocked ? "LOW_BLK"  : "LOW_ARMED"));
+      string why  = StringFormat("Last/ended STAIR_ %s [%s]: net profit +$%.2f >= +$%.2f (%.2fL, %.0fX)",
+                                 (ot == OP_BUY ? "BUY" : "SELL"), tag, netPL, minProfit, lots, mult);
+      if(SafeOrderCloseMarket(tkt, lots, Slippage, clrLime, "StairLastSmallProfit", why))
+      {
+         LogEAEvent("INFO", "STAIR_LAST_SMALL_PROFIT",
+                    StringFormat("#%d %s %.2fL closed +$%.2f >= +$%.2f [%s] (cmt='%s')",
+                                 tkt, (ot == OP_BUY ? "BUY" : "SELL"), lots, netPL, minProfit, tag, cmt));
+      }
+   }
+}
+
+// LIVE 9067: Close all opposite market orders when the 2nd staircase step confirms (L2 -> close BUY, H2 -> close SELL).
+void CloseOppositeOrdersOnSecondStaircase()
+{
+   if(!InpStaircaseCloseOppOnStep2 || !InpEnableOvernightStaircaseGuard || !EAStartupComplete ||
+      !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
+      return;
+   if(!EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
+      return;
+
+   bool dnCntOk = InpStaircaseCloseOppStep2OnlyOnce ? (g_stairLowCount == 2) : (g_stairLowCount >= 2);
+   bool upCntOk = InpStaircaseCloseOppStep2OnlyOnce ? (g_stairHighCount == 2) : (g_stairHighCount >= 2);
+
+   bool dnReady = (dnCntOk && g_stairLowSeq > 0 && g_stairLowSeq != g_stairLowLastOppCloseSeq &&
+                   !g_stairLowArmed && !g_stairLowSellBlocked &&
+                   Close[1] <= g_stairLowPrices[g_stairLowCount - 2]);
+   bool upReady = (upCntOk && g_stairHighSeq > 0 && g_stairHighSeq != g_stairHighLastOppCloseSeq &&
+                   !g_stairHighArmed && !g_stairHighBuyBlocked &&
+                   Close[1] >= g_stairHighPrices[g_stairHighCount - 2]);
+
+   if(!dnReady && !upReady)
+      return;
+   if(dnReady && upReady)
+   {
+      int sFlow = GetStaircaseFlowDirection(2);
+      if(sFlow == -1)      upReady = false;
+      else if(sFlow == 1)  dnReady = false;
+      else                 return;
+   }
+
+   bool   closeBuys   = dnReady;
+   int    targetType  = closeBuys ? OP_BUY : OP_SELL;
+   int    stepNum     = closeBuys ? g_stairLowCount : g_stairHighCount;
+   int    prevOppCnt  = closeBuys
+                        ? ((g_stairLowSeededFromHighCount > 0) ? g_stairLowSeededFromHighCount : g_stairHighCount)
+                        : ((g_stairHighSeededFromLowCount > 0) ? g_stairHighSeededFromLowCount : g_stairLowCount);
+   int    minPrevReq  = MathMax(0, InpStaircaseCloseOppMinPrevSteps);
+   string stepTag     = (closeBuys ? "L" : "H") + IntegerToString(stepNum);
+   string prevOppLbl  = (closeBuys ? "H" : "L") + IntegerToString(prevOppCnt);
+   string sideLbl     = closeBuys ? "BUY" : "SELL";
+
+   // LIVE 9072: Do NOT close opposite STAIR_ orders while the new L2/H2 step itself is blocked by STRONG COUNTER EMA
+   if(InpStaircaseCloseOppSkipStrongCtrEma && InpBlockCounterStrongEmaEntries && InpBlockCounterStrongEmaAngleDeg > 0.0)
+   {
+      double ang30 = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      bool ctrBlocked = (!closeBuys && EMADirection == -1 && ang30 <= -InpBlockCounterStrongEmaAngleDeg) ||
+                        ( closeBuys && EMADirection ==  1 && ang30 >=  InpBlockCounterStrongEmaAngleDeg);
+      if(ctrBlocked)
+         return;
+   }
+
+   if(closeBuys) g_stairLowLastOppCloseSeq  = g_stairLowSeq;
+   else          g_stairHighLastOppCloseSeq = g_stairHighSeq;
+
+   // LIVE 9068: Require prior opposite staircase to have >= minPrevReq steps (e.g. L2 needs prior H>=6; H2 needs prior L>=6)
+   if(prevOppCnt < minPrevReq)
+      return;
+
+   int    closedCnt = 0;
+   double netSum    = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+   {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != targetType)
+         continue;
+      string cmt = OrderComment();
+      // LIVE 9069/9071: Close ONLY opposite STAIR_* market orders (incl. partial-closed "from #<parent>" remainders)
+      if(!IsStaircaseOrderRecord(OrderTicket(), cmt))
+         continue;
+      if(!InpStaircaseCloseOppStep2InclSpike && IsSpikeIndependentForStaircaseGate(cmt))
+         continue;
+      int    tkt   = OrderTicket();
+      double lots  = OrderLots();
+      double netPL = OrderProfit() + OrderSwap() + OrderCommission();
+      string why   = StringFormat("Staircase %s confirmed (prev %s>=%d) -> close opposite STAIR_ %s order (PL=$%.2f)",
+                                  stepTag, prevOppLbl, minPrevReq, sideLbl, netPL);
+      if(SafeOrderCloseMarket(tkt, lots, Slippage, (closeBuys ? clrOrangeRed : clrAqua), "StairStep2CloseOpp", why))
+      {
+         closedCnt++;
+         netSum += netPL;
+      }
+   }
+   if(closedCnt > 0)
+   {
+      LogEAEvent("INFO", "STAIR_STEP2_CLOSE_OPP",
+                 StringFormat("%s confirmed (prev %s>=%d) -> closed %d opposite STAIR_ %s order(s) | EstNet=$%.2f",
+                              stepTag, prevOppLbl, minPrevReq, closedCnt, sideLbl, netSum));
+   }
 }
 
 // LIVE 9050: Return +(0.01 * mult) lot boost for new STAIR_* orders when any opposite STAIR_* market order
@@ -1028,7 +1358,7 @@ double GetStaircaseOppLossLotAdd(int orderType, string orderComment = "")
          continue;
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber || OrderType() != oppType)
          continue;
-      if(StringFind(OrderComment(), "STAIR_", 0) != 0)
+      if(!IsStaircaseOrderRecord(OrderTicket(), OrderComment()))
          continue;
       if(MathAbs(OrderLots() - baseUnit) > 1e-6)
          continue;
@@ -1082,7 +1412,7 @@ bool IsStaircaseOrderBlockedBySameTypeGap(bool isBuy, double entryPx, string ste
       if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
          continue;
       string oc = OrderComment();
-      if(StringFind(oc, "STAIR_", 0) != 0)
+      if(!IsStaircaseOrderRecord(OrderTicket(), oc))
          continue;
       int ot = OrderType();
       bool sameDir = isBuy
@@ -1642,7 +1972,7 @@ void TryExecuteStaircaseFollowContinueWhenEmpty()
          continue;
       int ot = OrderType();
       if((ot == OP_BUY || ot == OP_SELL || ot == OP_BUYSTOP || ot == OP_SELLSTOP) &&
-         StringFind(OrderComment(), "STAIR_", 0) == 0)
+         IsStaircaseOrderRecord(OrderTicket(), OrderComment()))
          openStairCnt++;
    }
    if(openStairCnt > 0)
