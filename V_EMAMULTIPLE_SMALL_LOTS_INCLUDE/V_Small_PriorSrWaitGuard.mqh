@@ -771,12 +771,14 @@ bool IsPriorSrProfitSLAllowedContext()
    return false;
   }
 
-void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
+void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverride = false, string nearEhlCtx = "")
   {
-   if(!InpEnablePriorSrProfitSL || IsPriorSrProfitSLBlockedByEmaAngle())
+   if(!InpEnablePriorSrProfitSL)
       return;
-   // LIVE 9012/9013: P1 / P2-SR / P2-BE active only in Sideways Box or L1/H1 staircase
-   if(!IsPriorSrProfitSLAllowedContext())
+   if(!nearELowEHighOverride && IsPriorSrProfitSLBlockedByEmaAngle())
+      return;
+   // LIVE 9012/9013: P1 / P2-SR / P2-BE active only in Sideways Box or L1/H1 staircase (bypassed near E-LOW/E-HIGH in LIVE 1006)
+   if(!nearELowEHighOverride && !IsPriorSrProfitSLAllowedContext())
       return;
    if(!IsConnected() || TradeOperationFailedThisTick)
       return;
@@ -810,14 +812,14 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
 
       int    tkt = OrderTicket();
       string cmt = OrderComment();
-      // LIVE 8015: Exempt Spike orders from ALL PriorSrProfitSL (P1, P2-SR, P2-BE) — Spike uses its own step ladder
-      if(IsPriorSrSpikeExemptOrder(cmt))
+      // LIVE 8015 / 1006: ALWAYS exempt Spike orders (incl. SPK_REV_*, FALL/HIKE/RISE, M7_* in E-LOW/E-HIGH mode)
+      if(IsPriorSrSpikeExemptOrder(cmt) || (nearELowEHighOverride && StringFind(cmt, "M7_", 0) == 0))
          continue;
-      // LIVE 9007: Exempt STKOPP_* rescue hedges (uses own pair-close +$0.50 & orphan trail)
-      if(IsPriorSrStuckOppExemptOrder(cmt))
+      // LIVE 9007 / 1006: Exempt STKOPP_* normally, but include near E-LOW/E-HIGH ("all order types except spike")
+      if(!nearELowEHighOverride && IsPriorSrStuckOppExemptOrder(cmt))
          continue;
-      // LIVE 9026: Exempt STAIR_* orders from ALL P1, P2-SR & P2-BE profit SL locks
-      if(IsPriorSrStaircaseExemptOrder(cmt))
+      // LIVE 9026 / 1006: Exempt STAIR_* normally, but include near E-LOW/E-HIGH ("all order types except spike")
+      if(!nearELowEHighOverride && IsPriorSrStaircaseExemptOrder(cmt))
          continue;
       // LIVE 7092/8003: All other non-SPIKE orders (incl. Recovery / AIPAT_*) included in profit-side SL locking
 
@@ -830,13 +832,13 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
       double curTP  = OrderTakeProfit();
       bool   isBuy  = (oType == OP_BUY);
 
-      // LIVE 8040: ALWAYS disable P1/P2 when same-direction staircase is STRONG (N>=3, unarmed/unblocked), even near unbroken H-line
-      if(InpPriorSrStrongStairDisableP1P2 && IsStrongSameDirStaircase(isBuy, InpPriorSrStrongStairMinSteps))
+      // LIVE 8040 / 1006: Disable P1/P2 in strong same-dir staircase normally; include near E-LOW/E-HIGH
+      if(!nearELowEHighOverride && InpPriorSrStrongStairDisableP1P2 && IsStrongSameDirStaircase(isBuy, InpPriorSrStrongStairMinSteps))
          continue;
 
-      // LIVE 8031 Opt #1 + LIVE 8032: Pause tight P1/P2 SL locks in OPEN AIR while staircase steps WITH winner;
-      // re-engage P1/P2 immediately if relaxing within +/-$150 raw of an unbroken H-line ahead!
-      if(InpPriorSrPauseTightSLInStairFlow)
+      // LIVE 8031 Opt #1 + LIVE 8032 / 1006: Pause tight P1/P2 SL locks in OPEN AIR while staircase steps WITH winner;
+      // re-engage immediately if relaxing within +/-$150 raw of an unbroken H-line OR near E-LOW/E-HIGH.
+      if(!nearELowEHighOverride && InpPriorSrPauseTightSLInStairFlow)
         {
          int wFlow = GetStaircaseFlowDirection(InpPriorSrStaircaseMinSteps);
          if((isBuy && wFlow == 1) || (!isBuy && wFlow == -1))
@@ -910,8 +912,9 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
         }
 
       double trkLots = OrderLots();
-      string reason = StringFormat("PriorSrProfitSL[%s]: %s @ %s (PL=+$%.2f > $%.2f)",
-                                   tierTag, bestTag, DoubleToString(targetSL, Digits), netPL, usedThresh);
+      string reason = StringFormat("PriorSrProfitSL[%s]: %s @ %s (PL=+$%.2f > $%.2f)%s",
+                                   tierTag, bestTag, DoubleToString(targetSL, Digits), netPL, usedThresh,
+                                   (nearELowEHighOverride && nearEhlCtx != "" ? (" | " + nearEhlCtx) : ""));
       if(SafeOrderModify(tkt, openPx, targetSL, curTP, 0, (isBuy ? clrLimeGreen : clrTomato), "PriorSrProfitSL", reason))
         {
          g_srProfLockCnt++;
@@ -921,6 +924,83 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1)
                      DoubleToString(curSL, Digits), DoubleToString(targetSL, Digits), reason);
         }
      }
+  }
+
+// LIVE 1006 / 1007: Run ManagePriorSrProfitStopLoss whenever live price is within +/-buffer of:
+//  - E-LOW / E-HIGH (LIVE 1006: InpPriorSrProfitSLNearEHLBufferRaw)
+//  - Staircase TOP / BOT and Sideways BOX TOP / BOX BOT (LIVE 1007: InpPriorSrProfitSLNearTopBotBufferRaw; box edge capped at 22% width)
+// Applies to ALL order types (BUY+SELL, incl. STAIR_*, STKOPP_*, strong staircase) EXCEPT Spike orders.
+void ManagePriorSrProfitStopLossNearELowEHigh()
+  {
+   if(!InpEnablePriorSrProfitSL)
+      return;
+   bool checkEhl = (InpPriorSrProfitSLNearELowEHigh && InpPriorSrProfitSLNearEHLBufferRaw > 0.0);
+   bool checkTB  = (InpPriorSrProfitSLNearTopBot    && InpPriorSrProfitSLNearTopBotBufferRaw > 0.0);
+   if(!checkEhl && !checkTB)
+      return;
+   if(!IsConnected() || TradeOperationFailedThisTick || GetTotalEAOrders() <= 0)
+      return;
+
+   RefreshRates();
+   double midPx   = (Bid + Ask) * 0.5;
+   string hitTag  = "";
+   double hitLvl  = 0.0;
+   double hitDst  = 1e18;
+   double hitBuf  = 0.0;
+
+   if(checkEhl)
+     {
+      double eLow  = (g_single24hELowPrice  > 0.0) ? g_single24hELowPrice  : g_rngRevLowLevel;
+      double eHigh = (g_single24hEHighPrice > 0.0) ? g_single24hEHighPrice : g_rngRevHighLevel;
+      double buf   = InpPriorSrProfitSLNearEHLBufferRaw;
+      if(eLow > 0.0)
+        {
+         double d = MathAbs(midPx - eLow);
+         if(d <= buf && d < hitDst) { hitTag = "E-LOW";  hitLvl = eLow;  hitDst = d; hitBuf = buf; }
+        }
+      if(eHigh > 0.0)
+        {
+         double d = MathAbs(midPx - eHigh);
+         if(d <= buf && d < hitDst) { hitTag = "E-HIGH"; hitLvl = eHigh; hitDst = d; hitBuf = buf; }
+        }
+     }
+
+   if(checkTB)
+     {
+      double tbBuf = InpPriorSrProfitSLNearTopBotBufferRaw;
+      // Staircase TOP (g_stairLowTopPrice, active when g_stairLowCount > 0) & BOT (g_stairHighBotPrice, g_stairHighCount > 0)
+      if(g_stairLowTopPrice > 0.0 && g_stairLowCount > 0)
+        {
+         double d = MathAbs(midPx - g_stairLowTopPrice);
+         if(d <= tbBuf && d < hitDst) { hitTag = "TOP"; hitLvl = g_stairLowTopPrice; hitDst = d; hitBuf = tbBuf; }
+        }
+      if(g_stairHighBotPrice > 0.0 && g_stairHighCount > 0)
+        {
+         double d = MathAbs(midPx - g_stairHighBotPrice);
+         if(d <= tbBuf && d < hitDst) { hitTag = "BOT"; hitLvl = g_stairHighBotPrice; hitDst = d; hitBuf = tbBuf; }
+        }
+      // Sideways Box BOX TOP / BOX BOT (active when g_sdwActive; clamp band to 22% of box width so narrow boxes don't trigger mid-box)
+      if(g_sdwActive)
+        {
+         double boxBuf = (g_sdwWidth > 0.0) ? MathMin(tbBuf, g_sdwWidth * 0.22) : tbBuf;
+         if(g_sdwTop > 0.0)
+           {
+            double d = MathAbs(midPx - g_sdwTop);
+            if(d <= boxBuf && d < hitDst) { hitTag = "BOX TOP"; hitLvl = g_sdwTop; hitDst = d; hitBuf = boxBuf; }
+           }
+         if(g_sdwBot > 0.0)
+           {
+            double d = MathAbs(midPx - g_sdwBot);
+            if(d <= boxBuf && d < hitDst) { hitTag = "BOX BOT"; hitLvl = g_sdwBot; hitDst = d; hitBuf = boxBuf; }
+           }
+        }
+     }
+
+   if(hitTag == "")
+      return;
+
+   string ctx = StringFormat("Near %s %.2f (Dist=$%.0f <= $%.0f)", hitTag, hitLvl, hitDst, hitBuf);
+   ManagePriorSrProfitStopLoss(-1, true, ctx);
   }
 
 //+------------------------------------------------------------------+
