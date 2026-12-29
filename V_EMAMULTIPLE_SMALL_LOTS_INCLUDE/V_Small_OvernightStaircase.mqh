@@ -200,6 +200,8 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
    int tkts[];
    double lotsArr[];
    string cmts[];
+   double slsArr[];
+   double tpsArr[];
    int cnt = 0;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
@@ -222,9 +224,13 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
       ArrayResize(tkts, cnt + 1);
       ArrayResize(lotsArr, cnt + 1);
       ArrayResize(cmts, cnt + 1);
+      ArrayResize(slsArr, cnt + 1);
+      ArrayResize(tpsArr, cnt + 1);
       tkts[cnt]    = tkt;
       lotsArr[cnt] = curLot;
       cmts[cnt]    = cmt;
+      slsArr[cnt]  = OrderStopLoss();
+      tpsArr[cnt]  = OrderTakeProfit();
       cnt++;
    }
 
@@ -235,6 +241,80 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
       double oldLot  = lotsArr[k];
       double remLot  = NormalizeLots(oldLot - closeLot);
       string origCmt = cmts[k];
+
+      // LIVE 1010: Close full 0.02L*mult & reopen fresh 0.01L*mult with exact original STAIR_* comment (no MT4 'from #')
+      if(InpStaircaseEndCloseAndReopenOrigCmt)
+      {
+         string whyFull = StringFormat("Staircase end (%s): close full %.2fL '%s' & reopen %.2fL with original comment",
+                                       tag, oldLot, origCmt, remLot);
+         if(SafeOrderCloseMarket(oldTkt, oldLot, Slippage, (isBuySide ? clrGold : clrOrange), "StairEndCloseReopen", whyFull))
+         {
+            RefreshRates();
+            double minStop = GetRequiredStopDistance();
+            if(minStop < Point * 10.0)
+               minStop = Point * 10.0;
+            double sendPx   = NormalizeDouble(isBuySide ? Ask : Bid, Digits);
+            double slDist   = MathMax(minStop, ((InpStaircaseOrderStopLossRaw > 0.0) ? InpStaircaseOrderStopLossRaw : GetDynamicStopLossRawPriceGap(origCmt)));
+            double reopenSL = slsArr[k];
+            double reopenTP = tpsArr[k];
+
+            if(isBuySide)
+            {
+               if(reopenSL <= 0.0 || reopenSL >= (Bid - minStop))
+                  reopenSL = NormalizeDouble(sendPx - slDist, Digits);
+               if(reopenTP > 0.0 && reopenTP <= (Ask + minStop))
+                  reopenTP = 0.0;
+            }
+            else
+            {
+               if(reopenSL <= 0.0 || reopenSL <= (Ask + minStop))
+                  reopenSL = NormalizeDouble(sendPx + slDist, Digits);
+               if(reopenTP > 0.0 && reopenTP >= (Bid - minStop))
+                  reopenTP = 0.0;
+            }
+            reopenSL = NormalizeDouble(reopenSL, Digits);
+            reopenTP = NormalizeDouble(reopenTP, Digits);
+
+            ResetLastError();
+            int newTkt = OrderSend(Symbol(), targetType, remLot, sendPx, Slippage, reopenSL, reopenTP,
+                                   origCmt, MagicNumber, 0, (isBuySide ? clrGold : clrOrange));
+            int sendErr = (newTkt > 0) ? 0 : GetLastError();
+            if(newTkt <= 0)
+            {
+               RefreshRates();
+               double retryPx = NormalizeDouble(isBuySide ? Ask : Bid, Digits);
+               double retrySL = (sendErr == 130) ? 0.0 : reopenSL;
+               double retryTP = (sendErr == 130) ? 0.0 : reopenTP;
+               ResetLastError();
+               newTkt = OrderSend(Symbol(), targetType, remLot, retryPx, Slippage, retrySL, retryTP,
+                                  origCmt, MagicNumber, 0, (isBuySide ? clrGold : clrOrange));
+               sendErr = (newTkt > 0) ? 0 : GetLastError();
+               if(newTkt > 0) { sendPx = retryPx; reopenSL = retrySL; reopenTP = retryTP; }
+            }
+
+            RecordStaircasePartialClose(oldTkt, newTkt);
+            if(newTkt > 0)
+            {
+               string reopenWhy = StringFormat("Staircase end (%s): reopened %.2fL from closed #%d (%.2fL) keeping original comment '%s'",
+                                               tag, remLot, oldTkt, oldLot, origCmt);
+               InvalidateTotalEAOrdersCache();
+               RegisterPostOrderSLTPVerification(newTkt, reopenSL, reopenTP);
+               RegisterCreatedOrderLifecycle(newTkt, "StairEndCloseReopen", reopenWhy, (reopenSL == 0.0 ? "NoSLRequested" : ""));
+               done++;
+               LogEAEvent("INFO", "STAIR_END_CLOSE_REOPEN",
+                          StringFormat("#%d (%.2fL) closed -> reopened #%d (%.2fL @ %s, SL=%s, TP=%s, comment='%s') | %s",
+                                       oldTkt, oldLot, newTkt, remLot, DoubleToString(sendPx, Digits),
+                                       DoubleToString(reopenSL, Digits), DoubleToString(reopenTP, Digits), origCmt, tag));
+            }
+            else
+            {
+               LogEAError(sendErr, "StairEndCloseReopen", oldTkt,
+                          StringFormat("FAILED reopen %.2fL '%s' after closing #%d (%.2fL) | %s", remLot, origCmt, oldTkt, oldLot, tag));
+            }
+         }
+         continue;
+      }
+
       string why     = StringFormat("Staircase end (%s): partial-close %.2fL of %.2fL '%s' (leave %.2fL tracked as STAIR_)",
                                     tag, closeLot, oldLot, origCmt, remLot);
       if(SafeOrderCloseMarket(oldTkt, closeLot, Slippage, (isBuySide ? clrGold : clrOrange), "StairEndPartialClose", why))
@@ -1315,6 +1395,8 @@ void CloseOppositeOrdersOnSecondStaircase()
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       string why   = StringFormat("Staircase %s confirmed (prev %s>=%d) -> close opposite STAIR_ %s order (PL=$%.2f)",
                                   stepTag, prevOppLbl, minPrevReq, sideLbl, netPL);
+      if(DeferLossCloseWithExtraSL(tkt, "StairStep2CloseOpp", StringFormat("%s opp STAIR_ %s", stepTag, sideLbl)))
+         continue;
       if(SafeOrderCloseMarket(tkt, lots, Slippage, (closeBuys ? clrOrangeRed : clrAqua), "StairStep2CloseOpp", why))
       {
          closedCnt++;

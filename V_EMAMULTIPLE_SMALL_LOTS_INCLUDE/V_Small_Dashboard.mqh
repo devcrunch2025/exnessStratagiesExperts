@@ -3714,6 +3714,8 @@ void ToggleDashboardsVisibility()
 //+------------------------------------------------------------------+
 void UpdateDashboardsThrottled(DailyProtectionState &state, bool force = false)
   {
+   if(g_testerFastVisualsActive && !force)
+      return;
    if(g_dashboardsUserHidden && !force)
       return;
 
