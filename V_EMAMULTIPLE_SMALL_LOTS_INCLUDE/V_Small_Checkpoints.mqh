@@ -512,13 +512,33 @@ void DrawCheckpointLineAndLabel(string nameBase, double px, bool isSup, int st, 
         }
      }
 
+   // LIVE 1029: Push E-HIGH/E-LOW checkpoint text onto the opposite side of the thick horizontal line so it never overlaps E-HIGH/E-LOW labels
+   double txtPx = px;
+   int    txtAnchor = anchor;
+   bool   isEHighSrc = (StringFind(tip, "Source: E-HIGH") >= 0);
+   bool   isELowSrc  = (StringFind(tip, "Source: E-LOW") >= 0);
+   if(isEHighSrc || isELowSrc)
+     {
+      double sep = MathMax(Point * 120.0, iATR(Symbol(), Period(), 14, 1) * 0.70);
+      if(isEHighSrc)
+        {
+         txtPx = px - sep;
+         txtAnchor = hasShift ? ANCHOR_LEFT_UPPER : ANCHOR_RIGHT_UPPER;
+        }
+      else
+        {
+         txtPx = px + sep;
+         txtAnchor = hasShift ? ANCHOR_LEFT_LOWER : ANCHOR_RIGHT_LOWER;
+        }
+     }
+
    if(ObjectFind(0, txtName) < 0)
      {
-      if(ObjectCreate(0, txtName, OBJ_TEXT, 0, tTxt, px))
+      if(ObjectCreate(0, txtName, OBJ_TEXT, 0, tTxt, txtPx))
         {
          ObjectSetString(0,  txtName, OBJPROP_FONT, "Arial Bold");
          ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, 8);
-         ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, anchor);
+         ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, txtAnchor);
          ObjectSetInteger(0, txtName, OBJPROP_BACK, false);
          ObjectSetInteger(0, txtName, OBJPROP_SELECTABLE, false);
          ObjectSetInteger(0, txtName, OBJPROP_HIDDEN, true);
@@ -526,10 +546,10 @@ void DrawCheckpointLineAndLabel(string nameBase, double px, bool isSup, int st, 
      }
    if(ObjectFind(0, txtName) >= 0)
      {
-      ObjectMove(0, txtName, 0, tTxt, px);
+      ObjectMove(0, txtName, 0, tTxt, txtPx);
       ObjectSetString(0,  txtName, OBJPROP_TEXT, text);
       ObjectSetInteger(0, txtName, OBJPROP_COLOR, col);
-      ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, anchor);
+      ObjectSetInteger(0, txtName, OBJPROP_ANCHOR, txtAnchor);
       ObjectSetString(0,  txtName, OBJPROP_TOOLTIP, tip);
      }
   }
@@ -698,7 +718,7 @@ void UpdateCheckpointsMonitor(bool forceDraw = false)
         }
      }
 
-   bool showVisual = (InpCheckpointShowLabels && !IsOptimization());
+   bool showVisual = (InpCheckpointShowLabels && !IsOptimization() && !g_testerFastVisualsActive);
    if(showVisual)
       DeleteCheckpointObjects();
 
