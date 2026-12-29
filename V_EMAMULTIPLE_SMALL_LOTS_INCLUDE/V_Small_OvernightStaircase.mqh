@@ -19,32 +19,6 @@
 #define STAIR_MAX_LEVELS 50 // LIVE 9042: Raised pivot history cap from 20 to 50
 #define STAIR_OBJ_PREFIX "EA_STAIR_"
 
-// LIVE 1022: Read-only dual-line channel slope verdicts (updated whenever visuals redraw)
-bool g_stairLowFullBearish  = false;
-bool g_stairHighFullBullish = false;
-
-// LIVE 1023: Outer yellow break lines + 12h archived broken staircase channels
-#define STAIR_HIST_MAX  12
-#define STAIR_HIST_PTS  24
-
-double   g_stairLowBreakLvl   = 0.0;
-datetime g_stairLowBreakTime  = 0;
-double   g_stairHighBreakLvl  = 0.0;
-datetime g_stairHighBreakTime = 0;
-datetime g_stairLastBreakTime = 0;
-
-bool     g_shIsLow[STAIR_HIST_MAX];
-datetime g_shEndTime[STAIR_HIST_MAX];
-int      g_shMainCnt[STAIR_HIST_MAX];
-double   g_shMainP[STAIR_HIST_MAX][STAIR_HIST_PTS];
-datetime g_shMainT[STAIR_HIST_MAX][STAIR_HIST_PTS];
-int      g_shOuterCnt[STAIR_HIST_MAX];
-double   g_shOuterP[STAIR_HIST_MAX][STAIR_HIST_PTS];
-datetime g_shOuterT[STAIR_HIST_MAX][STAIR_HIST_PTS];
-double   g_shBrkLvl[STAIR_HIST_MAX];
-datetime g_shBrkTime[STAIR_HIST_MAX];
-int      g_shCount = 0;
-
 // LOW ladder (protects against late SELLs after bottom reversal)
 double   g_stairLowTopPrice      = 0.0;
 datetime g_stairLowTopTime       = 0;
@@ -440,18 +414,6 @@ void ResetOvernightStaircaseState(bool deleteObjs = true)
 
    g_stairLastBarTime       = 0;
    g_stairContLastBarTime   = 0;
-   g_stairLowBreakLvl       = 0.0;
-   g_stairLowBreakTime      = 0;
-   g_stairHighBreakLvl      = 0.0;
-   g_stairHighBreakTime     = 0;
-   g_stairLastBreakTime     = 0;
-   g_shCount                = 0;
-   ArrayInitialize(g_shIsLow, false);
-   ArrayInitialize(g_shEndTime, 0);
-   ArrayInitialize(g_shMainCnt, 0);
-   ArrayInitialize(g_shOuterCnt, 0);
-   ArrayInitialize(g_shBrkLvl, 0.0);
-   ArrayInitialize(g_shBrkTime, 0);
    g_stairWasInWindow       = false;
    g_stairBuyBlockHits      = 0;
    g_stairSellBlockHits     = 0;
@@ -753,149 +715,6 @@ void StaircaseDrawShelfLine(string name, datetime t1, datetime t2, double px, co
    ObjectSetString(0, name, OBJPROP_TOOLTIP, tooltip);
 }
 
-// LIVE 1026: Shared outer channel point builder hugging every confirmed $100+ swing pullback
-// (used identically by StaircaseDrawVisuals, RefreshStaircaseChannelBreakLevels, and ArchiveCurrentStaircaseChannel)
-int BuildStaircaseOuterPoints(bool isLowLadder, datetime &outT[], double &outP[], bool includeTail, int maxPts)
-{
-   ArrayResize(outT, 0);
-   ArrayResize(outP, 0);
-   int stepCnt = isLowLadder ? g_stairLowCount : g_stairHighCount;
-   datetime anchorT = isLowLadder ? g_stairLowTopTime  : g_stairHighBotTime;
-   double   anchorP = isLowLadder ? g_stairLowTopPrice : g_stairHighBotPrice;
-   if(stepCnt < 2 || anchorT <= 0 || anchorP <= 0.0 || maxPts < 2)
-      return 0;
-
-   datetime endT = isLowLadder ? g_stairLowTimes[stepCnt - 1] : g_stairHighTimes[stepCnt - 1];
-   int sStart = iBarShift(Symbol(), Period(), anchorT, false);
-   int sEnd   = iBarShift(Symbol(), Period(), endT, false);
-   if(sStart < 0 || sEnd < 0)
-      return 0;
-
-   int cnt = 0;
-   ArrayResize(outT, 1);
-   ArrayResize(outP, 1);
-   outT[0] = anchorT;
-   outP[0] = anchorP;
-   cnt = 1;
-
-   // Tight pullback scan: keep every confirmed swing high (DN stair) / swing low (UP stair)
-   // separated by >= 2*swingS bars with >= minStepGap pullback off the running extreme.
-   if(InpStaircaseTightOuterSwings && sStart > sEnd)
-   {
-      int    swingS      = MathMax(3, InpStaircaseSwingStrength);
-      int    minSepBars  = MathMax(5, swingS * 2);
-      double minPull     = MathMax(20.0, InpStaircaseMinStepGapRaw);
-      double runExt      = isLowLadder ? Low[sStart] : High[sStart];
-      int    lastKeptBar = sStart;
-      int    loLim       = MathMax(1 + swingS, sEnd);
-      for(int b = sStart - 1; b >= loLim; b--)
-      {
-         if(isLowLadder)
-         {
-            if(Low[b] < runExt) runExt = Low[b];
-         }
-         else
-         {
-            if(High[b] > runExt) runExt = High[b];
-         }
-         if(lastKeptBar - b < minSepBars || b + swingS > sStart || b - swingS < 1)
-            continue;
-         if(Time[b] <= outT[cnt - 1])
-            continue;
-
-         bool isPiv = true;
-         double pivPx = isLowLadder ? High[b] : Low[b];
-         for(int k = 1; k <= swingS; k++)
-         {
-            if(isLowLadder)
-            {
-               if(!(pivPx > High[b + k] && pivPx >= High[b - k])) { isPiv = false; break; }
-            }
-            else
-            {
-               if(!(pivPx < Low[b + k] && pivPx <= Low[b - k])) { isPiv = false; break; }
-            }
-         }
-         if(!isPiv)
-            continue;
-
-         double pullDepth = isLowLadder ? (pivPx - runExt) : (runExt - pivPx);
-         if(pullDepth < minPull)
-            continue;
-
-         if(cnt >= maxPts - (includeTail ? 1 : 0))
-         {
-            // Keep anchor [0] and shift oldest interior pullback out so newest tight swings stay intact
-            for(int sh = 2; sh < cnt; sh++)
-            {
-               outT[sh - 1] = outT[sh];
-               outP[sh - 1] = outP[sh];
-            }
-            cnt--;
-         }
-         ArrayResize(outT, cnt + 1);
-         ArrayResize(outP, cnt + 1);
-         outT[cnt] = Time[b];
-         outP[cnt] = pivPx;
-         cnt++;
-         lastKeptBar = b;
-         runExt = isLowLadder ? Low[b] : High[b];
-      }
-   }
-
-   // Fallback: classic 1-extreme-per-step if no interior pullback qualified (or tight mode OFF)
-   if(cnt == 1)
-   {
-      for(int u = 1; u < stepCnt; u++)
-      {
-         int sOld = isLowLadder ? iBarShift(Symbol(), Period(), g_stairLowTimes[u - 1], false)
-                                : iBarShift(Symbol(), Period(), g_stairHighTimes[u - 1], false);
-         int sNew = isLowLadder ? iBarShift(Symbol(), Period(), g_stairLowTimes[u], false)
-                                : iBarShift(Symbol(), Period(), g_stairHighTimes[u], false);
-         if(sOld > sNew && sNew >= 0)
-         {
-            int eBar = isLowLadder ? iHighest(Symbol(), Period(), MODE_HIGH, sOld - sNew + 1, sNew)
-                                   : iLowest(Symbol(), Period(), MODE_LOW, sOld - sNew + 1, sNew);
-            double ePx = (eBar >= 0) ? (isLowLadder ? High[eBar] : Low[eBar]) : 0.0;
-            if(eBar >= 0 && Time[eBar] > outT[cnt - 1] && ePx > 0.0)
-            {
-               if(cnt >= maxPts - (includeTail ? 1 : 0))
-               {
-                  for(int sh2 = 2; sh2 < cnt; sh2++)
-                  {
-                     outT[sh2 - 1] = outT[sh2];
-                     outP[sh2 - 1] = outP[sh2];
-                  }
-                  cnt--;
-               }
-               ArrayResize(outT, cnt + 1);
-               ArrayResize(outP, cnt + 1);
-               outT[cnt] = Time[eBar];
-               outP[cnt] = ePx;
-               cnt++;
-            }
-         }
-      }
-   }
-
-   // Optional live tail extreme after latest confirmed step (visual only; excluded from BRK>/BRK<)
-   if(includeTail && sEnd > 1 && cnt < maxPts)
-   {
-      int tailBar = isLowLadder ? iHighest(Symbol(), Period(), MODE_HIGH, sEnd, 1)
-                                : iLowest(Symbol(), Period(), MODE_LOW, sEnd, 1);
-      double tailPx = (tailBar >= 1) ? (isLowLadder ? High[tailBar] : Low[tailBar]) : 0.0;
-      if(tailBar >= 1 && Time[tailBar] > outT[cnt - 1] && tailPx > 0.0)
-      {
-         ArrayResize(outT, cnt + 1);
-         ArrayResize(outP, cnt + 1);
-         outT[cnt] = Time[tailBar];
-         outP[cnt] = tailPx;
-         cnt++;
-      }
-   }
-   return cnt;
-}
-
 void StaircaseDrawVisuals()
 {
    StaircaseDeleteVisuals();
@@ -908,12 +727,6 @@ void StaircaseDrawVisuals()
    double padIcon = MathMax(Point * 80.0, atr1 * 0.45);
    double padTxt  = MathMax(Point * 180.0, atr1 * 1.15);
    datetime nowT = Time[0];
-
-   // LIVE 1022: Track dual-line slope confirmation for Bearish & Bullish staircase channels
-   g_stairLowFullBearish  = false;
-   g_stairHighFullBullish = false;
-   bool bearDnSlopeOk = false, bearUpSlopeOk = false, hasBearCh = false;
-   bool bullUpSlopeOk = false, bullLoSlopeOk = false, hasBullCh = false;
 
    // Draw LOW 1..N (TOP->BOTTOM down staircase): TOP anchor + dashed zigzag + thick down arrows + bold 9pt labels + shelves
    if(g_stairLowTopPrice > 0.0 && g_stairLowCount > 0)
@@ -941,43 +754,6 @@ void StaircaseDrawVisuals()
                             StringFormat("L%d", i + 1), lc, true, 9);
       }
       int n = g_stairLowCount;
-      // LIVE 1021 / 1022 / 1026: Draw tight outer upper channel line hugging every $100+ swing pullback + check slope
-      if(InpStaircaseShowUpperLine && n >= 2)
-      {
-         datetime upT[];
-         double   upP[];
-         int upCnt = BuildStaircaseOuterPoints(true, upT, upP, true, STAIR_HIST_PTS);
-         int upSeg = 0;
-         color lastTipClr = clrAqua;
-         for(int u = 1; u < upCnt; u++)
-         {
-            upSeg++;
-            color segClr = (upP[u] < upP[u - 1]) ? clrAqua : clrGold;
-            lastTipClr = segClr;
-            StaircaseDrawConnectorLine(StringFormat("%sLUSEG_%d", STAIR_OBJ_PREFIX, upSeg),
-                                       upT[u - 1], upP[u - 1], upT[u], upP[u], segClr,
-                                       StringFormat("DOWN upper line %d: %.2f -> %.2f [%s]",
-                                                    upSeg, upP[u - 1], upP[u],
-                                                    (upP[u] < upP[u - 1] ? "SLOPE DN" : "FLAT/UP")));
-         }
-         if(upSeg >= 1)
-         {
-            string tipObjL = STAIR_OBJ_PREFIX + "LU_TIP";
-            if(ObjectFind(0, tipObjL) < 0) ObjectCreate(0, tipObjL, OBJ_ARROW, 0, upT[upCnt - 1], upP[upCnt - 1]);
-            ObjectMove(0, tipObjL, 0, upT[upCnt - 1], upP[upCnt - 1]);
-            ObjectSetInteger(0, tipObjL, OBJPROP_ARROWCODE, 159);
-            ObjectSetInteger(0, tipObjL, OBJPROP_COLOR, lastTipClr);
-            ObjectSetInteger(0, tipObjL, OBJPROP_WIDTH, 2);
-            ObjectSetInteger(0, tipObjL, OBJPROP_BACK, false);
-            ObjectSetInteger(0, tipObjL, OBJPROP_SELECTABLE, false);
-            ObjectSetInteger(0, tipObjL, OBJPROP_HIDDEN, true);
-
-            hasBearCh     = true;
-            bearDnSlopeOk = (g_stairLowPrices[n - 1] < g_stairLowPrices[n - 2] && g_stairLowPrices[n - 1] < g_stairLowTopPrice);
-            bearUpSlopeOk = (upP[upCnt - 1] < upP[upCnt - 2] && upP[upCnt - 1] < g_stairLowTopPrice);
-            g_stairLowFullBearish = (bearDnSlopeOk && bearUpSlopeOk);
-         }
-      }
       StaircaseDrawShelfLine(STAIR_OBJ_PREFIX + "LN",  g_stairLowTimes[n - 1], nowT, g_stairLowPrices[n - 1], clrDeepSkyBlue, StringFormat("LOW %d (Latest down step)", n));
       if(n >= 2)
          StaircaseDrawShelfLine(STAIR_OBJ_PREFIX + "LN1", g_stairLowTimes[n - 2], nowT, g_stairLowPrices[n - 2], clrGold, StringFormat("LOW %d (Arm SELL warning)", n - 1));
@@ -1011,43 +787,6 @@ void StaircaseDrawVisuals()
                             StringFormat("H%d", j + 1), hc, false, 9);
       }
       int m = g_stairHighCount;
-      // LIVE 1022 / 1026: Draw tight lower channel line hugging every $100+ swing pullback + check upward slope
-      if(InpStaircaseShowLowerLine && m >= 2)
-      {
-         datetime loT[];
-         double   loP[];
-         int loCnt = BuildStaircaseOuterPoints(false, loT, loP, true, STAIR_HIST_PTS);
-         int loSeg = 0;
-         color lastTipClrH = clrViolet;
-         for(int v = 1; v < loCnt; v++)
-         {
-            loSeg++;
-            color loClr = (loP[v] > loP[v - 1]) ? clrViolet : clrGold;
-            lastTipClrH = loClr;
-            StaircaseDrawConnectorLine(StringFormat("%sHLSEG_%d", STAIR_OBJ_PREFIX, loSeg),
-                                       loT[v - 1], loP[v - 1], loT[v], loP[v], loClr,
-                                       StringFormat("UP lower line %d: %.2f -> %.2f [%s]",
-                                                    loSeg, loP[v - 1], loP[v],
-                                                    (loP[v] > loP[v - 1] ? "SLOPE UP" : "FLAT/DN")));
-         }
-         if(loSeg >= 1)
-         {
-            string tipObjH = STAIR_OBJ_PREFIX + "HL_TIP";
-            if(ObjectFind(0, tipObjH) < 0) ObjectCreate(0, tipObjH, OBJ_ARROW, 0, loT[loCnt - 1], loP[loCnt - 1]);
-            ObjectMove(0, tipObjH, 0, loT[loCnt - 1], loP[loCnt - 1]);
-            ObjectSetInteger(0, tipObjH, OBJPROP_ARROWCODE, 159);
-            ObjectSetInteger(0, tipObjH, OBJPROP_COLOR, lastTipClrH);
-            ObjectSetInteger(0, tipObjH, OBJPROP_WIDTH, 2);
-            ObjectSetInteger(0, tipObjH, OBJPROP_BACK, false);
-            ObjectSetInteger(0, tipObjH, OBJPROP_SELECTABLE, false);
-            ObjectSetInteger(0, tipObjH, OBJPROP_HIDDEN, true);
-
-            hasBullCh     = true;
-            bullUpSlopeOk = (g_stairHighPrices[m - 1] > g_stairHighPrices[m - 2] && g_stairHighPrices[m - 1] > g_stairHighBotPrice);
-            bullLoSlopeOk = (loP[loCnt - 1] > loP[loCnt - 2] && loP[loCnt - 1] > g_stairHighBotPrice);
-            g_stairHighFullBullish = (bullUpSlopeOk && bullLoSlopeOk);
-         }
-      }
       StaircaseDrawShelfLine(STAIR_OBJ_PREFIX + "HN",  g_stairHighTimes[m - 1], nowT, g_stairHighPrices[m - 1], clrViolet, StringFormat("HIGH %d (Latest up step)", m));
       if(m >= 2)
          StaircaseDrawShelfLine(STAIR_OBJ_PREFIX + "HN1", g_stairHighTimes[m - 2], nowT, g_stairHighPrices[m - 2], clrGold, StringFormat("HIGH %d (Arm BUY warning)", m - 1));
@@ -1055,296 +794,11 @@ void StaircaseDrawVisuals()
          StaircaseDrawShelfLine(STAIR_OBJ_PREFIX + "HN2", g_stairHighTimes[m - 3], nowT, g_stairHighPrices[m - 3], (g_stairHighBuyBlocked ? clrRed : clrOrange), StringFormat("HIGH %d (Block BUY below)", m - 2));
    }
 
-   // LIVE 1023: Draw faded 12h archived broken staircases + yellow outer break trigger lines
-   DrawArchivedStaircaseHistory();
-   int pSecBrk = MathMax(60, Period() * 60);
-   if(g_stairLowCount >= 2 && g_stairLowBreakLvl > 0.0 && g_stairLowBreakTime > 0)
-   {
-      datetime bEndL = Time[0] + pSecBrk * 12;
-      string blnL = STAIR_OBJ_PREFIX + "L_BRK_LN";
-      if(ObjectFind(0, blnL) < 0) ObjectCreate(0, blnL, OBJ_TREND, 0, g_stairLowBreakTime, g_stairLowBreakLvl, bEndL, g_stairLowBreakLvl);
-      ObjectMove(0, blnL, 0, g_stairLowBreakTime, g_stairLowBreakLvl);
-      ObjectMove(0, blnL, 1, bEndL, g_stairLowBreakLvl);
-      ObjectSetInteger(0, blnL, OBJPROP_COLOR, clrGold);
-      ObjectSetInteger(0, blnL, OBJPROP_STYLE, STYLE_DASH);
-      ObjectSetInteger(0, blnL, OBJPROP_WIDTH, 2);
-      ObjectSetInteger(0, blnL, OBJPROP_RAY_RIGHT, false);
-      ObjectSetInteger(0, blnL, OBJPROP_BACK, true);
-      ObjectSetInteger(0, blnL, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, blnL, OBJPROP_HIDDEN, true);
-      ObjectSetString(0,  blnL, OBJPROP_TOOLTIP, StringFormat("BEAR STAIR BREAK LINE: Close[1] must close ABOVE %.2f to break stair & unlock Sideways", g_stairLowBreakLvl));
-      StaircaseDrawLabel(STAIR_OBJ_PREFIX + "L_BRK_TXT", bEndL, g_stairLowBreakLvl + padIcon * 0.6,
-                         StringFormat("BRK>%.0f", g_stairLowBreakLvl), clrGold, false, 7);
-   }
-   if(g_stairHighCount >= 2 && g_stairHighBreakLvl > 0.0 && g_stairHighBreakTime > 0)
-   {
-      datetime bEndH = Time[0] + pSecBrk * 12;
-      string blnH = STAIR_OBJ_PREFIX + "H_BRK_LN";
-      if(ObjectFind(0, blnH) < 0) ObjectCreate(0, blnH, OBJ_TREND, 0, g_stairHighBreakTime, g_stairHighBreakLvl, bEndH, g_stairHighBreakLvl);
-      ObjectMove(0, blnH, 0, g_stairHighBreakTime, g_stairHighBreakLvl);
-      ObjectMove(0, blnH, 1, bEndH, g_stairHighBreakLvl);
-      ObjectSetInteger(0, blnH, OBJPROP_COLOR, clrGold);
-      ObjectSetInteger(0, blnH, OBJPROP_STYLE, STYLE_DASH);
-      ObjectSetInteger(0, blnH, OBJPROP_WIDTH, 2);
-      ObjectSetInteger(0, blnH, OBJPROP_RAY_RIGHT, false);
-      ObjectSetInteger(0, blnH, OBJPROP_BACK, true);
-      ObjectSetInteger(0, blnH, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, blnH, OBJPROP_HIDDEN, true);
-      ObjectSetString(0,  blnH, OBJPROP_TOOLTIP, StringFormat("BULL STAIR BREAK LINE: Close[1] must close BELOW %.2f to break stair & unlock Sideways", g_stairHighBreakLvl));
-      StaircaseDrawLabel(STAIR_OBJ_PREFIX + "H_BRK_TXT", bEndH, g_stairHighBreakLvl - padIcon * 0.6,
-                         StringFormat("BRK<%.0f", g_stairHighBreakLvl), clrGold, true, 7);
-   }
-
-   // LIVE 1022: Compact bottom-left slope verdict badge (above CP legend at y=54)
-   if(hasBearCh || hasBullCh)
-   {
-      string chBadgeName = STAIR_OBJ_PREFIX + "CH_BADGE";
-      string bPart = hasBearCh ? (g_stairLowFullBearish ? "BEAR: FULL BEARISH [UP+DN SLOPE DN]" : (bearDnSlopeOk ? "BEAR: MIXED [UPPER BREAK/UP]" : "BEAR: WEAK")) : "";
-      string uPart = hasBullCh ? (g_stairHighFullBullish ? "BULL: FULL BULLISH [UP+DN SLOPE UP]" : (bullUpSlopeOk ? "BULL: MIXED [LOWER BREAK/DN]" : "BULL: WEAK")) : "";
-      string chTxt = (bPart != "" && uPart != "") ? (bPart + "  |  " + uPart) : (bPart != "" ? bPart : uPart);
-      color  chClr = (g_stairLowFullBearish && !g_stairHighFullBullish) ? clrTomato :
-                     ((g_stairHighFullBullish && !g_stairLowFullBearish) ? clrLime : clrGold);
-      if(ObjectFind(0, chBadgeName) < 0)
-         ObjectCreate(0, chBadgeName, OBJ_LABEL, 0, 0, 0);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_CORNER, CORNER_LEFT_LOWER);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_XDISTANCE, 10);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_YDISTANCE, 70);
-      ObjectSetString(0,  chBadgeName, OBJPROP_FONT, "Arial Bold");
-      ObjectSetInteger(0, chBadgeName, OBJPROP_FONTSIZE, 8);
-      ObjectSetString(0,  chBadgeName, OBJPROP_TEXT, "STAIR CH: " + chTxt);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_COLOR, chClr);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_BACK, false);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_SELECTABLE, false);
-      ObjectSetInteger(0, chBadgeName, OBJPROP_HIDDEN, true);
-      ObjectSetString(0,  chBadgeName, OBJPROP_TOOLTIP, "Dual-line staircase slope verdict (visual only; gold segment = counter-slope warning)");
-   }
-
    ChartRedraw(0);
-}
-
-// LIVE 1023 / 1026: Refresh confirmed outer channel break levels using shared tight pullback builder
-void RefreshStaircaseChannelBreakLevels()
-{
-   g_stairLowBreakLvl  = 0.0;
-   g_stairLowBreakTime = 0;
-   if(g_stairLowCount >= 2 && g_stairLowTopPrice > 0.0)
-   {
-      datetime upT[];
-      double   upP[];
-      int upCnt = BuildStaircaseOuterPoints(true, upT, upP, false, STAIR_HIST_PTS);
-      if(upCnt >= 1)
-      {
-         g_stairLowBreakTime = upT[upCnt - 1];
-         g_stairLowBreakLvl  = upP[upCnt - 1];
-      }
-   }
-
-   g_stairHighBreakLvl  = 0.0;
-   g_stairHighBreakTime = 0;
-   if(g_stairHighCount >= 2 && g_stairHighBotPrice > 0.0)
-   {
-      datetime loT[];
-      double   loP[];
-      int loCnt = BuildStaircaseOuterPoints(false, loT, loP, false, STAIR_HIST_PTS);
-      if(loCnt >= 1)
-      {
-         g_stairHighBreakTime = loT[loCnt - 1];
-         g_stairHighBreakLvl  = loP[loCnt - 1];
-      }
-   }
-}
-
-// LIVE 1023: True while at least one 2-line staircase channel is unbroken (locks Sideways Box start)
-bool IsStaircaseDualChannelActive()
-{
-   if(!InpEnableOvernightStaircaseGuard || IsStaircasePausedByActiveSpike() || Bars < 5)
-      return false;
-   if(g_stairLowCount >= 2 && g_stairLowBreakLvl > 0.0 && Close[1] <= g_stairLowBreakLvl)
-      return true;
-   if(g_stairHighCount >= 2 && g_stairHighBreakLvl > 0.0 && Close[1] >= g_stairHighBreakLvl)
-      return true;
-   return false;
-}
-
-// LIVE 1023: Archive completed/broken staircase into 12h chart ring buffer before reset
-void ArchiveCurrentStaircaseChannel(bool isLowLadder, datetime brkTime, double brkPx)
-{
-   int cnt = isLowLadder ? g_stairLowCount : g_stairHighCount;
-   if(cnt < 2)
-      return;
-
-   // Shift left if full
-   int slot = g_shCount;
-   if(slot >= STAIR_HIST_MAX)
-   {
-      for(int k = 1; k < STAIR_HIST_MAX; k++)
-      {
-         g_shIsLow[k - 1]    = g_shIsLow[k];
-         g_shEndTime[k - 1]  = g_shEndTime[k];
-         g_shMainCnt[k - 1]  = g_shMainCnt[k];
-         g_shOuterCnt[k - 1] = g_shOuterCnt[k];
-         g_shBrkLvl[k - 1]   = g_shBrkLvl[k];
-         g_shBrkTime[k - 1]  = g_shBrkTime[k];
-         for(int p = 0; p < STAIR_HIST_PTS; p++)
-         {
-            g_shMainP[k - 1][p]  = g_shMainP[k][p];
-            g_shMainT[k - 1][p]  = g_shMainT[k][p];
-            g_shOuterP[k - 1][p] = g_shOuterP[k][p];
-            g_shOuterT[k - 1][p] = g_shOuterT[k][p];
-         }
-      }
-      slot = STAIR_HIST_MAX - 1;
-   }
-   else
-      g_shCount++;
-
-   g_shIsLow[slot]   = isLowLadder;
-   g_shEndTime[slot] = (brkTime > 0) ? brkTime : TimeCurrent();
-   g_shBrkLvl[slot]  = isLowLadder ? g_stairLowBreakLvl : g_stairHighBreakLvl;
-   g_shBrkTime[slot] = (brkTime > 0) ? brkTime : TimeCurrent();
-
-   int mc = 0;
-   if(isLowLadder)
-   {
-      g_shMainP[slot][mc] = g_stairLowTopPrice; g_shMainT[slot][mc] = g_stairLowTopTime; mc++;
-      for(int i = 0; i < g_stairLowCount && mc < STAIR_HIST_PTS; i++)
-      { g_shMainP[slot][mc] = g_stairLowPrices[i]; g_shMainT[slot][mc] = g_stairLowTimes[i]; mc++; }
-      g_shMainCnt[slot] = mc;
-   }
-   else
-   {
-      g_shMainP[slot][mc] = g_stairHighBotPrice; g_shMainT[slot][mc] = g_stairHighBotTime; mc++;
-      for(int j = 0; j < g_stairHighCount && mc < STAIR_HIST_PTS; j++)
-      { g_shMainP[slot][mc] = g_stairHighPrices[j]; g_shMainT[slot][mc] = g_stairHighTimes[j]; mc++; }
-      g_shMainCnt[slot] = mc;
-   }
-
-   datetime outT[];
-   double   outP[];
-   int oc = BuildStaircaseOuterPoints(isLowLadder, outT, outP, false, STAIR_HIST_PTS - 1);
-   for(int pIdx = 0; pIdx < oc; pIdx++)
-   {
-      g_shOuterT[slot][pIdx] = outT[pIdx];
-      g_shOuterP[slot][pIdx] = outP[pIdx];
-   }
-   if(oc >= 1 && brkPx > 0.0 && brkTime > g_shOuterT[slot][oc - 1] && oc < STAIR_HIST_PTS)
-   { g_shOuterP[slot][oc] = brkPx; g_shOuterT[slot][oc] = brkTime; oc++; }
-   g_shOuterCnt[slot] = oc;
-}
-
-void DrawArchivedStaircaseHistory()
-{
-   int keepSec = MathMax(1, InpStaircaseHistoryHours) * 3600;
-   datetime cutoff = TimeCurrent() - keepSec;
-   for(int s = 0; s < g_shCount; s++)
-   {
-      if(g_shEndTime[s] < cutoff)
-         continue;
-      color mainClr  = g_shIsLow[s] ? C'35,120,170' : C'135,60,135';
-      color outerClr = g_shIsLow[s] ? C'40,150,155' : C'125,85,175';
-      for(int i = 1; i < g_shMainCnt[s]; i++)
-      {
-         string nm = StringFormat("%sHIST_M_%d_%d", STAIR_OBJ_PREFIX, s, i);
-         if(ObjectFind(0, nm) < 0)
-            ObjectCreate(0, nm, OBJ_TREND, 0, g_shMainT[s][i - 1], g_shMainP[s][i - 1], g_shMainT[s][i], g_shMainP[s][i]);
-         ObjectMove(0, nm, 0, g_shMainT[s][i - 1], g_shMainP[s][i - 1]);
-         ObjectMove(0, nm, 1, g_shMainT[s][i], g_shMainP[s][i]);
-         ObjectSetInteger(0, nm, OBJPROP_COLOR, mainClr);
-         ObjectSetInteger(0, nm, OBJPROP_STYLE, STYLE_DOT);
-         ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
-         ObjectSetInteger(0, nm, OBJPROP_RAY_RIGHT, false);
-         ObjectSetInteger(0, nm, OBJPROP_BACK, true);
-         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
-         ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
-      }
-      for(int j = 1; j < g_shOuterCnt[s]; j++)
-      {
-         bool isBrkSeg = (j == g_shOuterCnt[s] - 1 &&
-                          ((g_shIsLow[s] && g_shOuterP[s][j] > g_shOuterP[s][j - 1]) ||
-                           (!g_shIsLow[s] && g_shOuterP[s][j] < g_shOuterP[s][j - 1])));
-         string nm = StringFormat("%sHIST_O_%d_%d", STAIR_OBJ_PREFIX, s, j);
-         if(ObjectFind(0, nm) < 0)
-            ObjectCreate(0, nm, OBJ_TREND, 0, g_shOuterT[s][j - 1], g_shOuterP[s][j - 1], g_shOuterT[s][j], g_shOuterP[s][j]);
-         ObjectMove(0, nm, 0, g_shOuterT[s][j - 1], g_shOuterP[s][j - 1]);
-         ObjectMove(0, nm, 1, g_shOuterT[s][j], g_shOuterP[s][j]);
-         ObjectSetInteger(0, nm, OBJPROP_COLOR, (isBrkSeg ? clrGold : outerClr));
-         ObjectSetInteger(0, nm, OBJPROP_STYLE, (isBrkSeg ? STYLE_DASH : STYLE_DOT));
-         ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
-         ObjectSetInteger(0, nm, OBJPROP_RAY_RIGHT, false);
-         ObjectSetInteger(0, nm, OBJPROP_BACK, true);
-         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
-         ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
-      }
-   }
-}
-
-// LIVE 1024 (Option A): When Close[barIdx] closes past ANY stair's yellow outer break line (BRK>/BRK<),
-// archive completed channel(s) into 12h history, end broken-side STAIR_ order(s), and reset ALL stair signals cleanly.
-bool ApplyStaircaseYellowLineReset(int barIdx, bool logEvent, bool &ioVisualDirty)
-{
-   if(!InpStaircaseResetAllOnYellowBreak)
-      return false;
-
-   double closePx    = Close[barIdx];
-   bool   lowYelBrk  = (g_stairLowCount  >= 2 && g_stairLowBreakLvl  > 0.0 && closePx > g_stairLowBreakLvl);
-   bool   highYelBrk = (g_stairHighCount >= 2 && g_stairHighBreakLvl > 0.0 && closePx < g_stairHighBreakLvl);
-   if(!lowYelBrk && !highYelBrk)
-      return false;
-
-   int      oldL    = g_stairLowCount;
-   double   oldLBrk = g_stairLowBreakLvl;
-   int      oldH    = g_stairHighCount;
-   double   oldHBrk = g_stairHighBreakLvl;
-   datetime brkT    = Time[barIdx];
-
-   if(oldL >= 2)
-      ArchiveCurrentStaircaseChannel(true, brkT, closePx);
-   if(oldH >= 2)
-      ArchiveCurrentStaircaseChannel(false, brkT, closePx);
-
-   if(logEvent)
-   {
-      if(lowYelBrk)
-         StaircasePartialCloseOnEnd(false, StringFormat("LOW%d_YEL_BRK", oldL));
-      if(highYelBrk)
-         StaircasePartialCloseOnEnd(true, StringFormat("HIGH%d_YEL_BRK", oldH));
-      g_stairLastBreakTime = brkT;
-   }
-   else if(brkT > g_stairLastBreakTime)
-      g_stairLastBreakTime = brkT;
-
-   StaircaseResetLowLadder(High[barIdx], brkT);
-   StaircaseResetHighLadder(Low[barIdx], brkT);
-   g_stairLowLastPivotTime       = brkT;
-   g_stairHighLastPivotTime      = brkT;
-   g_stairLowSeededFromHighCount = 0;
-   g_stairHighSeededFromLowCount = 0;
-   g_stairLowRevBreakBarTime     = 0;
-   g_stairHighRevBreakBarTime    = 0;
-   g_stairLowLastOppCloseSeq     = 0;
-   g_stairHighLastOppCloseSeq    = 0;
-   g_stairLowBreakLvl            = 0.0;
-   g_stairLowBreakTime           = 0;
-   g_stairHighBreakLvl           = 0.0;
-   g_stairHighBreakTime          = 0;
-   g_stairLowFullBearish         = false;
-   g_stairHighFullBullish        = false;
-   g_stairLowReason              = "Reset on yellow break - watching fresh";
-   g_stairHighReason             = "Reset on yellow break - watching fresh";
-   ioVisualDirty                 = true;
-
-   if(logEvent)
-      LogEAEvent("INFO", "STAIRCASE_YELLOW_BREAK_RESET_ALL",
-                 StringFormat("Yellow break (%s%s) @ Close[1]=%.2f | Archived & reset ALL stair signals (old L=%d Brk>%.2f, H=%d Brk<%.2f) -> starting fresh",
-                              (lowYelBrk  ? StringFormat("L%d>%.0f", oldL, oldLBrk) : ""),
-                              (highYelBrk ? StringFormat("%sH%d<%.0f", (lowYelBrk ? "+" : ""), oldH, oldHBrk) : ""),
-                              closePx, oldL, oldLBrk, oldH, oldHBrk));
-   return true;
 }
 
 // LIVE 8034: Replay recent closed bars on startup so existing staircases & icons appear immediately (no retroactive orders)
 // LIVE 9047 (Option A): Re-seed fresh opposite ladder from peak/trough when UP/DN ladder breaks N-1 (offset=2) or N-2 (offset=3).
-// LIVE 1023: Hold active stair until Close[1] closes past yellow outer break line; archive old stair to 12h history on break.
 bool ApplyStaircaseLocalReversalReset(double closePx, bool logEvent, bool &ioVisualDirty)
 {
    if(!InpStaircaseLocalReversalReset)
@@ -1355,63 +809,43 @@ bool ApplyStaircaseLocalReversalReset(double closePx, bool logEvent, bool &ioVis
 
    if(g_stairHighCount >= minReq && closePx < g_stairHighPrices[g_stairHighCount - off])
    {
-      bool outerBrokenH = (!InpStaircaseHoldUntilOuterBreak || g_stairHighBreakLvl <= 0.0 || closePx < g_stairHighBreakLvl);
-      if(outerBrokenH)
+      int      m      = g_stairHighCount;
+      double   peakPx = g_stairHighPrices[m - 1];
+      datetime peakT  = g_stairHighTimes[m - 1];
+      if(g_stairLowTopTime < peakT)
       {
-         int      m      = g_stairHighCount;
-         double   peakPx = g_stairHighPrices[m - 1];
-         datetime peakT  = g_stairHighTimes[m - 1];
-         if(g_stairLowTopTime < peakT)
-         {
-            if(logEvent)
-            {
-               ArchiveCurrentStaircaseChannel(false, Time[1], closePx);
-               StaircasePartialCloseOnEnd(true, StringFormat("HIGH%d_OUTER_BRK", m));
-               g_stairLastBreakTime = Time[1];
-            }
-            StaircaseResetLowLadder(peakPx, peakT);
-            g_stairLowSeededFromHighCount = m;
-            g_stairLowLastPivotTime = peakT;
-            g_stairLowReason        = StringFormat("Fresh from H%d peak (brk<%.0f)", m, g_stairHighBreakLvl);
-            ioVisualDirty           = true;
-            didReset                = true;
-            if(logEvent)
-               LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_LOW",
-                          StringFormat("H%d broke yellow lower line %.2f (Close[1]=%.2f) -> archived & fresh LOW ladder seeded @ TOP=%.2f (%s)",
-                                       m, g_stairHighBreakLvl, closePx, peakPx,
-                                       TimeToString(peakT, TIME_DATE|TIME_MINUTES)));
-         }
+         StaircaseResetLowLadder(peakPx, peakT);
+         g_stairLowSeededFromHighCount = m;
+         g_stairLowLastPivotTime = peakT;
+         g_stairLowReason        = StringFormat("Fresh from H%d peak", m);
+         ioVisualDirty           = true;
+         didReset                = true;
+         if(logEvent)
+            LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_LOW",
+                       StringFormat("H%d broke below H%d (%.2f | Close[1]=%.2f) -> fresh LOW ladder seeded @ TOP=%.2f (%s)",
+                                    m, m - off + 1, g_stairHighPrices[m - off], closePx, peakPx,
+                                    TimeToString(peakT, TIME_DATE|TIME_MINUTES)));
       }
    }
 
    if(g_stairLowCount >= minReq && closePx > g_stairLowPrices[g_stairLowCount - off])
    {
-      bool outerBrokenL = (!InpStaircaseHoldUntilOuterBreak || g_stairLowBreakLvl <= 0.0 || closePx > g_stairLowBreakLvl);
-      if(outerBrokenL)
+      int      n     = g_stairLowCount;
+      double   botPx = g_stairLowPrices[n - 1];
+      datetime botT  = g_stairLowTimes[n - 1];
+      if(g_stairHighBotTime < botT)
       {
-         int      n     = g_stairLowCount;
-         double   botPx = g_stairLowPrices[n - 1];
-         datetime botT  = g_stairLowTimes[n - 1];
-         if(g_stairHighBotTime < botT)
-         {
-            if(logEvent)
-            {
-               ArchiveCurrentStaircaseChannel(true, Time[1], closePx);
-               StaircasePartialCloseOnEnd(false, StringFormat("LOW%d_OUTER_BRK", n));
-               g_stairLastBreakTime = Time[1];
-            }
-            StaircaseResetHighLadder(botPx, botT);
-            g_stairHighSeededFromLowCount = n;
-            g_stairHighLastPivotTime = botT;
-            g_stairHighReason        = StringFormat("Fresh from L%d bottom (brk>%.0f)", n, g_stairLowBreakLvl);
-            ioVisualDirty            = true;
-            didReset                 = true;
-            if(logEvent)
-               LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_HIGH",
-                          StringFormat("L%d broke yellow upper line %.2f (Close[1]=%.2f) -> archived & fresh HIGH ladder seeded @ BOT=%.2f (%s)",
-                                       n, g_stairLowBreakLvl, closePx, botPx,
-                                       TimeToString(botT, TIME_DATE|TIME_MINUTES)));
-         }
+         StaircaseResetHighLadder(botPx, botT);
+         g_stairHighSeededFromLowCount = n;
+         g_stairHighLastPivotTime = botT;
+         g_stairHighReason        = StringFormat("Fresh from L%d bottom", n);
+         ioVisualDirty            = true;
+         didReset                 = true;
+         if(logEvent)
+            LogEAEvent("INFO", "STAIRCASE_LOCAL_RESET_HIGH",
+                       StringFormat("L%d broke above L%d (%.2f | Close[1]=%.2f) -> fresh HIGH ladder seeded @ BOT=%.2f (%s)",
+                                    n, n - off + 1, g_stairLowPrices[n - off], closePx, botPx,
+                                    TimeToString(botT, TIME_DATE|TIME_MINUTES)));
       }
    }
    return didReset;
@@ -1427,7 +861,6 @@ void StaircaseBackfillFromHistory(int lookbackBars)
    double minGap = MathMax(20.0, InpStaircaseMinStepGapRaw);
    int    minN   = MathMax(3, InpStaircaseMinLevels);
 
-   g_shCount = 0;
    StaircaseResetLowLadder(High[scanBars], Time[scanBars]);
    StaircaseResetHighLadder(Low[scanBars], Time[scanBars]);
    g_stairLowReason  = "Building down steps";
@@ -1550,9 +983,7 @@ void StaircaseBackfillFromHistory(int lookbackBars)
       }
 
       bool dummyVis = false;
-      RefreshStaircaseChannelBreakLevels();
-      if(!ApplyStaircaseYellowLineReset(barIdx, false, dummyVis))
-         ApplyStaircaseLocalReversalReset(Close[barIdx], false, dummyVis);
+      ApplyStaircaseLocalReversalReset(Close[barIdx], false, dummyVis);
    }
 
    // Mark historical steps as already seen so NO retroactive orders fire on startup
@@ -1616,7 +1047,6 @@ void UpdateOvernightStaircaseGuard()
    if(!g_stairWasInWindow)
    {
       StaircaseBackfillFromHistory(InpStaircaseBackfillBars);
-      RefreshStaircaseChannelBreakLevels();
       g_stairWasInWindow = true;
       g_stairLastBarTime = Time[0];
       StaircaseDrawVisuals();
@@ -1650,11 +1080,7 @@ void UpdateOvernightStaircaseGuard()
                     StringFormat("Full flip above TOP HIGH %.2f (Close[1]=%.2f) -> LOW ladder reset",
                                  g_stairLowTopPrice, Close[1]));
       if(g_stairLowCount >= 1)
-      {
-         ArchiveCurrentStaircaseChannel(true, Time[1], Close[1]);
          StaircasePartialCloseOnEnd(false, StringFormat("LOW%d_FULL_RESET", g_stairLowCount));
-         g_stairLastBreakTime = Time[1];
-      }
       StaircaseResetLowLadder(High[1], Time[1]);
       g_stairLowReason = "Unblocked - broke past top";
       visualDirty = true;
@@ -1721,8 +1147,7 @@ void UpdateOvernightStaircaseGuard()
             g_stairLowReason      = "Bounced past 2nd step";
             visualDirty           = true;
             string tag = StringFormat("LOW%d->LOW%d", g_stairLowCount, g_stairLowCount - 2);
-            if(!InpStaircaseHoldUntilOuterBreak || g_stairLowBreakLvl <= 0.0 || Close[1] > g_stairLowBreakLvl)
-               StaircasePartialCloseOnEnd(false, tag + "_END_BLK");
+            StaircasePartialCloseOnEnd(false, tag + "_END_BLK");
             int mods = StaircaseTightenOppositeWinners(OP_SELL, InpStaircaseLockProfitSLGapRaw, tag);
             LogEAEvent("WARN", "STAIRCASE_SELL_BLOCKED",
                        StringFormat("%s reclaimed | L%d=%.2f L%d=%.2f L%d=%.2f Close[1]=%.2f | SELL blocked & %d winner SL locked",
@@ -1748,11 +1173,7 @@ void UpdateOvernightStaircaseGuard()
                     StringFormat("Full flip below BOTTOM LOW %.2f (Close[1]=%.2f) -> HIGH ladder reset",
                                  g_stairHighBotPrice, Close[1]));
       if(g_stairHighCount >= 1)
-      {
-         ArchiveCurrentStaircaseChannel(false, Time[1], Close[1]);
          StaircasePartialCloseOnEnd(true, StringFormat("HIGH%d_FULL_RESET", g_stairHighCount));
-         g_stairLastBreakTime = Time[1];
-      }
       StaircaseResetHighLadder(Low[1], Time[1]);
       g_stairHighReason = "Unblocked - broke past bottom";
       visualDirty = true;
@@ -1816,8 +1237,7 @@ void UpdateOvernightStaircaseGuard()
             g_stairHighReason     = "Dropped past 2nd step";
             visualDirty           = true;
             string hTag = StringFormat("HIGH%d->HIGH%d", g_stairHighCount, g_stairHighCount - 2);
-            if(!InpStaircaseHoldUntilOuterBreak || g_stairHighBreakLvl <= 0.0 || Close[1] < g_stairHighBreakLvl)
-               StaircasePartialCloseOnEnd(true, hTag + "_END_BLK");
+            StaircasePartialCloseOnEnd(true, hTag + "_END_BLK");
             int hMods = StaircaseTightenOppositeWinners(OP_BUY, InpStaircaseLockProfitSLGapRaw, hTag);
             LogEAEvent("WARN", "STAIRCASE_BUY_BLOCKED",
                        StringFormat("%s dropped | H%d=%.2f H%d=%.2f H%d=%.2f Close[1]=%.2f | BUY blocked & %d winner SL locked",
@@ -1835,14 +1255,10 @@ void UpdateOvernightStaircaseGuard()
       }
    }
 
-   RefreshStaircaseChannelBreakLevels();
-   bool didYellowReset = ApplyStaircaseYellowLineReset(1, true, visualDirty);
-   bool didLocalReset  = (!didYellowReset && ApplyStaircaseLocalReversalReset(Close[1], true, visualDirty));
-   if(didYellowReset || didLocalReset)
-      RefreshStaircaseChannelBreakLevels();
+   bool didLocalReset = ApplyStaircaseLocalReversalReset(Close[1], true, visualDirty);
    if(visualDirty)
    {
-      if(didYellowReset || didLocalReset)
+      if(didLocalReset)
          StaircaseDeleteVisuals();
       StaircaseDrawVisuals();
    }
@@ -3294,16 +2710,7 @@ bool IsStaircaseConfirmingBypassBlock(int orderType, string comment, string bloc
 // Exempts reversal, sideways, range-revisit, stuck-opposite, V, T3, M7, interval & recovery orders.
 bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
 {
-   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders)
-      return false;
-   bool sigActive      = IsStaircaseSignalActive();
-   bool lowChUnbroken  = (InpStaircaseBlockCounterUntilYellowBreak && !IsStaircasePausedByActiveSpike() &&
-                          IsOvernightStaircaseWindowGST() && Bars >= 5 &&
-                          g_stairLowCount >= 2 && g_stairLowBreakLvl > 0.0 && Close[1] <= g_stairLowBreakLvl);
-   bool highChUnbroken = (InpStaircaseBlockCounterUntilYellowBreak && !IsStaircasePausedByActiveSpike() &&
-                          IsOvernightStaircaseWindowGST() && Bars >= 5 &&
-                          g_stairHighCount >= 2 && g_stairHighBreakLvl > 0.0 && Close[1] >= g_stairHighBreakLvl);
-   if(!sigActive && !lowChUnbroken && !highChUnbroken)
+   if(!InpEnableOvernightStaircaseGuard || !InpStaircaseBlockCounterTrendOrders || !IsStaircaseSignalActive())
       return false;
    if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
       return false;
@@ -3322,7 +2729,7 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
    bool isSpk = (IsSpikeFallOrHikeOrderComment(comment) || StringFind(comment, "SPIKE", 0) >= 0);
    if(isSpk)
    {
-      if(!sigActive || !InpStaircaseBlockCounterSpikeToo)
+      if(!InpStaircaseBlockCounterSpikeToo)
          return false;
       // LIVE 9018: Allow the FIRST spike order in the wave; block from the 2nd spike order onwards!
       int baseSpkType = isBuy ? OP_BUY : OP_SELL;
@@ -3335,46 +2742,15 @@ bool IsBlockedByCounterStaircaseFlow(int orderType, string comment)
          return false;
    }
 
-   if(sigActive)
+   int sFlow = GetStaircaseFlowDirection(InpStaircaseCounterBlockMinSteps);
+   if((isBuy && sFlow == -1) || (isSell && sFlow == 1))
    {
-      int sFlow = GetStaircaseFlowDirection(InpStaircaseCounterBlockMinSteps);
-      if((isBuy && sFlow == -1) || (isSell && sFlow == 1))
-      {
-         string side = isBuy ? "BUY" : "SELL";
-         string dirTxt = (sFlow == -1) ? "TOP->BOTTOM" : "BOTTOM->TOP";
-         string reason = StringFormat("Staircase moving %s (L=%d, H=%d) -> counter-flow %s blocked '%s'",
-                                      dirTxt, g_stairLowCount, g_stairHighCount, side, comment);
-         RecordLastOrderCreationBlock(side + " BLOCKED | COUNTER STAIRCASE FLOW", reason, orderType, comment);
-         return true;
-      }
-   }
-
-   // LIVE 1025: Keep blocking regular counter-trend entries (e.g. SSL Long/Short) even when armed,
-   // until Close[1] actually breaks the yellow BRK>/BRK< outer line.
-   if(lowChUnbroken || highChUnbroken)
-   {
-      int chDir = 0;
-      if(lowChUnbroken && !highChUnbroken)
-         chDir = -1;
-      else if(highChUnbroken && !lowChUnbroken)
-         chDir = 1;
-      else
-         chDir = (g_stairLowCount >= g_stairHighCount) ? -1 : 1;
-
-      if((isBuy && chDir == -1) || (isSell && chDir == 1))
-      {
-         string side   = isBuy ? "BUY" : "SELL";
-         string chTag  = (chDir == -1) ? "DN-STAIR" : "UP-STAIR";
-         string reason = (chDir == -1)
-                         ? StringFormat("Unbroken L%d down-stair (Close[1]=%.2f <= BRK>%.2f | Armed=%s) -> %s blocked '%s'",
-                                        g_stairLowCount, Close[1], g_stairLowBreakLvl, (g_stairLowArmed ? "YES" : "NO"), side, comment)
-                         : StringFormat("Unbroken H%d up-stair (Close[1]=%.2f >= BRK<%.2f | Armed=%s) -> %s blocked '%s'",
-                                        g_stairHighCount, Close[1], g_stairHighBreakLvl, (g_stairHighArmed ? "YES" : "NO"), side, comment);
-         if(isBuy) g_stairBuyBlockHits++;
-         else      g_stairSellBlockHits++;
-         RecordLastOrderCreationBlock(side + " BLOCKED | UNBROKEN " + chTag, reason, orderType, comment);
-         return true;
-      }
+      string side = isBuy ? "BUY" : "SELL";
+      string dirTxt = (sFlow == -1) ? "TOP->BOTTOM" : "BOTTOM->TOP";
+      string reason = StringFormat("Staircase moving %s (L=%d, H=%d) -> counter-flow %s blocked '%s'",
+                                   dirTxt, g_stairLowCount, g_stairHighCount, side, comment);
+      RecordLastOrderCreationBlock(side + " BLOCKED | COUNTER STAIRCASE FLOW", reason, orderType, comment);
+      return true;
    }
    return false;
 }

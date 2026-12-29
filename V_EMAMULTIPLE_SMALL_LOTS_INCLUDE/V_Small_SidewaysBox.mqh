@@ -464,20 +464,6 @@ void DetectSidewaysBoxOnNewBar()
    if(absAng > maxAng)
       return;
 
-   // LIVE 1023: Do not start a new Sideways Box until the active 2-line staircase channel breaks its yellow outer line
-   if(InpSidewaysWaitStairBreak && IsStaircaseDualChannelActive())
-     {
-      static datetime s_lastSdwWaitStairLog = 0;
-      if(s_lastSdwWaitStairLog == 0 || (TimeCurrent() - s_lastSdwWaitStairLog) >= 300 || TimeCurrent() < s_lastSdwWaitStairLog)
-        {
-         s_lastSdwWaitStairLog = TimeCurrent();
-         LogEAEvent("INFO", "SIDEWAYS_WAIT_STAIR_BREAK",
-                    StringFormat("Waiting for stair break (L=%d Brk>%.0f | H=%d Brk<%.0f | Close[1]=%.2f)",
-                                 g_stairLowCount, g_stairLowBreakLvl, g_stairHighCount, g_stairHighBreakLvl, Close[1]));
-        }
-      return;
-     }
-
    int hiIdx = iHighest(Symbol(), Period(), MODE_HIGH, lb, 1);
    int loIdx = iLowest(Symbol(), Period(), MODE_LOW, lb, 1);
    if(hiIdx < 1 || loIdx < 1)
@@ -533,53 +519,6 @@ void DetectSidewaysBoxOnNewBar()
    if(overlap < width * 0.45)
       return;
 
-   // LIVE 1027: Require confirmed stair break (within window) OR horizontal W-shape (no unbroken stair)
-   bool stairBreakOk = (g_stairLastBreakTime > 0 && Time[1] >= g_stairLastBreakTime &&
-                        (Time[1] - g_stairLastBreakTime) <= MathMax(1, InpSidewaysAfterBreakMaxMin) * 60);
-   bool horizWOk     = false;
-   if(InpSidewaysRequireBreakOrW && !stairBreakOk)
-     {
-      // Scan for two separated bottom lows (b1 > b2, >= 5 bars apart) inside bottom edge band,
-      // matching horizontally within edgeBand, with a middle bounce >= 45% of box width and right leg >= 30%.
-      for(int b1 = lb - 1; b1 >= 7 && !horizWOk; b1--)
-        {
-         if(Low[b1] > lo + edgeBand) continue;
-         if(!(Low[b1] <= Low[b1 + 1] && Low[b1] <= Low[b1 - 1])) continue;
-         for(int b2 = b1 - 5; b2 >= 2 && !horizWOk; b2--)
-           {
-            if(Low[b2] > lo + edgeBand) continue;
-            if(MathAbs(Low[b1] - Low[b2]) > edgeBand) continue;
-            if(!(Low[b2] <= Low[b2 + 1] && Low[b2] <= Low[b2 - 1])) continue;
-            double midHi = Low[b1];
-            for(int m = b1 - 1; m > b2; m--)
-               if(High[m] > midHi) midHi = High[m];
-            if(midHi < lo + width * 0.45) continue;
-            double wRightHi = Low[b2];
-            for(int rt = b2 - 1; rt >= 1; rt--)
-               if(High[rt] > wRightHi) wRightHi = High[rt];
-            if(wRightHi >= lo + width * 0.30)
-               horizWOk = true;
-           }
-        }
-      if(!horizWOk)
-        {
-         static datetime s_lastSdwWaitWLog = 0;
-         if(s_lastSdwWaitWLog == 0 || (TimeCurrent() - s_lastSdwWaitWLog) >= 300 || TimeCurrent() < s_lastSdwWaitWLog)
-           {
-            s_lastSdwWaitWLog = TimeCurrent();
-            int agoMin = (g_stairLastBreakTime > 0 && Time[1] >= g_stairLastBreakTime)
-                         ? (int)((Time[1] - g_stairLastBreakTime) / 60) : -1;
-            LogEAEvent("INFO", "SIDEWAYS_WAIT_BRK_OR_W",
-                       StringFormat("Waiting for stair break or horizontal W-shape [%.2f - %.2f] | LastBrk=%dm ago (max %dm) | L=%d H=%d",
-                                    lo, hi, agoMin, InpSidewaysAfterBreakMaxMin, g_stairLowCount, g_stairHighCount));
-           }
-         return;
-        }
-     }
-   string boxTrig = InpSidewaysRequireBreakOrW
-                    ? (stairBreakOk && horizWOk ? "STAIR_BREAK+HORIZ_W" : (stairBreakOk ? "STAIR_BREAK" : "HORIZ_W"))
-                    : "ANY";
-
    bool wasActive  = g_sdwActive;
    g_sdwActive     = true;
    g_sdwTop        = NormalizeDouble(hi, Digits);
@@ -594,8 +533,8 @@ void DetectSidewaysBoxOnNewBar()
      {
       g_sdwPendingsClearedThisBox = false;
       LogEAEvent("INFO", "SIDEWAYS_BOX_DETECTED",
-                 StringFormat("Box=%.2f - %.2f (W=$%.0f) | Trig=%s | Touches T=%d B=%d | Inside=%.0f%% | Angle=%.2f deg | Max 0.01L (1B/1S)",
-                              g_sdwBot, g_sdwTop, g_sdwWidth, boxTrig, topTouches, botTouches, insidePct, absAng));
+                 StringFormat("Box=%.2f - %.2f (W=$%.0f) | Touches T=%d B=%d | Inside=%.0f%% | Angle=%.2f deg | Max 0.01L (1B/1S)",
+                              g_sdwBot, g_sdwTop, g_sdwWidth, topTouches, botTouches, insidePct, absAng));
      }
   }
 
