@@ -1484,6 +1484,7 @@ body {
           <li><a href="#compare" data-route="compare" id="nav-compare">Compare All</a></li>
           <li><a href="#rules" data-route="rules" id="nav-rules">EA Rules &amp; Tables</a></li>
           <li><a href="#staircasedoc" data-route="staircasedoc" id="nav-staircasedoc">Staircase Doc</a></li>
+          <li><a href="#bookmarks" data-route="bookmarks" id="nav-bookmarks">Bookmarks</a></li>
           <li><a href="#logs" data-route="logs" id="nav-logs">Raw Log Explorer</a></li>
         </ul>
       </nav>
@@ -1764,6 +1765,20 @@ body {
     </div>
     <iframe id="staircasedoc-frame" title="Staircase-Only EA Strategy Blueprint" style="width:100%;height:calc(100vh - 155px);min-height:680px;border:1px solid var(--border);border-radius:12px;background:var(--surface);"></iframe>
   </section>
+
+  <!-- Bookmarked EA Versions & Benchmark Results View (#bookmarks) -->
+  <section id="view-bookmarks" aria-labelledby="bookmarks-heading" hidden>
+    <div class="page-title-bar" style="margin-block-end:0.65rem;">
+      <div>
+        <h1 id="bookmarks-heading">Bookmarked EA Versions &amp; Benchmark Results</h1>
+        <p class="kpi-sub">Active benchmark (<code>LIVE 1007</code>, Mar 2026) and side-by-side comparison served from <code>Bookmarked_Versions.html</code> &amp; <code>Bookmarked_Versions_Data.json</code>.</p>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+        <a class="btn btn-sm" href="/bookmarks" target="_blank" rel="noopener">Open Full Page</a>
+      </div>
+    </div>
+    <iframe id="bookmarks-frame" title="Bookmarked EA Versions and Benchmark Results" style="width:100%;height:calc(100vh - 155px);min-height:680px;border:1px solid var(--border);border-radius:12px;background:var(--surface);"></iframe>
+  </section>
 </main>
 
 <dialog id="ticket-dialog" class="ticket-dialog" aria-labelledby="ticket-dialog-title">
@@ -1970,6 +1985,10 @@ body {
     if (scFrame && scFrame.contentWindow && scFrame.getAttribute("src")) {
       scFrame.contentWindow.postMessage({ type: "ea-theme", value: val }, window.location.origin);
     }
+    const bmFrame = $("bookmarks-frame");
+    if (bmFrame && bmFrame.contentWindow && bmFrame.getAttribute("src")) {
+      bmFrame.contentWindow.postMessage({ type: "ea-theme", value: val }, window.location.origin);
+    }
   });
   window.addEventListener("storage", e => {
     if (e.key === "ea-viewer-color-scheme") {
@@ -1988,9 +2007,9 @@ body {
   // Detect initial route from pathname or hash
   function resolveRouteFromUrl() {
     const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"].includes(h)) return h;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"].includes(h)) return h;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"].includes(p)) return p;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"].includes(p)) return p;
     return "demo";
   }
 
@@ -2005,11 +2024,12 @@ body {
       compare: "Compare Tester vs Demo vs Live | EA Log Viewer",
       rules: "EA Rules & Reference Tables | EA Log Viewer",
       staircasedoc: "Staircase-Only EA Strategy Blueprint | EA Log Viewer",
+      bookmarks: "Bookmarked EA Versions & Benchmarks | EA Log Viewer",
       logs: "Raw Log Explorer | EA Log Viewer"
     };
     document.title = titles[route] || "EA Log Viewer";
 
-    for (const r of ["tester", "demo", "live", "compare", "rules", "staircasedoc", "logs"]) {
+    for (const r of ["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"]) {
       const link = $(`nav-${r}`);
       if (link) {
         if (r === route) link.setAttribute("aria-current", "page");
@@ -2022,6 +2042,7 @@ body {
     $("view-compare").hidden = route !== "compare";
     $("view-rules").hidden = route !== "rules";
     $("view-staircasedoc").hidden = route !== "staircasedoc";
+    $("view-bookmarks").hidden = route !== "bookmarks";
     $("view-logs").hidden = route !== "logs";
 
     if (isReport) {
@@ -2067,6 +2088,12 @@ body {
       if (scFrame && !scFrame.getAttribute("src")) {
         const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
         scFrame.setAttribute("src", `/staircasedoc?theme=${encodeURIComponent(scheme)}`);
+      }
+    } else if (route === "bookmarks") {
+      const bmFrame = $("bookmarks-frame");
+      if (bmFrame && !bmFrame.getAttribute("src")) {
+        const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
+        bmFrame.setAttribute("src", `/bookmarks?theme=${encodeURIComponent(scheme)}`);
       }
     } else if (route === "logs") {
       loadRawFilesList();

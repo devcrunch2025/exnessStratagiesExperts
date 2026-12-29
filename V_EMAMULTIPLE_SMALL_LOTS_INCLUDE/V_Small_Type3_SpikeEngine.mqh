@@ -979,6 +979,8 @@ void RecordType3ClosedOrder(int ticket, double netPL)
 //+------------------------------------------------------------------+
 void PrintThreeTypeTelemetrySummary()
   {
+   if(!InpPrintThreeTypeTelemetry)
+      return;
    if(TimeCurrent() - g_lastType3LogTime < 60)
       return;
    g_lastType3LogTime = TimeCurrent();

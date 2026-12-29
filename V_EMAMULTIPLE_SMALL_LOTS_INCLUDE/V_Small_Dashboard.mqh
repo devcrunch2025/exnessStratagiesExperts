@@ -756,13 +756,21 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
             ObjectSetInteger(0, dubaiPnlName, OBJPROP_BGCOLOR, C'20,48,82');
         }
 
-      // Time Calculation
+      // Time Calculation (LIVE 1018: update clock text once per minute, not every second)
+      static long   s_lastTopDubaiMin = -1;
+      static string s_lastTopDubaiClk = "----.--.-- --:--";
       datetime nowServer = TimeCurrent();
       datetime dubaiTime = (nowServer > 0) ? (nowServer + (ServerToDubaiOffsetHours * 3600)) : 0;
-      string   clockStr  = (dubaiTime > 0) ? TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS) : "--:--:--";
+      long     dubaiMin  = (dubaiTime > 0) ? (long)(dubaiTime / 60) : -1;
+      if(force || dubaiMin != s_lastTopDubaiMin)
+        {
+         s_lastTopDubaiMin = dubaiMin;
+         s_lastTopDubaiClk = (dubaiTime > 0) ? TimeToString(dubaiTime, TIME_DATE|TIME_MINUTES) : "----.--.-- --:--";
+        }
+      string   clockStr   = s_lastTopDubaiClk;
       string   sessionTag = GetDayStartSessionShortTag();
-      string   headerStr = StringFormat("DUBAI TIME (%s)", sessionTag);
-      string   dubaiTooltip = StringFormat("Dubai GST (UTC+4) | Day Reset: %s Dubai | Server Offset: %+dh", sessionTag, ServerToDubaiOffsetHours);
+      string   headerStr  = StringFormat("DUBAI TIME (%s)", sessionTag);
+      string   dubaiTooltip = StringFormat("Dubai GST (UTC+4) | Day Reset: %s Dubai | Server Offset: %+dh | Updates every 1 min", sessionTag, ServerToDubaiOffsetHours);
 
       CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "TITLE", headerStr, dubaiMidX, dubaiY + 4,  8, C'175,220,255', "Arial");
       CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "CLOCK", clockStr,  dubaiMidX, dubaiY + 18, 9, clrWhite,       "Consolas");
@@ -1880,7 +1888,7 @@ void UpdateLeftLiveOrdersDashboard(bool force = false)
 // Dubai Time & Night-Close Status Bars
    datetime dNowServer = TimeCurrent();
    datetime dDubaiTime = (dNowServer > 0) ? (dNowServer + (ServerToDubaiOffsetHours * 3600)) : 0;
-   string   dDubaiClk  = (dDubaiTime > 0) ? TimeToString(dDubaiTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS) : "--:--:--";
+   string   dDubaiClk  = (dDubaiTime > 0) ? TimeToString(dDubaiTime, TIME_DATE|TIME_MINUTES) : "----.--.-- --:--";
    string   dSrvClk    = (dNowServer > 0) ? TimeToString(dNowServer, TIME_MINUTES) : "--:--";
    int      dDubaiHr   = (dDubaiTime > 0) ? TimeHour(dDubaiTime) : 0;
    int      dDubaiMin  = (dDubaiTime > 0) ? TimeMinute(dDubaiTime) : 0;

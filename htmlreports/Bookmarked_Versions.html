@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Bookmarked EA Versions &amp; Benchmark Results</title>
+<script>
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const qTheme = params.get("theme");
+  const saved = qTheme || (() => { try { return localStorage.getItem("ea-viewer-color-scheme"); } catch (_) { return null; } })();
+  if (saved === "dark" || saved === "light" || saved === "light dark") {
+    const m = document.querySelector('meta[name="color-scheme"]');
+    if (m) m.content = saved;
+    if (saved === "dark" || saved === "light") document.documentElement.dataset.theme = saved;
+  }
+})();
+</script>
+<style>
+  :root {
+    --bg-light: #f4f6fa;
+    --bg-dark: #0b111b;
+    --surface-light: #ffffff;
+    --surface-dark: #121a27;
+    --surface2-light: #edf1f7;
+    --surface2-dark: #192334;
+    --border-light: #d7dfec;
+    --border-dark: #263348;
+    --text-light: #151d2b;
+    --text-dark: #e6edf7;
+    --muted-light: #526178;
+    --muted-dark: #93a4bd;
+    --accent-light: #155eef;
+    --accent-dark: #58a6ff;
+    --good-light: #0f7b44;
+    --good-dark: #3fb950;
+    --good-bg-light: #e7f8ef;
+    --good-bg-dark: rgba(63, 185, 80, 0.14);
+    --bad-light: #c1272d;
+    --bad-dark: #ff6b6b;
+    --bad-bg-light: #fdecec;
+    --bad-bg-dark: rgba(255, 107, 107, 0.14);
+    --warn-light: #9a6000;
+    --warn-dark: #f2b84b;
+    --warn-bg-light: #fff6e0;
+    --warn-bg-dark: rgba(242, 184, 75, 0.14);
+    --info-bg-light: #eaf1ff;
+    --info-bg-dark: rgba(88, 166, 255, 0.14);
+    --gold-light: #9a6b00;
+    --gold-dark: #f6c453;
+    --gold-bg-light: #fff4d1;
+    --gold-bg-dark: rgba(246, 196, 83, 0.16);
+
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface2: var(--surface2-light);
+    --border: var(--border-light);
+    --text: var(--text-light);
+    --muted: var(--muted-light);
+    --accent: var(--accent-light);
+    --good: var(--good-light);
+    --good-bg: var(--good-bg-light);
+    --bad: var(--bad-light);
+    --bad-bg: var(--bad-bg-light);
+    --warn: var(--warn-light);
+    --warn-bg: var(--warn-bg-light);
+    --info-bg: var(--info-bg-light);
+    --gold: var(--gold-light);
+    --gold-bg: var(--gold-bg-light);
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface2: var(--surface2-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --good: var(--good-dark);
+      --good-bg: var(--good-bg-dark);
+      --bad: var(--bad-dark);
+      --bad-bg: var(--bad-bg-dark);
+      --warn: var(--warn-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --info-bg: var(--info-bg-dark);
+      --gold: var(--gold-dark);
+      --gold-bg: var(--gold-bg-dark);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface2: var(--surface2-dark);
+    --border: var(--border-dark);
+    --text: var(--text-dark);
+    --muted: var(--muted-dark);
+    --accent: var(--accent-dark);
+    --good: var(--good-dark);
+    --good-bg: var(--good-bg-dark);
+    --bad: var(--bad-dark);
+    --bad-bg: var(--bad-bg-dark);
+    --warn: var(--warn-dark);
+    --warn-bg: var(--warn-bg-dark);
+    --info-bg: var(--info-bg-dark);
+    --gold: var(--gold-dark);
+    --gold-bg: var(--gold-bg-dark);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 18px 20px 44px;
+  }
+  .page { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 1.45rem; letter-spacing: -0.015em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hero p { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 780px; overflow-wrap: anywhere; }
+  .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+    letter-spacing: 0.02em; max-width: 100%; overflow-wrap: anywhere;
+  }
+  .badge-gold { background: var(--gold-bg); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
+  .badge-good { background: var(--good-bg); color: var(--good); }
+  .badge-bad { background: var(--bad-bg); color: var(--bad); }
+  .badge-info { background: var(--info-bg); color: var(--accent); }
+  .badge-muted { background: var(--surface2); color: var(--muted); }
+
+  /* Buttons & Inputs */
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-danger { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad); }
+  .btn-sm { padding: 4px 9px; font-size: 0.78rem; border-radius: 6px; }
+  .btn-gold { background: var(--gold-bg); border-color: color-mix(in srgb, var(--gold) 45%, transparent); color: var(--gold); }
+
+  input, select, textarea {
+    font: inherit;
+    font-size: 0.88rem;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    max-width: 100%;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    min-width: 0;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    margin-bottom: 14px;
+  }
+  .card-head h2 { margin: 0; font-size: 1.08rem; }
+  .card-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+  }
+  .kpi-label { font-size: 0.73rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 1.24rem; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .notice {
+    background: var(--info-bg);
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: var(--text);
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+  }
+
+  /* Responsive Table (Modern Web Guidance pattern) */
+  .table-wrapper {
+    overflow: auto;
+    max-inline-size: 100%;
+    max-block-size: min(520px, 75vh);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    container-type: inline-size;
+    background: var(--surface);
+  }
+  .table-wrapper:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .table-wrapper table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.84rem;
+  }
+  .table-wrapper caption {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .table-wrapper thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+  .table-wrapper thead th {
+    background: var(--surface2);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .table-wrapper thead th.num { text-align: right; }
+  .table-wrapper tbody th,
+  .table-wrapper tbody td {
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .table-wrapper tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface);
+    text-align: left;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .table-wrapper tbody tr:hover th,
+  .table-wrapper tbody tr:hover td { background: var(--surface2); }
+  .table-wrapper tbody tr.is-benchmark th,
+  .table-wrapper tbody tr.is-benchmark td { background: var(--gold-bg); }
+  .table-wrapper tbody tr.is-selected th,
+  .table-wrapper tbody tr.is-selected td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+  .table-wrapper tbody tr:last-child th,
+  .table-wrapper tbody tr:last-child td { border-bottom: none; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+  @container (width < 680px) {
+    .table-wrapper table,
+    .table-wrapper thead,
+    .table-wrapper tbody,
+    .table-wrapper tr,
+    .table-wrapper th,
+    .table-wrapper td { display: block; }
+    .table-wrapper thead { display: none; }
+    .table-wrapper tr {
+      margin: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .table-wrapper tbody th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+    .table-wrapper tbody td {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .table-wrapper tbody td::before {
+      content: attr(data-label);
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-align: left;
+    }
+  }
+
+  /* Charts */
+  .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+  .charts-grid > *, .info-grid > *, .two-col > * { min-width: 0; }
+  .chart-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .chart-title { font-size: 0.85rem; font-weight: 700; margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .chart-box svg { width: 100%; height: auto; display: block; }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+  .mini-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-wrap: anywhere; }
+  .mini-card h3 { margin: 0 0 8px; font-size: 0.86rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mini-card ul { margin: 0; padding-left: 18px; font-size: 0.84rem; }
+  .mini-card li { margin-bottom: 4px; }
+
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; }
+  .status-toast {
+    position: fixed; inset-block-end: 18px; inset-inline-end: 18px;
+    background: var(--surface); border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 15px; border-radius: 10px;
+    font-size: 0.86rem; font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    z-index: 1000;
+  }
+
+  /* Native Dialog (Modern Web Guidance pattern) */
+  dialog:modal {
+    overscroll-behavior: contain;
+    max-width: min(680px, 94vw);
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text);
+    padding: 0;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgba(5, 10, 18, 0.62);
+    backdrop-filter: blur(2px);
+  }
+  .dlg-head {
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .dlg-head h1 { margin: 0; font-size: 1.08rem; }
+  .dlg-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .dlg-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+  .field.full { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="hero">
+    <div>
+      <h1>
+        <span>Bookmarked EA Versions &amp; Results</span>
+        <span class="badge badge-gold" id="hero-bench-badge">Benchmark: LIVE 1007</span>
+      </h1>
+      <p>Track Strategy Tester benchmark runs, compare every future EA build against the active benchmark, and inspect full family, exit, and daily results. Saved to <code class="mono">htmlreports/Bookmarked_Versions_Data.json</code>.</p>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-primary" id="btn-add-bookmark">+ Add Bookmark</button>
+      <button type="button" class="btn" id="btn-export-json">Export JSON</button>
+      <a class="btn" href="/" target="_top">← EA Log Viewer</a>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="bench-heading">
+    <div class="card-head">
+      <div>
+        <h2 id="bench-heading">Active Benchmark</h2>
+        <p class="card-sub" id="bench-sub">Loading benchmark…</p>
+      </div>
+      <div class="toolbar">
+        <label for="bench-select" class="kpi-label" style="margin:0;">Base:</label>
+        <select id="bench-select" aria-label="Select active benchmark version"></select>
+        <div class="pill-row" id="bench-badges"></div>
+      </div>
+    </div>
+    <div class="kpi-grid" id="bench-kpis"></div>
+  </section>
+
+  <div class="notice">
+    <span><strong>Next runs ready to compare after testing:</strong> <code class="mono">LIVE 1008/1009</code> (FAST VIS button), <code class="mono">LIVE 1010</code> (close+reopen original <code class="mono">STAIR_*</code> comment), <code class="mono">LIVE 1011</code> (one-shot $200 SL grace on opposite/signal loss closes), <code class="mono">LIVE 1012</code> (top-right version label). After running March 2026 in Tester, click <strong>+ Add Bookmark</strong> to compare directly against <strong id="notice-bench-name">LIVE 1007</strong>.</span>
+  </div>
+
+  <section class="card" aria-labelledby="cmp-heading">
+    <div class="card-head">
+      <div>
+        <h2 id="cmp-heading">All Bookmarked Versions</h2>
+        <p class="card-sub">Deltas (Δ) are computed against the active benchmark row.</p>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="search-input" placeholder="Filter version, tag, period, notes…" aria-label="Filter bookmarked versions">
+        <select id="sort-select" aria-label="Sort bookmarked versions">
+          <option value="date-desc">Newest first</option>
+          <option value="net-desc">Highest Net P/L</option>
+          <option value="pf-desc">Highest Profit Factor</option>
+          <option value="dd-asc">Lowest Max DD %</option>
+        </select>
+      </div>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="cmp-caption" class="table-wrapper">
+      <table id="bookmarks-table">
+        <caption id="cmp-caption">Comparison table of bookmarked EA versions and their Strategy Tester results</caption>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Status</th>
+            <th>Period / Symbol</th>
+            <th class="num">Trades</th>
+            <th class="num">End Bal</th>
+            <th class="num">Net P/L</th>
+            <th class="num">Δ Net</th>
+            <th class="num">PF</th>
+            <th class="num">WR (no BE)</th>
+            <th class="num">Max DD</th>
+            <th class="num">Days W/L</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="bookmarks-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="detail-section" aria-labelledby="detail-heading" hidden>
+    <div class="card-head">
+      <div>
+        <h2 id="detail-heading">Selected Version Details</h2>
+        <p class="card-sub" id="detail-sub"></p>
+      </div>
+      <div class="toolbar">
+        <label for="bookmark-select" class="kpi-label" style="margin:0;">View:</label>
+        <select id="bookmark-select" aria-label="Select bookmarked version to inspect"></select>
+        <div class="pill-row" id="detail-badges"></div>
+      </div>
+    </div>
+
+    <div class="info-grid" style="margin-bottom:14px;" id="detail-notes-grid"></div>
+
+    <div class="charts-grid" style="margin-bottom:14px;" id="detail-charts"></div>
+
+    <div class="pill-row" style="margin-bottom:14px;" id="detail-features"></div>
+
+    <div class="two-col" style="margin-bottom:14px;">
+      <div>
+        <h3 id="fam-caption" style="margin:0 0 8px;font-size:0.95rem;">Strategy Family Breakdown</h3>
+        <div tabindex="0" role="region" aria-labelledby="fam-caption" class="table-wrapper">
+          <table>
+            <caption>Strategy family profit and loss breakdown</caption>
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th class="num">Trades</th>
+                <th class="num">W / L / BE</th>
+                <th class="num">WR %</th>
+                <th class="num">Net P/L</th>
+                <th class="num">PF</th>
+                <th class="num">Max Loss</th>
+              </tr>
+            </thead>
+            <tbody id="fam-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 id="exit-caption" style="margin:0 0 8px;font-size:0.95rem;">Top Exit Reasons</h3>
+        <div tabindex="0" role="region" aria-labelledby="exit-caption" class="table-wrapper">
+          <table>
+            <caption>Top exit reasons by absolute net impact</caption>
+            <thead>
+              <tr>
+                <th>Exit Reason</th>
+                <th class="num">Trades</th>
+                <th class="num">W / L / BE</th>
+                <th class="num">Net P/L</th>
+                <th class="num">Max Loss</th>
+              </tr>
+            </thead>
+            <tbody id="exit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-bottom:14px;">
+      <div>
+        <h3 id="worst-caption" style="margin:0 0 8px;font-size:0.95rem;">Top 8 Biggest Losses</h3>
+        <div tabindex="0" role="region" aria-labelledby="worst-caption" class="table-wrapper">
+          <table>
+            <caption>Top 8 losing trades</caption>
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Type / Lot</th>
+                <th class="num">Net P/L</th>
+                <th class="num">Dur (m)</th>
+                <th>Comment</th>
+                <th>Exit</th>
+              </tr>
+            </thead>
+            <tbody id="worst-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 id="best-caption" style="margin:0 0 8px;font-size:0.95rem;">Top 8 Biggest Wins</h3>
+        <div tabindex="0" role="region" aria-labelledby="best-caption" class="table-wrapper">
+          <table>
+            <caption>Top 8 winning trades</caption>
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Type / Lot</th>
+                <th class="num">Net P/L</th>
+                <th class="num">Dur (m)</th>
+                <th>Comment</th>
+                <th>Exit</th>
+              </tr>
+            </thead>
+            <tbody id="best-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h3 id="daily-caption" style="margin:0 0 8px;font-size:0.95rem;">Daily Results</h3>
+      <div tabindex="0" role="region" aria-labelledby="daily-caption" class="table-wrapper" style="max-block-size:380px;">
+        <table>
+          <caption>Day-by-day Strategy Tester balance and P/L</caption>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="num">Trades</th>
+              <th class="num">W / L / BE</th>
+              <th class="num">Net P/L</th>
+              <th class="num">Max Loss</th>
+              <th class="num">End Balance</th>
+            </tr>
+          </thead>
+          <tbody id="daily-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Add / Edit Bookmark Modal (Native <dialog>) -->
+<dialog id="bookmark-dialog" closedby="any" aria-labelledby="dlg-title">
+  <div class="dlg-head">
+    <h1 id="dlg-title">Add Bookmarked Version</h1>
+    <button type="button" class="btn btn-sm" id="dlg-close-x" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="bookmark-form" method="dialog">
+    <div class="dlg-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-version">Version *</label>
+          <input id="f-version" required placeholder="e.g. LIVE 1012" autofocus>
+        </div>
+        <div class="field">
+          <label for="f-build">Build</label>
+          <input id="f-build" placeholder="e.g. v42.97">
+        </div>
+        <div class="field">
+          <label for="f-status">Status</label>
+          <select id="f-status">
+            <option value="TESTED">TESTED</option>
+            <option value="CANDIDATE">CANDIDATE</option>
+            <option value="BENCHMARK">BENCHMARK</option>
+            <option value="REJECTED">REJECTED</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="f-label">Label / Description</label>
+          <input id="f-label" placeholder="e.g. March 2026 — Close+Reopen + $200 SL Defer">
+        </div>
+        <div class="field">
+          <label for="f-period">Period</label>
+          <input id="f-period" placeholder="2026-03-01 → 2026-03-31" value="2026-03-01 → 2026-03-31">
+        </div>
+        <div class="field">
+          <label for="f-symbol">Symbol / TF</label>
+          <input id="f-symbol" value="BTCUSDm M1">
+        </div>
+        <div class="field">
+          <label for="f-run-pick">Run ID (optional)</label>
+          <input id="f-run-pick" list="tester-runs-list" placeholder="Current2026...">
+          <datalist id="tester-runs-list"></datalist>
+        </div>
+        <div class="field">
+          <label for="f-start-bal">Start Balance ($)</label>
+          <input id="f-start-bal" type="number" step="0.01" value="1000">
+        </div>
+        <div class="field">
+          <label for="f-end-bal">End Balance ($)</label>
+          <input id="f-end-bal" type="number" step="0.01" placeholder="1531.89">
+        </div>
+        <div class="field">
+          <label for="f-net">Net Profit ($)</label>
+          <input id="f-net" type="number" step="0.01" placeholder="531.89">
+        </div>
+        <div class="field">
+          <label for="f-pf">Profit Factor</label>
+          <input id="f-pf" type="number" step="0.01" placeholder="1.53">
+        </div>
+        <div class="field">
+          <label for="f-trades">Total Trades</label>
+          <input id="f-trades" type="number" step="1" placeholder="2882">
+        </div>
+        <div class="field">
+          <label for="f-wr">Win Rate excl. BE (%)</label>
+          <input id="f-wr" type="number" step="0.1" placeholder="71.1">
+        </div>
+        <div class="field">
+          <label for="f-dd">Max DD ($)</label>
+          <input id="f-dd" type="number" step="0.01" placeholder="45.51">
+        </div>
+        <div class="field">
+          <label for="f-dd-pct">Max DD (%)</label>
+          <input id="f-dd-pct" type="number" step="0.01" placeholder="2.92">
+        </div>
+        <div class="field">
+          <label for="f-days-w">Winning Days</label>
+          <input id="f-days-w" type="number" step="1" placeholder="21">
+        </div>
+        <div class="field">
+          <label for="f-days-l">Losing Days</label>
+          <input id="f-days-l" type="number" step="1" placeholder="10">
+        </div>
+        <div class="field">
+          <label for="f-errors">Errors</label>
+          <input id="f-errors" type="number" step="1" value="0">
+        </div>
+        <div class="field full">
+          <label for="f-changes">Key Changes (one per line)</label>
+          <textarea id="f-changes" rows="3" placeholder="LIVE 1010: ..."></textarea>
+        </div>
+        <div class="field full">
+          <label for="f-notes">Notes</label>
+          <textarea id="f-notes" rows="2" placeholder="Observations, big wins/losses, next step…"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="submit" value="cancel" formnovalidate class="btn">Cancel</button>
+      <button type="submit" value="save" class="btn btn-primary">Save Bookmark</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Delete Confirmation Modal (Native <dialog>) -->
+<dialog id="delete-dialog" aria-labelledby="del-title">
+  <div class="dlg-head">
+    <h1 id="del-title">Delete Bookmark?</h1>
+  </div>
+  <div class="dlg-body">
+    <p id="del-msg" style="margin:0;"></p>
+  </div>
+  <form method="dialog" class="dlg-foot">
+    <button value="cancel" autofocus class="btn">Keep</button>
+    <button value="delete" class="btn btn-danger">Delete</button>
+  </form>
+</dialog>
+
+<div id="toast" class="status-toast" hidden role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "ea-bookmarked-versions-v1";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtMoney = (v, plus = false) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "—";
+    const sign = n < 0 ? "-" : (plus && n > 0 ? "+" : "");
+    return `${sign}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+  const fmtDelta = (v, suffix = "", money = false, lowerBetter = false) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || Math.abs(n) < 0.0001) return `<span class="badge badge-muted">0${suffix}</span>`;
+    const good = lowerBetter ? n < 0 : n > 0;
+    const cls = good ? "badge-good" : "badge-bad";
+    const txt = money ? fmtMoney(n, true) : `${n > 0 ? "+" : ""}${n.toFixed(2)}${suffix}`;
+    return `<span class="badge ${cls}">${txt}</span>`;
+  };
+
+  let state = { schemaVersion: 1, benchmarkId: "", bookmarks: [] };
+  let selectedId = "";
+  let editingId = "";
+  let pendingDeleteId = "";
+
+  // Theme sync from parent EA_Log_Viewer.html
+  window.addEventListener("message", (e) => {
+    if (e.origin !== window.location.origin) return;
+    if (e.data && e.data.type === "ea-theme") {
+      const val = e.data.value || "light dark";
+      const m = document.querySelector('meta[name="color-scheme"]');
+      if (m) m.content = val;
+      if (val === "dark" || val === "light") document.documentElement.dataset.theme = val;
+      else delete document.documentElement.dataset.theme;
+    }
+  });
+
+  // Closedby fallback for browsers lacking <dialog closedby="any">
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    const outside = (e, dialog) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, dialog); });
+      dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+  }
+
+  async function loadData() {
+    try {
+      const r = await fetch("/api/bookmarks", { cache: "no-store" });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && Array.isArray(j.bookmarks)) {
+          state = j;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        }
+      }
+    } catch (_) {
+      try {
+        const cached = localStorage.getItem(STORAGE_KEY);
+        if (cached) state = JSON.parse(cached);
+      } catch (__) {}
+    }
+    if (!state.benchmarkId && state.bookmarks[0]) state.benchmarkId = state.bookmarks[0].id;
+    if (!selectedId || !state.bookmarks.some((b) => b.id === selectedId)) selectedId = state.benchmarkId || (state.bookmarks[0] && state.bookmarks[0].id) || "";
+    render();
+    loadTesterRunsDatalist();
+  }
+
+  async function saveData() {
+    state.updatedAt = new Date().toISOString();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    try {
+      const r = await fetch("/api/bookmarks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(state)
+      });
+      if (!r.ok) throw new Error("Server returned " + r.status);
+      showToast("Saved to Bookmarked_Versions_Data.json");
+    } catch (_) {
+      showToast("Saved locally (server offline)");
+    }
+  }
+
+  async function loadTesterRunsDatalist() {
+    try {
+      const r = await fetch("/api/tester-runs", { cache: "no-store" });
+      if (!r.ok) return;
+      const data = await r.json();
+      const runs = Array.isArray(data) ? data : (data.runs || []);
+      const dl = $("tester-runs-list");
+      dl.innerHTML = runs.slice(0, 40).map((run) => {
+        const id = typeof run === "string" ? run : (run.runId || run.id || "");
+        return id ? `<option value="${esc(id)}">` : "";
+      }).join("");
+    } catch (_) {}
+  }
+
+  function getBenchmark() {
+    return state.bookmarks.find((b) => b.id === state.benchmarkId) || state.bookmarks[0] || null;
+  }
+
+  function renderBenchmark() {
+    const b = getBenchmark();
+    if (!b) {
+      $("hero-bench-badge").textContent = "No benchmark set";
+      $("bench-sub").textContent = "Click + Add Bookmark to save your first EA run.";
+      $("bench-kpis").innerHTML = "";
+      $("bench-badges").innerHTML = "";
+      return;
+    }
+    const m = b.metrics || {};
+    $("hero-bench-badge").textContent = `Benchmark: ${b.version} (${b.build || ""})`;
+    $("notice-bench-name").textContent = b.version;
+    $("bench-sub").textContent = `${b.label || ""} · ${b.symbol || "BTCUSDm"} ${b.timeframe || "M1"} · ${b.period || ""} · Run: ${b.runId || "—"}`;
+    $("bench-badges").innerHTML = `
+      <span class="badge badge-gold">★ BENCHMARK</span>
+      <span class="badge badge-info">${esc(b.version)} · ${esc(b.build || "")}</span>
+      <span class="badge ${Number(b.errors) === 0 ? "badge-good" : "badge-bad"}">${Number(b.errors || 0)} Errors</span>
+      ${b.elapsedWallSec ? `<span class="badge badge-muted">Tester: ${(b.elapsedWallSec / 3600).toFixed(2)}h</span>` : ""}
+    `;
+    const ret = Number.isFinite(Number(m.returnPct)) ? `${Number(m.returnPct) >= 0 ? "+" : ""}${Number(m.returnPct).toFixed(1)}%` : "—";
+    const items = [
+      { l: "Final Balance", v: fmtMoney(m.endBal), s: `Start ${fmtMoney(m.startBal || 1000)}` },
+      { l: "Net Profit", v: fmtMoney(m.netProfit, true), s: `${ret} return`, cls: Number(m.netProfit) >= 0 ? "pos" : "neg" },
+      { l: "Profit Factor", v: m.profitFactor != null ? Number(m.profitFactor).toFixed(2) : "—", s: `G+ ${fmtMoney(m.grossProfit)} / G- ${fmtMoney(m.grossLoss)}` },
+      { l: "Trades", v: m.totalTrades != null ? Number(m.totalTrades).toLocaleString() : "—", s: `${m.wins ?? "—"}W / ${m.losses ?? "—"}L / ${m.breakeven ?? "—"}BE` },
+      { l: "Win Rate (no BE)", v: m.winRateExclBE != null ? `${Number(m.winRateExclBE).toFixed(1)}%` : "—", s: `Max W ${fmtMoney(m.maxWin, true)}` },
+      { l: "Max Closed DD", v: m.maxDD != null ? fmtMoney(m.maxDD) : "—", s: `${m.maxDDPct != null ? Number(m.maxDDPct).toFixed(2) + "%" : "—"} · Max L ${fmtMoney(m.maxLoss)}`, cls: "neg" },
+      { l: "Days Win / Loss", v: `${m.winDays ?? "—"} / ${m.lossDays ?? "—"}`, s: `Peak ${fmtMoney(m.peakBal)}` },
+      { l: "BUY / SELL Net", v: `${fmtMoney(m.buyNet, true)} / ${fmtMoney(m.sellNet, true)}`, s: `PF ${m.buyPF ?? "—"} / ${m.sellPF ?? "—"}` }
+    ];
+    $("bench-kpis").innerHTML = items.map((x) => `
+      <div class="kpi">
+        <div class="kpi-label">${esc(x.l)}</div>
+        <div class="kpi-val ${x.cls || ""}">${esc(x.v)}</div>
+        <div class="kpi-sub">${esc(x.s)}</div>
+      </div>
+    `).join("");
+  }
+
+  function renderTable() {
+    const q = $("search-input").value.trim().toLowerCase();
+    const sort = $("sort-select").value;
+    const bench = getBenchmark();
+    const bm = bench ? (bench.metrics || {}) : {};
+
+    let list = state.bookmarks.filter((b) => {
+      if (!q) return true;
+      const hay = [b.version, b.build, b.label, b.shortTag, b.period, b.runId, b.notes, ...(b.keyChanges || [])].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    list.sort((a, b) => {
+      const ma = a.metrics || {}, mb = b.metrics || {};
+      if (sort === "net-desc") return (Number(mb.netProfit) || -1e9) - (Number(ma.netProfit) || -1e9);
+      if (sort === "pf-desc") return (Number(mb.profitFactor) || -1e9) - (Number(ma.profitFactor) || -1e9);
+      if (sort === "dd-asc") return (Number(ma.maxDDPct) || 1e9) - (Number(mb.maxDDPct) || 1e9);
+      return String(b.bookmarkedAt || "").localeCompare(String(a.bookmarkedAt || "")) || String(b.version).localeCompare(String(a.version));
+    });
+
+    const tbody = $("bookmarks-tbody");
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:20px;">No matching bookmarked versions.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map((b) => {
+      const m = b.metrics || {};
+      const isBench = b.id === state.benchmarkId;
+      const isSel = b.id === selectedId;
+      const stCls = b.status === "BENCHMARK" || isBench ? "badge-gold" : (b.status === "REJECTED" ? "badge-bad" : (b.status === "CANDIDATE" ? "badge-info" : "badge-muted"));
+      const dNet = isBench || !bench ? `<span class="badge badge-gold">Base</span>` : fmtDelta((Number(m.netProfit) || 0) - (Number(bm.netProfit) || 0), "", true, false);
+      return `
+        <tr class="${isBench ? "is-benchmark" : ""} ${isSel ? "is-selected" : ""}">
+          <th>${isBench ? "★ " : ""}${esc(b.version)} <span class="mono" style="font-weight:500;color:var(--muted);">${esc(b.build || "")}</span></th>
+          <td data-label="Status"><span class="badge ${stCls}">${esc(isBench ? "BENCHMARK" : (b.status || "TESTED"))}</span></td>
+          <td data-label="Period / Symbol"><div>${esc(b.period || "—")}</div><div style="font-size:0.74rem;color:var(--muted);">${esc(b.symbol || "")} ${esc(b.timeframe || "")} · ${esc(b.label || "")}</div></td>
+          <td data-label="Trades" class="num">${m.totalTrades != null ? Number(m.totalTrades).toLocaleString() : "—"}</td>
+          <td data-label="End Bal" class="num">${fmtMoney(m.endBal)}</td>
+          <td data-label="Net P/L" class="num ${Number(m.netProfit) >= 0 ? "pos" : "neg"}"><strong>${fmtMoney(m.netProfit, true)}</strong></td>
+          <td data-label="Δ Net" class="num">${dNet}</td>
+          <td data-label="PF" class="num">${m.profitFactor != null ? Number(m.profitFactor).toFixed(2) : "—"}</td>
+          <td data-label="WR (no BE)" class="num">${m.winRateExclBE != null ? Number(m.winRateExclBE).toFixed(1) + "%" : "—"}</td>
+          <td data-label="Max DD" class="num">${m.maxDD != null ? fmtMoney(m.maxDD) : "—"} (${m.maxDDPct != null ? Number(m.maxDDPct).toFixed(2) + "%" : "—"})</td>
+          <td data-label="Days W/L" class="num">${m.winDays ?? "—"} / ${m.lossDays ?? "—"}</td>
+          <td data-label="Actions">
+            <div class="row-actions">
+              <button type="button" class="btn btn-sm" data-act="view" data-id="${esc(b.id)}">Details</button>
+              ${isBench ? "" : `<button type="button" class="btn btn-sm btn-gold" data-act="bench" data-id="${esc(b.id)}">★ Set Base</button>`}
+              <button type="button" class="btn btn-sm" data-act="edit" data-id="${esc(b.id)}">Edit</button>
+              <button type="button" class="btn btn-sm btn-danger" data-act="del" data-id="${esc(b.id)}">Del</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function buildEquitySvg(daily, startBal) {
+    if (!Array.isArray(daily) || !daily.length) return "";
+    const W = 580, H = 185, pl = 52, pr = 14, pt = 14, pb = 26;
+    const pts = [{ label: "Start", val: startBal || 1000 }, ...daily.map((d) => ({ label: d.date, val: Number(d.endBal) || 0 }))];
+    const vals = pts.map((p) => p.val);
+    const minV = Math.min(...vals, startBal || 1000) - 10;
+    const maxV = Math.max(...vals) + 10;
+    const span = Math.max(1, maxV - minV);
+    const x = (i) => pl + (i / Math.max(1, pts.length - 1)) * (W - pl - pr);
+    const y = (v) => pt + (1 - (v - minV) / span) * (H - pt - pb);
+    const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.val).toFixed(1)}`).join(" ");
+    const areaPath = `${linePath} L${x(pts.length - 1).toFixed(1)},${(H - pb).toFixed(1)} L${x(0).toFixed(1)},${(H - pb).toFixed(1)} Z`;
+    const baseY = y(startBal || 1000);
+    const peakIdx = vals.indexOf(Math.max(...vals));
+    const yTicks = [minV + 10, (minV + maxV) / 2, maxV - 10];
+    return `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily closing balance curve">
+        ${yTicks.map((tv) => `
+          <line x1="${pl}" x2="${W - pr}" y1="${y(tv).toFixed(1)}" y2="${y(tv).toFixed(1)}" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="3 3"/>
+          <text x="${pl - 6}" y="${(y(tv) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="currentColor" fill-opacity="0.6">$${Math.round(tv)}</text>
+        `).join("")}
+        <line x1="${pl}" x2="${W - pr}" y1="${baseY.toFixed(1)}" y2="${baseY.toFixed(1)}" stroke="var(--muted)" stroke-opacity="0.45" stroke-dasharray="4 4"/>
+        <path d="${areaPath}" fill="var(--good)" fill-opacity="0.12"/>
+        <path d="${linePath}" fill="none" stroke="var(--good)" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="${x(peakIdx).toFixed(1)}" cy="${y(pts[peakIdx].val).toFixed(1)}" r="3.8" fill="var(--gold)"/>
+        <text x="${x(peakIdx).toFixed(1)}" y="${Math.max(11, y(pts[peakIdx].val) - 7).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--gold)">Peak $${pts[peakIdx].val.toFixed(0)}</text>
+        <text x="${pl}" y="${H - 7}" font-size="9.5" fill="currentColor" fill-opacity="0.6">${esc(daily[0].date)}</text>
+        <text x="${W - pr}" y="${H - 7}" text-anchor="end" font-size="9.5" fill="currentColor" fill-opacity="0.6">${esc(daily[daily.length - 1].date)}</text>
+      </svg>
+    `;
+  }
+
+  function buildDailyBarsSvg(daily) {
+    if (!Array.isArray(daily) || !daily.length) return "";
+    const W = 580, H = 185, pl = 44, pr = 12, pt = 14, pb = 26;
+    const maxAbs = Math.max(10, ...daily.map((d) => Math.abs(Number(d.net) || 0)));
+    const zeroY = pt + (H - pt - pb) * 0.55;
+    const scaleUp = (zeroY - pt) / maxAbs;
+    const scaleDn = (H - pb - zeroY) / maxAbs;
+    const scale = Math.min(scaleUp, scaleDn);
+    const step = (W - pl - pr) / daily.length;
+    const bw = Math.max(3, step * 0.72);
+    return `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily net profit and loss bars">
+        <line x1="${pl}" x2="${W - pr}" y1="${zeroY.toFixed(1)}" y2="${zeroY.toFixed(1)}" stroke="currentColor" stroke-opacity="0.35"/>
+        <text x="${pl - 5}" y="${(zeroY + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="currentColor" fill-opacity="0.6">$0</text>
+        <text x="${pl - 5}" y="${(zeroY - maxAbs * scale + 4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--good)">+$${Math.round(maxAbs)}</text>
+        <text x="${pl - 5}" y="${(zeroY + maxAbs * scale + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--bad)">-$${Math.round(maxAbs)}</text>
+        ${daily.map((d, i) => {
+          const v = Number(d.net) || 0;
+          const h = Math.max(1.5, Math.abs(v) * scale);
+          const bx = pl + i * step + (step - bw) / 2;
+          const by = v >= 0 ? zeroY - h : zeroY;
+          const col = v >= 0 ? "var(--good)" : "var(--bad)";
+          return `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${col}"><title>${esc(d.date)}: ${fmtMoney(v, true)} (${d.trades} trades)</title></rect>`;
+        }).join("")}
+        <text x="${pl}" y="${H - 7}" font-size="9.5" fill="currentColor" fill-opacity="0.6">${esc(daily[0].date)}</text>
+        <text x="${W - pr}" y="${H - 7}" text-anchor="end" font-size="9.5" fill="currentColor" fill-opacity="0.6">${esc(daily[daily.length - 1].date)}</text>
+      </svg>
+    `;
+  }
+
+  function renderDetails() {
+    const b = state.bookmarks.find((x) => x.id === selectedId);
+    const sec = $("detail-section");
+    if (!b) { sec.hidden = true; return; }
+    sec.hidden = false;
+
+    const m = b.metrics || {};
+    $("detail-heading").textContent = `${b.version} ${b.build ? "(" + b.build + ")" : ""} — Detailed Results`;
+    $("detail-sub").textContent = `${b.shortTag || b.label || ""} · Run ID: ${b.runId || "—"}`;
+    $("detail-badges").innerHTML = `
+      ${b.id === state.benchmarkId ? `<span class="badge badge-gold">★ Active Benchmark</span>` : ""}
+      <span class="badge badge-muted">Bookmarked ${esc(b.bookmarkedAt || "—")}</span>
+      ${b.csvEnd ? `<span class="badge badge-muted">CSV End: ${esc(b.csvEnd)}</span>` : ""}
+    `;
+
+    const trueStairHtml = (m.trueStairBuy != null || m.trueStairSell != null)
+      ? `<li><strong>True STAIR_BUY (incl. partials):</strong> <span class="${m.trueStairBuy >= 0 ? "pos" : "neg"}">${fmtMoney(m.trueStairBuy, true)}</span> (splits ${fmtMoney(m.stairBuyPartials, true)})</li>
+         <li><strong>True STAIR_SELL (incl. partials):</strong> <span class="${m.trueStairSell >= 0 ? "pos" : "neg"}">${fmtMoney(m.trueStairSell, true)}</span> (splits ${fmtMoney(m.stairSellPartials, true)})</li>`
+      : "";
+
+    $("detail-notes-grid").innerHTML = `
+      <div class="mini-card">
+        <h3>Key Changes in This Build</h3>
+        ${(b.keyChanges && b.keyChanges.length)
+          ? `<ul>${b.keyChanges.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`
+          : `<p style="margin:0;color:var(--muted);font-size:0.84rem;">No change list recorded.</p>`}
+      </div>
+      <div class="mini-card">
+        <h3>Notes &amp; Reconciliation</h3>
+        <p style="margin:0 0 6px;font-size:0.84rem;">${esc(b.notes || "No notes recorded.")}</p>
+        ${b.summaryNote ? `<p style="margin:0;font-size:0.78rem;color:var(--muted);">${esc(b.summaryNote)}</p>` : ""}
+        ${trueStairHtml ? `<ul style="margin-top:8px;">${trueStairHtml}</ul>` : ""}
+      </div>
+    `;
+
+    if (b.daily && b.daily.length) {
+      $("detail-charts").hidden = false;
+      $("detail-charts").innerHTML = `
+        <div class="chart-box">
+          <div class="chart-title"><span>Balance Curve (Closed Trades)</span><span class="mono">${fmtMoney(m.startBal || 1000)} → ${fmtMoney(m.csvEndBal || m.endBal)}</span></div>
+          ${buildEquitySvg(b.daily, m.startBal || 1000)}
+        </div>
+        <div class="chart-box">
+          <div class="chart-title"><span>Daily Net P/L (${b.daily.length} Days)</span><span class="mono">${m.winDays ?? 0}W / ${m.lossDays ?? 0}L</span></div>
+          ${buildDailyBarsSvg(b.daily)}
+        </div>
+      `;
+    } else {
+      $("detail-charts").hidden = true;
+      $("detail-charts").innerHTML = "";
+    }
+
+    const f = b.features;
+    if (f) {
+      const near = f.priorSrNear || {};
+      const nearBadges = Object.entries(near).map(([k, v]) => `<span class="badge badge-muted">PriorSr ${esc(k)}: ${v}</span>`).join("");
+      $("detail-features").innerHTML = `
+        <span class="badge badge-info">STAIR Post-Spike 1H Blocks: ${f.postSpk ?? 0}</span>
+        <span class="badge badge-info">SPK_REV 24h Skip: ${f.spkRevSkip ?? 0}</span>
+        <span class="badge badge-info">Spike 24h H/L Events: ${f.spk24h ?? 0}</span>
+        <span class="badge badge-info">Day Target Clamps: ${f.dayClamps ?? 0}</span>
+        ${nearBadges}
+      `;
+    } else {
+      $("detail-features").innerHTML = "";
+    }
+
+    $("fam-tbody").innerHTML = (b.families && b.families.length)
+      ? b.families.map((x) => `
+        <tr>
+          <th>${esc(x.name)}</th>
+          <td data-label="Trades" class="num">${x.n}</td>
+          <td data-label="W / L / BE" class="num">${x.w} / ${x.l} / ${x.be}</td>
+          <td data-label="WR %" class="num">${Number(x.wr).toFixed(1)}%</td>
+          <td data-label="Net P/L" class="num ${x.net >= 0 ? "pos" : "neg"}"><strong>${fmtMoney(x.net, true)}</strong></td>
+          <td data-label="PF" class="num">${x.pf >= 999 ? "∞" : Number(x.pf).toFixed(2)}</td>
+          <td data-label="Max Loss" class="num ${x.maxL < 0 ? "neg" : ""}">${fmtMoney(x.maxL)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="7" style="text-align:center;color:var(--muted);">No detailed family breakdown stored for this bookmark.</td></tr>`;
+
+    $("exit-tbody").innerHTML = (b.exits && b.exits.length)
+      ? b.exits.map((x) => `
+        <tr>
+          <th>${esc(x.name)}</th>
+          <td data-label="Trades" class="num">${x.n}</td>
+          <td data-label="W / L / BE" class="num">${x.w} / ${x.l} / ${x.be}</td>
+          <td data-label="Net P/L" class="num ${x.net >= 0 ? "pos" : "neg"}"><strong>${fmtMoney(x.net, true)}</strong></td>
+          <td data-label="Max Loss" class="num ${x.maxL < 0 ? "neg" : ""}">${fmtMoney(x.maxL)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="5" style="text-align:center;color:var(--muted);">No detailed exit breakdown stored.</td></tr>`;
+
+    const tradeRows = (arr) => (arr && arr.length)
+      ? arr.map((t) => `
+        <tr>
+          <th class="mono">#${esc(t.ticket)}</th>
+          <td data-label="Type / Lot">${esc(t.type)} ${esc(t.lots)}L</td>
+          <td data-label="Net P/L" class="num ${t.pl >= 0 ? "pos" : "neg"}"><strong>${fmtMoney(t.pl, true)}</strong></td>
+          <td data-label="Dur (m)" class="num">${Number(t.durMin || 0).toFixed(1)}</td>
+          <td data-label="Comment" class="mono">${esc(t.comment)}</td>
+          <td data-label="Exit">${esc(t.exit)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">No trades stored.</td></tr>`;
+
+    $("worst-tbody").innerHTML = tradeRows(b.worst);
+    $("best-tbody").innerHTML = tradeRows(b.best);
+
+    $("daily-tbody").innerHTML = (b.daily && b.daily.length)
+      ? b.daily.map((d) => `
+        <tr>
+          <th class="mono">${esc(d.date)}</th>
+          <td data-label="Trades" class="num">${d.trades}</td>
+          <td data-label="W / L / BE" class="num">${d.w} / ${d.l} / ${d.be}</td>
+          <td data-label="Net P/L" class="num ${d.net >= 0 ? "pos" : "neg"}"><strong>${fmtMoney(d.net, true)}</strong></td>
+          <td data-label="Max Loss" class="num ${d.maxL < 0 ? "neg" : ""}">${fmtMoney(d.maxL)}</td>
+          <td data-label="End Balance" class="num">${fmtMoney(d.endBal)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="6" style="text-align:center;color:var(--muted);">No daily results stored.</td></tr>`;
+  }
+
+  function renderSelectors() {
+    const opts = state.bookmarks.map((b) => {
+      const m = b.metrics || {};
+      const star = b.id === state.benchmarkId ? "★ " : "";
+      const net = m.netProfit != null ? ` (${fmtMoney(m.netProfit, true)})` : "";
+      const build = b.build ? ` ${b.build}` : "";
+      return `<option value="${esc(b.id)}">${star}${esc(b.version)}${esc(build)}${esc(net)} — ${esc(b.period || b.label || "")}</option>`;
+    }).join("");
+    const bSel = $("bench-select");
+    const vSel = $("bookmark-select");
+    if (bSel) {
+      bSel.innerHTML = opts || `<option value="">No bookmarks</option>`;
+      bSel.value = state.benchmarkId || "";
+    }
+    if (vSel) {
+      vSel.innerHTML = opts || `<option value="">No bookmarks</option>`;
+      vSel.value = selectedId || "";
+    }
+  }
+
+  function render() {
+    renderSelectors();
+    renderBenchmark();
+    renderTable();
+    renderDetails();
+  }
+
+  function openBookmarkModal(bm) {
+    editingId = bm ? bm.id : "";
+    $("dlg-title").textContent = bm ? `Edit ${bm.version}` : "Add Bookmarked Version";
+    const m = bm ? (bm.metrics || {}) : {};
+    $("f-version").value = bm ? (bm.version || "") : "";
+    $("f-build").value = bm ? (bm.build || "") : "";
+    $("f-status").value = bm ? (bm.status || "TESTED") : "TESTED";
+    $("f-label").value = bm ? (bm.label || "") : "";
+    $("f-period").value = bm ? (bm.period || "") : "2026-03-01 → 2026-03-31";
+    $("f-symbol").value = bm ? `${bm.symbol || "BTCUSDm"} ${bm.timeframe || "M1"}`.trim() : "BTCUSDm M1";
+    $("f-run-pick").value = bm ? (bm.runId || "") : "";
+    $("f-start-bal").value = m.startBal ?? 1000;
+    $("f-end-bal").value = m.endBal ?? "";
+    $("f-net").value = m.netProfit ?? "";
+    $("f-pf").value = m.profitFactor ?? "";
+    $("f-trades").value = m.totalTrades ?? "";
+    $("f-wr").value = m.winRateExclBE ?? "";
+    $("f-dd").value = m.maxDD ?? "";
+    $("f-dd-pct").value = m.maxDDPct ?? "";
+    $("f-days-w").value = m.winDays ?? "";
+    $("f-days-l").value = m.lossDays ?? "";
+    $("f-errors").value = bm ? (bm.errors ?? 0) : 0;
+    $("f-changes").value = bm && Array.isArray(bm.keyChanges) ? bm.keyChanges.join("\n") : "";
+    $("f-notes").value = bm ? (bm.notes || "") : "";
+    $("bookmark-dialog").showModal();
+  }
+
+  $("btn-add-bookmark").addEventListener("click", () => openBookmarkModal(null));
+  $("dlg-close-x").addEventListener("click", () => $("bookmark-dialog").close("cancel"));
+  $("search-input").addEventListener("input", renderTable);
+  $("sort-select").addEventListener("change", renderTable);
+  $("bookmark-select").addEventListener("change", (e) => {
+    selectedId = e.target.value;
+    render();
+  });
+  $("bench-select").addEventListener("change", async (e) => {
+    const id = e.target.value;
+    if (!id || !state.bookmarks.some((x) => x.id === id)) return;
+    state.benchmarkId = id;
+    state.bookmarks.forEach((x) => {
+      if (x.id === id) x.status = "BENCHMARK";
+      else if (x.status === "BENCHMARK") x.status = "TESTED";
+    });
+    await saveData();
+    render();
+  });
+
+  $("bookmark-dialog").addEventListener("close", async () => {
+    const dlg = $("bookmark-dialog");
+    const rv = dlg.returnValue;
+    dlg.returnValue = "";
+    if (rv !== "save") return;
+
+    const ver = $("f-version").value.trim();
+    if (!ver) return;
+    const symParts = $("f-symbol").value.trim().split(/\s+/);
+    const startBal = Number($("f-start-bal").value) || 1000;
+    const endBal = $("f-end-bal").value === "" ? undefined : Number($("f-end-bal").value);
+    const netProfit = $("f-net").value === "" ? (endBal != null ? +(endBal - startBal).toFixed(2) : undefined) : Number($("f-net").value);
+    const numOrUndef = (id) => ($(id).value === "" ? undefined : Number($(id).value));
+
+    const existing = editingId ? state.bookmarks.find((x) => x.id === editingId) : null;
+    const newId = existing ? existing.id : (ver.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36));
+    const entry = {
+      ...(existing || {}),
+      id: newId,
+      version: ver,
+      build: $("f-build").value.trim(),
+      status: $("f-status").value,
+      label: $("f-label").value.trim(),
+      period: $("f-period").value.trim(),
+      symbol: symParts[0] || "BTCUSDm",
+      timeframe: symParts[1] || "M1",
+      runId: $("f-run-pick").value.trim(),
+      errors: Number($("f-errors").value) || 0,
+      bookmarkedAt: existing ? existing.bookmarkedAt : new Date().toISOString().slice(0, 10),
+      keyChanges: $("f-changes").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+      notes: $("f-notes").value.trim(),
+      metrics: {
+        ...(existing ? existing.metrics : {}),
+        startBal,
+        endBal,
+        netProfit,
+        returnPct: netProfit != null && startBal > 0 ? +((netProfit / startBal) * 100).toFixed(2) : undefined,
+        profitFactor: numOrUndef("f-pf"),
+        totalTrades: numOrUndef("f-trades"),
+        winRateExclBE: numOrUndef("f-wr"),
+        maxDD: numOrUndef("f-dd"),
+        maxDDPct: numOrUndef("f-dd-pct"),
+        winDays: numOrUndef("f-days-w"),
+        lossDays: numOrUndef("f-days-l")
+      }
+    };
+
+    if (existing) {
+      const idx = state.bookmarks.findIndex((x) => x.id === existing.id);
+      if (idx >= 0) state.bookmarks[idx] = entry;
+    } else {
+      state.bookmarks.unshift(entry);
+    }
+    if (entry.status === "BENCHMARK") state.benchmarkId = entry.id;
+    selectedId = entry.id;
+    await saveData();
+    render();
+  });
+
+  $("bookmarks-tbody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const act = btn.dataset.act;
+    const bm = state.bookmarks.find((x) => x.id === id);
+    if (!bm) return;
+    if (act === "view") {
+      selectedId = id;
+      render();
+      $("detail-section").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (act === "bench") {
+      state.benchmarkId = id;
+      state.bookmarks.forEach((x) => {
+        if (x.id === id) x.status = "BENCHMARK";
+        else if (x.status === "BENCHMARK") x.status = "TESTED";
+      });
+      await saveData();
+      render();
+    } else if (act === "edit") {
+      openBookmarkModal(bm);
+    } else if (act === "del") {
+      pendingDeleteId = id;
+      $("del-msg").textContent = `Remove "${bm.version} ${bm.label || ""}" from Bookmarked_Versions_Data.json?`;
+      $("delete-dialog").showModal();
+    }
+  });
+
+  $("delete-dialog").addEventListener("close", async () => {
+    const dlg = $("delete-dialog");
+    const rv = dlg.returnValue;
+    dlg.returnValue = "";
+    if (rv !== "delete" || !pendingDeleteId) { pendingDeleteId = ""; return; }
+    state.bookmarks = state.bookmarks.filter((x) => x.id !== pendingDeleteId);
+    if (state.benchmarkId === pendingDeleteId) state.benchmarkId = (state.bookmarks[0] && state.bookmarks[0].id) || "";
+    if (selectedId === pendingDeleteId) selectedId = state.benchmarkId;
+    pendingDeleteId = "";
+    await saveData();
+    render();
+  });
+
+  $("btn-export-json").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Bookmarked_Versions_Data.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  });
+
+  loadData();
+})();
+</script>
+</body>
+</html>

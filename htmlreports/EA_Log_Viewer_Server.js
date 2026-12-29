@@ -29,6 +29,8 @@ const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
 const STAIRCASE_DOC_FILE = path.join(__dirname, "Staircase_Strategy_Doc.html");
 const STAIRCASE_DAYWISE_FILE = path.join(__dirname, "Staircase_DayWise_Data.json");
+const BOOKMARKS_HTML_FILE = path.join(__dirname, "Bookmarked_Versions.html");
+const BOOKMARKS_DATA_FILE = path.join(__dirname, "Bookmarked_Versions_Data.json");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
@@ -467,6 +469,31 @@ async function handleRequest(request, response) {
     return;
   }
 
+  // Local-only POST route for persisting bookmarked EA versions & benchmarks
+  if (request.method === "POST" && url.pathname === "/api/bookmarks") {
+    try {
+      const body = await readJsonBody(request, 2 * 1024 * 1024);
+      if (!body || !Array.isArray(body.bookmarks)) {
+        sendJson(response, 400, { error: "Invalid bookmarks payload." });
+        return;
+      }
+      const clean = {
+        schemaVersion: 1,
+        updatedAt: new Date().toISOString(),
+        benchmarkId: String(body.benchmarkId || (body.bookmarks[0] && body.bookmarks[0].id) || ""),
+        bookmarks: body.bookmarks
+      };
+      const tmp = BOOKMARKS_DATA_FILE + ".tmp";
+      await fs.writeFile(tmp, JSON.stringify(clean, null, 2), "utf8");
+      await fs.rename(tmp, BOOKMARKS_DATA_FILE);
+      sendJson(response, 200, { ok: true, count: clean.bookmarks.length, benchmarkId: clean.benchmarkId });
+    } catch (error) {
+      console.error("Bookmarks POST failed:", error);
+      sendJson(response, error.statusCode || 500, { error: error.message || "Could not save Bookmarked_Versions_Data.json." });
+    }
+    return;
+  }
+
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET, POST");
     sendJson(response, 405, { error: "Only GET requests are supported (POST allowed for /api/ai-memory/* and /api/node-compare-orders)." });
@@ -513,6 +540,35 @@ async function handleRequest(request, response) {
     } catch (error) {
       console.error("Could not read Staircase_Strategy_Doc.html:", error);
       sendJson(response, 500, { error: "Could not read Staircase_Strategy_Doc.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/bookmarks" || url.pathname === "/Bookmarked_Versions.html") {
+    try {
+      const html = await fs.readFile(BOOKMARKS_HTML_FILE);
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+      });
+      response.end(html);
+    } catch (error) {
+      console.error("Could not read Bookmarked_Versions.html:", error);
+      sendJson(response, 500, { error: "Could not read Bookmarked_Versions.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/Bookmarked_Versions_Data.json" || url.pathname === "/api/bookmarks") {
+    try {
+      const json = await fs.readFile(BOOKMARKS_DATA_FILE);
+      response.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      response.end(json);
+    } catch (error) {
+      sendJson(response, 200, { schemaVersion: 1, benchmarkId: "", bookmarks: [] });
     }
     return;
   }
