@@ -2896,9 +2896,22 @@ void ProtectOrdersNearL1H1()
       if(IsSpikeIndependentForStaircaseGate(oCmt))
          continue;
 
+      // LIVE 1033: Only tighten side heading into the level (L1 -> SELL only, H1 -> BUY only),
+      // and give E-LOW BUY orders at least $0.50 * mult breathing room before choking to BE.
+      if(hitTag == "L1" && ot != OP_SELL)
+         continue;
+      if(hitTag == "H1" && ot != OP_BUY)
+         continue;
+
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL <= 0.0)
          continue;
+      if(ot == OP_BUY && StringFind(oCmt, "E-LOW") >= 0)
+      {
+         int elMult = (balancelomultipler > 0) ? balancelomultipler : 1;
+         if(netPL < (0.50 * elMult))
+            continue;
+      }
 
       int    tkt    = OrderTicket();
       double openPx = OrderOpenPrice();

@@ -999,8 +999,11 @@ void ManagePriorSrProfitStopLossNearELowEHigh()
    if(hitTag == "")
       return;
 
+   // LIVE 1033: Tighten only the side approaching the boundary so bounce entries breathe
+   // (E-LOW / BOT / BOX BOT -> SELL only; E-HIGH / TOP / BOX TOP -> BUY only)
+   int targetSide = (hitTag == "E-LOW" || hitTag == "BOT" || hitTag == "BOX BOT") ? OP_SELL : OP_BUY;
    string ctx = StringFormat("Near %s %.2f (Dist=$%.0f <= $%.0f)", hitTag, hitLvl, hitDst, hitBuf);
-   ManagePriorSrProfitStopLoss(-1, true, ctx);
+   ManagePriorSrProfitStopLoss(targetSide, true, ctx);
   }
 
 //+------------------------------------------------------------------+
