@@ -192,7 +192,7 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
       ObjectSetInteger(0, name, OBJPROP_YDISTANCE, y);
       ObjectSetInteger(0, name, OBJPROP_XSIZE, width);
       ObjectSetInteger(0, name, OBJPROP_YSIZE, height);
-      int targetFontSize = (width < 115) ? 8 : 9;
+      int targetFontSize = (height <= 28) ? 7 : ((width < 115) ? 8 : 9);
       ObjectSetString(0, name, OBJPROP_TEXT, text);
       ObjectSetString(0, name, OBJPROP_FONT, "Arial Bold");
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, targetFontSize);
@@ -216,7 +216,7 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, name, OBJPROP_SELECTED, false);
 
-   int targetFontSize = (width < 115) ? 8 : 9;
+   int targetFontSize = (height <= 28) ? 7 : ((width < 115) ? 8 : 9);
    if((int)ObjectGetInteger(0, name, OBJPROP_FONTSIZE) != targetFontSize)
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, targetFontSize);
 
@@ -531,7 +531,7 @@ void RenderTopOrderModeBadge(int x, int y, int width, int height)
       ObjectSetString(0, txtName, OBJPROP_TEXT, txt);
       ObjectSetInteger(0, txtName, OBJPROP_XDISTANCE, x + (width / 2));
       ObjectSetInteger(0, txtName, OBJPROP_YDISTANCE, y + (height / 2));
-      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, onlySpk ? 9 : 10);
+      ObjectSetInteger(0, txtName, OBJPROP_FONTSIZE, onlySpk ? 7 : 8);
       ObjectSetInteger(0, txtName, OBJPROP_COLOR, fg);
       ObjectSetInteger(0, txtName, OBJPROP_ZORDER, 5101);
       ObjectSetString(0, txtName, OBJPROP_TOOLTIP, tip);
@@ -611,9 +611,9 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    if(!ShowTopCenterDubaiTime)
      {
       DeleteTopCenterDubaiTimeObjects();
-      int fbW = 145, fbH = 32, fbGap = 6, sslW = 132, modeW = 175;
+      int fbW = 112, fbH = 26, fbGap = 4, sslW = 100, modeW = 116;
       int rowX = 10;
-      int fbY  = 20;
+      int fbY  = 14;
       if(ShowDashboardToggleButton)
         {
          string fbText = g_dashboardsUserHidden ? "SHOW DASHBOARD" : "HIDE DASHBOARD";
@@ -641,17 +641,18 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    int availGap = rightStart - leftEnd;
    bool showDubaiTimeInBar = ShowTopCenterDubaiTime && (g_dashboardsUserHidden || availGap >= 460);
 
-   int dubaiWidth   = 195;
-   int dubaiHeight  = 38;
-   int btnWidth     = 170;
-   int btnHeight    = 38;
-   int toggleWidth  = (ShowDashboardToggleButton ? 145 : 0);
-   int toggleHeight = 38;
-   int sslMomWidth  = (ShowSslMomToggleButton ? 132 : 0);
-   int sslMomHeight = 38;
-   int gapWidth     = 360;
-   int gapHeight    = 38;
-   int gapSpacing   = 6;
+   // LIVE 1019: Compact professional toolbar dimensions (26px uniform height)
+   int dubaiWidth   = 148;
+   int dubaiHeight  = 26;
+   int btnWidth     = 124;
+   int btnHeight    = 26;
+   int toggleWidth  = (ShowDashboardToggleButton ? 112 : 0);
+   int toggleHeight = 26;
+   int sslMomWidth  = (ShowSslMomToggleButton ? 100 : 0);
+   int sslMomHeight = 26;
+   int gapWidth     = 320;
+   int gapHeight    = 26;
+   int gapSpacing   = 4;
 
    int dubaiX  = 10;
    int dubaiY  = MathMin(LeftDashboardY, DashboardTopGap);
@@ -681,10 +682,10 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       sslMomHeight = btnHeight;
       sslMomX = curLeftX;
       sslMomY = dubaiY;
-      int modeW = 175;
+      int modeW = 116;
       int modeX = MathMax(10, (chartWidth - modeW) / 2);
       int modeY = dubaiY + btnHeight + 4;
-      RenderTopOrderModeBadge(modeX, modeY, modeW, 28);
+      RenderTopOrderModeBadge(modeX, modeY, modeW, 24);
      }
    else
      {
@@ -713,12 +714,12 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       sslMomY  = dubaiY;
       DeleteTopCenterGapObjects();
 
-      int modeW = 175;
+      int modeW = 116;
       int afterBtnsX = btnX + btnWidth + gapSpacing;
       if(afterBtnsX + modeW <= rightStart - 6)
          RenderTopOrderModeBadge(afterBtnsX, dubaiY, modeW, dubaiHeight);
       else
-         RenderTopOrderModeBadge(MathMax(10, (chartWidth - modeW) / 2), dubaiY + dubaiHeight + 4, modeW, 28);
+         RenderTopOrderModeBadge(MathMax(10, (chartWidth - modeW) / 2), dubaiY + dubaiHeight + 4, modeW, 24);
 
       int dubaiMidX = dubaiX + (dubaiWidth / 2);
 
@@ -772,8 +773,8 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       string   headerStr  = StringFormat("DUBAI TIME (%s)", sessionTag);
       string   dubaiTooltip = StringFormat("Dubai GST (UTC+4) | Day Reset: %s Dubai | Server Offset: %+dh | Updates every 1 min", sessionTag, ServerToDubaiOffsetHours);
 
-      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "TITLE", headerStr, dubaiMidX, dubaiY + 4,  8, C'175,220,255', "Arial");
-      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "CLOCK", clockStr,  dubaiMidX, dubaiY + 18, 9, clrWhite,       "Consolas");
+      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "TITLE", headerStr, dubaiMidX, dubaiY + 2,  7, C'175,220,255', "Arial");
+      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "CLOCK", clockStr,  dubaiMidX, dubaiY + 12, 8, clrWhite,       "Consolas");
       if(dubaiTooltip != g_lastTopDubaiTooltip)
         {
          ObjectSetString(0, dubaiPnlName, OBJPROP_TOOLTIP, dubaiTooltip);

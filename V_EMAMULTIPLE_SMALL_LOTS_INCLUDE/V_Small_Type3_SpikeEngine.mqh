@@ -1566,9 +1566,10 @@ double CalculateType3SpikeLot(int orderType, string &outLotReason)
       datetime lastEvt = 0;
       bool hasPrev = false;
       GetEffectiveSpikeOrderCooldownSec(baseOrdType, prevPL, lastEvt, hasPrev);
-      if(hasPrev && prevPL < InpType3ScaleMinPrevProfitUSD)
+      double minPrevProfScaled = InpType3ScaleMinPrevProfitUSD * mult;
+      if(hasPrev && prevPL < minPrevProfScaled)
         {
-         outLotReason = StringFormat("PrevSpikeProfit ($%.2f < $%.2f) -> Strict 0.01", prevPL, InpType3ScaleMinPrevProfitUSD);
+         outLotReason = StringFormat("PrevSpikeProfit ($%.2f < $%.2f, %.0fX) -> Strict 0.01", prevPL, minPrevProfScaled, mult);
          return NormalizeLots(0.01 * mult);
         }
      }

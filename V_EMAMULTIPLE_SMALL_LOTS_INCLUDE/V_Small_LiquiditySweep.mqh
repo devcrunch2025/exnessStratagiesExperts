@@ -586,7 +586,8 @@ void CheckLsdStructuralRecoveryOrders()
 
    double tolGap     = (InpLsdRecoveryLevelToleranceRaw > 0.0) ? InpLsdRecoveryLevelToleranceRaw : 50.0;
    double minAdvGap   = (InpLsdRecoveryMinAdverseGap > 0.0)      ? InpLsdRecoveryMinAdverseGap     : 100.0;
-   double minLossUSD  = (InpLsdRecoveryTriggerLossUSD > 0.0)     ? InpLsdRecoveryTriggerLossUSD    : 1.0;
+   double lsdMult     = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double minLossUSD  = ((InpLsdRecoveryTriggerLossUSD > 0.0)     ? InpLsdRecoveryTriggerLossUSD    : 1.0) * lsdMult;
 
    for(int i = OrdersTotal() - 1; i >= 0; i--)
      {
