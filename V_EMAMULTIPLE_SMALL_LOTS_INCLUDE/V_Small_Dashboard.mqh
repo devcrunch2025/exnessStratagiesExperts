@@ -3693,8 +3693,9 @@ void ToggleDashboardsVisibility()
      {
       DeleteDashboardObjects();
       DeleteLeftLiveOrdersDashboardObjects(true);
+      DeleteCheckpointObjects(); // LIVE 1034: Hide L-CP / H-CP lines, labels & legend with dashboard
       UpdateDayEquityTargetBarStandalone();
-      Print(">>> [UI] SHOW/HIDE Dashboard: User clicked HIDE. Dashboards hidden, Day Equity Target Bar retained.");
+      Print(">>> [UI] SHOW/HIDE Dashboard: User clicked HIDE. Dashboards & checkpoint lines hidden, Day Equity Target Bar retained.");
      }
    else
      {
@@ -3710,6 +3711,7 @@ void ToggleDashboardsVisibility()
          DeleteLeftLiveOrdersDashboardObjects(false);
          UpdateLeftLiveOrdersDashboard(true);
         }
+      UpdateCheckpointsMonitor(true); // LIVE 1034: Restore L-CP / H-CP lines, labels & legend with dashboard
      }
 
    if(ShowTopCenterDubaiTime)

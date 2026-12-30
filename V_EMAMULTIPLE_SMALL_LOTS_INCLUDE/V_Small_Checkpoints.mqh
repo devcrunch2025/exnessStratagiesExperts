@@ -718,7 +718,7 @@ void UpdateCheckpointsMonitor(bool forceDraw = false)
         }
      }
 
-   bool showVisual = (InpCheckpointShowLabels && !IsOptimization() && !g_testerFastVisualsActive);
+   bool showVisual = (InpCheckpointShowLabels && !IsOptimization() && !g_testerFastVisualsActive && !g_dashboardsUserHidden);
    if(showVisual)
       DeleteCheckpointObjects();
 
