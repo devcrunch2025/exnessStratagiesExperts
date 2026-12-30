@@ -163,28 +163,31 @@ body {
 .header-inner {
   max-inline-size: 1680px;
   margin-inline: auto;
-  padding: 0.65rem 1rem;
+  padding: 0.45rem 0.85rem;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.55rem;
 }
 
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+  gap: 0.55rem;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
 }
 
 .brand-title {
-  font-size: 1.05rem;
+  font-size: 0.94rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .env-nav ul {
@@ -192,23 +195,24 @@ body {
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
 }
 
 .env-nav a {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-block-size: 2.25rem;
-  padding: 0.35rem 0.85rem;
+  gap: 0.3rem;
+  min-block-size: 1.95rem;
+  padding: 0.25rem 0.58rem;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
   position: relative;
 }
 
@@ -234,8 +238,103 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.header-actions .btn-sm {
+  min-block-size: 1.95rem;
+  padding: 0.22rem 0.55rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+@media (max-width: 1020px) {
+  .header-inner, .brand-group, .env-nav ul, .header-actions { flex-wrap: wrap; }
+}
+
+.notif-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.notif-btn {
+  position: relative;
+  min-inline-size: 2.35rem;
+  padding-inline: 0.55rem;
+  gap: 0.35rem;
+}
+.notif-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.2rem;
+  padding: 0 0.34rem;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.notif-badge[hidden] { display: none; }
+.notif-popover {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  inline-size: min(370px, 92vw);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  z-index: 1200;
+  overflow: hidden;
+}
+.notif-popover[hidden] { display: none; }
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  flex-wrap: wrap;
+  padding: 0.55rem 0.75rem;
+  border-block-end: 1px solid var(--border-strong);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notif-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.5rem;
+  padding: 0.52rem 0.75rem;
+  border-block-end: 1px solid var(--border-strong);
+  font-size: 0.78rem;
+}
+.notif-item:last-child { border-block-end: 0; }
+.notif-item.unread { background: var(--bad-bg); }
+.notif-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  margin-block-start: 0.38rem;
+}
+.notif-dot.read { background: var(--text-muted); opacity: 0.45; }
+.notif-item strong { color: var(--bad); font-size: 0.78rem; }
+.notif-item .notif-meta { color: var(--text-muted); font-size: 0.72rem; }
+.notif-empty { padding: 0.9rem 0.75rem; color: var(--text-muted); font-size: 0.8rem; text-align: center; }
+.notif-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  border-block-start: 1px solid var(--border-strong);
+  background: var(--surface);
 }
 
 .btn {
@@ -1472,35 +1571,55 @@ body {
 <header class="site-header">
   <div class="header-inner">
     <div class="brand-group">
-      <div class="brand-title">
+      <div class="brand-title" title="EA Analytics &amp; Log Viewer">
         <span aria-hidden="true">📊</span>
-        <span>EA Analytics &amp; Log Viewer</span>
+        <span>EA Viewer</span>
       </div>
       <nav class="env-nav" aria-label="Primary report pages">
         <ul>
-          <li><a href="#tester" data-route="tester" id="nav-tester">Strategy Tester</a></li>
-          <li><a href="#demo" data-route="demo" id="nav-demo">Demo Account</a></li>
-          <li><a href="#live" data-route="live" id="nav-live">Live Account</a></li>
-          <li><a href="#compare" data-route="compare" id="nav-compare">Compare All</a></li>
-          <li><a href="#rules" data-route="rules" id="nav-rules">EA Rules &amp; Tables</a></li>
-          <li><a href="#staircasedoc" data-route="staircasedoc" id="nav-staircasedoc">Staircase Doc</a></li>
-          <li><a href="#bookmarks" data-route="bookmarks" id="nav-bookmarks">Bookmarks</a></li>
-          <li><a href="#logs" data-route="logs" id="nav-logs">Raw Log Explorer</a></li>
+          <li><a href="#tester" data-route="tester" id="nav-tester" title="Strategy Tester">Tester</a></li>
+          <li><a href="#demo" data-route="demo" id="nav-demo" title="Demo Account">Demo</a></li>
+          <li><a href="#live" data-route="live" id="nav-live" title="Live Account">Live</a></li>
+          <li><a href="#compare" data-route="compare" id="nav-compare" title="Compare All">Compare</a></li>
+          <li><a href="#rules" data-route="rules" id="nav-rules" title="EA Rules &amp; Tables">Rules</a></li>
+          <li><a href="#staircasedoc" data-route="staircasedoc" id="nav-staircasedoc" title="Staircase Doc">Staircase</a></li>
+          <li><a href="#bookmarks" data-route="bookmarks" id="nav-bookmarks" title="Bookmarks">Bookmarks</a></li>
+          <li><a href="#slippage" data-route="slippage" id="nav-slippage" title="Server Errors &amp; Slippage">Errors</a></li>
+          <li><a href="#logs" data-route="logs" id="nav-logs" title="Raw Log Explorer">Logs</a></li>
         </ul>
       </nav>
     </div>
 
     <div class="header-actions">
-      <button type="button" class="btn btn-sm" id="btn-refresh">Refresh Data</button>
-      <label class="btn btn-sm" for="folder-picker-input" style="cursor:pointer;">
-        Load Folder (Offline)
+      <button type="button" class="btn btn-sm" id="btn-refresh" title="Refresh Data">Refresh</button>
+      <label class="btn btn-sm" for="folder-picker-input" style="cursor:pointer;" title="Load Folder (Offline)">
+        Folder
         <input id="folder-picker-input" type="file" webkitdirectory multiple class="visually-hidden">
       </label>
       <select id="theme-select" class="btn btn-sm" aria-label="Color theme">
-        <option value="light dark">Theme: System</option>
-        <option value="dark">Theme: Dark</option>
-        <option value="light">Theme: Light</option>
+        <option value="light dark">System</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
       </select>
+      <div class="notif-wrap" id="err-notif-wrap">
+        <button type="button" class="btn btn-sm notif-btn" id="btn-err-notif" aria-haspopup="true" aria-expanded="false" aria-controls="err-notif-popover" title="Server Errors notifications">
+          <span aria-hidden="true">🔔</span>
+          <span class="notif-badge" id="err-notif-badge" hidden>0</span>
+        </button>
+        <div class="notif-popover" id="err-notif-popover" role="region" aria-label="Unread server error notifications" hidden>
+          <div class="notif-head">
+            <span id="err-notif-title">Server Errors</span>
+            <button type="button" class="btn btn-sm" id="btn-err-mark-read" style="min-block-size:1.7rem;padding:0.15rem 0.5rem;font-size:0.74rem;">Mark all read</button>
+          </div>
+          <ul class="notif-list" id="err-notif-list">
+            <li class="notif-empty">Loading…</li>
+          </ul>
+          <div class="notif-foot">
+            <span class="notif-meta" id="err-notif-foot-meta" style="color:var(--text-muted);font-size:0.72rem;">DEMO + LIVE</span>
+            <button type="button" class="btn btn-sm" id="btn-err-open-tab" style="min-block-size:1.7rem;padding:0.15rem 0.55rem;font-size:0.74rem;">Open Server Errors</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </header>
@@ -1779,6 +1898,20 @@ body {
     </div>
     <iframe id="bookmarks-frame" title="Bookmarked EA Versions and Benchmark Results" style="width:100%;height:calc(100vh - 155px);min-height:680px;border:1px solid var(--border);border-radius:12px;background:var(--surface);"></iframe>
   </section>
+
+  <!-- Server Slippage History View (#slippage) -->
+  <section id="view-slippage" aria-labelledby="slippage-heading" hidden>
+    <div class="page-title-bar" style="margin-block-end:0.45rem;">
+      <div>
+        <h1 id="slippage-heading">Server Errors &amp; Slippage</h1>
+        <p class="kpi-sub">Real MT4 server errors (<code class="mono">*.log</code> + <code class="mono">*_ExecQuality.csv</code>) first &middot; Spread &amp; slippage secondary</p>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+        <a class="btn btn-sm" href="/slippage" target="_blank" rel="noopener">Open Full Page</a>
+      </div>
+    </div>
+    <iframe id="slippage-frame" title="Server Slippage History" scrolling="no" style="display:block;width:100%;height:720px;overflow:hidden;border:0;border-radius:10px;background:var(--bg);"></iframe>
+  </section>
 </main>
 
 <dialog id="ticket-dialog" class="ticket-dialog" aria-labelledby="ticket-dialog-title">
@@ -1989,6 +2122,10 @@ body {
     if (bmFrame && bmFrame.contentWindow && bmFrame.getAttribute("src")) {
       bmFrame.contentWindow.postMessage({ type: "ea-theme", value: val }, window.location.origin);
     }
+    const slFrame = $("slippage-frame");
+    if (slFrame && slFrame.contentWindow && slFrame.getAttribute("src")) {
+      slFrame.contentWindow.postMessage({ type: "ea-theme", value: val }, window.location.origin);
+    }
   });
   window.addEventListener("storage", e => {
     if (e.key === "ea-viewer-color-scheme") {
@@ -2007,9 +2144,9 @@ body {
   // Detect initial route from pathname or hash
   function resolveRouteFromUrl() {
     const h = window.location.hash.replace(/^#\/?/, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"].includes(h)) return h;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "slippage", "logs"].includes(h)) return h;
     const p = window.location.pathname.replace(/^\/+|\/+$/g, "").toLowerCase();
-    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"].includes(p)) return p;
+    if (["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "slippage", "logs"].includes(p)) return p;
     return "demo";
   }
 
@@ -2025,11 +2162,12 @@ body {
       rules: "EA Rules & Reference Tables | EA Log Viewer",
       staircasedoc: "Staircase-Only EA Strategy Blueprint | EA Log Viewer",
       bookmarks: "Bookmarked EA Versions & Benchmarks | EA Log Viewer",
+      slippage: "Server Errors & Slippage | EA Log Viewer",
       logs: "Raw Log Explorer | EA Log Viewer"
     };
     document.title = titles[route] || "EA Log Viewer";
 
-    for (const r of ["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "logs"]) {
+    for (const r of ["tester", "demo", "live", "compare", "rules", "staircasedoc", "bookmarks", "slippage", "logs"]) {
       const link = $(`nav-${r}`);
       if (link) {
         if (r === route) link.setAttribute("aria-current", "page");
@@ -2043,6 +2181,7 @@ body {
     $("view-rules").hidden = route !== "rules";
     $("view-staircasedoc").hidden = route !== "staircasedoc";
     $("view-bookmarks").hidden = route !== "bookmarks";
+    $("view-slippage").hidden = route !== "slippage";
     $("view-logs").hidden = route !== "logs";
 
     if (isReport) {
@@ -2095,10 +2234,25 @@ body {
         const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
         bmFrame.setAttribute("src", `/bookmarks?theme=${encodeURIComponent(scheme)}`);
       }
+    } else if (route === "slippage") {
+      const slFrame = $("slippage-frame");
+      if (slFrame && !slFrame.getAttribute("src")) {
+        const scheme = document.querySelector('meta[name="color-scheme"]')?.content || "light dark";
+        slFrame.setAttribute("src", `/slippage?theme=${encodeURIComponent(scheme)}`);
+      }
     } else if (route === "logs") {
       loadRawFilesList();
     }
   }
+
+  window.addEventListener("message", e => {
+    if (e.origin !== window.location.origin) return;
+    if (e.data && e.data.type === "ea-slippage-height") {
+      const slFrame = $("slippage-frame");
+      const h = Number(e.data.height);
+      if (slFrame && h > 200 && h < 40000) slFrame.style.height = `${Math.ceil(h) + 6}px`;
+    }
+  });
 
   window.addEventListener("hashchange", () => setRoute(resolveRouteFromUrl(), false));
   document.querySelectorAll(".env-nav a").forEach(a => {
@@ -9016,6 +9170,151 @@ body {
       requestAnimationFrame(() => drawOrderLifecycleChart());
     }
   });
+
+  // ===== Top-Right Server Errors Notification Bell (DEMO + LIVE) =====
+  const ERR_SEEN_KEY = "ea-server-errors-seen-ts";
+  let notifErrors = [];
+  let notifNewestTs = "";
+  let notifApiReady = false;
+
+  function getErrSeenTs() {
+    try { return localStorage.getItem(ERR_SEEN_KEY) || ""; } catch (_) { return ""; }
+  }
+  function setErrSeenTs(ts) {
+    try { if (ts) localStorage.setItem(ERR_SEEN_KEY, ts); } catch (_) {}
+  }
+  function escHtmlNotif(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+
+  function renderErrNotifUi() {
+    const badge = $("err-notif-badge");
+    const title = $("err-notif-title");
+    const list = $("err-notif-list");
+    const footMeta = $("err-notif-foot-meta");
+    if (!badge || !list) return;
+
+    if (!notifApiReady) {
+      badge.hidden = true;
+      title.textContent = "Server Errors";
+      footMeta.textContent = "Restart log server";
+      list.innerHTML = '<li class="notif-empty">Restart EA_Log_Viewer_Server.js to enable live error alerts.</li>';
+      return;
+    }
+
+    const seenTs = getErrSeenTs();
+    const unreadRows = seenTs ? notifErrors.filter(e => (e.time || "") > seenTs) : notifErrors;
+    const unreadCount = unreadRows.length;
+
+    if (unreadCount > 0) {
+      badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+      badge.hidden = false;
+      $("btn-err-notif").title = `${unreadCount} unread server error(s)`;
+    } else {
+      badge.hidden = true;
+      $("btn-err-notif").title = "No unread server errors";
+    }
+
+    title.textContent = unreadCount > 0 ? `Server Errors (${unreadCount} unread)` : "Server Errors (All read)";
+    footMeta.textContent = `DEMO + LIVE · ${notifErrors.length} recent`;
+
+    const preview = notifErrors.slice(0, 8);
+    if (!preview.length) {
+      list.innerHTML = '<li class="notif-empty">All OK — no server errors found.</li>';
+      return;
+    }
+    list.innerHTML = preview.map(e => {
+      const isUnread = !seenTs || (e.time || "") > seenTs;
+      return `<li class="notif-item${isUnread ? " unread" : ""}">
+        <span class="notif-dot${isUnread ? "" : " read"}" aria-hidden="true"></span>
+        <div>
+          <strong>Err ${escHtmlNotif(e.errCode)}: ${escHtmlNotif(e.errText || "Error")}</strong>
+          <div class="notif-meta">${escHtmlNotif(e.env)} &middot; ${escHtmlNotif(e.action)} &middot; ${escHtmlNotif((e.time || "").slice(5, 19))}${e.ticket > 0 ? " &middot; #" + escHtmlNotif(e.ticket) : ""}</div>
+        </div>
+      </li>`;
+    }).join("");
+  }
+
+  function markAllServerErrorsRead() {
+    if (notifNewestTs) setErrSeenTs(notifNewestTs);
+    renderErrNotifUi();
+  }
+
+  async function pollServerErrorNotifications() {
+    if (document.hidden) return;
+    try {
+      const [rDemo, rLive] = await Promise.all([
+        fetch("/api/slippage?env=DEMO&days=ALL&limit=1", { cache: "no-store" }),
+        fetch("/api/slippage?env=LIVE&days=ALL&limit=1", { cache: "no-store" })
+      ]);
+      if (!rDemo.ok && !rLive.ok) {
+        notifApiReady = false;
+        renderErrNotifUi();
+        return;
+      }
+      const dDemo = rDemo.ok ? await rDemo.json() : null;
+      const dLive = rLive.ok ? await rLive.json() : null;
+      const hasEq = Boolean((dDemo && dDemo.execQuality) || (dLive && dLive.execQuality));
+      if (!hasEq) {
+        notifApiReady = false;
+        renderErrNotifUi();
+        return;
+      }
+      notifApiReady = true;
+      const combined = [];
+      if (dDemo && dDemo.execQuality && Array.isArray(dDemo.execQuality.recentFailures)) {
+        combined.push(...dDemo.execQuality.recentFailures);
+      }
+      if (dLive && dLive.execQuality && Array.isArray(dLive.execQuality.recentFailures)) {
+        combined.push(...dLive.execQuality.recentFailures);
+      }
+      combined.sort((a, b) => String(b.time || "").localeCompare(String(a.time || "")));
+      notifErrors = combined;
+      notifNewestTs = combined.length ? String(combined[0].time || "") : "";
+      renderErrNotifUi();
+    } catch (_) {
+      notifApiReady = false;
+      renderErrNotifUi();
+    }
+  }
+
+  const btnErrNotif = $("btn-err-notif");
+  const popErrNotif = $("err-notif-popover");
+  if (btnErrNotif && popErrNotif) {
+    btnErrNotif.addEventListener("click", e => {
+      e.stopPropagation();
+      const willOpen = popErrNotif.hidden;
+      popErrNotif.hidden = !willOpen;
+      btnErrNotif.setAttribute("aria-expanded", String(willOpen));
+      if (willOpen) pollServerErrorNotifications();
+    });
+    $("btn-err-mark-read")?.addEventListener("click", () => {
+      markAllServerErrorsRead();
+    });
+    $("btn-err-open-tab")?.addEventListener("click", () => {
+      popErrNotif.hidden = true;
+      btnErrNotif.setAttribute("aria-expanded", "false");
+      markAllServerErrorsRead();
+      setRoute("slippage", true);
+    });
+    $("nav-slippage")?.addEventListener("click", () => {
+      markAllServerErrorsRead();
+    });
+    document.addEventListener("click", e => {
+      if (!popErrNotif.hidden && !$("err-notif-wrap")?.contains(e.target)) {
+        popErrNotif.hidden = true;
+        btnErrNotif.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !popErrNotif.hidden) {
+        popErrNotif.hidden = true;
+        btnErrNotif.setAttribute("aria-expanded", "false");
+      }
+    });
+    pollServerErrorNotifications();
+    setInterval(pollServerErrorNotifications, 30000);
+  }
 
   // Init
   setRoute(resolveRouteFromUrl(), false);

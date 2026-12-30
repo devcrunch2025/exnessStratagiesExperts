@@ -31,6 +31,7 @@ const STAIRCASE_DOC_FILE = path.join(__dirname, "Staircase_Strategy_Doc.html");
 const STAIRCASE_DAYWISE_FILE = path.join(__dirname, "Staircase_DayWise_Data.json");
 const BOOKMARKS_HTML_FILE = path.join(__dirname, "Bookmarked_Versions.html");
 const BOOKMARKS_DATA_FILE = path.join(__dirname, "Bookmarked_Versions_Data.json");
+const SLIPPAGE_HTML_FILE = path.join(__dirname, "Slippage_History.html");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
@@ -559,6 +560,36 @@ async function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/slippage" || url.pathname === "/Slippage_History.html") {
+    try {
+      const html = await fs.readFile(SLIPPAGE_HTML_FILE);
+      response.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store"
+      });
+      response.end(html);
+    } catch (error) {
+      console.error("Could not read Slippage_History.html:", error);
+      sendJson(response, 500, { error: "Could not read Slippage_History.html." });
+    }
+    return;
+  }
+
+  if (url.pathname === "/api/slippage") {
+    try {
+      const envFilter = String(url.searchParams.get("env") || "ALL").toUpperCase();
+      const evtFilter = String(url.searchParams.get("event") || "ALL").toUpperCase();
+      const daysParam = String(url.searchParams.get("days") || "ALL").toUpperCase();
+      const limit = Math.max(50, Math.min(2000, Number(url.searchParams.get("limit")) || 500));
+      const payload = await collectSlippageHistory({ envFilter, evtFilter, daysParam, limit });
+      sendJson(response, 200, payload);
+    } catch (error) {
+      console.error("Slippage API failed:", error);
+      sendJson(response, 500, { error: error.message || "Could not collect slippage history." });
+    }
+    return;
+  }
+
   if (url.pathname === "/Bookmarked_Versions_Data.json" || url.pathname === "/api/bookmarks") {
     try {
       const json = await fs.readFile(BOOKMARKS_DATA_FILE);
@@ -875,6 +906,600 @@ async function handleRequest(request, response) {
   }
 
   sendJson(response, 404, { error: "Not found." });
+}
+
+function parseSimpleCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQ) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else cur += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === ",") { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+async function listDirSafe(dirPath) {
+  try {
+    const entries = await fs.readdir(dirPath, { withFileTypes: true });
+    return entries.filter(e => e.isFile()).map(e => path.join(dirPath, e.name));
+  } catch (_) {
+    return [];
+  }
+}
+
+const spreadFileCache = new Map();
+
+async function collectSpreadStats(envDirs) {
+  let samples = 0, sumPts = 0, minPts = Infinity, maxPts = -Infinity, latestPts = 0, latestFile = "", filesScanned = 0;
+  const re = /Spread=(\d+)\s*pts/g;
+  for (const { env, dir } of envDirs) {
+    let files = (await listDirSafe(dir)).filter(f => f.endsWith(".log")).sort();
+    const cap = env === "TESTER" ? 30 : 60;
+    if (files.length > cap) files = files.slice(-cap);
+    for (const fp of files) {
+      let st;
+      try { st = await fs.stat(fp); } catch (_) { continue; }
+      filesScanned++;
+      let entry = spreadFileCache.get(fp);
+      if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+        let text = "";
+        try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+        let c = 0, s = 0, mn = Infinity, mx = -Infinity, last = 0, m;
+        re.lastIndex = 0;
+        while ((m = re.exec(text)) !== null) {
+          const v = Number(m[1]);
+          if (v > 0 && v < 100000) {
+            c++; s += v; last = v;
+            if (v < mn) mn = v;
+            if (v > mx) mx = v;
+          }
+        }
+        entry = { mtimeMs: st.mtimeMs, size: st.size, count: c, sum: s, min: mn, max: mx, latest: last };
+        spreadFileCache.set(fp, entry);
+      }
+      if (entry.count > 0) {
+        samples += entry.count;
+        sumPts += entry.sum;
+        if (entry.min < minPts) minPts = entry.min;
+        if (entry.max > maxPts) maxPts = entry.max;
+        latestPts = entry.latest;
+        latestFile = path.basename(fp);
+      }
+    }
+  }
+  if (!samples) return { samples: 0, filesScanned, minPts: 0, avgPts: 0, maxPts: 0, latestPts: 0, minRaw: 0, avgRaw: 0, maxRaw: 0, latestRaw: 0, latestFile: "" };
+  const avgPts = sumPts / samples;
+  return {
+    samples,
+    filesScanned,
+    minPts,
+    avgPts: Number(avgPts.toFixed(1)),
+    maxPts,
+    latestPts,
+    minRaw: Number((minPts / 100).toFixed(2)),
+    avgRaw: Number((avgPts / 100).toFixed(2)),
+    maxRaw: Number((maxPts / 100).toFixed(2)),
+    latestRaw: Number((latestPts / 100).toFixed(2)),
+    latestFile
+  };
+}
+
+function getMt4ErrorFixHint(code) {
+  switch (Number(code)) {
+    case 3:   return "Invalid trade parameters — check normalized SL/TP/price & order type";
+    case 6:   return "No connection to broker server — check VPS/internet or broker restart";
+    case 129: return "Invalid price — ensure RefreshRates() and NormalizeDouble(px, Digits)";
+    case 130: return "Invalid stops — widen SL/TP distance beyond StopLevel/FreezeLevel";
+    case 131: return "Invalid volume — round lots to LotStep and clamp [MinLot..MaxLot]";
+    case 132: return "Market closed — pause order calls during session close";
+    case 133: return "Trading disabled by broker for this symbol";
+    case 134: return "Not enough money — lower lot size or max open orders";
+    case 135: return "Price changed — refresh rates before retry";
+    case 136: return "Off quotes — widen Slippage or pause briefly on violent spikes";
+    case 137: return "Broker busy — keep short retry backoff";
+    case 138: return "Requote — refresh Bid/Ask and retry";
+    case 139: return "Order locked — wait for previous server op to finish";
+    case 141: return "Too many requests — raise MinSLJumpRaw / throttle OrderModify";
+    case 145: return "Modify denied (freeze level) — order too close to market price";
+    case 146: return "Trade context busy — serialize calls / retry after short Sleep";
+    case 148: return "Too many orders — delete stale pending orders or raise limit";
+    case 4108: return "Invalid ticket — order already closed/filled before delete/close call";
+    case 4109: return "AutoTrading disabled in MT4 terminal";
+    default: return "Inspect MT4 Experts/Journal tab for exact context";
+  }
+}
+
+const logErrorFileCache = new Map();
+
+async function collectHistoricalLogErrors(envDirs, daysParam = "ALL") {
+  const re = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})[^\]]*\] \[([A-Z]+)\] \[ERROR\] \[Err=(\d+): ([^\]]+)\] Op=([^|]+)\| Ticket=([^|]+)\|.*?Spr=(\d+).*?Details=(.*)$/;
+  const rows = [];
+  let filesScanned = 0;
+  for (const { env, dir } of envDirs) {
+    let files = (await listDirSafe(dir)).filter(f => f.endsWith(".log")).sort();
+    const cap = env === "TESTER" ? 30 : 60;
+    if (files.length > cap) files = files.slice(-cap);
+    for (const fp of files) {
+      let st;
+      try { st = await fs.stat(fp); } catch (_) { continue; }
+      filesScanned++;
+      let cached = logErrorFileCache.get(fp);
+      if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
+        let text = "";
+        try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+        const parsed = [];
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line.includes("[ERROR]")) continue;
+          const m = re.exec(line);
+          if (!m) continue;
+          const tktRaw = m[6].trim().replace("#", "");
+          parsed.push({
+            time: m[1].replace(/-/g, "."),
+            env: m[2].trim(),
+            action: m[5].trim(),
+            status: "FAIL",
+            ticket: /^\d+$/.test(tktRaw) ? Number(tktRaw) : -1,
+            type: "",
+            lots: 0,
+            reqPx: 0,
+            fillPx: 0,
+            slipRaw: 0,
+            slipUSD: 0,
+            errCode: Number(m[3]) || 0,
+            errText: m[4].trim(),
+            latencyMs: 0,
+            spreadPts: Number(m[7]) || 0,
+            caller: m[5].trim(),
+            comment: m[8].trim(),
+            source: "log_error"
+          });
+        }
+        cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
+        logErrorFileCache.set(fp, cached);
+      }
+      for (const r of cached.parsed) rows.push(r);
+    }
+  }
+  rows.sort((a, b) => b.time.localeCompare(a.time));
+  let filtered = rows;
+  if (daysParam && daysParam !== "ALL" && filtered.length > 0) {
+    const daysN = Math.max(1, Number(daysParam) || 7);
+    const maxDay = filtered[0].time.slice(0, 10).replace(/\./g, "-");
+    const maxMs = Date.parse(maxDay + "T23:59:59Z");
+    if (!Number.isNaN(maxMs)) {
+      const cutMs = maxMs - daysN * 86400000;
+      filtered = filtered.filter(r => {
+        const ms = Date.parse(r.time.slice(0, 10).replace(/\./g, "-") + "T12:00:00Z");
+        return !Number.isNaN(ms) && ms >= cutMs;
+      });
+    }
+  }
+  return { filesScanned, errors: filtered };
+}
+
+async function collectExecQuality(envDirs, daysParam = "ALL") {
+  const rows = [];
+  let fileCount = 0;
+  for (const { env, dir } of envDirs) {
+    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_ExecQuality.csv")).sort();
+    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
+    for (const fp of files) {
+      fileCount++;
+      let text = "";
+      try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      const lines = text.split(/\r?\n/);
+      if (lines.length < 2) continue;
+      const hdr = parseSimpleCsvLine(lines[0]);
+      const idx = {};
+      hdr.forEach((h, i) => { idx[h.trim()] = i; });
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const c = parseSimpleCsvLine(lines[i]);
+        const action = String(c[idx.Action] || "").toUpperCase();
+        const status = String(c[idx.Status] || "").toUpperCase();
+        if (!action || !status) continue;
+        rows.push({
+          time: String(c[idx.Time] || ""),
+          env: String(c[idx.Env] || env).toUpperCase(),
+          action,
+          status,
+          ticket: Number(c[idx.Ticket]) || 0,
+          type: String(c[idx.Type] || ""),
+          lots: Number(c[idx.Lots]) || 0,
+          reqPx: Number(c[idx.RequestedPrice]) || 0,
+          fillPx: Number(c[idx.FillPrice]) || 0,
+          slipRaw: Number(c[idx.SlipRaw]) || 0,
+          slipUSD: Number(c[idx.SlipUSD]) || 0,
+          errCode: Number(c[idx.ErrCode]) || 0,
+          errText: String(c[idx.ErrText] || ""),
+          latencyMs: Number(c[idx.LatencyMs]) || 0,
+          spreadPts: Number(c[idx.SpreadPts]) || 0,
+          caller: String(c[idx.Caller] || ""),
+          comment: String(c[idx.Comment] || "")
+        });
+      }
+    }
+  }
+  rows.sort((a, b) => b.time.localeCompare(a.time) || b.ticket - a.ticket);
+
+  let filtered = rows;
+  if (daysParam && daysParam !== "ALL" && filtered.length > 0) {
+    const daysN = Math.max(1, Number(daysParam) || 7);
+    const maxDay = filtered[0].time.slice(0, 10).replace(/\./g, "-");
+    const maxMs = Date.parse(maxDay + "T23:59:59Z");
+    if (!Number.isNaN(maxMs)) {
+      const cutMs = maxMs - daysN * 86400000;
+      filtered = filtered.filter(r => {
+        const ms = Date.parse(r.time.slice(0, 10).replace(/\./g, "-") + "T12:00:00Z");
+        return !Number.isNaN(ms) && ms >= cutMs;
+      });
+    }
+  }
+
+  let ok = 0, fail = 0, latSum = 0, maxLatencyMs = 0, openSpreadSum = 0, openSpreadCnt = 0;
+  const byActionMap = {};
+  const byErrorMap = {};
+  const recentFailures = [];
+
+  for (const r of filtered) {
+    if (r.status === "OK") ok++;
+    else {
+      fail++;
+      if (recentFailures.length < 50) recentFailures.push(r);
+      const ek = String(r.errCode);
+      if (!byErrorMap[ek]) byErrorMap[ek] = { errCode: r.errCode, errText: r.errText || ("Err " + r.errCode), count: 0, actions: {}, hint: getMt4ErrorFixHint(r.errCode) };
+      byErrorMap[ek].count++;
+      byErrorMap[ek].actions[r.action] = (byErrorMap[ek].actions[r.action] || 0) + 1;
+    }
+    latSum += r.latencyMs;
+    if (r.latencyMs > maxLatencyMs) maxLatencyMs = r.latencyMs;
+    if (r.action === "OPEN" && r.spreadPts > 0) {
+      openSpreadSum += r.spreadPts;
+      openSpreadCnt++;
+    }
+    if (!byActionMap[r.action]) byActionMap[r.action] = { action: r.action, total: 0, ok: 0, fail: 0, latSum: 0 };
+    const ac = byActionMap[r.action];
+    ac.total++;
+    if (r.status === "OK") ac.ok++; else ac.fail++;
+    ac.latSum += r.latencyMs;
+  }
+
+  const total = filtered.length;
+  return {
+    fileCount,
+    total,
+    ok,
+    fail,
+    successRate: total ? Number(((100 * ok) / total).toFixed(1)) : 0,
+    avgLatencyMs: total ? Math.round(latSum / total) : 0,
+    maxLatencyMs,
+    avgOpenSpreadPts: openSpreadCnt ? Number((openSpreadSum / openSpreadCnt).toFixed(1)) : 0,
+    avgOpenSpreadRaw: openSpreadCnt ? Number((openSpreadSum / openSpreadCnt / 100).toFixed(2)) : 0,
+    openSpreadSamples: openSpreadCnt,
+    byAction: Object.values(byActionMap).map(a => ({
+      action: a.action,
+      total: a.total,
+      ok: a.ok,
+      fail: a.fail,
+      avgLatencyMs: a.total ? Math.round(a.latSum / a.total) : 0
+    })),
+    byError: Object.values(byErrorMap)
+      .sort((a, b) => b.count - a.count)
+      .map(e => ({
+        errCode: e.errCode,
+        errText: e.errText,
+        count: e.count,
+        actionsText: Object.entries(e.actions).map(([k, v]) => `${k}:${v}`).join(", "),
+        hint: e.hint
+      })),
+    recentFailures
+  };
+}
+
+async function collectSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", daysParam = "ALL", limit = 500 } = {}) {
+  const allEnvDirs = [
+    { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "LIVE") },
+    { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "DEMO") },
+    { env: "TESTER", dir: path.join(TERMINAL_ROOT, "tester", "files", "EA_Logs", "TESTER") }
+  ];
+  const envDirs = (envFilter && envFilter !== "ALL")
+    ? allEnvDirs.filter(d => d.env === envFilter)
+    : allEnvDirs;
+
+  const allRecords = [];
+  const seenKeys = new Set();
+  const envCounts = { LIVE: 0, DEMO: 0, TESTER: 0 };
+  const fileCounts = { slippageCsv: 0, ordersCsv: 0 };
+
+  // 1. Primary source: *_Slippage.csv (exact OPEN / CLOSE / SL / TP requested-vs-fill records)
+  for (const { env, dir } of envDirs) {
+    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_Slippage.csv")).sort();
+    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
+    for (const fp of files) {
+      fileCounts.slippageCsv++;
+      const text = await fs.readFile(fp, "utf8");
+      const lines = text.split(/\r?\n/);
+      if (lines.length < 2) continue;
+      const hdr = parseSimpleCsvLine(lines[0]);
+      const idx = {};
+      hdr.forEach((h, i) => { idx[h.trim()] = i; });
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const c = parseSimpleCsvLine(lines[i]);
+        const ticket = Number(c[idx.Ticket]) || 0;
+        const event = String(c[idx.Event] || "").toUpperCase();
+        const recEnv = String(c[idx.Env] || env).toUpperCase();
+        const recTime = String(c[idx.Time] || "");
+        if (!ticket || !event) continue;
+        const key = `${recEnv}|${ticket}|${event}|${recEnv === "TESTER" ? recTime : ""}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        const rec = {
+          time: recTime,
+          env: recEnv,
+          ticket,
+          type: String(c[idx.Type] || ""),
+          lots: Number(c[idx.Lots]) || 0,
+          event,
+          reqPx: Number(c[idx.RequestedPrice]) || 0,
+          fillPx: Number(c[idx.FillPrice]) || 0,
+          slipRaw: Number(c[idx.SlipRaw]) || 0,
+          slipUSD: Number(c[idx.SlipUSD]) || 0,
+          comment: String(c[idx.Comment] || ""),
+          source: "slippage_csv"
+        };
+        allRecords.push(rec);
+        envCounts[recEnv] = (envCounts[recEnv] || 0) + 1;
+      }
+    }
+  }
+
+  // 2. Backfill source: historical *_Orders.csv ([sl] / [tp] fills not already in *_Slippage.csv)
+  for (const { env, dir } of envDirs) {
+    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_Orders.csv")).sort();
+    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
+    for (const fp of files) {
+      fileCounts.ordersCsv++;
+      const text = await fs.readFile(fp, "utf8");
+      const lines = text.split(/\r?\n/);
+      if (lines.length < 2) continue;
+      const hdr = parseSimpleCsvLine(lines[0]);
+      const idx = {};
+      hdr.forEach((h, i) => { idx[h.trim()] = i; });
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const c = parseSimpleCsvLine(lines[i]);
+        const cmt = String(c[idx.OrderComment] || "");
+        const isSL = cmt.includes("[sl]");
+        const isTP = !isSL && cmt.includes("[tp]");
+        if (!isSL && !isTP) continue;
+        const ticket = Number(c[idx.Ticket]) || 0;
+        const event = isSL ? "SL" : "TP";
+        const closeTime = String(c[idx.CloseTime] || "");
+        const sl = Number(c[idx.StopLoss]) || 0;
+        const tp = Number(c[idx.TakeProfit]) || 0;
+        const reqPx = isSL ? sl : tp;
+        const fillPx = Number(c[idx.ClosePrice]) || 0;
+        const lots = Number(c[idx.Lots]) || 0;
+        const type = String(c[idx.Type] || "").toUpperCase();
+        if (!ticket || reqPx <= 0 || fillPx <= 0 || lots <= 0) continue;
+        const key = `${env}|${ticket}|${event}|${env === "TESTER" ? closeTime : ""}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        const slipRaw = type === "BUY" ? (fillPx - reqPx) : (reqPx - fillPx);
+        const slipUSD = Number((slipRaw * lots).toFixed(2));
+        allRecords.push({
+          time: closeTime,
+          env,
+          ticket,
+          type,
+          lots,
+          event,
+          reqPx,
+          fillPx,
+          slipRaw: Number(slipRaw.toFixed(2)),
+          slipUSD,
+          comment: cmt,
+          source: "orders_csv"
+        });
+        envCounts[env] = (envCounts[env] || 0) + 1;
+      }
+    }
+  }
+
+  // Sort newest first
+  allRecords.sort((a, b) => b.time.localeCompare(a.time) || b.ticket - a.ticket);
+
+  let filtered = allRecords;
+  if (envFilter && envFilter !== "ALL") {
+    filtered = filtered.filter(r => r.env === envFilter);
+  }
+  if (evtFilter && evtFilter !== "ALL") {
+    filtered = filtered.filter(r => r.event === evtFilter);
+  }
+  if (daysParam && daysParam !== "ALL" && filtered.length > 0) {
+    const daysN = Math.max(1, Number(daysParam) || 7);
+    const maxDay = filtered[0].time.slice(0, 10).replace(/\./g, "-");
+    const maxMs = Date.parse(maxDay + "T23:59:59Z");
+    if (!Number.isNaN(maxMs)) {
+      const cutMs = maxMs - daysN * 86400000;
+      filtered = filtered.filter(r => {
+        const dStr = r.time.slice(0, 10).replace(/\./g, "-");
+        const ms = Date.parse(dStr + "T12:00:00Z");
+        return !Number.isNaN(ms) && ms >= cutMs;
+      });
+    }
+  }
+
+  let sumRaw = 0, sumAbsRaw = 0, sumUSD = 0;
+  let worse = 0, better = 0, exact = 0;
+  let worstRaw = null, worstUSD = null;
+  const byEvent = {};
+  const byDayMap = new Map();
+
+  for (const r of filtered) {
+    sumRaw += r.slipRaw;
+    sumAbsRaw += Math.abs(r.slipRaw);
+    sumUSD += r.slipUSD;
+    if (r.slipRaw < -0.01) worse++;
+    else if (r.slipRaw > 0.01) better++;
+    else exact++;
+    if (!worstRaw || r.slipRaw < worstRaw.slipRaw) worstRaw = r;
+    if (!worstUSD || r.slipUSD < worstUSD.slipUSD) worstUSD = r;
+
+    if (!byEvent[r.event]) byEvent[r.event] = { event: r.event, count: 0, worse: 0, better: 0, exact: 0, sumRaw: 0, sumUSD: 0 };
+    const ev = byEvent[r.event];
+    ev.count++;
+    ev.sumRaw += r.slipRaw;
+    ev.sumUSD += r.slipUSD;
+    if (r.slipRaw < -0.01) ev.worse++;
+    else if (r.slipRaw > 0.01) ev.better++;
+    else ev.exact++;
+
+    const dk = r.time.slice(0, 10);
+    if (dk) {
+      if (!byDayMap.has(dk)) byDayMap.set(dk, { day: dk, count: 0, worse: 0, sumRaw: 0, sumUSD: 0, worstRaw: 0 });
+      const dy = byDayMap.get(dk);
+      dy.count++;
+      if (r.slipRaw < -0.01) dy.worse++;
+      dy.sumRaw += r.slipRaw;
+      dy.sumUSD += r.slipUSD;
+      if (r.slipRaw < dy.worstRaw) dy.worstRaw = r.slipRaw;
+    }
+  }
+
+  const byEventArr = Object.values(byEvent).map(e => ({
+    ...e,
+    avgRaw: e.count ? Number((e.sumRaw / e.count).toFixed(2)) : 0,
+    sumUSD: Number(e.sumUSD.toFixed(2))
+  }));
+  const byDayArr = Array.from(byDayMap.values())
+    .sort((a, b) => b.day.localeCompare(a.day))
+    .map(d => ({
+      ...d,
+      avgRaw: d.count ? Number((d.sumRaw / d.count).toFixed(2)) : 0,
+      sumUSD: Number(d.sumUSD.toFixed(2)),
+      worstRaw: Number(d.worstRaw.toFixed(2))
+    }));
+
+  const worst = [...filtered]
+    .filter(r => r.slipRaw < -0.01)
+    .sort((a, b) => a.slipRaw - b.slipRaw)
+    .slice(0, 15);
+
+  const spread = await collectSpreadStats(envDirs);
+  const execQuality = await collectExecQuality(envDirs, daysParam);
+  const logErrData = await collectHistoricalLogErrors(envDirs, daysParam);
+
+  // Merge historical [ERROR] log rows into execQuality.byError / recentFailures (deduped by minute+err+ticket)
+  const seenFailKeys = new Set();
+  for (const f of execQuality.recentFailures) {
+    seenFailKeys.add(`${f.env}|${f.time.slice(0, 16)}|${f.errCode}|${f.ticket}`);
+  }
+  const mergedErrMap = {};
+  const addErrToMap = (r) => {
+    const ek = String(r.errCode);
+    if (!mergedErrMap[ek]) mergedErrMap[ek] = { errCode: r.errCode, errText: r.errText || ("Err " + r.errCode), count: 0, actions: {}, sources: {}, hint: getMt4ErrorFixHint(r.errCode) };
+    mergedErrMap[ek].count++;
+    mergedErrMap[ek].actions[r.action] = (mergedErrMap[ek].actions[r.action] || 0) + 1;
+    const src = r.source === "log_error" ? "LOG" : "CSV";
+    mergedErrMap[ek].sources[src] = (mergedErrMap[ek].sources[src] || 0) + 1;
+  };
+  const allFailures = execQuality.recentFailures.map(f => ({ ...f, source: f.source || "exec_csv" }));
+  for (const e of execQuality.byError) {
+    const ek = String(e.errCode);
+    mergedErrMap[ek] = { errCode: e.errCode, errText: e.errText, count: e.count, actions: {}, sources: { CSV: e.count }, hint: e.hint };
+    if (e.actionsText) {
+      e.actionsText.split(",").forEach(pair => {
+        const [k, v] = pair.trim().split(":");
+        if (k) mergedErrMap[ek].actions[k] = Number(v) || 1;
+      });
+    }
+  }
+  let logFailAdded = 0;
+  for (const le of logErrData.errors) {
+    const dk = `${le.env}|${le.time.slice(0, 16)}|${le.errCode}|${le.ticket}`;
+    if (seenFailKeys.has(dk)) continue;
+    seenFailKeys.add(dk);
+    logFailAdded++;
+    allFailures.push(le);
+    addErrToMap(le);
+  }
+  allFailures.sort((a, b) => b.time.localeCompare(a.time));
+  execQuality.logFilesScanned = logErrData.filesScanned;
+  execQuality.csvFail = execQuality.fail;
+  execQuality.logFail = logFailAdded;
+  execQuality.totalErrors = execQuality.csvFail + execQuality.logFail;
+  execQuality.byError = Object.values(mergedErrMap)
+    .sort((a, b) => b.count - a.count)
+    .map(e => ({
+      errCode: e.errCode,
+      errText: e.errText,
+      count: e.count,
+      actionsText: Object.entries(e.actions).map(([k, v]) => `${k}:${v}`).join(", "),
+      sourcesText: Object.entries(e.sources).map(([k, v]) => `${k}:${v}`).join(" "),
+      hint: e.hint
+    }));
+  execQuality.recentFailures = allFailures.slice(0, 150);
+
+  const openEv = byEvent.OPEN || { count: 0, sumRaw: 0 };
+  const slEv = byEvent.SL || { count: 0, sumRaw: 0 };
+  const openAvgRaw = openEv.count ? Number((openEv.sumRaw / openEv.count).toFixed(2)) : 0;
+  const slAvgRaw = slEv.count ? Number((slEv.sumRaw / slEv.count).toFixed(2)) : 0;
+  const extraSlipNegRaw = slEv.count
+    ? Math.max(0, -(slEv.sumRaw / slEv.count))
+    : (filtered.length ? Math.max(0, -(sumRaw / filtered.length)) : 0);
+  const openSlipNegRaw = openEv.count ? Math.max(0, -(openEv.sumRaw / openEv.count)) : 0;
+  const entryCostEstimate = [0.01, 0.02, 0.03].map(lot => {
+    const spreadUSD = Number((spread.avgRaw * lot).toFixed(2));
+    const maxSpreadUSD = Number((spread.maxRaw * lot).toFixed(2));
+    const extraSlipUSD = Number((extraSlipNegRaw * lot).toFixed(2));
+    const openSlipUSD = Number((openSlipNegRaw * lot).toFixed(2));
+    const combinedUSD = Number((spreadUSD + extraSlipUSD).toFixed(2));
+    return { lot, spreadUSD, maxSpreadUSD, extraSlipUSD, openSlipUSD, combinedUSD };
+  });
+
+  const count = filtered.length;
+  return {
+    updatedAt: new Date().toISOString(),
+    envCounts,
+    fileCounts,
+    filters: { env: envFilter, event: evtFilter, days: daysParam, limit },
+    spread,
+    execQuality,
+    entryCostEstimate,
+    summary: {
+      count,
+      openCount: openEv.count,
+      openAvgRaw,
+      slAvgRaw,
+      worse,
+      better,
+      exact,
+      worsePct: count ? Number(((100 * worse) / count).toFixed(1)) : 0,
+      avgRaw: count ? Number((sumRaw / count).toFixed(2)) : 0,
+      avgAbsRaw: count ? Number((sumAbsRaw / count).toFixed(2)) : 0,
+      totalUSD: Number(sumUSD.toFixed(2)),
+      worstRaw,
+      worstUSD
+    },
+    byEvent: byEventArr,
+    byDay: byDayArr.slice(0, 60),
+    worst,
+    recent: filtered.slice(0, limit)
+  };
 }
 
 const server = http.createServer((request, response) => {

@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Slippage &amp; Entry Cost Summary</title>
+<script>
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const qTheme = params.get("theme");
+  const saved = qTheme || (() => { try { return localStorage.getItem("ea-viewer-color-scheme"); } catch (_) { return null; } })();
+  if (saved === "dark" || saved === "light" || saved === "light dark") {
+    const m = document.querySelector('meta[name="color-scheme"]');
+    if (m) m.content = saved;
+    if (saved === "dark" || saved === "light") document.documentElement.dataset.theme = saved;
+  }
+})();
+</script>
+<style>
+  :root {
+    --bg-light: #f4f6fa;
+    --bg-dark: #0b111b;
+    --surface-light: #ffffff;
+    --surface-dark: #121a27;
+    --surface2-light: #edf1f7;
+    --surface2-dark: #192334;
+    --border-light: #d7dfec;
+    --border-dark: #263348;
+    --text-light: #151d2b;
+    --text-dark: #e6edf7;
+    --muted-light: #526178;
+    --muted-dark: #93a4bd;
+    --accent-light: #155eef;
+    --accent-dark: #58a6ff;
+    --good-light: #0f7b44;
+    --good-dark: #3fb950;
+    --good-bg-light: #e7f8ef;
+    --good-bg-dark: rgba(63, 185, 80, 0.14);
+    --bad-light: #c1272d;
+    --bad-dark: #ff6b6b;
+    --bad-bg-light: #fdecec;
+    --bad-bg-dark: rgba(255, 107, 107, 0.14);
+    --warn-light: #9a6000;
+    --warn-dark: #f2b84b;
+    --warn-bg-light: #fff6e0;
+    --warn-bg-dark: rgba(242, 184, 75, 0.14);
+    --sb-track-light: #e7ecf4;
+    --sb-track-dark: #161f2e;
+    --sb-thumb-light: #7c8ca3;
+    --sb-thumb-dark: #5f728f;
+
+    --bg: var(--bg-light);
+    --surface: var(--surface-light);
+    --surface2: var(--surface2-light);
+    --border: var(--border-light);
+    --text: var(--text-light);
+    --muted: var(--muted-light);
+    --accent: var(--accent-light);
+    --good: var(--good-light);
+    --good-bg: var(--good-bg-light);
+    --bad: var(--bad-light);
+    --bad-bg: var(--bad-bg-light);
+    --warn: var(--warn-light);
+    --warn-bg: var(--warn-bg-light);
+    --sb-track: var(--sb-track-light);
+    --sb-thumb: var(--sb-thumb-light);
+
+    color-scheme: light dark;
+    accent-color: var(--accent);
+    scrollbar-color: var(--sb-thumb) var(--sb-track);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface2: var(--surface2-dark);
+      --border: var(--border-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --good: var(--good-dark);
+      --good-bg: var(--good-bg-dark);
+      --bad: var(--bad-dark);
+      --bad-bg: var(--bad-bg-dark);
+      --warn: var(--warn-dark);
+      --warn-bg: var(--warn-bg-dark);
+      --sb-track: var(--sb-track-dark);
+      --sb-thumb: var(--sb-thumb-dark);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: var(--bg-dark);
+    --surface: var(--surface-dark);
+    --surface2: var(--surface2-dark);
+    --border: var(--border-dark);
+    --text: var(--text-dark);
+    --muted: var(--muted-dark);
+    --accent: var(--accent-dark);
+    --good: var(--good-dark);
+    --good-bg: var(--good-bg-dark);
+    --bad: var(--bad-dark);
+    --bad-bg: var(--bad-bg-dark);
+    --warn: var(--warn-dark);
+    --warn-bg: var(--warn-bg-dark);
+    --sb-track: var(--sb-track-dark);
+    --sb-thumb: var(--sb-thumb-dark);
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+
+  @supports (color: light-dark(white, black)) {
+    :root {
+      --bg: light-dark(var(--bg-light), var(--bg-dark));
+      --surface: light-dark(var(--surface-light), var(--surface-dark));
+      --surface2: light-dark(var(--surface2-light), var(--surface2-dark));
+      --border: light-dark(var(--border-light), var(--border-dark));
+      --text: light-dark(var(--text-light), var(--text-dark));
+      --muted: light-dark(var(--muted-light), var(--muted-dark));
+      --accent: light-dark(var(--accent-light), var(--accent-dark));
+      --good: light-dark(var(--good-light), var(--good-dark));
+      --good-bg: light-dark(var(--good-bg-light), var(--good-bg-dark));
+      --bad: light-dark(var(--bad-light), var(--bad-dark));
+      --bad-bg: light-dark(var(--bad-bg-light), var(--bad-bg-dark));
+      --warn: light-dark(var(--warn-light), var(--warn-dark));
+      --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+      --sb-track: light-dark(var(--sb-track-light), var(--sb-track-dark));
+      --sb-thumb: light-dark(var(--sb-thumb-light), var(--sb-thumb-dark));
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 12px 14px 20px;
+    font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap { width: 100%; max-width: none; margin: 0; }
+  body.embedded { padding: 10px 12px 16px; }
+  body.embedded header.top { display: none; }
+
+  header.top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-block-end: 12px;
+  }
+  header.top h1 { margin: 0; font-size: 1.25rem; }
+  header.top p { margin: 2px 0 0; font-size: 0.84rem; color: var(--muted); }
+  .back { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.84rem; }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-block-end: 14px;
+  }
+  .bar label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  select, input[type="search"], button {
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--text);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  .spacer { flex: 1; }
+  .muted { font-size: 0.78rem; color: var(--muted); }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-block-end: 14px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi b { display: block; font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-block-end: 4px; }
+  .kpi .val { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+  .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-block-start: 4px; }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+  .warn { color: var(--warn); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 12px;
+    margin-block-end: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-block-end: 14px;
+  }
+  .grid-2 .card { margin-block-end: 0; }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 8px;
+  }
+  .card h2 { margin: 0; font-size: 0.94rem; }
+  .inline-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  .table-wrapper {
+    overflow-x: auto;
+    overflow-y: visible;
+    max-inline-size: 100%;
+    container-type: inline-size;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    scrollbar-color: var(--sb-thumb) var(--sb-track);
+  }
+  @supports not (scrollbar-color: auto) {
+    .table-wrapper { scrollbar-width: auto; }
+    .table-wrapper::-webkit-scrollbar { width: 9px; height: 9px; }
+    .table-wrapper::-webkit-scrollbar-thumb { background: var(--sb-thumb); border-radius: 5px; }
+    .table-wrapper::-webkit-scrollbar-track { background: var(--sb-track); }
+  }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.82rem; }
+  caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  thead { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface2); }
+  th, td { padding: 7px 10px; text-align: left; border-block-end: 1px solid var(--border); white-space: nowrap; }
+  thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 700; }
+  thead th[data-sort] { cursor: pointer; user-select: none; }
+  thead th[data-sort]:hover { color: var(--accent); }
+  tbody tr:last-child td, tbody tr:last-child th { border-block-end: 0; }
+  tbody tr:hover td, tbody tr:hover th { background: var(--surface2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+  }
+  .b-ok { background: var(--good-bg); color: var(--good); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .b-bad { background: var(--bad-bg); color: var(--bad); }
+  .b-muted { background: var(--surface2); color: var(--muted); }
+
+  .bar-bg { inline-size: 72px; block-size: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; display: inline-block; vertical-align: middle; }
+  .bar-fill { block-size: 100%; background: var(--bad); display: block; }
+  .empty { text-align: center; color: var(--muted); padding: 18px 10px !important; }
+  .status-err { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; margin-block-end: 12px; display: none; }
+
+  details.more {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+  details.more > summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.9rem;
+    list-style-position: inside;
+    color: var(--text);
+  }
+  details.more > summary span { font-weight: 400; color: var(--muted); font-size: 0.8rem; margin-inline-start: 6px; }
+  details.more[open] > summary { margin-block-end: 12px; }
+  .sub-h { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); }
+
+  @container (width < 560px) {
+    table.stack, table.stack thead, table.stack tbody, table.stack tr, table.stack th, table.stack td { display: block; }
+    table.stack thead { display: none; }
+    table.stack tr { margin-block-end: 8px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    table.stack td, table.stack th { display: flex; justify-content: space-between; gap: 8px; white-space: normal; text-align: left !important; }
+    #tbl-recent td:nth-child(2)::before { content: "Event: "; color: var(--muted); font-weight: 600; }
+    #tbl-recent td:nth-child(3)::before { content: "Order: "; color: var(--muted); font-weight: 600; }
+    #tbl-recent td:nth-child(4)::before { content: "Target → Fill: "; color: var(--muted); font-weight: 600; }
+    #tbl-recent td:nth-child(5)::before { content: "Slip USD: "; color: var(--muted); font-weight: 600; }
+    #tbl-recent td:nth-child(6)::before { content: "Result: "; color: var(--muted); font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Server Errors &amp; Slippage</h1>
+      <p>Main focus: <strong>real MT4 server errors</strong> (from <code class="mono">*.log</code> + <code class="mono">*_ExecQuality.csv</code>) &middot; Spread &amp; slippage secondary</p>
+    </div>
+    <a class="back" href="/">&larr; Back to Log Viewer</a>
+  </header>
+
+  <div class="bar" role="search" aria-label="Slippage filters">
+    <label>Account
+      <select id="f-env">
+        <option value="DEMO" selected>DEMO</option>
+        <option value="LIVE">LIVE</option>
+        <option value="TESTER">TESTER</option>
+        <option value="ALL">ALL</option>
+      </select>
+    </label>
+    <label>Window
+      <select id="f-days">
+        <option value="ALL">All Days</option>
+        <option value="1">Today</option>
+        <option value="7">7 Days</option>
+        <option value="30">30 Days</option>
+      </select>
+    </label>
+    <label>Auto
+      <select id="f-refresh">
+        <option value="0">Off</option>
+        <option value="15000">15s</option>
+        <option value="30000" selected>30s</option>
+        <option value="60000">60s</option>
+      </select>
+    </label>
+    <button type="button" id="btn-refresh">Refresh</button>
+    <button type="button" id="btn-export">CSV</button>
+    <span class="spacer"></span>
+    <span class="muted" id="meta-info">Loading…</span>
+  </div>
+
+  <div class="status-err" id="err-box" role="alert"></div>
+
+  <!-- 4 Simple At-a-Glance KPIs (Server Errors first) -->
+  <section class="kpis" aria-label="Key summary">
+    <div class="kpi">
+      <b>Total Server Errors</b>
+      <div class="val mono" id="k-err-total">—</div>
+      <div class="sub" id="k-err-sub">From *.log + *_ExecQuality.csv</div>
+    </div>
+    <div class="kpi">
+      <b>Live Success Rate</b>
+      <div class="val mono" id="k-rate">—</div>
+      <div class="sub" id="k-rate-sub">Starts on LIVE 1039 reload</div>
+    </div>
+    <div class="kpi">
+      <b>Broker Spread</b>
+      <div class="val mono" id="k-spread">—</div>
+      <div class="sub" id="k-spread-sub">From [SYMBOL_SPECS] logs</div>
+    </div>
+    <div class="kpi">
+      <b>Typical Cost (0.02L)</b>
+      <div class="val mono" id="k-cost02">—</div>
+      <div class="sub" id="k-cost02-sub">Spread + avg slip vs $0.20</div>
+    </div>
+  </section>
+
+  <!-- MAIN FOCUS #1: Server Errors Breakdown -->
+  <section class="card" aria-labelledby="h-errs">
+    <div class="card-head">
+      <h2 id="h-errs">Server Error Reasons &amp; Fix Hints</h2>
+      <span class="muted" id="err-meta">Loading…</span>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="cap-errs" class="table-wrapper">
+      <table>
+        <caption id="cap-errs">Server error summary and fix hints</caption>
+        <thead>
+          <tr>
+            <th>Error</th>
+            <th class="num">Count</th>
+            <th>Operations</th>
+            <th>Source</th>
+            <th>What to Fix</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-errs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- MAIN FOCUS #2: Recent Server Errors Log -->
+  <section class="card" aria-labelledby="h-fails">
+    <div class="card-head">
+      <h2 id="h-fails">Recent Server Errors <span class="muted" id="fail-meta" style="font-weight:400;"></span></h2>
+      <div class="inline-tools">
+        <select id="f-err-code" aria-label="Filter error code">
+          <option value="ALL">All Errors</option>
+        </select>
+        <select id="f-fail-show" aria-label="Error rows to show">
+          <option value="25" selected>25 rows</option>
+          <option value="100">100 rows</option>
+          <option value="150">All (150)</option>
+        </select>
+        <input id="f-fail-search" type="search" placeholder="Op / ticket / detail…" style="width:165px;">
+      </div>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="cap-fails" class="table-wrapper">
+      <table>
+        <caption id="cap-fails">Recent server errors from EA logs and execution CSV</caption>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Op</th>
+            <th>Ticket</th>
+            <th>Error</th>
+            <th class="num">Spread / Lat</th>
+            <th>Src</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-fails"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Secondary Compact Card: Entry Cost vs $0.20 -->
+  <section class="card" aria-labelledby="h-cost">
+    <div class="card-head">
+      <h2 id="h-cost">Cost per Order vs $0.20 <span class="muted" id="k-slip-inline" style="font-weight:400;"></span></h2>
+      <span class="muted" id="open-note"></span>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="cap-cost" class="table-wrapper">
+      <table>
+        <caption id="cap-cost">Entry cost by lot size versus $0.20</caption>
+        <thead>
+          <tr>
+            <th>Lot</th>
+            <th class="num">Spread</th>
+            <th class="num">Avg Slip</th>
+            <th class="num">Total</th>
+            <th>vs $0.20</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-cost"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Slippage details collapsed by default so Server Errors stay #1 -->
+  <details class="more">
+    <summary>Slippage Details <span>Recent fills &middot; Daily summary &middot; Top 15 worst spikes</span></summary>
+    <div class="card-head" style="margin-block-end:8px;">
+      <h3 class="sub-h" style="margin:0;">Recent Fills <span class="muted" id="recent-meta" style="font-weight:400;"></span></h3>
+      <div class="inline-tools">
+        <select id="f-event" aria-label="Filter event">
+          <option value="ALL">All Events</option>
+          <option value="OPEN">OPEN</option>
+          <option value="CLOSE">CLOSE</option>
+          <option value="SL">SL</option>
+          <option value="TP">TP</option>
+        </select>
+        <select id="f-show" aria-label="Rows to display">
+          <option value="25" selected>25 rows</option>
+          <option value="100">100 rows</option>
+          <option value="500">All (500)</option>
+        </select>
+        <input id="f-search" type="search" placeholder="Ticket / note…" style="width:140px;">
+      </div>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="cap-recent" class="table-wrapper" style="margin-block-end:12px;">
+      <table id="tbl-recent" class="stack">
+        <caption id="cap-recent">Recent order fills and slippage</caption>
+        <thead>
+          <tr>
+            <th data-sort="time">Time</th>
+            <th data-sort="event">Event</th>
+            <th>Order</th>
+            <th>Target &rarr; Fill</th>
+            <th class="num" data-sort="slipUSD">Slip USD</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-recent"></tbody>
+      </table>
+    </div>
+    <div class="grid-2" style="margin-block-end:0;">
+      <div>
+        <h3 class="sub-h">Daily Slippage Summary</h3>
+        <div tabindex="0" role="region" aria-labelledby="cap-daily" class="table-wrapper">
+          <table>
+            <caption id="cap-daily">Daily slippage totals</caption>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th class="num">Fills</th>
+                <th class="num">Avg Raw</th>
+                <th class="num">Total USD</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-daily"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 class="sub-h">Top 15 Worst Slippages</h3>
+        <div tabindex="0" role="region" aria-labelledby="cap-worst" class="table-wrapper">
+          <table>
+            <caption id="cap-worst">Top 15 worst execution slippages</caption>
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Time</th>
+                <th>Event</th>
+                <th class="num">Raw</th>
+                <th class="num">USD</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-worst"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </details>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  if (window.self !== window.top) document.body.classList.add("embedded");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  const fmtRaw = v => Math.abs(v) < 0.005 ? "$0.00r" : ((v > 0 ? "+" : "-") + "$" + Math.abs(v).toFixed(2) + "r");
+  const fmtUSD = v => Math.abs(v) < 0.005 ? "$0.00" : ((v > 0 ? "+" : "-") + "$" + Math.abs(v).toFixed(2));
+  const clsVal = v => (v < -0.005 ? "neg" : (v > 0.005 ? "pos" : ""));
+
+  let lastData = null;
+  let sortCol = "time";
+  let sortDir = -1;
+
+  function applyTheme(val) {
+    const m = document.querySelector('meta[name="color-scheme"]');
+    if (m && (val === "light" || val === "dark" || val === "light dark")) m.content = val;
+    if (val === "dark" || val === "light") document.documentElement.dataset.theme = val;
+    else delete document.documentElement.dataset.theme;
+  }
+  window.addEventListener("message", e => {
+    if (e.origin !== window.location.origin) return;
+    if (e.data && e.data.type === "ea-theme") applyTheme(e.data.value);
+  });
+
+  function notifyParentHeight() {
+    if (window.self === window.top) return;
+    const h = Math.ceil(Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+    window.parent.postMessage({ type: "ea-slippage-height", height: h }, window.location.origin);
+  }
+  if (window.self !== window.top && "ResizeObserver" in window) {
+    new ResizeObserver(() => requestAnimationFrame(notifyParentHeight)).observe(document.body);
+  }
+
+  function renderRecent() {
+    const tbody = $("tbody-recent");
+    if (!lastData) return;
+    const q = ($("f-search").value || "").trim().toLowerCase();
+    const maxRows = Number($("f-show").value) || 25;
+    let rows = lastData.recent || [];
+    if (q) rows = rows.filter(r => String(r.ticket).includes(q) || (r.comment || "").toLowerCase().includes(q) || (r.event || "").toLowerCase().includes(q));
+    rows = [...rows].sort((a, b) => {
+      const av = a[sortCol], bv = b[sortCol];
+      if (typeof av === "number" && typeof bv === "number") return (av - bv) * sortDir;
+      return String(av || "").localeCompare(String(bv || "")) * sortDir;
+    });
+    const shown = rows.slice(0, maxRows);
+    $("recent-meta").textContent = `(${shown.length} of ${rows.length})`;
+    if (!shown.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">No fills match.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = shown.map(r => {
+      const slipTiny = r.slipRaw < -0.01 && Math.abs(r.slipUSD) < 0.005;
+      const resBadge = r.slipRaw < -0.01
+        ? `<span class="badge b-bad">${slipTiny ? esc(fmtRaw(r.slipRaw)) : "Slipped"}</span>`
+        : (r.slipRaw > 0.01 ? '<span class="badge b-ok">Better</span>' : '<span class="badge b-muted">Exact</span>');
+      const tip = `#${r.ticket} | ${r.env} | ${r.source === "slippage_csv" ? "LIVE CSV" : "HIST SL/TP"} | Raw ${fmtRaw(r.slipRaw)} | ${r.comment}`;
+      return `<tr title="${esc(tip)}">
+        <th class="mono">${esc(r.time.slice(5, 19))}</th>
+        <td class="mono">${esc(r.event)}</td>
+        <td class="mono">${esc(r.type)} ${Number(r.lots).toFixed(2)}L</td>
+        <td class="mono">${Number(r.reqPx).toFixed(2)} &rarr; ${Number(r.fillPx).toFixed(2)}</td>
+        <td class="num mono ${clsVal(r.slipUSD)}">${fmtUSD(r.slipUSD)}</td>
+        <td>${resBadge}</td>
+      </tr>`;
+    }).join("");
+    requestAnimationFrame(notifyParentHeight);
+  }
+
+  function renderFailures() {
+    if (!lastData) return;
+    const eq = lastData.execQuality || { recentFailures: [] };
+    const codeSel = $("f-err-code").value || "ALL";
+    const maxRows = Number($("f-fail-show").value) || 25;
+    const q = ($("f-fail-search").value || "").trim().toLowerCase();
+    let rows = eq.recentFailures || [];
+    if (codeSel !== "ALL") rows = rows.filter(r => String(r.errCode) === codeSel);
+    if (q) rows = rows.filter(r =>
+      String(r.ticket).includes(q) ||
+      (r.action || "").toLowerCase().includes(q) ||
+      (r.errText || "").toLowerCase().includes(q) ||
+      (r.comment || "").toLowerCase().includes(q) ||
+      (r.caller || "").toLowerCase().includes(q)
+    );
+    const shown = rows.slice(0, maxRows);
+    $("fail-meta").textContent = `(${shown.length} of ${rows.length})`;
+    $("tbody-fails").innerHTML = shown.length
+      ? shown.map(f => {
+          const srcLbl = f.source === "log_error" ? '<span class="badge b-warn">LOG</span>' : '<span class="badge b-ok">CSV</span>';
+          const sprLat = [f.spreadPts > 0 ? `${f.spreadPts}p` : "", f.latencyMs > 0 ? `${f.latencyMs}ms` : ""].filter(Boolean).join(" / ") || "—";
+          const detail = f.comment || f.caller || "";
+          return `<tr>
+            <th class="mono">${esc(f.time.slice(5, 19))}</th>
+            <td class="mono">${esc(f.action)}</td>
+            <td class="mono">${f.ticket > 0 ? "#" + esc(f.ticket) : "NEW"}</td>
+            <td class="mono neg">${esc(f.errCode)} ${esc(f.errText)}</td>
+            <td class="num mono">${esc(sprLat)}</td>
+            <td>${srcLbl}</td>
+            <td class="mono" style="max-inline-size:320px;overflow:hidden;text-overflow:ellipsis;" title="${esc(detail)}">${esc(detail)}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="7" class="empty">${lastData.execQuality ? "No server errors match." : "Restart EA_Log_Viewer_Server.js to load historical *.log errors."}</td></tr>`;
+    requestAnimationFrame(notifyParentHeight);
+  }
+
+  function renderAll(d) {
+    lastData = d;
+    const s = d.summary || {};
+    const sp = d.spread || { samples: 0, avgPts: 0, maxPts: 0, avgRaw: 0 };
+    const eq = d.execQuality || { fileCount: 0, logFilesScanned: 0, total: 0, ok: 0, fail: 0, csvFail: 0, logFail: 0, totalErrors: 0, successRate: 0, avgLatencyMs: 0, byError: [], recentFailures: [] };
+    const costs = d.entryCostEstimate || [];
+    const c02 = costs.find(c => Math.abs(c.lot - 0.02) < 0.001) || costs[0];
+    const totalErrs = eq.totalErrors != null ? eq.totalErrors : (eq.fail || 0);
+
+    $("meta-info").textContent = `${totalErrs} errors · ${s.count || 0} fills · Updated ${new Date(d.updatedAt).toLocaleTimeString()}`;
+
+    // 4 Simple KPIs (Server Errors first)
+    $("k-err-total").textContent = String(totalErrs);
+    $("k-err-total").className = "val mono " + (totalErrs === 0 ? "pos" : "neg");
+    const topErr = (eq.byError || [])[0];
+    $("k-err-sub").textContent = topErr
+      ? `Top: Err ${topErr.errCode} (${topErr.count}x) · CSV:${eq.csvFail || 0} LOG:${eq.logFail || 0}`
+      : (eq.logFilesScanned ? "0 errors across scanned logs" : "Restart log server for *.log errors");
+
+    if (eq.total > 0) {
+      $("k-rate").textContent = `${eq.successRate.toFixed(1)}%`;
+      $("k-rate").className = "val mono " + (eq.successRate >= 98 ? "pos" : (eq.successRate >= 90 ? "warn" : "neg"));
+      $("k-rate-sub").textContent = `${eq.ok} OK · ${eq.csvFail || eq.fail} Fail · ${eq.avgLatencyMs}ms avg`;
+    } else {
+      $("k-rate").textContent = "Pending";
+      $("k-rate").className = "val mono";
+      $("k-rate-sub").textContent = "Starts on LIVE 1039 reload";
+    }
+
+    if (sp.samples) {
+      $("k-spread").textContent = `$${sp.avgRaw.toFixed(2)}r`;
+      $("k-spread-sub").textContent = `Avg ${sp.avgPts} pts · Max ${sp.maxPts} pts`;
+    } else {
+      $("k-spread").textContent = "—";
+      $("k-spread-sub").textContent = d.spread ? "No spread logs yet" : "Restart log server";
+    }
+
+    if (c02 && sp.samples) {
+      $("k-cost02").textContent = `~$${c02.combinedUSD.toFixed(2)}`;
+      $("k-cost02").className = "val mono " + (c02.combinedUSD < 0.17 ? "pos" : (c02.combinedUSD <= 0.24 ? "warn" : "neg"));
+      $("k-cost02-sub").textContent = `Spread $${c02.spreadUSD.toFixed(2)} + Slip $${c02.extraSlipUSD.toFixed(2)}`;
+    } else if (c02) {
+      $("k-cost02").textContent = `~$${c02.extraSlipUSD.toFixed(2)}`;
+      $("k-cost02").className = "val mono";
+      $("k-cost02-sub").textContent = "Slip only (no spread log)";
+    } else {
+      $("k-cost02").textContent = "—";
+      $("k-cost02-sub").textContent = d.entryCostEstimate ? "No data" : "Restart log server";
+    }
+
+    // Populate error code filter dropdown (preserve choice if still present)
+    const errSel = $("f-err-code");
+    const prevErrVal = errSel.value || "ALL";
+    errSel.innerHTML = '<option value="ALL">All Errors</option>' +
+      (eq.byError || []).map(e => `<option value="${esc(e.errCode)}">Err ${esc(e.errCode)} (${e.count})</option>`).join("");
+    if ([...errSel.options].some(o => o.value === prevErrVal)) errSel.value = prevErrVal;
+
+    // Server Errors breakdown table
+    $("err-meta").textContent = `${totalErrs} total (${eq.logFilesScanned || 0} *.log + ${eq.fileCount || 0} *_ExecQuality.csv)`;
+    $("tbody-errs").innerHTML = (eq.byError || []).length
+      ? eq.byError.map(e => `<tr>
+          <th class="mono neg">${esc(e.errCode)} ${esc(e.errText)}</th>
+          <td class="num mono">${e.count}</td>
+          <td class="mono">${esc(e.actionsText || "—")}</td>
+          <td class="mono">${esc(e.sourcesText || "CSV")}</td>
+          <td>${esc(e.hint)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="5" class="empty">${(eq.logFilesScanned || eq.fileCount) ? "All OK — no server errors recorded." : "Restart EA_Log_Viewer_Server.js to scan *.log errors."}</td></tr>`;
+
+    // Cost table
+    $("k-slip-inline").textContent = `· Avg SL/TP slip: ${fmtRaw(s.avgRaw || 0)} (${(s.worsePct || 0).toFixed(0)}% slipped)`;
+    $("open-note").textContent = (s.openCount || 0) > 0 ? `${s.openCount} live OPEN fills` : "Live OPEN pending";
+    $("tbody-cost").innerHTML = costs.length
+      ? costs.map(c => {
+          const pill = !sp.samples
+            ? '<span class="badge b-muted">—</span>'
+            : (c.combinedUSD < 0.17
+                ? '<span class="badge b-ok">Less</span>'
+                : (c.combinedUSD <= 0.24 ? '<span class="badge b-warn">~$0.20</span>' : '<span class="badge b-bad">More</span>'));
+          return `<tr>
+            <th class="mono">${c.lot.toFixed(2)}L</th>
+            <td class="num mono">${sp.samples ? `-$${c.spreadUSD.toFixed(2)}` : "—"}</td>
+            <td class="num mono">-$${c.extraSlipUSD.toFixed(2)}</td>
+            <td class="num mono"><strong>-$${(sp.samples ? c.combinedUSD : c.extraSlipUSD).toFixed(2)}</strong></td>
+            <td>${pill}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="5" class="empty">${d.entryCostEstimate ? "No data." : "Restart EA_Log_Viewer_Server.js to load Spread &amp; $0.20 cost breakdown."}</td></tr>`;
+
+    // Collapsed slippage details
+    const maxAbsDay = Math.max(1, ...(d.byDay || []).map(x => Math.abs(x.avgRaw)));
+    $("tbody-daily").innerHTML = (d.byDay || []).length
+      ? d.byDay.map(dy => {
+          const pct = Math.min(100, (Math.abs(Math.min(0, dy.avgRaw)) / maxAbsDay) * 100);
+          return `<tr>
+            <th class="mono">${esc(dy.day)}</th>
+            <td class="num mono">${dy.count}</td>
+            <td class="num mono ${clsVal(dy.avgRaw)}">${fmtRaw(dy.avgRaw)}</td>
+            <td class="num mono ${clsVal(dy.sumUSD)}">${fmtUSD(dy.sumUSD)}</td>
+            <td><span class="bar-bg" aria-hidden="true"><span class="bar-fill" style="inline-size:${pct.toFixed(1)}%"></span></span></td>
+          </tr>`;
+        }).join("")
+      : '<tr><td colspan="5" class="empty">No daily records.</td></tr>';
+
+    $("tbody-worst").innerHTML = (d.worst || []).length
+      ? d.worst.map(w => `<tr>
+          <th class="mono">#${esc(w.ticket)}</th>
+          <td class="mono">${esc(w.time.slice(5, 16))}</td>
+          <td class="mono">${esc(w.event)}</td>
+          <td class="num mono neg">${fmtRaw(w.slipRaw)}</td>
+          <td class="num mono neg">${fmtUSD(w.slipUSD)}</td>
+        </tr>`).join("")
+      : '<tr><td colspan="5" class="empty">No negative slippage spikes.</td></tr>';
+
+    renderFailures();
+    renderRecent();
+  }
+
+  async function load() {
+    const errBox = $("err-box");
+    errBox.style.display = "none";
+    const qs = new URLSearchParams({
+      env: $("f-env").value,
+      event: $("f-event").value,
+      days: $("f-days").value,
+      limit: "500"
+    });
+    try {
+      const r = await fetch(`/api/slippage?${qs}`, { cache: "no-store" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      renderAll(await r.json());
+    } catch (err) {
+      errBox.textContent = `Could not load slippage data (${err.message}). Restart EA_Log_Viewer_Server.js if needed.`;
+      errBox.style.display = "block";
+    }
+  }
+
+  function exportCsv() {
+    if (!lastData || !(lastData.recent || []).length) return;
+    const hdr = "Time,Env,Ticket,Type,Lots,Event,RequestedPrice,FillPrice,SlipRaw,SlipUSD,Source,Comment";
+    const lines = lastData.recent.map(r => [
+      r.time, r.env, r.ticket, r.type, r.lots.toFixed(2), r.event,
+      r.reqPx.toFixed(2), r.fillPx.toFixed(2), r.slipRaw.toFixed(2), r.slipUSD.toFixed(2),
+      r.source, `"${String(r.comment || "").replace(/"/g, '""')}"`
+    ].join(","));
+    const blob = new Blob([hdr + "\r\n" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Slippage_${$("f-env").value}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  let refreshTimer = null;
+  function scheduleAutoRefresh() {
+    if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+    const ms = Number($("f-refresh").value) || 0;
+    if (ms > 0) refreshTimer = setInterval(() => { if (!document.hidden) load(); }, ms);
+  }
+
+  ["f-env", "f-event", "f-days"].forEach(id => $(id).addEventListener("change", load));
+  ["f-err-code", "f-fail-show"].forEach(id => $(id).addEventListener("change", renderFailures));
+  $("f-fail-search").addEventListener("input", renderFailures);
+  ["f-show", "f-search"].forEach(id => $(id).addEventListener(id === "f-search" ? "input" : "change", renderRecent));
+  $("f-refresh").addEventListener("change", scheduleAutoRefresh);
+  $("btn-refresh").addEventListener("click", load);
+  $("btn-export").addEventListener("click", exportCsv);
+  document.querySelectorAll("#tbl-recent thead th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.sort;
+      if (sortCol === col) sortDir = -sortDir;
+      else { sortCol = col; sortDir = col === "time" ? -1 : 1; }
+      renderRecent();
+    });
+  });
+
+  document.querySelectorAll("details.more").forEach(d => d.addEventListener("toggle", () => requestAnimationFrame(notifyParentHeight)));
+  scheduleAutoRefresh();
+  load();
+})();
+</script>
+</body>
+</html>

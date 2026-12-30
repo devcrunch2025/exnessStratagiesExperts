@@ -3037,7 +3037,7 @@ void UpdateDashboard(DailyProtectionState &state)
      }
 
    w = MathMax(DashboardWidth, 375);
-   panelHeight = 726;
+   panelHeight = 744;
    x = DashboardRightGap;
    y = DashboardTopGap;
    tx = x + 12;
@@ -3636,6 +3636,35 @@ void UpdateDashboard(DailyProtectionState &state)
         }
    CreateDashboardLabel(DASH_PREFIX+"LOG_ERR", dashErrTrack, tx, y+662, 8, dashErrClr);
 
+// LIVE 1035: Latest Server Slippage Row (requested price vs actual fill price)
+   string dashSlipTxt = "";
+   color  dashSlipClr = clrSilver;
+   string dashSlipTip = "Real server slippage (negative = worse fill than requested/SL/TP). Log: " + GetActiveSlippageCsvDisplayName();
+   if(g_slipCount <= 0)
+     {
+      dashSlipTxt = "SLIPPAGE  : No fills yet (Srv req vs fill)";
+     }
+   else
+     {
+      double avg20 = GetSlippageAvgRecentRaw();
+      dashSlipTxt = StringFormat("SLIPPAGE  : %s$%.1fr (%s) | Avg20:%s$%.1fr | W:%d/%d",
+                                 (g_slipLastRaw >= 0.0 ? "+" : "-"), MathAbs(g_slipLastRaw), g_slipLastKind,
+                                 (avg20 >= 0.0 ? "+" : "-"), MathAbs(avg20), g_slipNegCount, g_slipCount);
+      dashSlipClr = (avg20 >= -1.0 ? clrLime : (avg20 >= -5.0 ? clrGold : clrTomato));
+      dashSlipTip = StringFormat("Last: #%d %s %s %.2fL req=%s fill=%s slip=%s$%.2fr (%s$%.2f) | Total=%s$%.2f (%d fills, %d worse) | Worst: #%d %s %s$%.2fr (%s$%.2f) | File: %s",
+                                 g_slipLastTicket, g_slipLastDir, g_slipLastKind, g_slipLastLots,
+                                 DoubleToString(g_slipLastReqPx, Digits), DoubleToString(g_slipLastFillPx, Digits),
+                                 (g_slipLastRaw >= 0.0 ? "+" : "-"), MathAbs(g_slipLastRaw),
+                                 (g_slipLastUSD >= 0.0 ? "+" : "-"), MathAbs(g_slipLastUSD),
+                                 (g_slipSumUSD >= 0.0 ? "+" : "-"), MathAbs(g_slipSumUSD), g_slipCount, g_slipNegCount,
+                                 g_slipWorstTicket, g_slipWorstKind,
+                                 (g_slipWorstRaw >= 0.0 ? "+" : "-"), MathAbs(g_slipWorstRaw),
+                                 (g_slipWorstUSD >= 0.0 ? "+" : "-"), MathAbs(g_slipWorstUSD),
+                                 GetActiveSlippageCsvDisplayName());
+     }
+   CreateDashboardLabel(DASH_PREFIX+"SLIP_SRV", dashSlipTxt, tx, y+678, 8, dashSlipClr);
+   ObjectSetString(0, DASH_PREFIX+"SLIP_SRV", OBJPROP_TOOLTIP, dashSlipTip);
+
 // ==========================================================
 // RESUME TRADING BUTTON (Manual unpause on chart click)
 // ==========================================================
@@ -3671,7 +3700,7 @@ void UpdateDashboard(DailyProtectionState &state)
          btnBrd  = clrLime;
         }
 
-   CreateDashboardButton(btnName, btnText, x + 20, y + 684, w - 20, 32, btnBg, btnTxt, btnBrd);
+   CreateDashboardButton(btnName, btnText, x + 20, y + 700, w - 20, 32, btnBg, btnTxt, btnBrd);
   }
 
 

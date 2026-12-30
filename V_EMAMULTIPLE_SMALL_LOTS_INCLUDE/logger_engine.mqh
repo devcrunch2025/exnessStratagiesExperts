@@ -85,6 +85,39 @@ int      g_suppressedErrorRepeats   = 0;
 int      g_loggerLastConnState      = -1;
 int      g_loggerLastTradeAllowed   = -1;
 
+// LIVE 1035: Real Server Slippage Tracker (requested price vs actual fill price)
+int      g_slipCount                = 0;
+int      g_slipNegCount             = 0;
+int      g_slipPosCount             = 0;
+double   g_slipSumRaw               = 0.0;
+double   g_slipSumUSD               = 0.0;
+double   g_slipLastRaw              = 0.0;
+double   g_slipLastUSD              = 0.0;
+double   g_slipLastReqPx            = 0.0;
+double   g_slipLastFillPx           = 0.0;
+double   g_slipLastLots             = 0.0;
+int      g_slipLastTicket           = 0;
+string   g_slipLastKind             = "";
+string   g_slipLastDir              = "";
+datetime g_slipLastTime             = 0;
+double   g_slipWorstRaw             = 0.0;
+double   g_slipWorstUSD             = 0.0;
+int      g_slipWorstTicket          = 0;
+string   g_slipWorstKind            = "";
+double   g_slipRecentRaw[20];
+int      g_slipRecentCount          = 0;
+int      g_slipRecentIdx            = 0;
+
+// LIVE 1038: Server Execution Quality (OK/FAIL, error code, latency ms, spread pts)
+int      g_execOkCount              = 0;
+int      g_execFailCount            = 0;
+double   g_execLatSumMs             = 0.0;
+int      g_execLatCount             = 0;
+uint     g_execMaxLatMs             = 0;
+int      g_execLastErr              = 0;
+uint     g_execLastLatMs            = 0;
+int      g_execLastSpreadPts        = 0;
+
 //+------------------------------------------------------------------+
 //| GetLoggerEnvMode: Returns "TESTER", "LIVE", or "DEMO"            |
 //+------------------------------------------------------------------+
@@ -233,6 +266,16 @@ string GetActiveMethodAnalyticsDisplayName()
    return GetLoggerBaseFilePrefix() + "_Methods.txt";
   }
 
+string GetActiveSlippageCsvDisplayName()
+  {
+   return GetLoggerBaseFilePrefix() + "_Slippage.csv";
+  }
+
+string GetActiveExecQualityCsvDisplayName()
+  {
+   return GetLoggerBaseFilePrefix() + "_ExecQuality.csv";
+  }
+
 //+------------------------------------------------------------------+
 //| Full relative paths (under MQL4\Files and Common\Files)          |
 //+------------------------------------------------------------------+
@@ -254,6 +297,109 @@ string GetActiveSummaryFileName()
 string GetActiveMethodAnalyticsFileName()
   {
    return GetLoggerFolderRelPath() + GetActiveMethodAnalyticsDisplayName();
+  }
+
+string GetActiveSlippageCsvFileName()
+  {
+   return GetLoggerFolderRelPath() + GetActiveSlippageCsvDisplayName();
+  }
+
+string GetActiveExecQualityCsvFileName()
+  {
+   return GetLoggerFolderRelPath() + GetActiveExecQualityCsvDisplayName();
+  }
+
+string GetSlippageCsvHeaderLine()
+  {
+   return "Time,Env,Ticket,Type,Lots,Event,RequestedPrice,FillPrice,SlipRaw,SlipUSD,Comment";
+  }
+
+string GetExecQualityCsvHeaderLine()
+  {
+   return "Time,Env,Action,Status,Ticket,Type,Lots,RequestedPrice,FillPrice,SlipRaw,SlipUSD,ErrCode,ErrText,LatencyMs,SpreadPts,Caller,Comment";
+  }
+
+double GetSlippageAvgRecentRaw()
+  {
+   if(g_slipRecentCount <= 0)
+      return 0.0;
+   double s = 0.0;
+   for(int i = 0; i < g_slipRecentCount; i++)
+      s += g_slipRecentRaw[i];
+   return s / (double)g_slipRecentCount;
+  }
+
+double GetSlippageAvgAllRaw()
+  {
+   return (g_slipCount > 0) ? (g_slipSumRaw / (double)g_slipCount) : 0.0;
+  }
+
+// Signed convention: NEGATIVE = worse fill than requested/SL/TP, POSITIVE = price improvement
+void RecordServerSlippage(int ticket, int orderType, double lots, string eventKind, double reqPx, double fillPx, string cmt)
+  {
+   if(reqPx <= 0.0 || fillPx <= 0.0 || lots <= 0.0)
+      return;
+   if(orderType != OP_BUY && orderType != OP_SELL)
+      return;
+
+   bool isBuy     = (orderType == OP_BUY);
+   bool isOpenEvt = (eventKind == "OPEN");
+   double slipRaw = isOpenEvt
+                    ? (isBuy ? (reqPx - fillPx) : (fillPx - reqPx))
+                    : (isBuy ? (fillPx - reqPx) : (reqPx - fillPx));
+
+   double tickVal = MarketInfo(Symbol(), MODE_TICKVALUE);
+   double tickSz  = MarketInfo(Symbol(), MODE_TICKSIZE);
+   double usdPerPtLot = (tickVal > 0.0 && tickSz > 0.0) ? (tickVal / tickSz) : 1.0;
+   double slipUSD = slipRaw * lots * usdPerPtLot;
+
+   g_slipCount++;
+   if(slipRaw < -0.01)      g_slipNegCount++;
+   else if(slipRaw > 0.01)  g_slipPosCount++;
+   g_slipSumRaw    += slipRaw;
+   g_slipSumUSD    += slipUSD;
+   g_slipLastRaw    = slipRaw;
+   g_slipLastUSD    = slipUSD;
+   g_slipLastReqPx  = reqPx;
+   g_slipLastFillPx = fillPx;
+   g_slipLastLots   = lots;
+   g_slipLastTicket = ticket;
+   g_slipLastKind   = eventKind;
+   g_slipLastDir    = isBuy ? "BUY" : "SELL";
+   g_slipLastTime   = TimeCurrent();
+
+   if(slipRaw < g_slipWorstRaw)
+     {
+      g_slipWorstRaw    = slipRaw;
+      g_slipWorstUSD    = slipUSD;
+      g_slipWorstTicket = ticket;
+      g_slipWorstKind   = eventKind;
+     }
+
+   g_slipRecentRaw[g_slipRecentIdx] = slipRaw;
+   g_slipRecentIdx = (g_slipRecentIdx + 1) % 20;
+   if(g_slipRecentCount < 20)
+      g_slipRecentCount++;
+
+   if(InpEnableOrderLogger)
+     {
+      EnsureDailyLogFilesReady(false);
+      string slipCsv = GetActiveSlippageCsvFileName();
+      EnsureFileHasHeader(slipCsv, GetSlippageCsvHeaderLine(), false);
+      string row = StringFormat("%s,%s,%d,%s,%.2f,%s,%s,%s,%.2f,%.2f,%s",
+                                TimeToString(g_slipLastTime, TIME_DATE|TIME_SECONDS),
+                                GetLoggerEnvMode(),
+                                ticket,
+                                g_slipLastDir,
+                                lots,
+                                eventKind,
+                                DoubleToString(reqPx, Digits),
+                                DoubleToString(fillPx, Digits),
+                                slipRaw,
+                                slipUSD,
+                                SanitizeCsvField(cmt));
+      WriteReportLineToFile(slipCsv, row, true);
+     }
   }
 
 //+------------------------------------------------------------------+
@@ -304,6 +450,69 @@ string GetMT4ErrorDescription(int err)
       case 4111: return "Shorts are not allowed in EA properties";
       default:   return "MT4 Error #" + IntegerToString(err);
      }
+  }
+
+// LIVE 1038: Logs every EA server attempt (OPEN/CLOSE/MODIFY) with OK/FAIL, error code, latency ms, and spread pts
+void RecordServerExecAttempt(string action, bool ok, int ticket, int orderType, double lots,
+                             double reqPx, double fillPx, int errCode, uint latencyMs,
+                             int spreadPts, string caller, string cmt)
+  {
+   if(ok) g_execOkCount++;
+   else   g_execFailCount++;
+   g_execLatSumMs      += (double)latencyMs;
+   g_execLatCount++;
+   if(latencyMs > g_execMaxLatMs) g_execMaxLatMs = latencyMs;
+   g_execLastErr        = ok ? 0 : errCode;
+   g_execLastLatMs      = latencyMs;
+   g_execLastSpreadPts  = spreadPts;
+
+   if(!InpEnableOrderLogger)
+      return;
+
+   string typeStr = "ORD";
+   bool isBuy = (orderType == OP_BUY || orderType == OP_BUYSTOP || orderType == OP_BUYLIMIT);
+   if(orderType == OP_BUY)            typeStr = "BUY";
+   else if(orderType == OP_SELL)      typeStr = "SELL";
+   else if(orderType == OP_BUYSTOP)   typeStr = "BUY_STOP";
+   else if(orderType == OP_SELLSTOP)  typeStr = "SELL_STOP";
+   else if(orderType == OP_BUYLIMIT)  typeStr = "BUY_LIMIT";
+   else if(orderType == OP_SELLLIMIT) typeStr = "SELL_LIMIT";
+
+   double slipRaw = 0.0, slipUSD = 0.0;
+   if(ok && (action == "OPEN" || action == "CLOSE") && (orderType == OP_BUY || orderType == OP_SELL) && reqPx > 0.0 && fillPx > 0.0 && lots > 0.0)
+     {
+      slipRaw = (action == "OPEN")
+                ? (isBuy ? (reqPx - fillPx) : (fillPx - reqPx))
+                : (isBuy ? (fillPx - reqPx) : (reqPx - fillPx));
+      double tickVal = MarketInfo(Symbol(), MODE_TICKVALUE);
+      double tickSz  = MarketInfo(Symbol(), MODE_TICKSIZE);
+      double usdPerPtLot = (tickVal > 0.0 && tickSz > 0.0) ? (tickVal / tickSz) : 1.0;
+      slipUSD = slipRaw * lots * usdPerPtLot;
+     }
+
+   string errText = ok ? "OK" : GetMT4ErrorDescription(errCode);
+   EnsureDailyLogFilesReady(false);
+   string execCsv = GetActiveExecQualityCsvFileName();
+   EnsureFileHasHeader(execCsv, GetExecQualityCsvHeaderLine(), false);
+   string row = StringFormat("%s,%s,%s,%s,%d,%s,%.2f,%s,%s,%.2f,%.2f,%d,%s,%u,%d,%s,%s",
+                             TimeToString(TimeCurrent(), TIME_DATE|TIME_SECONDS),
+                             GetLoggerEnvMode(),
+                             action,
+                             (ok ? "OK" : "FAIL"),
+                             ticket,
+                             typeStr,
+                             lots,
+                             (reqPx > 0.0 ? DoubleToString(reqPx, Digits) : "0.00"),
+                             (fillPx > 0.0 ? DoubleToString(fillPx, Digits) : "0.00"),
+                             slipRaw,
+                             slipUSD,
+                             (ok ? 0 : errCode),
+                             SanitizeCsvField(errText),
+                             latencyMs,
+                             spreadPts,
+                             SanitizeCsvField(caller),
+                             SanitizeCsvField(cmt));
+   WriteReportLineToFile(execCsv, row, true);
   }
 
 //+------------------------------------------------------------------+
@@ -453,8 +662,10 @@ void EnsureDailyLogFilesReady(bool isInitCall = false)
    string csvFile = GetActiveLogFileName();
    string logFile = GetActiveErrorLogFileName();
 
-   // Ensure daily Orders CSV has its header (reset only in Strategy Tester; never wipe LIVE/DEMO)
+   // Ensure daily Orders CSV & Slippage CSV have headers (reset only in Strategy Tester; never wipe LIVE/DEMO)
    EnsureFileHasHeader(csvFile, GetOrderCsvHeaderLine(), isTesterRun);
+   EnsureFileHasHeader(GetActiveSlippageCsvFileName(), GetSlippageCsvHeaderLine(), isTesterRun);
+   EnsureFileHasHeader(GetActiveExecQualityCsvFileName(), GetExecQualityCsvHeaderLine(), isTesterRun);
 
    // Ensure daily Error/Event log file exists and append session/day banner
    string bannerSep = "====================================================================================================";
@@ -1977,6 +2188,12 @@ void LogClosedOrderRecord(int ticket)
 
    EnsureDailyLogFilesReady(false);
    WriteReportLineToFile(GetActiveLogFileName(), csvLine, true);
+
+   // LIVE 1035: Record broker [sl] / [tp] server execution slippage
+   if(StringFind(rawComment, "[sl]") >= 0 && sl > 0.0 && closePrice > 0.0)
+      RecordServerSlippage(ticket, oType, lots, "SL", sl, closePrice, rawComment);
+   else if(StringFind(rawComment, "[tp]") >= 0 && tp > 0.0 && closePrice > 0.0)
+      RecordServerSlippage(ticket, oType, lots, "TP", tp, closePrice, rawComment);
 
    double openEmaAngle30 = (aIdx >= 0) ? g_activeOrderLogInfo[aIdx].openEmaAngle30 : 0.0;
    double closeAngle30   = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
