@@ -1651,19 +1651,18 @@ server.listen(PORT, HOST, () => {
 });
 
 // ===== Dedicated Token-Protected Live Log Ingest Server (Port 1235) =====
+function isPrivateLanIp(addr) {
+  const ip = String(addr || "").replace(/^::ffff:/, "").trim();
+  if (ip === "127.0.0.1" || ip === "::1") return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(ip)) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip)) return true;
+  const m172 = ip.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
+  return false;
+}
+
 function loadOrCreateIngestToken() {
-  if (process.env.INGEST_TOKEN && process.env.INGEST_TOKEN.trim().length >= 16) {
-    return process.env.INGEST_TOKEN.trim();
-  }
-  try {
-    const existing = fsSync.readFileSync(INGEST_TOKEN_FILE, "utf8").trim();
-    if (existing.length >= 16) return existing;
-  } catch (_) {}
-  const fresh = crypto.randomBytes(24).toString("hex");
-  try {
-    fsSync.writeFileSync(INGEST_TOKEN_FILE, fresh + "\n", { encoding: "utf8", mode: 0o600 });
-  } catch (_) {}
-  return fresh;
+  return (process.env.INGEST_TOKEN || "").trim();
 }
 
 function timingSafeTokenMatch(given, expected) {
@@ -1692,19 +1691,23 @@ function readRequestBodyLimited(req, maxBytes) {
 }
 
 async function handleIngestRequest(request, response, expectedToken) {
+  const remoteIp = String(request.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+  if (!isPrivateLanIp(remoteIp)) {
+    sendJson(response, 403, { error: "Forbidden: private LAN only." });
+    return;
+  }
   const reqUrl = new URL(request.url || "/", "http://127.0.0.1");
   if (request.method === "GET" && reqUrl.pathname === "/api/ingest/health") {
     sendJson(response, 200, { ok: true, service: "ea-live-log-ingest" });
     return;
   }
   if (request.method === "POST" && reqUrl.pathname === "/api/ingest/heartbeat") {
-    const token = request.headers["x-log-token"];
-    if (!timingSafeTokenMatch(token, expectedToken)) {
+    if (expectedToken && !timingSafeTokenMatch(request.headers["x-log-token"], expectedToken)) {
       sendJson(response, 401, { error: "Unauthorized: invalid X-Log-Token." });
       return;
     }
     ingestStatus.lastPushAt = Date.now();
-    ingestStatus.lastClientIp = String(request.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+    ingestStatus.lastClientIp = remoteIp;
     sendJson(response, 200, { ok: true, connected: true });
     return;
   }
@@ -1712,8 +1715,7 @@ async function handleIngestRequest(request, response, expectedToken) {
     sendJson(response, 404, { error: "Not found." });
     return;
   }
-  const token = request.headers["x-log-token"];
-  if (!timingSafeTokenMatch(token, expectedToken)) {
+  if (expectedToken && !timingSafeTokenMatch(request.headers["x-log-token"], expectedToken)) {
     sendJson(response, 401, { error: "Unauthorized: invalid X-Log-Token." });
     return;
   }
@@ -1800,7 +1802,6 @@ if (INGEST_PORT > 0 && require.main === module) {
     console.error(`Could not start Live log ingest server on ${INGEST_HOST}:${INGEST_PORT}:`, err.message);
   });
   ingestServer.listen(INGEST_PORT, INGEST_HOST, () => {
-    console.log(`Live Log Ingest API: http://${INGEST_HOST}:${INGEST_PORT}/api/ingest/live-log`);
-    console.log(`Ingest Token file:   ${INGEST_TOKEN_FILE}`);
+    console.log(`Live Log Ingest API: http://${INGEST_HOST}:${INGEST_PORT}/api/ingest/live-log (private LAN, ${ingestToken ? "token ON" : "no token"})`);
   });
 }

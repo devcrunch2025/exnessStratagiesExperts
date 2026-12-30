@@ -27,12 +27,16 @@ if (-not $WatchDir) {
   elseif (Test-Path $cand2) { $WatchDir = $cand2 }
   else { $WatchDir = $cand1 }
 }
-if (-not $ServerUrl) { $ServerUrl = Read-Host "Enter Viewer PC ingest URL (e.g. http://192.168.1.117:1235)" }
-if (-not $Token)     { $Token     = Read-Host "Enter X-Log-Token (from htmlreports\.log_ingest_token on Viewer PC)" }
+if (-not $ServerUrl -or ($ServerUrl -notmatch '^https?://')) {
+  $ServerUrl = "http://192.168.1.117:1235"
+  $Token = ""
+  @{ serverUrl = $ServerUrl; watchDir = $WatchDir } | ConvertTo-Json | Set-Content -Path $CfgPath -Encoding UTF8
+  Write-Host "Reset config to $ServerUrl (no token)." -ForegroundColor Cyan
+}
 
 $ServerUrl = $ServerUrl.TrimEnd("/")
 if (-not (Test-Path $CfgPath)) {
-  @{ serverUrl = $ServerUrl; token = $Token; watchDir = $WatchDir } | ConvertTo-Json | Set-Content -Path $CfgPath -Encoding UTF8
+  @{ serverUrl = $ServerUrl; watchDir = $WatchDir } | ConvertTo-Json | Set-Content -Path $CfgPath -Encoding UTF8
   Write-Host "Saved config to $CfgPath (git-ignored)." -ForegroundColor Cyan
 }
 
@@ -55,7 +59,8 @@ function Send-LogChunk([string]$fileName, [string]$mode, [byte[]]$bytes, [long]$
     offset        = $offset
     contentBase64 = [Convert]::ToBase64String($bytes)
   } | ConvertTo-Json -Compress
-  $headers = @{ "X-Log-Token" = $Token }
+  $headers = @{}
+  if ($Token) { $headers["X-Log-Token"] = $Token }
   return Invoke-RestMethod -Uri "$ServerUrl/api/ingest/live-log" -Method Post -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec 15
 }
 
@@ -146,7 +151,9 @@ while ($true) {
     } else {
       # Keep Viewer PC's green indicator alive even when logs didn't grow
       try {
-        Invoke-RestMethod -Uri "$ServerUrl/api/ingest/heartbeat" -Method Post -Headers @{ "X-Log-Token" = $Token } -ContentType "application/json" -Body "{}" -TimeoutSec 10 | Out-Null
+        $hbHeaders = @{}
+        if ($Token) { $hbHeaders["X-Log-Token"] = $Token }
+        Invoke-RestMethod -Uri "$ServerUrl/api/ingest/heartbeat" -Method Post -Headers $hbHeaders -ContentType "application/json" -Body "{}" -TimeoutSec 10 | Out-Null
       } catch {
         # Ignore 404 from older server versions
         if (-not ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404)) { throw }
