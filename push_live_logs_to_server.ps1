@@ -21,7 +21,11 @@ if ((Test-Path $CfgPath) -and (-not $ServerUrl -or -not $Token)) {
   if (-not $WatchDir -and $cfg.watchDir) { $WatchDir = $cfg.watchDir }
 }
 if (-not $WatchDir) {
-  $WatchDir = Join-Path $ExpDir "..\Files\EA_Logs\LIVE"
+  $cand1 = Join-Path $ExpDir "..\Files\EA_Logs\LIVE"
+  $cand2 = Join-Path $ExpDir "..\..\Files\EA_Logs\LIVE"
+  if (Test-Path $cand1) { $WatchDir = $cand1 }
+  elseif (Test-Path $cand2) { $WatchDir = $cand2 }
+  else { $WatchDir = $cand1 }
 }
 if (-not $ServerUrl) { $ServerUrl = Read-Host "Enter Viewer PC ingest URL (e.g. http://192.168.1.117:1235)" }
 if (-not $Token)     { $Token     = Read-Host "Enter X-Log-Token (from htmlreports\.log_ingest_token on Viewer PC)" }

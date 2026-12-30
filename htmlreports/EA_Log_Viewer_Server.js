@@ -42,7 +42,21 @@ const ingestStatus = {
   totalBytes: 0,
   lastClientIp: ""
 };
-const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
+function detectTerminalRoot(startDir) {
+  let cur = path.resolve(startDir);
+  for (let i = 0; i < 6; i++) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    if (fsSync.existsSync(path.join(cur, "MQL4", "Files")) || fsSync.existsSync(path.join(cur, "history"))) {
+      return cur;
+    }
+    cur = parent;
+  }
+  return path.resolve(startDir, "..", "..", "..");
+}
+const TERMINAL_ROOT = detectTerminalRoot(__dirname);
+const REPO_ROOT = path.resolve(__dirname, "..");
+const REPO_EA_LOGS_REL = path.relative(TERMINAL_ROOT, path.join(REPO_ROOT, "EA_Logs")).split(path.sep).join("/");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
 const STAIRCASE_DOC_FILE = path.join(__dirname, "Staircase_Strategy_Doc.html");
@@ -53,13 +67,14 @@ const SLIPPAGE_HTML_FILE = path.join(__dirname, "Slippage_History.html");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
+  REPO_EA_LOGS_REL,
   "MQL4/Experts/EA_Logs",
   "MQL4/Files/EA_Logs",
   "tester/files/EA_Logs",
   "logs",
   "MQL4/Logs",
   "tester/logs"
-];
+].filter((v, i, a) => v && !v.startsWith("..") && a.indexOf(v) === i);
 const HTML_ROUTES = new Set(["/", "/EA_Log_Viewer.html", "/tester", "/demo", "/live", "/compare", "/logs"]);
 const ALLOWED_HOSTS = new Set([`${HOST}:${PORT}`, `localhost:${PORT}`]);
 const ALLOWED_ORIGINS = new Set([`http://${HOST}:${PORT}`, `http://localhost:${PORT}`]);
@@ -752,6 +767,7 @@ async function handleRequest(request, response) {
       if (envParam === "LIVE" || envParam === "DEMO") {
         // Direct fast scan: avoids scanning 11,000+ Common/TESTER files (drops 6s -> ~3ms)
         const candidates = [
+          { relBase: `${REPO_EA_LOGS_REL}/${envParam}`, abs: path.join(REPO_ROOT, "EA_Logs", envParam), src: "terminal" },
           { relBase: `MQL4/Experts/EA_Logs/${envParam}`, abs: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", envParam), src: "terminal" },
           { relBase: `MQL4/Files/EA_Logs/${envParam}`,   abs: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", envParam),   src: "terminal" },
           { relBase: `COMMON/EA_Logs/${envParam}`,       abs: path.resolve(TERMINAL_ROOT, "..", "Common", "Files", "EA_Logs", envParam), src: "common" }
@@ -1318,8 +1334,10 @@ async function collectExecQuality(envDirs, daysParam = "ALL") {
 
 async function collectSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", daysParam = "ALL", limit = 500 } = {}) {
   const allEnvDirs = [
+    { env: "LIVE",   dir: path.join(REPO_ROOT, "EA_Logs", "LIVE") },
     { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "LIVE") },
     { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "LIVE") },
+    { env: "DEMO",   dir: path.join(REPO_ROOT, "EA_Logs", "DEMO") },
     { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "DEMO") },
     { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "DEMO") },
     { env: "TESTER", dir: path.join(TERMINAL_ROOT, "tester", "files", "EA_Logs", "TESTER") }
@@ -1714,7 +1732,7 @@ async function handleIngestRequest(request, response, expectedToken) {
     return;
   }
   const env = filename.toUpperCase().startsWith("LIVE_") ? "LIVE" : "DEMO";
-  const destDir = path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", env);
+  const destDir = path.join(REPO_ROOT, "EA_Logs", env);
   const destPath = path.resolve(destDir, filename);
   if (path.dirname(destPath) !== path.resolve(destDir)) {
     sendJson(response, 403, { error: "Forbidden path." });
