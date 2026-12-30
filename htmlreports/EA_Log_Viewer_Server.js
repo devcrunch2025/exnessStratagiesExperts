@@ -888,7 +888,8 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/report-meta") {
     try {
-      sendJson(response, 200, await reportEngine.getReportMeta());
+      const force = url.searchParams.get("refresh") === "1";
+      sendJson(response, 200, await reportEngine.getReportMeta(force));
     } catch (error) {
       console.error("Could not build report metadata:", error);
       sendJson(response, 500, { error: "Could not build report metadata." });
@@ -921,7 +922,8 @@ async function handleRequest(request, response) {
   if (url.pathname === "/api/compare") {
     try {
       const limit = Number(url.searchParams.get("limit")) || 25;
-      sendJson(response, 200, await reportEngine.buildComparison(limit));
+      const force = url.searchParams.get("refresh") === "1";
+      sendJson(response, 200, await reportEngine.buildComparison(limit, force));
     } catch (error) {
       console.error("Could not build comparison:", error);
       sendJson(response, error.statusCode || 500, { error: error.message || "Could not build comparison." });
@@ -1042,27 +1044,58 @@ async function listDirSafe(dirPath) {
 }
 
 const spreadFileCache = new Map();
+const slippageCsvFileCache = new Map();
+const ordersSlipFileCache = new Map();
+const execQualityFileCache = new Map();
+const slippageResponseCache = new Map();
+const slippageInflight = new Map();
+const SLIPPAGE_RESPONSE_TTL_MS = 5000;
 
-async function collectSpreadStats(envDirs) {
-  let samples = 0, sumPts = 0, minPts = Infinity, maxPts = -Infinity, latestPts = 0, latestFile = "", filesScanned = 0;
-  const re = /Spread=(\d+)\s*pts/g;
+function trimMapCache(map, maxEntries = 400) {
+  while (map.size > maxEntries) {
+    map.delete(map.keys().next().value);
+  }
+}
+
+async function pickUniqueEnvFiles(envDirs, nameFilter, testerCap = 60) {
+  const seenDirs = new Set();
   const pickedByName = new Map();
   for (const { env, dir } of envDirs) {
-    let files = (await listDirSafe(dir)).filter(f => f.endsWith(".log")).sort();
-    const cap = env === "TESTER" ? 30 : 60;
-    if (files.length > cap) files = files.slice(-cap);
+    const dirKey = path.resolve(dir).toLowerCase();
+    if (seenDirs.has(dirKey)) continue;
+    seenDirs.add(dirKey);
+    let files = (await listDirSafe(dir)).filter(f => nameFilter(path.basename(f))).sort();
+    if (env === "TESTER" && testerCap > 0 && files.length > testerCap) files = files.slice(-testerCap);
     for (const fp of files) {
       let st;
       try { st = await fs.stat(fp); } catch (_) { continue; }
       const key = `${env}|${path.basename(fp)}`;
       const prev = pickedByName.get(key);
       if (!prev || st.size > prev.st.size || (st.size === prev.st.size && st.mtimeMs > prev.st.mtimeMs)) {
-        pickedByName.set(key, { fp, st });
+        pickedByName.set(key, { env, fp, st });
       }
     }
   }
-  const uniqueFiles = Array.from(pickedByName.values()).sort((a, b) => path.basename(a.fp).localeCompare(path.basename(b.fp)));
-  for (const { fp, st } of uniqueFiles) {
+  return Array.from(pickedByName.values()).sort((a, b) => path.basename(a.fp).localeCompare(path.basename(b.fp)));
+}
+
+async function collectSpreadStats(envDirs) {
+  let samples = 0, sumPts = 0, minPts = Infinity, maxPts = -Infinity, latestPts = 0, latestFile = "", filesScanned = 0;
+  const re = /Spread=(\d+)\s*pts/g;
+  const uniqueFiles = await pickUniqueEnvFiles(envDirs, nm => nm.endsWith(".log"), 30);
+  // Keep historical cap of 60 logs per non-TESTER env
+  const capped = [];
+  const envCounts = new Map();
+  for (let i = uniqueFiles.length - 1; i >= 0; i--) {
+    const u = uniqueFiles[i];
+    const cap = u.env === "TESTER" ? 30 : 60;
+    const c = envCounts.get(u.env) || 0;
+    if (c >= cap) continue;
+    envCounts.set(u.env, c + 1);
+    capped.push(u);
+  }
+  capped.reverse();
+  for (const { fp, st } of capped) {
     filesScanned++;
     let entry = spreadFileCache.get(fp);
     if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
@@ -1079,6 +1112,7 @@ async function collectSpreadStats(envDirs) {
         }
       }
       entry = { mtimeMs: st.mtimeMs, size: st.size, count: c, sum: s, min: mn, max: mx, latest: last };
+      trimMapCache(spreadFileCache, 400);
       spreadFileCache.set(fp, entry);
     }
     if (entry.count > 0) {
@@ -1138,52 +1172,58 @@ async function collectHistoricalLogErrors(envDirs, daysParam = "ALL") {
   const re = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})[^\]]*\] \[([A-Z]+)\] \[ERROR\] \[Err=(\d+): ([^\]]+)\] Op=([^|]+)\| Ticket=([^|]+)\|.*?Spr=(\d+).*?Details=(.*)$/;
   const rows = [];
   let filesScanned = 0;
-  for (const { env, dir } of envDirs) {
-    let files = (await listDirSafe(dir)).filter(f => f.endsWith(".log")).sort();
-    const cap = env === "TESTER" ? 30 : 60;
-    if (files.length > cap) files = files.slice(-cap);
-    for (const fp of files) {
-      let st;
-      try { st = await fs.stat(fp); } catch (_) { continue; }
-      filesScanned++;
-      let cached = logErrorFileCache.get(fp);
-      if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
-        let text = "";
-        try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
-        const parsed = [];
-        const lines = text.split(/\r?\n/);
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          if (!line.includes("[ERROR]")) continue;
-          const m = re.exec(line);
-          if (!m) continue;
-          const tktRaw = m[6].trim().replace("#", "");
-          parsed.push({
-            time: m[1].replace(/-/g, "."),
-            env: m[2].trim(),
-            action: m[5].trim(),
-            status: "FAIL",
-            ticket: /^\d+$/.test(tktRaw) ? Number(tktRaw) : -1,
-            type: "",
-            lots: 0,
-            reqPx: 0,
-            fillPx: 0,
-            slipRaw: 0,
-            slipUSD: 0,
-            errCode: Number(m[3]) || 0,
-            errText: m[4].trim(),
-            latencyMs: 0,
-            spreadPts: Number(m[7]) || 0,
-            caller: m[5].trim(),
-            comment: m[8].trim(),
-            source: "log_error"
-          });
-        }
-        cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
-        logErrorFileCache.set(fp, cached);
+  const uniqueFiles = await pickUniqueEnvFiles(envDirs, nm => nm.endsWith(".log"), 30);
+  const capped = [];
+  const envCounts = new Map();
+  for (let i = uniqueFiles.length - 1; i >= 0; i--) {
+    const u = uniqueFiles[i];
+    const cap = u.env === "TESTER" ? 30 : 60;
+    const c = envCounts.get(u.env) || 0;
+    if (c >= cap) continue;
+    envCounts.set(u.env, c + 1);
+    capped.push(u);
+  }
+  capped.reverse();
+  for (const { fp, st } of capped) {
+    filesScanned++;
+    let cached = logErrorFileCache.get(fp);
+    if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
+      let text = "";
+      try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      const parsed = [];
+      const lines = text.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line.includes("[ERROR]")) continue;
+        const m = re.exec(line);
+        if (!m) continue;
+        const tktRaw = m[6].trim().replace("#", "");
+        parsed.push({
+          time: m[1].replace(/-/g, "."),
+          env: m[2].trim(),
+          action: m[5].trim(),
+          status: "FAIL",
+          ticket: /^\d+$/.test(tktRaw) ? Number(tktRaw) : -1,
+          type: "",
+          lots: 0,
+          reqPx: 0,
+          fillPx: 0,
+          slipRaw: 0,
+          slipUSD: 0,
+          errCode: Number(m[3]) || 0,
+          errText: m[4].trim(),
+          latencyMs: 0,
+          spreadPts: Number(m[7]) || 0,
+          caller: m[5].trim(),
+          comment: m[8].trim(),
+          source: "log_error"
+        });
       }
-      for (const r of cached.parsed) rows.push(r);
+      cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
+      trimMapCache(logErrorFileCache, 400);
+      logErrorFileCache.set(fp, cached);
     }
+    for (const r of cached.parsed) rows.push(r);
   }
   rows.sort((a, b) => b.time.localeCompare(a.time));
   let filtered = rows;
@@ -1205,55 +1245,55 @@ async function collectHistoricalLogErrors(envDirs, daysParam = "ALL") {
 async function collectExecQuality(envDirs, daysParam = "ALL") {
   const rows = [];
   const seenKeys = new Set();
-  const seenFileNames = new Set();
-  let fileCount = 0;
-  for (const { env, dir } of envDirs) {
-    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_ExecQuality.csv")).sort();
-    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
-    for (const fp of files) {
-      const fk = `${env}|${path.basename(fp)}`;
-      if (!seenFileNames.has(fk)) { seenFileNames.add(fk); fileCount++; }
+  const uniqueFiles = await pickUniqueEnvFiles(envDirs, nm => nm.endsWith("_ExecQuality.csv"), 60);
+  const fileCount = uniqueFiles.length;
+  for (const { env, fp, st } of uniqueFiles) {
+    let cached = execQualityFileCache.get(fp);
+    if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
       let text = "";
       try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      const parsed = [];
       const lines = text.split(/\r?\n/);
-      if (lines.length < 2) continue;
-      const hdr = parseSimpleCsvLine(lines[0]);
-      const idx = {};
-      hdr.forEach((h, i) => { idx[h.trim()] = i; });
-      for (let i = 1; i < lines.length; i++) {
-        if (!lines[i].trim()) continue;
-        const c = parseSimpleCsvLine(lines[i]);
-        const action = String(c[idx.Action] || "").toUpperCase();
-        const status = String(c[idx.Status] || "").toUpperCase();
-        if (!action || !status) continue;
-        const recTime = String(c[idx.Time] || "");
-        const recEnv = String(c[idx.Env] || env).toUpperCase();
-        const recTkt = Number(c[idx.Ticket]) || 0;
-        const recErr = Number(c[idx.ErrCode]) || 0;
-        const recCaller = String(c[idx.Caller] || "");
-        const dk = `${recEnv}|${recTime}|${action}|${status}|${recTkt}|${recErr}|${recCaller}`;
-        if (seenKeys.has(dk)) continue;
-        seenKeys.add(dk);
-        rows.push({
-          time: recTime,
-          env: recEnv,
-          action,
-          status,
-          ticket: recTkt,
-          type: String(c[idx.Type] || ""),
-          lots: Number(c[idx.Lots]) || 0,
-          reqPx: Number(c[idx.RequestedPrice]) || 0,
-          fillPx: Number(c[idx.FillPrice]) || 0,
-          slipRaw: Number(c[idx.SlipRaw]) || 0,
-          slipUSD: Number(c[idx.SlipUSD]) || 0,
-          errCode: recErr,
-          errText: String(c[idx.ErrText] || ""),
-          latencyMs: Number(c[idx.LatencyMs]) || 0,
-          spreadPts: Number(c[idx.SpreadPts]) || 0,
-          caller: recCaller,
-          comment: String(c[idx.Comment] || "")
-        });
+      if (lines.length >= 2) {
+        const hdr = parseSimpleCsvLine(lines[0]);
+        const idx = {};
+        hdr.forEach((h, i) => { idx[h.trim()] = i; });
+        for (let i = 1; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          const c = parseSimpleCsvLine(lines[i]);
+          const action = String(c[idx.Action] || "").toUpperCase();
+          const status = String(c[idx.Status] || "").toUpperCase();
+          if (!action || !status) continue;
+          parsed.push({
+            time: String(c[idx.Time] || ""),
+            env: String(c[idx.Env] || env).toUpperCase(),
+            action,
+            status,
+            ticket: Number(c[idx.Ticket]) || 0,
+            type: String(c[idx.Type] || ""),
+            lots: Number(c[idx.Lots]) || 0,
+            reqPx: Number(c[idx.RequestedPrice]) || 0,
+            fillPx: Number(c[idx.FillPrice]) || 0,
+            slipRaw: Number(c[idx.SlipRaw]) || 0,
+            slipUSD: Number(c[idx.SlipUSD]) || 0,
+            errCode: Number(c[idx.ErrCode]) || 0,
+            errText: String(c[idx.ErrText] || ""),
+            latencyMs: Number(c[idx.LatencyMs]) || 0,
+            spreadPts: Number(c[idx.SpreadPts]) || 0,
+            caller: String(c[idx.Caller] || ""),
+            comment: String(c[idx.Comment] || "")
+          });
+        }
       }
+      cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
+      trimMapCache(execQualityFileCache, 400);
+      execQualityFileCache.set(fp, cached);
+    }
+    for (const r of cached.parsed) {
+      const dk = `${r.env}|${r.time}|${r.action}|${r.status}|${r.ticket}|${r.errCode}|${r.caller}`;
+      if (seenKeys.has(dk)) continue;
+      seenKeys.add(dk);
+      rows.push(r);
     }
   }
   rows.sort((a, b) => b.time.localeCompare(a.time) || b.ticket - a.ticket);
@@ -1333,13 +1373,38 @@ async function collectExecQuality(envDirs, daysParam = "ALL") {
 }
 
 async function collectSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", daysParam = "ALL", limit = 500 } = {}) {
+  const cacheKey = `${envFilter}|${evtFilter}|${daysParam}|${limit}`;
+  const cachedResp = slippageResponseCache.get(cacheKey);
+  if (cachedResp && (Date.now() - cachedResp.at) < SLIPPAGE_RESPONSE_TTL_MS) {
+    return cachedResp.data;
+  }
+  if (slippageInflight.has(cacheKey)) {
+    return slippageInflight.get(cacheKey);
+  }
+  const promise = _computeSlippageHistory({ envFilter, evtFilter, daysParam, limit })
+    .then(data => {
+      trimMapCache(slippageResponseCache, 32);
+      slippageResponseCache.set(cacheKey, { at: Date.now(), data });
+      slippageInflight.delete(cacheKey);
+      return data;
+    })
+    .catch(err => {
+      slippageInflight.delete(cacheKey);
+      throw err;
+    });
+  slippageInflight.set(cacheKey, promise);
+  return promise;
+}
+
+async function _computeSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", daysParam = "ALL", limit = 500 } = {}) {
+  const commonEaLogs = path.resolve(TERMINAL_ROOT, "..", "Common", "Files", "EA_Logs");
   const allEnvDirs = [
     { env: "LIVE",   dir: path.join(REPO_ROOT, "EA_Logs", "LIVE") },
-    { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "LIVE") },
     { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "LIVE") },
+    { env: "LIVE",   dir: path.join(commonEaLogs, "LIVE") },
     { env: "DEMO",   dir: path.join(REPO_ROOT, "EA_Logs", "DEMO") },
-    { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "DEMO") },
     { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "DEMO") },
+    { env: "DEMO",   dir: path.join(commonEaLogs, "DEMO") },
     { env: "TESTER", dir: path.join(TERMINAL_ROOT, "tester", "files", "EA_Logs", "TESTER") }
   ];
   const envDirs = (envFilter && envFilter !== "ALL")
@@ -1351,99 +1416,116 @@ async function collectSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", da
   const envCounts = { LIVE: 0, DEMO: 0, TESTER: 0 };
   const fileCounts = { slippageCsv: 0, ordersCsv: 0 };
 
-  // 1. Primary source: *_Slippage.csv (exact OPEN / CLOSE / SL / TP requested-vs-fill records)
-  for (const { env, dir } of envDirs) {
-    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_Slippage.csv")).sort();
-    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
-    for (const fp of files) {
-      fileCounts.slippageCsv++;
-      const text = await fs.readFile(fp, "utf8");
+  // 1. Primary source: *_Slippage.csv (deduped by env+basename, cached per file mtime+size)
+  const slippageFiles = await pickUniqueEnvFiles(envDirs, nm => nm.endsWith("_Slippage.csv"), 60);
+  fileCounts.slippageCsv = slippageFiles.length;
+  for (const { env, fp, st } of slippageFiles) {
+    let cached = slippageCsvFileCache.get(fp);
+    if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
+      let text = "";
+      try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      const parsed = [];
       const lines = text.split(/\r?\n/);
-      if (lines.length < 2) continue;
-      const hdr = parseSimpleCsvLine(lines[0]);
-      const idx = {};
-      hdr.forEach((h, i) => { idx[h.trim()] = i; });
-      for (let i = 1; i < lines.length; i++) {
-        if (!lines[i].trim()) continue;
-        const c = parseSimpleCsvLine(lines[i]);
-        const ticket = Number(c[idx.Ticket]) || 0;
-        const event = String(c[idx.Event] || "").toUpperCase();
-        const recEnv = String(c[idx.Env] || env).toUpperCase();
-        const recTime = String(c[idx.Time] || "");
-        if (!ticket || !event) continue;
-        const key = `${recEnv}|${ticket}|${event}|${recEnv === "TESTER" ? recTime : ""}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        const rec = {
-          time: recTime,
-          env: recEnv,
-          ticket,
-          type: String(c[idx.Type] || ""),
-          lots: Number(c[idx.Lots]) || 0,
-          event,
-          reqPx: Number(c[idx.RequestedPrice]) || 0,
-          fillPx: Number(c[idx.FillPrice]) || 0,
-          slipRaw: Number(c[idx.SlipRaw]) || 0,
-          slipUSD: Number(c[idx.SlipUSD]) || 0,
-          comment: String(c[idx.Comment] || ""),
-          source: "slippage_csv"
-        };
-        allRecords.push(rec);
-        envCounts[recEnv] = (envCounts[recEnv] || 0) + 1;
+      if (lines.length >= 2) {
+        const hdr = parseSimpleCsvLine(lines[0]);
+        const idx = {};
+        hdr.forEach((h, i) => { idx[h.trim()] = i; });
+        for (let i = 1; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          const c = parseSimpleCsvLine(lines[i]);
+          const ticket = Number(c[idx.Ticket]) || 0;
+          const event = String(c[idx.Event] || "").toUpperCase();
+          const recEnv = String(c[idx.Env] || env).toUpperCase();
+          const recTime = String(c[idx.Time] || "");
+          if (!ticket || !event) continue;
+          parsed.push({
+            time: recTime,
+            env: recEnv,
+            ticket,
+            type: String(c[idx.Type] || ""),
+            lots: Number(c[idx.Lots]) || 0,
+            event,
+            reqPx: Number(c[idx.RequestedPrice]) || 0,
+            fillPx: Number(c[idx.FillPrice]) || 0,
+            slipRaw: Number(c[idx.SlipRaw]) || 0,
+            slipUSD: Number(c[idx.SlipUSD]) || 0,
+            comment: String(c[idx.Comment] || ""),
+            source: "slippage_csv"
+          });
+        }
       }
+      cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
+      trimMapCache(slippageCsvFileCache, 400);
+      slippageCsvFileCache.set(fp, cached);
+    }
+    for (const rec of cached.parsed) {
+      const key = `${rec.env}|${rec.ticket}|${rec.event}|${rec.env === "TESTER" ? rec.time : ""}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      allRecords.push(rec);
+      envCounts[rec.env] = (envCounts[rec.env] || 0) + 1;
     }
   }
 
-  // 2. Backfill source: historical *_Orders.csv ([sl] / [tp] fills not already in *_Slippage.csv)
-  for (const { env, dir } of envDirs) {
-    let files = (await listDirSafe(dir)).filter(f => f.endsWith("_Orders.csv")).sort();
-    if (env === "TESTER" && files.length > 60) files = files.slice(-60);
-    for (const fp of files) {
-      fileCounts.ordersCsv++;
-      const text = await fs.readFile(fp, "utf8");
+  // 2. Backfill source: historical *_Orders.csv ([sl]/[tp] fills, deduped & cached per file mtime+size)
+  const orderFiles = await pickUniqueEnvFiles(envDirs, nm => nm.endsWith("_Orders.csv"), 60);
+  fileCounts.ordersCsv = orderFiles.length;
+  for (const { env, fp, st } of orderFiles) {
+    let cached = ordersSlipFileCache.get(fp);
+    if (!cached || cached.mtimeMs !== st.mtimeMs || cached.size !== st.size) {
+      let text = "";
+      try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      const parsed = [];
       const lines = text.split(/\r?\n/);
-      if (lines.length < 2) continue;
-      const hdr = parseSimpleCsvLine(lines[0]);
-      const idx = {};
-      hdr.forEach((h, i) => { idx[h.trim()] = i; });
-      for (let i = 1; i < lines.length; i++) {
-        if (!lines[i].trim()) continue;
-        const c = parseSimpleCsvLine(lines[i]);
-        const cmt = String(c[idx.OrderComment] || "");
-        const isSL = cmt.includes("[sl]");
-        const isTP = !isSL && cmt.includes("[tp]");
-        if (!isSL && !isTP) continue;
-        const ticket = Number(c[idx.Ticket]) || 0;
-        const event = isSL ? "SL" : "TP";
-        const closeTime = String(c[idx.CloseTime] || "");
-        const sl = Number(c[idx.StopLoss]) || 0;
-        const tp = Number(c[idx.TakeProfit]) || 0;
-        const reqPx = isSL ? sl : tp;
-        const fillPx = Number(c[idx.ClosePrice]) || 0;
-        const lots = Number(c[idx.Lots]) || 0;
-        const type = String(c[idx.Type] || "").toUpperCase();
-        if (!ticket || reqPx <= 0 || fillPx <= 0 || lots <= 0) continue;
-        const key = `${env}|${ticket}|${event}|${env === "TESTER" ? closeTime : ""}`;
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        const slipRaw = type === "BUY" ? (fillPx - reqPx) : (reqPx - fillPx);
-        const slipUSD = Number((slipRaw * lots).toFixed(2));
-        allRecords.push({
-          time: closeTime,
-          env,
-          ticket,
-          type,
-          lots,
-          event,
-          reqPx,
-          fillPx,
-          slipRaw: Number(slipRaw.toFixed(2)),
-          slipUSD,
-          comment: cmt,
-          source: "orders_csv"
-        });
-        envCounts[env] = (envCounts[env] || 0) + 1;
+      if (lines.length >= 2) {
+        const hdr = parseSimpleCsvLine(lines[0]);
+        const idx = {};
+        hdr.forEach((h, i) => { idx[h.trim()] = i; });
+        for (let i = 1; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          const c = parseSimpleCsvLine(lines[i]);
+          const cmt = String(c[idx.OrderComment] || "");
+          const isSL = cmt.includes("[sl]");
+          const isTP = !isSL && cmt.includes("[tp]");
+          if (!isSL && !isTP) continue;
+          const ticket = Number(c[idx.Ticket]) || 0;
+          const event = isSL ? "SL" : "TP";
+          const closeTime = String(c[idx.CloseTime] || "");
+          const sl = Number(c[idx.StopLoss]) || 0;
+          const tp = Number(c[idx.TakeProfit]) || 0;
+          const reqPx = isSL ? sl : tp;
+          const fillPx = Number(c[idx.ClosePrice]) || 0;
+          const lots = Number(c[idx.Lots]) || 0;
+          const type = String(c[idx.Type] || "").toUpperCase();
+          if (!ticket || reqPx <= 0 || fillPx <= 0 || lots <= 0) continue;
+          const slipRaw = type === "BUY" ? (fillPx - reqPx) : (reqPx - fillPx);
+          const slipUSD = Number((slipRaw * lots).toFixed(2));
+          parsed.push({
+            time: closeTime,
+            env,
+            ticket,
+            type,
+            lots,
+            event,
+            reqPx,
+            fillPx,
+            slipRaw: Number(slipRaw.toFixed(2)),
+            slipUSD,
+            comment: cmt,
+            source: "orders_csv"
+          });
+        }
       }
+      cached = { mtimeMs: st.mtimeMs, size: st.size, parsed };
+      trimMapCache(ordersSlipFileCache, 400);
+      ordersSlipFileCache.set(fp, cached);
+    }
+    for (const rec of cached.parsed) {
+      const key = `${rec.env}|${rec.ticket}|${rec.event}|${rec.env === "TESTER" ? rec.time : ""}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      allRecords.push(rec);
+      envCounts[rec.env] = (envCounts[rec.env] || 0) + 1;
     }
   }
 
@@ -1776,6 +1858,11 @@ async function handleIngestRequest(request, response, expectedToken) {
   filesListCache = { at: 0, list: null };
   spreadFileCache.delete(destPath);
   logErrorFileCache.delete(destPath);
+  slippageCsvFileCache.delete(destPath);
+  ordersSlipFileCache.delete(destPath);
+  execQualityFileCache.delete(destPath);
+  slippageResponseCache.clear();
+  reportEngine.invalidateEnv(env);
 
   ingestStatus.lastPushAt = Date.now();
   ingestStatus.lastFilePushAt = ingestStatus.lastPushAt;

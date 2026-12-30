@@ -276,6 +276,12 @@ string GetActiveExecQualityCsvDisplayName()
    return GetLoggerBaseFilePrefix() + "_ExecQuality.csv";
   }
 
+string GetActiveLiveOrdersCsvDisplayName()
+  {
+   return StringFormat("%s_Acc%s_M%d_LiveOrders.csv",
+                       GetLoggerEnvMode(), GetLoggerAccountIdStr(), MagicNumber);
+  }
+
 //+------------------------------------------------------------------+
 //| Full relative paths (under MQL4\Files and Common\Files)          |
 //+------------------------------------------------------------------+
@@ -307,6 +313,11 @@ string GetActiveSlippageCsvFileName()
 string GetActiveExecQualityCsvFileName()
   {
    return GetLoggerFolderRelPath() + GetActiveExecQualityCsvDisplayName();
+  }
+
+string GetActiveLiveOrdersCsvFileName()
+  {
+   return GetLoggerFolderRelPath() + GetActiveLiveOrdersCsvDisplayName();
   }
 
 string GetSlippageCsvHeaderLine()
@@ -2431,4 +2442,137 @@ void GenerateTesterSummaryReport()
    Print(">>> Recorders: T1=$", DoubleToString(stratNet[2], 2), " | T2(LSD)=$", DoubleToString(stratNet[3], 2), " | T3(WeakEMA)=$", DoubleToString(stratNet[4], 2), " | Rev100/Hedge=$", DoubleToString(stratNet[5], 2));
    Print(">>> Error Log: ", GetActiveErrorLogFileName(), " | Detailed CSV: ", GetActiveLogFileName(), " | Summary: ", GetActiveSummaryFileName());
    Print(">>> ========================================================================");
+  }
+
+//+------------------------------------------------------------------+
+//| LiveOrdersCsvEscape: Safely quote CSV string field               |
+//+------------------------------------------------------------------+
+string LiveOrdersCsvEscape(string s)
+  {
+   StringReplace(s, "\r", " ");
+   StringReplace(s, "\n", " ");
+   StringReplace(s, "\"", "\"\"");
+   return "\"" + s + "\"";
+  }
+
+//+------------------------------------------------------------------+
+//| LiveOrderTypeLabel: MT4 Trade-tab lowercase order type label     |
+//+------------------------------------------------------------------+
+string LiveOrderTypeLabel(int oType)
+  {
+   switch(oType)
+     {
+      case OP_BUY:       return "buy";
+      case OP_SELL:      return "sell";
+      case OP_BUYLIMIT:  return "buy limit";
+      case OP_SELLLIMIT: return "sell limit";
+      case OP_BUYSTOP:   return "buy stop";
+      case OP_SELLSTOP:  return "sell stop";
+      default:           return "other";
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| WriteLiveOrdersSnapshot: Writes MT4-style Open/Pending snapshot  |
+//| atomically every 5s (LIVE/DEMO only; zero Tester overhead)       |
+//+------------------------------------------------------------------+
+void WriteLiveOrdersSnapshot(bool force = false)
+  {
+   if(IsTesting() || IsOptimization())
+      return;
+
+   static uint s_lastSnapMs = 0;
+   uint nowMs = GetTickCount();
+   if(!force && s_lastSnapMs != 0 && (uint)(nowMs - s_lastSnapMs) < 5000)
+      return;
+   s_lastSnapMs = nowMs;
+
+   string openRows = "";
+   string pendRows = "";
+   double floatingPL = 0.0;
+
+   int total = OrdersTotal();
+   for(int i = total - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      int oType = OrderType();
+      string sym = OrderSymbol();
+      int dig = (int)MarketInfo(sym, MODE_DIGITS);
+      if(dig < 0 || dig > 8) dig = Digits;
+      double bidPx = MarketInfo(sym, MODE_BID);
+      double askPx = MarketInfo(sym, MODE_ASK);
+      bool isMarket = (oType == OP_BUY || oType == OP_SELL);
+      double curPx = (oType == OP_BUY || oType == OP_SELLLIMIT || oType == OP_SELLSTOP) ? bidPx : askPx;
+      double prof = isMarket ? OrderProfit() : 0.0;
+      double swp  = isMarket ? OrderSwap() : 0.0;
+      double comm = isMarket ? OrderCommission() : 0.0;
+      if(isMarket)
+         floatingPL += (prof + swp + comm);
+
+      string line = StringFormat("%s,%d,%s,%s,%.2f,%s,%s,%s,%s,%s,%.2f,%.2f,%.2f,%d,%s\r\n",
+                                 isMarket ? "OPEN" : "PENDING",
+                                 OrderTicket(),
+                                 TimeToString(OrderOpenTime(), TIME_DATE | TIME_SECONDS),
+                                 LiveOrderTypeLabel(oType),
+                                 OrderLots(),
+                                 sym,
+                                 DoubleToString(OrderOpenPrice(), dig),
+                                 DoubleToString(OrderStopLoss(), dig),
+                                 DoubleToString(OrderTakeProfit(), dig),
+                                 DoubleToString(curPx, dig),
+                                 comm,
+                                 swp,
+                                 prof,
+                                 OrderMagicNumber(),
+                                 LiveOrdersCsvEscape(OrderComment()));
+      if(isMarket)
+         openRows += line;
+      else
+         pendRows += line;
+     }
+
+   datetime gstNow = GetLoggerNowDateTime();
+   datetime srvNow = TimeCurrent();
+   double bal = AccountBalance();
+   double eq  = AccountEquity();
+   double mgn = AccountMargin();
+   double fre = AccountFreeMargin();
+   double lvl = (mgn > 0.0) ? (eq / mgn * 100.0) : 0.0;
+   double spr = MarketInfo(Symbol(), MODE_SPREAD);
+
+   string header = StringFormat(
+      "#META|TimeGST=%04d-%02d-%02d %02d:%02d:%02d GST|TimeSrv=%s|Account=%s|Server=%s|Symbol=%s|Balance=%.2f|Equity=%.2f|Margin=%.2f|FreeMargin=%.2f|MarginLevel=%.2f|FloatingPL=%.2f|Bid=%s|Ask=%s|SpreadPts=%.0f|Magic=%d\r\n",
+      TimeYear(gstNow), TimeMonth(gstNow), TimeDay(gstNow),
+      TimeHour(gstNow), TimeMinute(gstNow), TimeSeconds(gstNow),
+      TimeToString(srvNow, TIME_DATE | TIME_SECONDS),
+      GetLoggerAccountIdStr(),
+      AccountServer(),
+      Symbol(),
+      bal, eq, mgn, fre, lvl, floatingPL,
+      DoubleToString(Bid, Digits),
+      DoubleToString(Ask, Digits),
+      spr,
+      MagicNumber
+   );
+   string payload = header +
+                    "RowType,Ticket,OpenTime,Type,Lots,Symbol,OpenPrice,SL,TP,CurrentPrice,Commission,Swap,Profit,Magic,Comment\r\n" +
+                    openRows + pendRows;
+
+   string fileName = GetActiveLiveOrdersCsvFileName();
+   int h = FileOpen(fileName, FILE_TXT | FILE_WRITE | FILE_SHARE_READ);
+   if(h != INVALID_HANDLE)
+     {
+      FileWriteString(h, payload);
+      FileClose(h);
+     }
+   if(InpLogToCommonFolder)
+     {
+      int hc = FileOpen(fileName, FILE_TXT | FILE_WRITE | FILE_SHARE_READ | FILE_COMMON);
+      if(hc != INVALID_HANDLE)
+        {
+         FileWriteString(hc, payload);
+         FileClose(hc);
+        }
+     }
   }

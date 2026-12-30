@@ -41,6 +41,7 @@ if (-not (Test-Path $CfgPath)) {
 }
 
 $state = @{}
+$stateTime = @{}
 if (Test-Path $StatePath) {
   try {
     $rawState = Get-Content $StatePath -Raw | ConvertFrom-Json
@@ -89,16 +90,23 @@ while ($true) {
       $fileUpdated = $false
       $name = $f.Name
       $len = [long]$f.Length
+      $mtime = [long]$f.LastWriteTimeUtc.Ticks
+      $isLiveSnap = ($name -match '_LiveOrders\.csv$')
       $prevOff = if ($state.ContainsKey($name)) { [long]$state[$name] } else { -1 }
+      $prevMtime = if ($stateTime.ContainsKey($name)) { [long]$stateTime[$name] } else { -1 }
 
-      if ($len -eq $prevOff) { continue }
+      if ($isLiveSnap) {
+        if ($mtime -eq $prevMtime) { continue }
+      } elseif ($len -eq $prevOff) {
+        continue
+      }
 
       # Read safely even while MT4 holds the file open for writing
       $fs = [System.IO.File]::Open($f.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
       try {
         $sendMode = "append"
         $startOff = $prevOff
-        if ($prevOff -lt 0 -or $len -lt $prevOff) {
+        if ($isLiveSnap -or $prevOff -lt 0 -or $len -lt $prevOff) {
           $sendMode = "replace"
           $startOff = 0
         }
@@ -140,6 +148,7 @@ while ($true) {
           if ($len -eq 0) { break }
         }
         if ($fileUpdated) {
+          $stateTime[$name] = $mtime
           Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Pushed $name (total $($state[$name]) bytes)" -ForegroundColor Green
         }
       } finally {

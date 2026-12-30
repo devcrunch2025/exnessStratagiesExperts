@@ -49,12 +49,19 @@ function getCommonEaLogsRoot(terminalRoot) {
 
 async function getAvailableRoots(terminalRoot, localRoots) {
   const roots = [];
+  const seen = new Set();
+  const pushRoot = (entry) => {
+    const key = path.resolve(entry.realPath).toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    roots.push(entry);
+  };
   for (const relativeRoot of localRoots) {
     try {
       const real = await fs.realpath(path.resolve(terminalRoot, relativeRoot));
       if (!isWithinDirectory(terminalRoot, real)) continue;
       const stat = await fs.stat(real);
-      if (stat.isDirectory()) roots.push({ realPath: real, isCommon: false, basePath: terminalRoot });
+      if (stat.isDirectory()) pushRoot({ realPath: real, isCommon: false, basePath: terminalRoot });
     } catch (error) {
       if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
     }
@@ -64,7 +71,7 @@ async function getAvailableRoots(terminalRoot, localRoots) {
     const realCommon = await fs.realpath(commonEaLogs);
     const stat = await fs.stat(realCommon);
     if (stat.isDirectory()) {
-      roots.push({
+      pushRoot({
         realPath: realCommon,
         isCommon: true,
         basePath: path.resolve(realCommon, "..", "..")
@@ -158,33 +165,70 @@ function parseFileDescriptor(name, relPath, source) {
   };
 }
 
+async function mapWithConcurrency(items, concurrency, fn) {
+  const limit = Math.max(1, Math.min(concurrency, items.length || 1));
+  const results = new Array(items.length);
+  let nextIdx = 0;
+  const worker = async () => {
+    while (true) {
+      const i = nextIdx++;
+      if (i >= items.length) return;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  const workers = [];
+  for (let w = 0; w < limit; w++) workers.push(worker());
+  await Promise.all(workers);
+  return results;
+}
+
 async function scanDirectoryRecursive(directory, allowedRoot, basePath, isCommon, entriesMap) {
-  const entries = await fs.readdir(directory, { withFileTypes: true });
+  let entries;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
+    throw error;
+  }
+  const subDirs = [];
+  const fileCandidates = [];
   for (const entry of entries) {
     if (entry.isSymbolicLink()) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      await scanDirectoryRecursive(fullPath, allowedRoot, basePath, isCommon, entriesMap);
+      subDirs.push(fullPath);
       continue;
     }
     if (!entry.isFile() || !LOG_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
+    if (!isWithinDirectory(allowedRoot, fullPath)) continue;
+    fileCandidates.push({ fullPath, name: entry.name });
+  }
 
-    const realPath = await fs.realpath(fullPath);
-    if (!isWithinDirectory(allowedRoot, realPath)) continue;
-    const stat = await fs.stat(realPath);
+  // Batch fs.stat calls and skip redundant per-file fs.realpath inside already-verified non-symlink dirs
+  const stats = await mapWithConcurrency(fileCandidates, 32, async item => {
+    try {
+      return await fs.stat(item.fullPath);
+    } catch {
+      return null;
+    }
+  });
 
+  for (let i = 0; i < fileCandidates.length; i++) {
+    const stat = stats[i];
+    if (!stat || !stat.isFile()) continue;
+    const { fullPath, name } = fileCandidates[i];
     let relPath;
     if (isCommon) {
-      const relWithinEaLogs = path.relative(allowedRoot, realPath).split(path.sep).join("/");
+      const relWithinEaLogs = path.relative(allowedRoot, fullPath).split(path.sep).join("/");
       relPath = `COMMON/EA_Logs/${relWithinEaLogs}`;
     } else {
-      relPath = path.relative(basePath, realPath).split(path.sep).join("/");
+      relPath = path.relative(basePath, fullPath).split(path.sep).join("/");
     }
 
-    const desc = parseFileDescriptor(path.basename(realPath), relPath, isCommon ? "common" : "terminal");
+    const desc = parseFileDescriptor(name, relPath, isCommon ? "common" : "terminal");
     desc.size = stat.size;
     desc.lastModified = stat.mtimeMs;
-    desc.realPath = realPath;
+    desc.realPath = fullPath;
 
     const existing = entriesMap.get(desc.canonicalKey);
     if (!existing) {
@@ -196,6 +240,10 @@ async function scanDirectoryRecursive(directory, allowedRoot, basePath, isCommon
       if (preferNew) entriesMap.set(desc.canonicalKey, desc);
     }
   }
+
+  for (const subDir of subDirs) {
+    await scanDirectoryRecursive(subDir, allowedRoot, basePath, isCommon, entriesMap);
+  }
 }
 
 async function listCanonicalFiles(terminalRoot, localRoots) {
@@ -203,6 +251,25 @@ async function listCanonicalFiles(terminalRoot, localRoots) {
   const map = new Map();
   for (const r of roots) {
     await scanDirectoryRecursive(r.realPath, r.realPath, r.basePath, r.isCommon, map);
+  }
+  const list = Array.from(map.values());
+  list.sort((a, b) => b.lastModified - a.lastModified || a.path.localeCompare(b.path));
+  return list;
+}
+
+async function listEnvFiles(terminalRoot, localRoots, env) {
+  const targetEnv = String(env || "").toUpperCase();
+  if (targetEnv !== "LIVE" && targetEnv !== "DEMO") {
+    return listCanonicalFiles(terminalRoot, localRoots);
+  }
+  const roots = await getAvailableRoots(terminalRoot, localRoots);
+  const map = new Map();
+  for (const r of roots) {
+    // LIVE/DEMO EA logs only live under EA_Logs/<ENV>; skip scanning 22k+ TESTER files & journal roots
+    if (path.basename(r.realPath).toUpperCase() !== "EA_LOGS") continue;
+    const envDir = path.join(r.realPath, targetEnv);
+    if (!isWithinDirectory(r.realPath, envDir)) continue;
+    await scanDirectoryRecursive(envDir, r.realPath, r.basePath, r.isCommon, map);
   }
   const list = Array.from(map.values());
   list.sort((a, b) => b.lastModified - a.lastModified || a.path.localeCompare(b.path));
@@ -1286,22 +1353,87 @@ class ReportEngine {
   constructor(terminalRoot, localRoots) {
     this.terminalRoot = terminalRoot;
     this.localRoots = localRoots;
-    this.parsedCache = new Map();
+    this.envParsedCache = new Map();
+    this.testerParsedCache = new Map();
     this.filesCache = { ts: 0, files: [] };
+    this.filesScanPromise = null;
+    this.envFilesCache = new Map();
+    this.metaCache = { ts: 0, data: null };
+    this.metaPromise = null;
+    this.compareRowCache = new Map();
+    this.versionPeekCache = new Map();
+    this.FILES_CACHE_TTL_MS = 30000;
+    this.ENV_FILES_CACHE_TTL_MS = 5000;
+    this.META_CACHE_TTL_MS = 30000;
+  }
+
+  invalidateEnv(env) {
+    const targetEnv = String(env || "").toUpperCase();
+    if (!targetEnv || targetEnv === "ALL") {
+      this.envFilesCache.clear();
+      this.filesCache = { ts: 0, files: [] };
+      this.metaCache = { ts: 0, data: null };
+      this.compareRowCache.clear();
+      return;
+    }
+    this.envFilesCache.delete(targetEnv);
+    for (const k of Array.from(this.compareRowCache.keys())) {
+      if (k.startsWith(`${targetEnv}|`)) this.compareRowCache.delete(k);
+    }
+    if (targetEnv === "TESTER") {
+      this.filesCache = { ts: 0, files: [] };
+      this.metaCache = { ts: 0, data: null };
+    }
+  }
+
+  async getEnvFiles(env, force = false) {
+    const targetEnv = String(env || "").toUpperCase();
+    if (targetEnv !== "LIVE" && targetEnv !== "DEMO") {
+      return this.getFiles(force);
+    }
+    const now = Date.now();
+    const cached = this.envFilesCache.get(targetEnv);
+    if (!force && cached && cached.files && (now - cached.ts) < this.ENV_FILES_CACHE_TTL_MS) {
+      return cached.files;
+    }
+    if (cached && cached.promise) return cached.promise;
+    const promise = listEnvFiles(this.terminalRoot, this.localRoots, targetEnv)
+      .then(files => {
+        this.envFilesCache.set(targetEnv, { ts: Date.now(), files, promise: null });
+        return files;
+      })
+      .catch(err => {
+        const prev = this.envFilesCache.get(targetEnv);
+        if (prev && prev.promise === promise) this.envFilesCache.delete(targetEnv);
+        throw err;
+      });
+    this.envFilesCache.set(targetEnv, { ts: cached ? cached.ts : 0, files: cached ? cached.files : null, promise });
+    return promise;
   }
 
   async getFiles(force = false) {
     const now = Date.now();
-    if (!force && now - this.filesCache.ts < 3000 && this.filesCache.files.length > 0) {
+    if (!force && this.filesCache.files.length > 0 && (now - this.filesCache.ts) < this.FILES_CACHE_TTL_MS) {
       return this.filesCache.files;
     }
-    const files = await listCanonicalFiles(this.terminalRoot, this.localRoots);
-    this.filesCache = { ts: now, files };
-    return files;
+    if (this.filesScanPromise) return this.filesScanPromise;
+    this.filesScanPromise = listCanonicalFiles(this.terminalRoot, this.localRoots)
+      .then(files => {
+        this.filesCache = { ts: Date.now(), files };
+        this.filesScanPromise = null;
+        return files;
+      })
+      .catch(err => {
+        this.filesScanPromise = null;
+        throw err;
+      });
+    return this.filesScanPromise;
   }
 
   async readParsedFile(desc) {
-    const cached = this.parsedCache.get(desc.realPath);
+    const isTester = desc.env === "TESTER";
+    const cache = isTester ? this.testerParsedCache : this.envParsedCache;
+    const cached = cache.get(desc.realPath);
     if (cached && cached.mtimeMs === desc.lastModified && cached.size === desc.size) {
       return cached.data;
     }
@@ -1311,16 +1443,37 @@ class ReportEngine {
     else if (desc.kind === "ea_log") data = parseEaLogText(text, desc);
     else data = text;
 
-    if (this.parsedCache.size > 1500) {
-      const oldestKey = this.parsedCache.keys().next().value;
-      this.parsedCache.delete(oldestKey);
+    const maxEntries = isTester ? 2000 : 1200;
+    if (cache.size > maxEntries) {
+      const oldestKey = cache.keys().next().value;
+      cache.delete(oldestKey);
     }
-    this.parsedCache.set(desc.realPath, { mtimeMs: desc.lastModified, size: desc.size, data });
+    cache.set(desc.realPath, { mtimeMs: desc.lastModified, size: desc.size, data });
     return data;
   }
 
-  async getReportMeta() {
-    const files = await this.getFiles(true);
+  async getReportMeta(force = false) {
+    const now = Date.now();
+    if (!force && this.metaCache.data && (now - this.metaCache.ts) < this.META_CACHE_TTL_MS) {
+      return this.metaCache.data;
+    }
+    if (!force && this.metaPromise) return this.metaPromise;
+    const promise = this._computeReportMeta(force)
+      .then(meta => {
+        this.metaCache = { ts: Date.now(), data: meta };
+        if (this.metaPromise === promise) this.metaPromise = null;
+        return meta;
+      })
+      .catch(err => {
+        if (this.metaPromise === promise) this.metaPromise = null;
+        throw err;
+      });
+    this.metaPromise = promise;
+    return promise;
+  }
+
+  async _computeReportMeta(force = false) {
+    const files = await this.getFiles(force);
     const envCounts = { TESTER: 0, DEMO: 0, LIVE: 0, TERMINAL_LOG: 0 };
     const testerRunsMap = new Map();
     const accounts = { TESTER: new Set(), DEMO: new Set(), LIVE: new Set() };
@@ -1389,7 +1542,8 @@ class ReportEngine {
     }
 
     if (!this.versionPeekCache) this.versionPeekCache = new Map();
-    for (const run of testerRunsMap.values()) {
+    const runsArr = Array.from(testerRunsMap.values());
+    await mapWithConcurrency(runsArr, 16, async run => {
       if (run.firstLogPath) {
         const cacheKey = `${run.firstLogPath}|${run.firstLogMtime}`;
         let ver = this.versionPeekCache.get(cacheKey);
@@ -1403,7 +1557,7 @@ class ReportEngine {
       delete run.firstLogPath;
       delete run.firstLogDate;
       delete run.firstLogMtime;
-    }
+    });
 
     const testerRuns = Array.from(testerRunsMap.values()).sort((a, b) => {
       const da = `${a.currentRunDate || "0000-00-00"} ${a.runTime || "00:00:00"}`;
@@ -1437,11 +1591,13 @@ class ReportEngine {
   }
 
   async loadEnvironmentBundle(env, runId) {
-    const allFiles = await this.getFiles();
-    const envFiles = allFiles.filter(f => f.env === env);
+    const targetEnv = String(env || "").toUpperCase();
+    const envFiles = (targetEnv === "LIVE" || targetEnv === "DEMO")
+      ? await this.getEnvFiles(targetEnv)
+      : (await this.getFiles()).filter(f => f.env === targetEnv);
     let selectedFiles = envFiles;
 
-    if (env === "TESTER" && runId && runId !== "__ALL__") {
+    if (targetEnv === "TESTER" && runId && runId !== "__ALL__") {
       selectedFiles = envFiles.filter(f => f.runId === runId);
     }
 
@@ -1708,10 +1864,13 @@ class ReportEngine {
     const hourBasis = params.hourBasis === "close" ? "close" : "open";
     const comboWindowSec = params.comboWindowSec !== undefined ? Number(params.comboWindowSec) : 2;
     const groupByRootComment = params.groupByRootComment === "1" || params.groupByRootComment === "true";
+    const isLite = params.lite === "1" || params.lite === "true";
 
-    const meta = await this.getReportMeta();
     let runId = params.runId || "";
-    if (env === "TESTER" && !runId) runId = meta.defaultTesterRun;
+    if (env === "TESTER" && !runId) {
+      const meta = await this.getReportMeta();
+      runId = meta.defaultTesterRun;
+    }
 
     const bundle = await this.loadEnvironmentBundle(env, env === "TESTER" ? runId : "");
     const allGroups = this.assignComboGroups(bundle.orders, comboWindowSec);
@@ -2473,6 +2632,59 @@ class ReportEngine {
       avgEventNet: b.events ? Number((b.netProfit / b.events).toFixed(2)) : 0
     }));
 
+    if (isLite) {
+      const startSession = filteredSessions.find(s => s.type === "SESSION_START" || s.type === "DAILY_ROLLOVER") || bundle.allSessions[0] || {};
+      const lastAccount = [...filteredSessions].reverse().find(s => s.type === "ACCOUNT") || [...bundle.allSessions].reverse().find(s => s.type === "ACCOUNT") || {};
+      return {
+        env,
+        runId: bundle.runId,
+        tz,
+        dateBasis,
+        lite: true,
+        sourceStats: {
+          fileCount: bundle.fileCount,
+          csvCount: bundle.csvCount,
+          logCount: bundle.logCount,
+          version: startSession.version || "",
+          shortVersion: extractShortVersion(startSession.version || ""),
+          symbol: startSession.symbol || "",
+          account: lastAccount.account || bundle.orders[0]?.account || "",
+          broker: lastAccount.broker || "",
+          server: lastAccount.server || "",
+          latestBalance: lastAccount.balance || "",
+          latestEquity: lastAccount.equity || ""
+        },
+        kpis: {
+          closedTrades: filteredOrders.length,
+          wins,
+          directWins,
+          rescuedWins,
+          pureLosses,
+          rawLosses,
+          breakeven,
+          winRate: filteredOrders.length ? Number(((wins / filteredOrders.length) * 100).toFixed(2)) : 0,
+          netProfit: Number(netProfit.toFixed(2)),
+          grossProfit: Number(grossProfit.toFixed(2)),
+          grossLoss: Number(grossLoss.toFixed(2)),
+          profitFactor: grossLoss > 0 ? Number((grossProfit / grossLoss).toFixed(2)) : grossProfit > 0 ? 99.99 : 0,
+          maxDrawdownUSD: Number(maxDrawdown.toFixed(2)),
+          avgDurationMin: filteredOrders.length ? Number((totalDuration / filteredOrders.length).toFixed(1)) : 0,
+          totalLots: Number(totalLots.toFixed(2)),
+          blockedCount: filteredBlocked.length,
+          errorCount: filteredErrors.length,
+          protectionCount: filteredProtections.length,
+          placementCount: bundle.allPlacements.length,
+          multiComboCount: multiOrderBaskets.length,
+          multiComboWinCount: multiOrderBaskets.filter(b => b.outcome === "PROFIT").length,
+          multiComboNet: Number(multiOrderBaskets.reduce((s, b) => s + b.comboNet, 0).toFixed(2))
+        },
+        commentStats: commentStats.slice(0, 10),
+        sessions: startSession && startSession.version ? [startSession] : [],
+        orders: [...filteredOrders].reverse().slice(0, 10),
+        totalMatchingOrders: filteredOrders.length
+      };
+    }
+
     const { closeCategoryStats, equityStepLedger, equityStepSummary } = buildCloseEquityAnalysis(
       filteredGroups,
       filteredOrders,
@@ -2695,10 +2907,7 @@ class ReportEngine {
     };
   }
 
-  async buildComparison(limitRuns = 25) {
-    const meta = await this.getReportMeta();
-    const rows = [];
-
+  async buildComparison(limitRuns = 25, force = false) {
     const summarizeBundle = (label, env, runId, extra, bundle) => {
       const orders = bundle.orders;
       const groups = this.assignComboGroups(orders, 2);
@@ -2746,25 +2955,56 @@ class ReportEngine {
       };
     };
 
-    const demoBundle = await this.loadEnvironmentBundle("DEMO", "");
-    rows.push(summarizeBundle("DEMO All Dates", "DEMO", "__ALL__", {
-      dateRange: meta.dateBounds.DEMO.min ? `${meta.dateBounds.DEMO.min} .. ${meta.dateBounds.DEMO.max}` : "-"
-    }, demoBundle));
+    const getEnvFilesSig = (files) => {
+      let totalBytes = 0, maxMtime = 0, minDate = "", maxDate = "";
+      for (const f of files) {
+        totalBytes += f.size || 0;
+        if ((f.lastModified || 0) > maxMtime) maxMtime = f.lastModified;
+        if (f.fileDate) {
+          if (!minDate || f.fileDate < minDate) minDate = f.fileDate;
+          if (!maxDate || f.fileDate > maxDate) maxDate = f.fileDate;
+        }
+      }
+      return { sig: `${files.length}|${totalBytes}|${maxMtime}`, dateRange: minDate ? `${minDate} .. ${maxDate}` : "-" };
+    };
 
-    const liveBundle = await this.loadEnvironmentBundle("LIVE", "");
-    rows.push(summarizeBundle("LIVE All Dates", "LIVE", "__ALL__", {
-      dateRange: meta.dateBounds.LIVE.min ? `${meta.dateBounds.LIVE.min} .. ${meta.dateBounds.LIVE.max}` : "-"
-    }, liveBundle));
+    const loadEnvRow = async (env, label) => {
+      const files = await this.getEnvFiles(env, force);
+      const { sig, dateRange } = getEnvFilesSig(files);
+      const cacheKey = `${env}|__ALL__`;
+      const cached = this.compareRowCache.get(cacheKey);
+      if (!force && cached && cached.sig === sig) return cached.row;
+      const bundle = await this.loadEnvironmentBundle(env, "");
+      const row = summarizeBundle(label, env, "__ALL__", { dateRange }, bundle);
+      this.compareRowCache.set(cacheKey, { sig, row });
+      return row;
+    };
+
+    const [demoRow, liveRow, meta] = await Promise.all([
+      loadEnvRow("DEMO", "DEMO All Dates"),
+      loadEnvRow("LIVE", "LIVE All Dates"),
+      this.getReportMeta(force)
+    ]);
 
     const runs = meta.testerRuns.filter(r => r.hasOrders).slice(0, limitRuns);
-    for (const r of runs) {
+    const testerRows = await mapWithConcurrency(runs, 4, async r => {
+      const sig = `${r.fileCount}|${r.csvBytes}|${r.logBytes}|${r.lastModified}`;
+      const cacheKey = `TESTER|${r.runId}`;
+      const cached = this.compareRowCache.get(cacheKey);
+      if (!force && cached && cached.sig === sig) return cached.row;
       const tb = await this.loadEnvironmentBundle("TESTER", r.runId);
-      rows.push(summarizeBundle(r.label, "TESTER", r.runId, {
+      const row = summarizeBundle(r.label, "TESTER", r.runId, {
         dateRange: `${r.minDate} .. ${r.maxDate}`
-      }, tb));
-    }
+      }, tb);
+      if (this.compareRowCache.size > 250) {
+        const oldestKey = this.compareRowCache.keys().next().value;
+        this.compareRowCache.delete(oldestKey);
+      }
+      this.compareRowCache.set(cacheKey, { sig, row });
+      return row;
+    });
 
-    return { rows };
+    return { rows: [demoRow, liveRow, ...testerRows] };
   }
 
   async buildTesterRunsBreakdown(filters = {}) {
@@ -2998,5 +3238,6 @@ class ReportEngine {
 module.exports = {
   ReportEngine,
   listCanonicalFiles,
+  listEnvFiles,
   resolveSafeFile
 };

@@ -28,6 +28,8 @@ datetime g_sdwStartTime         = 0;
 datetime g_sdwLastScanBarTime   = 0;
 int      g_sdwTopTouches        = 0;
 int      g_sdwBotTouches        = 0;
+int      g_sdwSslFlips          = 0;
+int      g_sdwMidCrosses        = 0;
 double   g_sdwInsidePct         = 0.0;
 
 datetime g_sdwLastBuyEntryBar   = 0;
@@ -73,6 +75,8 @@ void ResetSidewaysBoxState(bool deleteObjs = true)
    g_sdwLastScanBarTime   = 0;
    g_sdwTopTouches        = 0;
    g_sdwBotTouches        = 0;
+   g_sdwSslFlips          = 0;
+   g_sdwMidCrosses        = 0;
    g_sdwInsidePct         = 0.0;
    g_sdwLastBuyEntryBar   = 0;
    g_sdwLastSellEntryBar  = 0;
@@ -416,8 +420,8 @@ void SidewaysDrawVisuals(int buyCnt, int sellCnt)
    // Anchor labels at the left start of the box so they stay visible instead of clipping off the right edge
    string topLbl = StringFormat("BOX TOP (SELL) %.2f | W:$%.0f | B:%d/%d S:%d/%d | 0.01L",
                                 g_sdwTop, g_sdwWidth, buyCnt, InpSidewaysMaxBuyOrders, sellCnt, InpSidewaysMaxSellOrders);
-   string botLbl = StringFormat("BOX BOT (BUY) %.2f | T:%d B:%d",
-                                g_sdwBot, g_sdwTopTouches, g_sdwBotTouches);
+   string botLbl = StringFormat("BOX BOT (BUY) %.2f | T:%d B:%d F:%d X:%d",
+                                g_sdwBot, g_sdwTopTouches, g_sdwBotTouches, g_sdwSslFlips, g_sdwMidCrosses);
    SidewaysDrawText(SDW_OBJ_PREFIX + "TOP_TXT", t1, g_sdwTop + pad, topLbl, clrGold,        false);
    SidewaysDrawText(SDW_OBJ_PREFIX + "BOT_TXT", t1, g_sdwBot - pad, botLbl, clrDeepSkyBlue, true);
   }
@@ -431,8 +435,8 @@ void DetectSidewaysBoxOnNewBar()
    double absAng  = MathAbs((GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30));
    double maxAng  = MathMax(0.5, InpSidewaysMaxEmaAngleDeg);
    double minW    = MathMax(80.0, InpSidewaysMinWidthRaw);
-   double maxW    = MathMax(minW + 50.0, InpSidewaysMaxWidthRaw);
-   double brkBuf  = MathMax(60.0, InpSidewaysSLBreakoutBufferRaw * 0.70);
+   double maxW    = MathMax(minW + 20.0, InpSidewaysMaxWidthRaw);
+   double brkBuf  = MathMax(40.0, InpSidewaysSLBreakoutBufferRaw * 0.70);
 
    // If already active, invalidate cleanly on real breakout or steep trend angle
    if(g_sdwActive)
@@ -440,18 +444,18 @@ void DetectSidewaysBoxOnNewBar()
       if(Close[1] > g_sdwTop + brkBuf || Close[1] < g_sdwBot - brkBuf)
         {
          LogEAEvent("INFO", "SIDEWAYS_BOX_BROKEN",
-                    StringFormat("Box broken [%.2f - %.2f, W=$%.0f] Close[1]=%.2f | Angle=%.2f deg",
-                                 g_sdwBot, g_sdwTop, g_sdwWidth, Close[1], absAng));
+                    StringFormat("Box broken [%.2f - %.2f, W=$%.0f] Close[1]=%.2f | Buf=$%.0f | Angle=%.2f deg",
+                                 g_sdwBot, g_sdwTop, g_sdwWidth, Close[1], brkBuf, absAng));
          g_sdwActive = false;
          g_sdwPendingsClearedThisBox = false;
          SidewaysDeleteVisuals();
          return;
         }
-      if(absAng > maxAng * 1.5)
+      if(absAng > maxAng * 1.25)
         {
          LogEAEvent("INFO", "SIDEWAYS_BOX_EXIT_TREND",
                     StringFormat("Angle %.2f > %.2f deg -> exiting sideways mode (box was %.2f - %.2f)",
-                                 absAng, maxAng * 1.5, g_sdwBot, g_sdwTop));
+                                 absAng, maxAng * 1.25, g_sdwBot, g_sdwTop));
          g_sdwActive = false;
          g_sdwPendingsClearedThisBox = false;
          SidewaysDeleteVisuals();
@@ -475,16 +479,21 @@ void DetectSidewaysBoxOnNewBar()
    if(width < minW || width > maxW)
       return;
 
+   double mid      = (hi + lo) * 0.5;
    double edgePct  = MathMax(0.10, MathMin(0.40, InpSidewaysEdgeZonePct));
-   double edgeBand = MathMax(35.0, width * edgePct);
+   double edgeBand = MathMax(25.0, width * edgePct);
+   double maxBarR  = width * MathMax(0.30, MathMin(0.95, InpSidewaysMaxSingleBarPct));
 
-   // Count distinct separated touches (at least 2 bars apart so 1 spike isn't counted twice)
-   int topTouches = 0, botTouches = 0, insideCnt = 0;
+   // Count distinct separated edge touches, midline crosses, and reject spike candles
+   int topTouches = 0, botTouches = 0, midCrosses = 0, insideBodyCnt = 0;
    int lastTopBar = -99, lastBotBar = -99;
+   int prevSide   = 0;
    for(int i = lb; i >= 1; i--)
      {
-      if(Close[i] >= lo && Close[i] <= hi)
-         insideCnt++;
+      if((High[i] - Low[i]) > maxBarR)
+         return;
+      if(Close[i] >= (lo + width * 0.08) && Close[i] <= (hi - width * 0.08))
+         insideBodyCnt++;
       if(High[i] >= hi - edgeBand && (lastTopBar < 0 || lastTopBar - i >= 2))
         {
          topTouches++;
@@ -495,28 +504,55 @@ void DetectSidewaysBoxOnNewBar()
          botTouches++;
          lastBotBar = i;
         }
+      int curSide = (Close[i] > mid) ? 1 : ((Close[i] < mid) ? -1 : prevSide);
+      if(prevSide != 0 && curSide != 0 && curSide != prevSide)
+         midCrosses++;
+      if(curSide != 0)
+         prevSide = curSide;
      }
 
-   double insidePct = (lb > 0) ? (100.0 * insideCnt / lb) : 0.0;
+   double insidePct = (lb > 0) ? (100.0 * insideBodyCnt / lb) : 0.0;
    int    minTouch  = MathMax(2, InpSidewaysMinEdgeTouches);
-   if(topTouches < minTouch || botTouches < minTouch || insidePct < 65.0)
+   int    minCross  = MathMax(2, InpSidewaysMinMidCrosses);
+   if(topTouches < minTouch || botTouches < minTouch || midCrosses < minCross || insidePct < 60.0)
       return;
 
-   // LIVE 8007: Reject one-way diagonal drops/rallies — require left & right halves to overlap >= 45% of box width
-   int halfLb = MathMax(5, lb / 2);
-   double leftHi = High[lb], leftLo = Low[lb], rightHi = High[halfLb], rightLo = Low[halfLb];
-   for(int h = lb; h > halfLb; h--)
+   // LIVE 1041: Split box into 3 thirds (left/mid/right) and require all 3 to overlap >= InpSidewaysMinOverlapPct
+   int tSize = MathMax(5, lb / 3);
+   int b1End = lb - tSize + 1;
+   int b2End = b1End - tSize;
+   if(b2End < 2) b2End = 2;
+   double h1 = High[lb], l1 = Low[lb];
+   for(int i1 = lb; i1 >= b1End; i1--) { if(High[i1] > h1) h1 = High[i1]; if(Low[i1] < l1) l1 = Low[i1]; }
+   double h2 = High[b1End - 1], l2 = Low[b1End - 1];
+   for(int i2 = b1End - 1; i2 >= b2End; i2--) { if(High[i2] > h2) h2 = High[i2]; if(Low[i2] < l2) l2 = Low[i2]; }
+   double h3 = High[b2End - 1], l3 = Low[b2End - 1];
+   for(int i3 = b2End - 1; i3 >= 1; i3--) { if(High[i3] > h3) h3 = High[i3]; if(Low[i3] < l3) l3 = Low[i3]; }
+   double minOv = width * MathMax(0.35, MathMin(0.90, InpSidewaysMinOverlapPct));
+   double ovAll = MathMin(h1, MathMin(h2, h3)) - MathMax(l1, MathMax(l2, l3));
+   if(ovAll < minOv)
+      return;
+
+   // LIVE 1041: Single-pass O(N) SSL(SSLPeriod) flip count inside lookback — requires braided red/green chop
+   int sslFlips = 0;
+   int sslStart = MathMin(lb + 10, Bars - SSLPeriod - 2);
+   int curHlv   = 0;
+   int prevHlv  = 0;
+   for(int s = sslStart; s >= 1; s--)
      {
-      if(High[h] > leftHi) leftHi = High[h];
-      if(Low[h]  < leftLo) leftLo = Low[h];
+      double smaHi = iMA(Symbol(), Period(), SSLPeriod, 0, MODE_SMA, PRICE_HIGH, s);
+      double smaLo = iMA(Symbol(), Period(), SSLPeriod, 0, MODE_SMA, PRICE_LOW,  s);
+      if(Close[s] > smaHi)      curHlv = 1;
+      else if(Close[s] < smaLo) curHlv = -1;
+      if(s <= lb)
+        {
+         if(prevHlv != 0 && curHlv != 0 && curHlv != prevHlv)
+            sslFlips++;
+         if(curHlv != 0)
+            prevHlv = curHlv;
+        }
      }
-   for(int r = halfLb; r >= 1; r--)
-     {
-      if(High[r] > rightHi) rightHi = High[r];
-      if(Low[r]  < rightLo) rightLo = Low[r];
-     }
-   double overlap = MathMin(leftHi, rightHi) - MathMax(leftLo, rightLo);
-   if(overlap < width * 0.45)
+   if(sslFlips < MathMax(1, InpSidewaysMinSslFlips))
       return;
 
    bool wasActive  = g_sdwActive;
@@ -527,14 +563,17 @@ void DetectSidewaysBoxOnNewBar()
    g_sdwStartTime  = Time[lb];
    g_sdwTopTouches = topTouches;
    g_sdwBotTouches = botTouches;
+   g_sdwSslFlips   = sslFlips;
+   g_sdwMidCrosses = midCrosses;
    g_sdwInsidePct  = insidePct;
 
    if(!wasActive)
      {
       g_sdwPendingsClearedThisBox = false;
       LogEAEvent("INFO", "SIDEWAYS_BOX_DETECTED",
-                 StringFormat("Box=%.2f - %.2f (W=$%.0f) | Touches T=%d B=%d | Inside=%.0f%% | Angle=%.2f deg | Max 0.01L (1B/1S)",
-                              g_sdwBot, g_sdwTop, g_sdwWidth, topTouches, botTouches, insidePct, absAng));
+                 StringFormat("Box=%.2f - %.2f (W=$%.0f) | T=%d B=%d SSLFlips=%d MidCross=%d | Ov=%.0f%% | In=%.0f%% | Ang=%.2f deg",
+                              g_sdwBot, g_sdwTop, g_sdwWidth, topTouches, botTouches, sslFlips, midCrosses,
+                              (100.0 * ovAll / width), insidePct, absAng));
      }
   }
 

@@ -573,6 +573,378 @@ body {
   font-weight: 600;
 }
 
+.field input[type="checkbox"],
+.checkbox-row input[type="checkbox"] {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  min-block-size: 1.05rem;
+  max-inline-size: 1.05rem;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* MT4-Style Live Orders & Closed History Terminal View */
+.mt4-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 0.55rem;
+  margin-block-end: 0.85rem;
+}
+
+.mt4-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.58rem 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.mt4-stat-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.mt4-stat-val {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mt4-stat-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mt4-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-block-end: 0.85rem;
+  overflow: hidden;
+}
+
+.mt4-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.mt4-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.mt4-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mt4-pill-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 0.2rem 0.62rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.mt4-pill-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.mt4-pill-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.mt4-search {
+  min-inline-size: 165px;
+  max-inline-size: 220px;
+  padding: 0.24rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.mt4-table-wrap {
+  overflow-x: auto;
+  inline-size: 100%;
+}
+
+table.mt4-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+table.mt4-table thead th {
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.48rem 0.6rem;
+  border-block-end: 1px solid var(--border-strong);
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.mt4-table thead th.num,
+table.mt4-table tbody td.num {
+  text-align: right;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+table.mt4-table tbody td {
+  padding: 0.44rem 0.6rem;
+  border-block-end: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+table.mt4-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+table.mt4-table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+.mt4-type-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.12rem 0.46rem;
+  border-radius: 5px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mt4-type-buy {
+  background: color-mix(in srgb, #2563eb 18%, transparent);
+  color: #60a5fa;
+  border: 1px solid color-mix(in srgb, #2563eb 38%, transparent);
+}
+
+.mt4-type-sell {
+  background: color-mix(in srgb, #ef4444 16%, transparent);
+  color: #f87171;
+  border: 1px solid color-mix(in srgb, #ef4444 36%, transparent);
+}
+
+.mt4-type-pend {
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  color: #fbbf24;
+  border: 1px solid color-mix(in srgb, #f59e0b 38%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  .mt4-type-buy { color: #1d4ed8; }
+  .mt4-type-sell { color: #b91c1c; }
+  .mt4-type-pend { color: #b45309; }
+}
+
+.mt4-comment-cell {
+  max-inline-size: 195px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.mt4-foot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 1rem;
+  padding: 0.52rem 0.85rem;
+  background: var(--surface-2);
+  border-block-start: 1px solid var(--border-strong);
+  font-size: 0.79rem;
+  font-family: var(--mono);
+}
+
+.mt4-foot-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.05rem;
+  align-items: center;
+}
+
+.mt4-empty {
+  padding: 1.05rem;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.83rem;
+}
+
+.mt4-tkt-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.mt4-chart-mini {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 0.08rem 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.mt4-chart-mini:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* Order Lifecycle Pro View (Clean 8-col + Expandable Row + Timeline Cards) */
+.lc-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem;
+}
+
+.lc-order-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.lc-order-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.lc-order-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+}
+
+@media (max-width: 860px) {
+  .lc-order-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lc-step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.48rem 0.62rem;
+  min-inline-size: 0;
+}
+
+.lc-step-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-block-end: 0.22rem;
+}
+
+.lc-step-main {
+  font-size: 0.81rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.lc-step-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-block-start: 0.14rem;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.lc-detail-row td {
+  background: var(--surface-2) !important;
+  padding: 0.55rem 0.85rem !important;
+  white-space: normal !important;
+}
+
+.lc-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.55rem;
+}
+
+.lc-exp-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 0.08rem 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.lc-exp-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.lc-trunc {
+  max-inline-size: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filter-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1676,7 +2048,18 @@ body {
         <h1 id="report-heading">Demo Account Report</h1>
         <div id="report-subtitle" class="kpi-sub">Loading data...</div>
       </div>
-      <div id="report-badges" style="display:flex;gap:0.4rem;flex-wrap:wrap;"></div>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+        <div id="report-badges" style="display:flex;gap:0.4rem;flex-wrap:wrap;"></div>
+        <div id="live-auto-refresh-bar" style="display:flex;gap:0.4rem;align-items:center;" hidden>
+          <span id="live-refresh-status" class="kpi-sub mono" style="white-space:nowrap;"></span>
+          <select id="live-refresh" class="btn btn-sm" aria-label="Live report auto-refresh interval">
+            <option value="0">Auto: Off</option>
+            <option value="15000">Auto: 15s</option>
+            <option value="30000" selected>Auto: 30s</option>
+            <option value="60000">Auto: 60s</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <search class="filter-panel" aria-label="Report filters">
@@ -1801,6 +2184,7 @@ body {
     </search>
 
     <div class="tablist" role="tablist" aria-label="Report sub-views" id="report-tablist">
+      <button type="button" role="tab" id="tab-terminal" aria-selected="false" hidden>Live &amp; History</button>
       <button type="button" role="tab" id="tab-overview" aria-selected="false">Overview &amp; Equity</button>
       <button type="button" role="tab" id="tab-equity" aria-selected="false">Equity Steps &amp; Close Reasons</button>
       <button type="button" role="tab" id="tab-runs" aria-selected="false" hidden>Individual Test Runs</button>
@@ -1818,6 +2202,7 @@ body {
       <button type="button" role="tab" id="tab-cpu" aria-selected="false">CPU Performance</button>
     </div>
 
+    <div id="panel-terminal" role="tabpanel" aria-labelledby="tab-terminal" hidden></div>
     <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden="until-found"></div>
     <div id="panel-equity" role="tabpanel" aria-labelledby="tab-equity" hidden="until-found"></div>
     <div id="panel-runs" role="tabpanel" aria-labelledby="tab-runs" hidden></div>
@@ -2028,6 +2413,18 @@ body {
     equityCatFilter: "ALL",
     equityMoveFilter: "ALL",
     equitySortDir: "asc",
+    liveSnapshot: null,
+    liveSnapshotSig: "",
+    liveSnapshotFile: "",
+    liveSnapshotEnv: "",
+    liveSnapshotCheckedAt: 0,
+    termFilter: "ALL",
+    termSearch: "",
+    termHistLimit: 100,
+    lcFilter: "ALL",
+    lcSearch: "",
+    lcView: "table",
+    lcExpandedTickets: new Set(),
     perEnvFilters: {},
     clientFileCache: new Map(),
     canonicalFiles: [],
@@ -2218,6 +2615,7 @@ body {
   }
 
   function setRoute(route, pushHash = true) {
+    const prevRoute = state.route;
     if (state.route && state.route !== route) saveEnvFilters(state.route);
     state.route = route;
     if (pushHash) window.location.hash = `#${route}`;
@@ -2261,6 +2659,8 @@ body {
       $("tester-run-field").hidden = !isTester;
       $("btn-latest-run").hidden = !isTester;
       $("btn-today-runs").hidden = !isTester;
+      const showTerminal = route === "live" || route === "demo";
+      $("tab-terminal").hidden = !showTerminal;
       $("tab-runs").hidden = !isTester;
       $("tab-nodetest").hidden = !isTester;
       const showCpu = route === "tester" || route === "demo";
@@ -2271,6 +2671,10 @@ body {
         state.meta = null;
         state.files = [];
         state.canonicalFiles = [];
+      }
+      if (!showTerminal) {
+        $("panel-terminal").setAttribute("hidden", "");
+        if (state.subTab === "terminal") selectSubTab("comments");
       }
       if (!isTester) {
         $("panel-runs").setAttribute("hidden", "");
@@ -2283,7 +2687,10 @@ body {
         $("panel-payoff").setAttribute("hidden", "");
         if (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff") selectSubTab("comments");
       }
-      selectSubTab(state.subTab || "comments");
+      if (route === "live" && prevRoute !== "live") {
+        state.subTab = "terminal";
+      }
+      selectSubTab(state.subTab || (route === "live" ? "terminal" : "comments"));
       loadActiveReport();
     } else if (route === "compare") {
       loadComparison();
@@ -2310,6 +2717,8 @@ body {
     } else if (route === "logs") {
       loadRawFilesList();
     }
+    if ($("live-auto-refresh-bar")) $("live-auto-refresh-bar").hidden = route !== "live";
+    scheduleLiveAutoRefresh();
   }
 
   window.addEventListener("message", e => {
@@ -2332,6 +2741,7 @@ body {
   // Sub-tabs management (accessible + hidden="until-found" beforematch sync)
   const tabBtns = Array.from(document.querySelectorAll('#report-tablist [role="tab"]'));
   function selectSubTab(tabKey, focusTab = false) {
+    if (tabKey === "terminal" && !["live", "demo"].includes(state.route)) tabKey = "comments";
     if (tabKey === "runs" && state.route !== "tester") tabKey = "comments";
     if (tabKey === "nodetest" && state.route !== "tester") tabKey = "comments";
     if (tabKey === "cpu" && !["tester", "demo"].includes(state.route)) tabKey = "overview";
@@ -2365,7 +2775,9 @@ body {
         btn.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     }
-    if (tabKey === "runs" && state.route === "tester") {
+    if (tabKey === "terminal" && ["live", "demo"].includes(state.route)) {
+      renderTerminalPanel(state.report);
+    } else if (tabKey === "runs" && state.route === "tester") {
       loadTesterRunsBreakdown();
     } else if (tabKey === "nodetest" && state.route === "tester") {
       loadNodeTestResultsPanel(false);
@@ -3293,12 +3705,22 @@ body {
     };
   }
 
-  function syncDropdownOptions(opts) {
+  function syncDropdownOptions(opts, silent = false) {
     if (!opts) return;
     const fill = (id, allLabel, items) => {
       const sel = $(id);
+      if (!sel) return;
+      if (silent && document.activeElement === sel) return;
+      const list = items || [];
+      if (sel.options.length === list.length + 1) {
+        let same = true;
+        for (let i = 0; i < list.length; i++) {
+          if (sel.options[i + 1].value !== String(list[i])) { same = false; break; }
+        }
+        if (same) return;
+      }
       const cur = sel.value;
-      sel.innerHTML = `<option value="ALL">${allLabel}</option>` + (items || []).map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+      sel.innerHTML = `<option value="ALL">${allLabel}</option>` + list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
       if (Array.from(sel.options).some(o => o.value === cur)) sel.value = cur;
     };
     fill("f-comment", "All Comments", opts.comments);
@@ -3306,27 +3728,183 @@ body {
     fill("f-closingFn", "All Closing Functions", opts.closingFunctions);
   }
 
-  async function loadActiveReport() {
-    if (!["tester", "demo", "live"].includes(state.route)) return;
-    state.ordersLimit = 150;
-    state.combosLimit = 150;
-    state.equityStepsLimit = 200;
-    const env = state.route.toUpperCase();
-    const loadingPanel = $(`panel-${state.subTab || "comments"}`) || $("panel-comments");
-    if (loadingPanel) loadingPanel.innerHTML = `<div class="card">Loading ${esc(env)} report...</div>`;
-    await ensureMeta();
-    const params = readFilterParams(env);
-    let data;
-    if (state.serverHasReportApi && !state.offlineFilesMap) {
-      const qs = new URLSearchParams(params);
-      const res = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
-      data = await res.json();
-    } else {
-      data = await computeClientSideReport(env, params);
+  let reportSeq = 0;
+  let liveTimer = null;
+  let liveInFlight = false;
+  let lastLiveRefreshAt = 0;
+  let lastLiveReportSig = "";
+
+  function computeReportSignature(data) {
+    if (!data) return "";
+    const ss = data.sourceStats || {};
+    const k = data.kpis || {};
+    return JSON.stringify([
+      data.env,
+      data.totalMatchingOrders,
+      data.orders?.length || 0,
+      data.orders?.[0]?.ticket || 0,
+      data.orders?.[data.orders.length - 1]?.ticket || 0,
+      k.closedTrades,
+      k.netProfit,
+      k.grossProfit,
+      k.grossLoss,
+      k.blockedCount,
+      k.errorCount,
+      k.protectionCount,
+      ss.fileCount,
+      ss.latestBalance,
+      ss.latestEquity,
+      data.sessions?.length || 0,
+      data.sessions?.[0]?.msGst || 0,
+      data.sessions?.[0]?.equity || "",
+      data.retraceFloorSummary?.totalRetraceFloorHits || 0,
+      data.filterOptions?.comments?.length || 0
+    ]);
+  }
+
+  function setLiveRefreshStatus(text) {
+    const el = $("live-refresh-status");
+    if (el) el.textContent = text;
+  }
+
+  function scheduleLiveAutoRefresh() {
+    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+    if (state.route !== "live" || state.offlineFilesMap) {
+      if (state.route === "live" && state.offlineFilesMap) setLiveRefreshStatus("Offline folder");
+      return;
     }
+    const ms = Number($("live-refresh")?.value) || 0;
+    if (ms <= 0) {
+      setLiveRefreshStatus("Auto off");
+      return;
+    }
+    if (lastLiveRefreshAt > 0) {
+      setLiveRefreshStatus(`Updated ${new Date(lastLiveRefreshAt).toLocaleTimeString()}`);
+    }
+    liveTimer = setInterval(() => {
+      if (!document.hidden && state.route === "live") {
+        loadActiveReport(true);
+      }
+    }, ms);
+  }
+
+  $("live-refresh")?.addEventListener("change", () => {
+    scheduleLiveAutoRefresh();
+    if (state.route === "live" && (Number($("live-refresh")?.value) || 0) > 0) {
+      loadActiveReport(true);
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || state.route !== "live" || state.offlineFilesMap) return;
+    const ms = Number($("live-refresh")?.value) || 0;
+    if (ms > 0 && Date.now() - lastLiveRefreshAt >= ms) {
+      loadActiveReport(true);
+    }
+  });
+
+  async function loadActiveReport(silent = false) {
+    if (!["tester", "demo", "live"].includes(state.route)) return;
+    const env = state.route.toUpperCase();
+    if (silent) {
+      if (state.route !== "live" || document.hidden || state.offlineFilesMap || liveInFlight) return;
+      liveInFlight = true;
+      setLiveRefreshStatus("Updating…");
+    } else {
+      state.ordersLimit = 150;
+      state.combosLimit = 150;
+      state.equityStepsLimit = 200;
+      const loadingPanel = $(`panel-${state.subTab || "comments"}`) || $("panel-comments");
+      if (loadingPanel) loadingPanel.innerHTML = `<div class="card">Loading ${esc(env)} report...</div>`;
+    }
+
+    const seq = ++reportSeq;
+    let data;
+    let snapPromise = null;
+    try {
+      await ensureMeta();
+      const params = readFilterParams(env);
+      if ((env === "LIVE" || env === "DEMO") && !state.offlineFilesMap) {
+        snapPromise = fetchLiveOrdersSnapshot(env, state.report?.sourceStats?.account || "");
+      }
+      if (state.serverHasReportApi && !state.offlineFilesMap) {
+        const qs = new URLSearchParams(params);
+        const res = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+      } else {
+        data = await computeClientSideReport(env, params);
+      }
+    } catch (err) {
+      if (seq === reportSeq) {
+        if (silent) {
+          setLiveRefreshStatus(`Error ${new Date().toLocaleTimeString()}`);
+        } else {
+          const loadingPanel = $(`panel-${state.subTab || "comments"}`) || $("panel-comments");
+          if (loadingPanel) loadingPanel.innerHTML = `<div class="card">Failed to load ${esc(env)} report: ${esc(err?.message || String(err))}</div>`;
+        }
+      }
+      if (silent) liveInFlight = false;
+      return;
+    }
+
+    let snap = null;
+    if (snapPromise) {
+      try { snap = await snapPromise; } catch (_) { snap = null; }
+    }
+
+    if (silent) liveInFlight = false;
+    if (seq !== reportSeq || state.route.toUpperCase() !== env) return;
+
+    const prevSnapSig = state.liveSnapshotEnv === env ? state.liveSnapshotSig : "";
+    if (snap) {
+      state.liveSnapshot = snap;
+      state.liveSnapshotSig = snap.sig;
+      state.liveSnapshotEnv = env;
+    } else if (state.liveSnapshotEnv !== env) {
+      state.liveSnapshot = null;
+      state.liveSnapshotSig = "";
+      state.liveSnapshotEnv = env;
+    }
+    const snapChanged = Boolean(snap && snap.sig !== prevSnapSig);
+
+    const sig = env === "LIVE" ? computeReportSignature(data) : "";
+    if (silent && env === "LIVE") {
+      lastLiveRefreshAt = Date.now();
+      setLiveRefreshStatus(`Updated ${new Date(lastLiveRefreshAt).toLocaleTimeString()}`);
+      if (sig === lastLiveReportSig) {
+        if (snapChanged && state.subTab === "terminal") renderTerminalPanel(state.report || data);
+        if (state.subTab === "ai") loadAiOrdersPanel(true, true);
+        return;
+      }
+    }
+
+    const prevScrollX = silent ? window.scrollX : 0;
+    const prevScrollY = silent ? window.scrollY : 0;
+    const openDetails = silent
+      ? Array.from(document.querySelectorAll("#view-report details")).map(d => d.open)
+      : null;
+
     state.report = data;
-    syncDropdownOptions(data.filterOptions);
+    if (env === "LIVE") {
+      lastLiveReportSig = sig;
+      lastLiveRefreshAt = Date.now();
+      if ((Number($("live-refresh")?.value) || 0) > 0 && !state.offlineFilesMap) {
+        setLiveRefreshStatus(`Updated ${new Date(lastLiveRefreshAt).toLocaleTimeString()}`);
+      }
+    }
+    syncDropdownOptions(data.filterOptions, silent);
     renderReport(data);
+
+    if (silent) {
+      if (openDetails) {
+        document.querySelectorAll("#view-report details").forEach((d, i) => {
+          if (i < openDetails.length) d.open = openDetails[i];
+        });
+      }
+      window.scrollTo(prevScrollX, prevScrollY);
+    }
+
     if (env === "TESTER" && state.subTab === "runs") {
       loadTesterRunsBreakdown();
     } else if (env === "TESTER" && state.subTab === "nodetest") {
@@ -3338,7 +3916,7 @@ body {
     } else if ((env === "TESTER" || env === "DEMO") && state.subTab === "payoff") {
       renderPayoffJarPanel(data);
     } else if (state.subTab === "ai") {
-      loadAiOrdersPanel(true);
+      loadAiOrdersPanel(true, silent);
     } else if (state.subTab === "chart") {
       ensureOrderLifecycleChart(true);
     }
@@ -3681,6 +4259,821 @@ body {
     panel.innerHTML = `${eqCards}${catTableHtml}${controlsHtml}${pagerHtml}${ledgerHtml}`;
   }
 
+  // ===== MT4-Style Live Orders & Closed History Terminal View =====
+  function parseCsvRow(line) {
+    const out = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = false;
+        } else {
+          cur += ch;
+        }
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { out.push(cur); cur = ""; }
+        else cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function parseLiveOrdersCsv(text) {
+    const lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const meta = {};
+    let headerIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].startsWith("#META|")) {
+        for (const part of lines[i].slice(6).split("|")) {
+          const eq = part.indexOf("=");
+          if (eq > 0) meta[part.slice(0, eq).trim()] = part.slice(eq + 1).trim();
+        }
+      } else if (lines[i].startsWith("RowType,")) {
+        headerIdx = i;
+        break;
+      }
+    }
+    if (headerIdx < 0 && !meta.Balance) return null;
+    const openOrders = [];
+    const pendingOrders = [];
+    for (let i = (headerIdx >= 0 ? headerIdx + 1 : 0); i < lines.length; i++) {
+      const cols = parseCsvRow(lines[i]);
+      if (cols.length < 13) continue;
+      const rowType = (cols[0] || "").toUpperCase();
+      const item = {
+        rowType,
+        ticket: Number(cols[1]) || 0,
+        openTime: cols[2] || "",
+        type: (cols[3] || "").toLowerCase(),
+        lots: Number(cols[4]) || 0,
+        symbol: cols[5] || "",
+        openPrice: Number(cols[6]) || 0,
+        sl: Number(cols[7]) || 0,
+        tp: Number(cols[8]) || 0,
+        currentPrice: Number(cols[9]) || 0,
+        commission: Number(cols[10]) || 0,
+        swap: Number(cols[11]) || 0,
+        profit: Number(cols[12]) || 0,
+        magic: Number(cols[13]) || 0,
+        comment: cols[14] || ""
+      };
+      if (rowType === "OPEN") openOrders.push(item);
+      else if (rowType === "PENDING") pendingOrders.push(item);
+    }
+    const sig = JSON.stringify([
+      meta.TimeGST || "",
+      meta.Balance || "",
+      meta.Equity || "",
+      meta.Margin || "",
+      meta.FreeMargin || "",
+      meta.MarginLevel || "",
+      meta.FloatingPL || "",
+      openOrders.map(o => [o.ticket, o.currentPrice, o.sl, o.tp, o.profit, o.swap]),
+      pendingOrders.map(o => [o.ticket, o.openPrice, o.sl, o.tp, o.currentPrice])
+    ]);
+    return { meta, openOrders, pendingOrders, sig };
+  }
+
+  async function fetchLiveOrdersSnapshot(env, accountHint) {
+    if (state.offlineFilesMap) return null;
+    const res = await fetch(`/api/files?env=${encodeURIComponent(env)}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const payload = await res.json();
+    const list = Array.isArray(payload) ? payload : (payload?.files || []);
+    const snaps = list.filter(f => /_liveorders\.csv$/i.test(f.name || ""));
+    if (!snaps.length) return null;
+    let pick = null;
+    if (accountHint) {
+      const cleanAcc = String(accountHint).replace(/^#/, "");
+      pick = snaps.find(f => (f.name || "").includes(`Acc${cleanAcc}_`)) || null;
+    }
+    if (!pick) {
+      snaps.sort((a, b) => (Number(b.lastModified) || 0) - (Number(a.lastModified) || 0));
+      pick = snaps[0];
+    }
+    const fileRes = await fetch(`/api/file?path=${encodeURIComponent(pick.path)}`, { cache: "no-store" });
+    if (!fileRes.ok) return null;
+    const parsed = parseLiveOrdersCsv(await fileRes.text());
+    if (!parsed) return null;
+    parsed.fileName = pick.name;
+    parsed.fileMtime = Number(pick.lastModified) || 0;
+    return parsed;
+  }
+
+  function fmtPx(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n === 0) return "0.00";
+    return Math.abs(n) >= 100 ? n.toFixed(2) : n.toFixed(5);
+  }
+
+  function fmtHoldShort(min) {
+    const m = Number(min) || 0;
+    if (m < 1) return "<1m";
+    if (m < 60) return `${Math.round(m)}m`;
+    if (m < 1440) {
+      const h = Math.floor(m / 60);
+      const rm = Math.round(m % 60);
+      return rm > 0 ? `${h}h ${rm}m` : `${h}h`;
+    }
+    const d = Math.floor(m / 1440);
+    const h = Math.round((m % 1440) / 60);
+    return h > 0 ? `${d}d ${h}h` : `${d}d`;
+  }
+
+  function fmtShortCloseMethod(fn, caller) {
+    const raw = String(fn || caller || "-");
+    const map = {
+      STOP_LOSS_HIT: "Stop Loss",
+      TAKE_PROFIT_HIT: "Take Profit",
+      BREAKEVEN_TRAILING_STOP: "Breakeven SL",
+      STEP_TRAILING_PROFIT: "Step Trail SL",
+      CloseMarketOrderDirect: "Combo Profit",
+      PROFIT_CLOSE_LOGIC: "Profit Close",
+      LOSS_CLOSE_LOGIC: "Loss Close",
+      PARTIAL_CLOSE_RUNNER: "Partial Runner",
+      RECOVERY_BASKET_CLOSE: "Recovery Basket",
+      OnNewEqhRedLine: "EQH Red Line",
+      OnNewEqlGreenLine: "EQL Green Line",
+      EqAboveBalProfitCollect: "Eq>Bal Collect",
+      DailyEquityMaxLossStop: "Day Max Loss",
+      TradingStopFlatten: "Floor Flatten",
+      ManagePartialCloses: "Partial Profit",
+      ManagePartialClosesLoss: "Partial Loss Cut",
+      MonitorOppositeEmaOrders: "Opp EMA Close",
+      Type1StallCollectClose: "Stall Close",
+      CheckPriceGapClose: "Price Gap Close"
+    };
+    return map[raw] || raw.replace(/_/g, " ");
+  }
+
+  function parseUsdRaw(v) {
+    if (v == null || v === "") return NaN;
+    return Number(String(v).replace(/[$,%\s]/g, ""));
+  }
+
+  function renderMt4TypeBadge(typeStr) {
+    const t = String(typeStr || "").toLowerCase();
+    const cls = (t.includes("limit") || t.includes("stop")) ? "mt4-type-pend" : (t.includes("buy") ? "mt4-type-buy" : "mt4-type-sell");
+    return `<span class="mt4-type-pill ${cls}">${esc(t.toUpperCase())}</span>`;
+  }
+
+  function getFilteredTerminalHistory(r) {
+    const q = (state.termSearch || "").trim().toLowerCase();
+    const f = state.termFilter || "ALL";
+    return (r?.orders || []).filter(o => {
+      const pl = Number(o.netProfit) || 0;
+      const dir = String(o.type || "").toUpperCase();
+      if (f === "WINS" && !(pl > 0.004 || o.rescuedInBasket)) return false;
+      if (f === "LOSSES" && !(pl < -0.004)) return false;
+      if (f === "BUY" && dir !== "BUY") return false;
+      if (f === "SELL" && dir !== "SELL") return false;
+      if (q) {
+        const hay = `${o.ticket} ${o.orderComment || ""} ${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.createCaller || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTerminalHistoryInner(r) {
+    const filtered = getFilteredTerminalHistory(r);
+    const limit = Math.max(25, Number(state.termHistLimit) || 100);
+    const shown = filtered.slice(0, limit);
+    const gp = filtered.reduce((s, o) => s + ((Number(o.netProfit) || 0) > 0 ? Number(o.netProfit) : 0), 0);
+    const gl = filtered.reduce((s, o) => s + ((Number(o.netProfit) || 0) < 0 ? Math.abs(Number(o.netProfit)) : 0), 0);
+    const net = gp - gl;
+    const lots = filtered.reduce((s, o) => s + (Number(o.lots) || 0), 0);
+    const wins = filtered.filter(o => (Number(o.netProfit) || 0) > 0.004 || o.rescuedInBasket).length;
+    const wr = filtered.length ? ((wins / filtered.length) * 100).toFixed(1) : "0.0";
+    const tzLabel = r.tz === "server" ? "SRV" : "GST";
+
+    const rowsHtml = shown.length
+      ? shown.map(o => {
+          const ot = r.tz === "server" ? (o.openTimeSrv || o.openTimeGst) : o.openTimeGst;
+          const ct = r.tz === "server" ? (o.closeTimeSrv || o.closeTimeGst) : o.closeTimeGst;
+          const pl = Number(o.netProfit) || 0;
+          const cum = Number(o.filteredCumNet) || 0;
+          const slTxt = Number(o.sl) > 0 ? fmtPx(o.sl) : "0.00";
+          const tpTxt = Number(o.tp) > 0 ? fmtPx(o.tp) : "0.00";
+          const clsBy = fmtShortCloseMethod(o.closingFunction, o.closeCaller);
+          const rawWhy = `${o.closingFunction || ""}${o.closeCaller && o.closeCaller !== o.closingFunction ? " / " + o.closeCaller : ""}${o.exitReason ? " — " + o.exitReason : ""}`;
+          return `<tr>
+            <td><span class="mt4-tkt-cell">${ticketLink(o.ticket, r.env, r.runId)}<button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="View #${o.ticket} on chart">Chart</button></span></td>
+            <td class="mono" style="color:var(--text-muted);">${esc(String(ot || "").slice(5, 19))}</td>
+            <td class="mono">${esc(String(ct || "").slice(5, 19))}</td>
+            <td>${renderMt4TypeBadge(o.type)}</td>
+            <td class="num">${Number(o.lots || 0).toFixed(2)}</td>
+            <td class="num">${fmtPx(o.openPrice)}</td>
+            <td class="num">${fmtPx(o.closePrice)}</td>
+            <td class="num" style="color:${Number(o.sl) > 0 ? "var(--text)" : "var(--text-muted)"};">${slTxt}</td>
+            <td class="num" style="color:${Number(o.tp) > 0 ? "var(--text)" : "var(--text-muted)"};">${tpTxt}</td>
+            <td class="num" style="color:var(--text-muted);">${fmtHoldShort(o.durationMin)}</td>
+            <td title="${esc(rawWhy)}">${esc(clsBy)}</td>
+            <td class="num ${usdCls(pl)}" style="font-weight:700;">${fmtUSD(pl)}</td>
+            <td class="num ${usdCls(cum)}" title="Cumulative running net (oldest → newest)">${fmtUSD(cum)}</td>
+            <td class="mt4-comment-cell" title="${esc(o.orderComment || "")}">${esc(o.orderComment || "")}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="14" class="mt4-empty">No closed orders match this filter.</td></tr>`;
+
+    const pagerHtml = filtered.length > shown.length
+      ? `<div style="display:flex;gap:0.4rem;align-items:center;"><button type="button" class="btn btn-sm" id="btn-term-more-hist">Show +100</button><button type="button" class="btn btn-sm" id="btn-term-all-hist">All (${filtered.length})</button></div>`
+      : "";
+
+    return {
+      html: `<div class="mt4-table-wrap">
+        <table class="mt4-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Open (${tzLabel})</th>
+              <th>Close (${tzLabel})</th>
+              <th>Type</th>
+              <th class="num">Lots</th>
+              <th class="num">Open</th>
+              <th class="num">Close</th>
+              <th class="num">S / L</th>
+              <th class="num">T / P</th>
+              <th class="num">Hold</th>
+              <th>Closed By</th>
+              <th class="num">Profit</th>
+              <th class="num">Running Net</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="mt4-foot-bar">
+        <div class="mt4-foot-items">
+          <span>Trades: <strong>${shown.length}/${filtered.length}</strong></span>
+          <span>Lots: <strong>${lots.toFixed(2)}</strong></span>
+          <span>Gross +: <strong class="pos">+$${gp.toFixed(2)}</strong></span>
+          <span>Gross &minus;: <strong class="neg">-$${gl.toFixed(2)}</strong></span>
+          <span>Net: <strong class="${usdCls(net)}">${fmtUSD(net)}</strong></span>
+          <span>Win Rate: <strong>${wr}%</strong></span>
+        </div>
+        ${pagerHtml}
+      </div>`
+    };
+  }
+
+  function renderTerminalPanel(r) {
+    const panel = $("panel-terminal");
+    if (!panel || !r) return;
+    if (document.activeElement && document.activeElement.id === "term-search") return;
+
+    const ss = r.sourceStats || {};
+    const k = r.kpis || {};
+    const snap = state.liveSnapshotEnv === r.env ? state.liveSnapshot : null;
+    const hasSnap = Boolean(snap && snap.meta);
+    const meta = hasSnap ? snap.meta : {};
+
+    const balNum = hasSnap ? Number(meta.Balance) : parseUsdRaw(ss.latestBalance);
+    const eqNum = hasSnap ? Number(meta.Equity) : parseUsdRaw(ss.latestEquity);
+    const floatNum = hasSnap
+      ? Number(meta.FloatingPL)
+      : (Number.isFinite(balNum) && Number.isFinite(eqNum) ? (eqNum - balNum) : NaN);
+    const marginNum = hasSnap ? Number(meta.Margin) : NaN;
+    const freeMgnNum = hasSnap ? Number(meta.FreeMargin) : NaN;
+    const mgnLvlNum = hasSnap ? Number(meta.MarginLevel) : NaN;
+
+    const rawUnclosed = r.openOrUnclosedPlacements || [];
+    const fallbackOpen = rawUnclosed.filter(p => !p.deleteCaller && !String(p.orderType || "").toUpperCase().includes("STOP") && !String(p.orderType || "").toUpperCase().includes("LIMIT"));
+    const fallbackPending = rawUnclosed.filter(p => !p.deleteCaller && (String(p.orderType || "").toUpperCase().includes("STOP") || String(p.orderType || "").toUpperCase().includes("LIMIT")));
+    const fallbackDeleted = rawUnclosed.filter(p => p.deleteCaller);
+
+    const openList = hasSnap ? snap.openOrders : fallbackOpen;
+    const pendList = hasSnap ? snap.pendingOrders : fallbackPending;
+
+    const balStr = Number.isFinite(balNum) ? `$${balNum.toFixed(2)}` : "—";
+    const eqStr = Number.isFinite(eqNum) ? `$${eqNum.toFixed(2)}` : "—";
+    const fltStr = Number.isFinite(floatNum) ? fmtUSD(floatNum) : "—";
+    const mgnStr = Number.isFinite(marginNum) ? `$${marginNum.toFixed(2)}` : "—";
+    const freeStr = Number.isFinite(freeMgnNum) ? `$${freeMgnNum.toFixed(2)}` : "—";
+    const mgnLvlStr = Number.isFinite(mgnLvlNum) && mgnLvlNum > 0 ? `${mgnLvlNum.toFixed(2)}%` : "—";
+    const snapSub = hasSnap ? `Snapshot ${meta.TimeGST || ""}` : "From log header";
+
+    const summaryStrip = `<div class="mt4-summary-strip">
+      <div class="mt4-stat"><span class="mt4-stat-label">Balance</span><span class="mt4-stat-val">${esc(balStr)}</span><span class="mt4-stat-sub">${esc(snapSub)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Equity</span><span class="mt4-stat-val">${esc(eqStr)}</span><span class="mt4-stat-sub">${esc(ss.account ? "#" + ss.account : r.env)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Floating P/L</span><span class="mt4-stat-val ${Number.isFinite(floatNum) ? usdCls(floatNum) : "neu"}">${esc(fltStr)}</span><span class="mt4-stat-sub">${hasSnap ? "Exact live sum" : "Equity − Balance"}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Margin</span><span class="mt4-stat-val">${esc(mgnStr)}</span><span class="mt4-stat-sub">Free ${esc(freeStr)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Margin Level</span><span class="mt4-stat-val">${esc(mgnLvlStr)}</span><span class="mt4-stat-sub">${hasSnap && meta.SpreadPts ? `Spread ${meta.SpreadPts} pts` : "MT4 live metric"}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Closed Net (Filter)</span><span class="mt4-stat-val ${usdCls(k.netProfit || 0)}">${fmtUSD(k.netProfit || 0)}</span><span class="mt4-stat-sub">${k.closedTrades || 0} trades · ${k.winRate || 0}% WR</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Open / Pending</span><span class="mt4-stat-val">${openList.length} / ${pendList.length}</span><span class="mt4-stat-sub">${hasSnap ? "All terminal orders" : "Today's log only"}</span></div>
+    </div>`;
+
+    const fallbackBanner = !hasSnap
+      ? `<div class="banner warn" style="margin-block-end:0.85rem;"><span><strong>Log-Only Mode:</strong> No <code>*_LiveOrders.csv</code> snapshot received from MT4 yet. Older pre-log open positions, exact floating P/L, Swap, and Margin will appear automatically once you attach <strong>LIVE 1040</strong> on MT4.</span></div>`
+      : "";
+
+    const openRowsHtml = openList.length
+      ? openList.map(o => {
+          if (hasSnap) {
+            const totPl = o.profit + o.swap + o.commission;
+            const sym = o.symbol || ss.symbol || "";
+            return `<tr>
+              <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+              <td class="mono" style="color:var(--text-muted);">${esc(o.openTime)}</td>
+              <td>${renderMt4TypeBadge(o.type)}</td>
+              <td class="num">${o.lots.toFixed(2)}</td>
+              <td class="mono" style="color:var(--text-muted);">${esc(sym)}</td>
+              <td class="num">${fmtPx(o.openPrice)}</td>
+              <td class="num" style="color:${o.sl > 0 ? "var(--text)" : "var(--text-muted)"};">${fmtPx(o.sl)}</td>
+              <td class="num" style="color:${o.tp > 0 ? "var(--text)" : "var(--text-muted)"};">${fmtPx(o.tp)}</td>
+              <td class="num">${fmtPx(o.currentPrice)}</td>
+              <td class="num" style="color:var(--text-muted);">${o.commission.toFixed(2)}</td>
+              <td class="num" style="color:var(--text-muted);">${o.swap.toFixed(2)}</td>
+              <td class="num ${usdCls(totPl)}" style="font-weight:700;">${fmtUSD(o.profit)}</td>
+              <td class="mt4-comment-cell" title="${esc(o.comment || "")}">${esc(o.comment || "")}</td>
+            </tr>`;
+          }
+          return `<tr>
+            <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+            <td class="mono" style="color:var(--text-muted);">${esc(o.timeGst || "")}</td>
+            <td>${renderMt4TypeBadge(o.orderType)}</td>
+            <td class="num">${Number(o.lots || 0).toFixed(2)}</td>
+            <td class="mono" style="color:var(--text-muted);">${esc(ss.symbol || "BTCUSDm")}</td>
+            <td class="num">${fmtPx(o.price)}</td>
+            <td class="num">${fmtPx(o.sl)}</td>
+            <td class="num">—</td>
+            <td class="num" style="color:var(--text-muted);">—</td>
+            <td class="num" style="color:var(--text-muted);">—</td>
+            <td class="num" style="color:var(--text-muted);">—</td>
+            <td class="num" style="color:var(--text-muted);">—</td>
+            <td class="mt4-comment-cell" title="${esc(o.createWhy || o.reason || "")}">${esc(o.createWhy || o.createCaller || o.reason || "")}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="13" class="mt4-empty">${hasSnap ? "No open market positions." : "No unclosed market orders found in the selected log window."}</td></tr>`;
+
+    const openLots = hasSnap ? openList.reduce((s, o) => s + o.lots, 0) : openList.reduce((s, o) => s + (Number(o.lots) || 0), 0);
+    const openCard = `<div class="mt4-card">
+      <div class="mt4-card-head">
+        <h2 class="mt4-card-title">Open Positions <span class="pill ${openList.length ? "info" : ""}">${openList.length}</span></h2>
+        <span class="kpi-sub mono">${hasSnap ? `Live · ${esc(meta.Bid ? `Bid ${meta.Bid} / Ask ${meta.Ask}` : snap.fileName)}` : "Reconstructed from today's logs"}</span>
+      </div>
+      <div class="mt4-table-wrap">
+        <table class="mt4-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Open Time</th>
+              <th>Type</th>
+              <th class="num">Lots</th>
+              <th>Symbol</th>
+              <th class="num">Open Price</th>
+              <th class="num">S / L</th>
+              <th class="num">T / P</th>
+              <th class="num">Current</th>
+              <th class="num">Comm</th>
+              <th class="num">Swap</th>
+              <th class="num">Profit</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody>${openRowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="mt4-foot-bar">
+        <div class="mt4-foot-items">
+          <span>Balance: <strong>${esc(balStr)}</strong></span>
+          <span>Equity: <strong>${esc(eqStr)}</strong></span>
+          <span>Margin: <strong>${esc(mgnStr)}</strong></span>
+          <span>Free Margin: <strong>${esc(freeStr)}</strong></span>
+          <span>Margin Level: <strong>${esc(mgnLvlStr)}</strong></span>
+          <span>Lots: <strong>${openLots.toFixed(2)}</strong></span>
+        </div>
+        <span class="${Number.isFinite(floatNum) ? usdCls(floatNum) : "neu"}" style="font-weight:700;">Floating: ${esc(fltStr)}</span>
+      </div>
+    </div>`;
+
+    const pendRowsHtml = pendList.length
+      ? pendList.map(o => {
+          if (hasSnap) {
+            return `<tr>
+              <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+              <td class="mono" style="color:var(--text-muted);">${esc(o.openTime)}</td>
+              <td>${renderMt4TypeBadge(o.type)}</td>
+              <td class="num">${o.lots.toFixed(2)}</td>
+              <td class="mono" style="color:var(--text-muted);">${esc(o.symbol || ss.symbol || "")}</td>
+              <td class="num">${fmtPx(o.openPrice)}</td>
+              <td class="num" style="color:${o.sl > 0 ? "var(--text)" : "var(--text-muted)"};">${fmtPx(o.sl)}</td>
+              <td class="num" style="color:${o.tp > 0 ? "var(--text)" : "var(--text-muted)"};">${fmtPx(o.tp)}</td>
+              <td class="num">${fmtPx(o.currentPrice)}</td>
+              <td class="mt4-comment-cell" title="${esc(o.comment || "")}">${esc(o.comment || "")}</td>
+            </tr>`;
+          }
+          return `<tr>
+            <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+            <td class="mono" style="color:var(--text-muted);">${esc(o.timeGst || "")}</td>
+            <td>${renderMt4TypeBadge(o.orderType)}</td>
+            <td class="num">${Number(o.lots || 0).toFixed(2)}</td>
+            <td class="mono" style="color:var(--text-muted);">${esc(ss.symbol || "BTCUSDm")}</td>
+            <td class="num">${fmtPx(o.price)}</td>
+            <td class="num">${fmtPx(o.sl)}</td>
+            <td class="num">—</td>
+            <td class="num" style="color:var(--text-muted);">—</td>
+            <td class="mt4-comment-cell" title="${esc(o.createWhy || o.reason || "")}">${esc(o.createWhy || o.createCaller || o.reason || "")}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="10" class="mt4-empty">No pending orders active.</td></tr>`;
+
+    const deletedDrawer = (!hasSnap && fallbackDeleted.length)
+      ? `<details class="panel-details" style="margin:0.5rem 0.75rem 0.75rem;"><summary>Cancelled / Deleted Pending Orders in Window (${fallbackDeleted.length})</summary><div class="mt4-table-wrap"><table class="mt4-table"><thead><tr><th>Ticket</th><th>Placed</th><th>Type</th><th class="num">Lots</th><th class="num">Price</th><th>Deleted By</th><th>Reason</th></tr></thead><tbody>${fallbackDeleted.map(p => `<tr><td>${ticketLink(p.ticket, r.env, r.runId)}</td><td class="mono" style="color:var(--text-muted);">${esc(p.timeGst || "")}</td><td>${renderMt4TypeBadge(p.orderType)}</td><td class="num">${Number(p.lots || 0).toFixed(2)}</td><td class="num">${fmtPx(p.price)}</td><td>${esc(p.deleteCaller || "-")}</td><td class="mt4-comment-cell" title="${esc(p.deleteWhy || "")}">${esc(p.deleteWhy || "")}</td></tr>`).join("")}</tbody></table></div></details>`
+      : "";
+
+    const pendCard = `<div class="mt4-card">
+      <div class="mt4-card-head">
+        <h2 class="mt4-card-title">Pending Orders <span class="pill ${pendList.length ? "warn" : ""}">${pendList.length}</span></h2>
+        <span class="kpi-sub">BUY STOP / SELL STOP / LIMIT orders waiting to trigger</span>
+      </div>
+      <div class="mt4-table-wrap">
+        <table class="mt4-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Placed Time</th>
+              <th>Type</th>
+              <th class="num">Lots</th>
+              <th>Symbol</th>
+              <th class="num">Order Price</th>
+              <th class="num">S / L</th>
+              <th class="num">T / P</th>
+              <th class="num">Current</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody>${pendRowsHtml}</tbody>
+        </table>
+      </div>
+      ${deletedDrawer}
+    </div>`;
+
+    const pill = (key, label) => `<button type="button" class="mt4-pill-btn" data-term-filter="${key}" aria-pressed="${state.termFilter === key ? "true" : "false"}">${label}</button>`;
+    const hist = renderTerminalHistoryInner(r);
+    const histCard = `<div class="mt4-card">
+      <div class="mt4-card-head">
+        <h2 class="mt4-card-title">Closed Orders History <span class="pill">${k.closedTrades || 0}</span></h2>
+        <div class="mt4-toolbar">
+          ${pill("ALL", "All")}
+          ${pill("WINS", "Wins")}
+          ${pill("LOSSES", "Losses")}
+          ${pill("BUY", "BUY")}
+          ${pill("SELL", "SELL")}
+          <input type="search" id="term-search" class="mt4-search" value="${esc(state.termSearch || "")}" placeholder="Search ticket, comment…">
+          <button type="button" class="btn btn-sm" data-switch-tab="orders">Detailed Lifecycle &rarr;</button>
+        </div>
+      </div>
+      <div id="term-hist-body">${hist.html}</div>
+    </div>`;
+
+    panel.innerHTML = `${summaryStrip}${fallbackBanner}${openCard}${pendCard}${histCard}`;
+  }
+
+  $("panel-terminal")?.addEventListener("click", e => {
+    const fBtn = e.target.closest("[data-term-filter]");
+    if (fBtn) {
+      state.termFilter = fBtn.dataset.termFilter || "ALL";
+      state.termHistLimit = 100;
+      document.querySelectorAll("[data-term-filter]").forEach(b => b.setAttribute("aria-pressed", String(b === fBtn)));
+      if (state.report && $("term-hist-body")) $("term-hist-body").innerHTML = renderTerminalHistoryInner(state.report).html;
+      return;
+    }
+    if (e.target.closest("#btn-term-more-hist")) {
+      state.termHistLimit = (Number(state.termHistLimit) || 100) + 100;
+      if (state.report && $("term-hist-body")) $("term-hist-body").innerHTML = renderTerminalHistoryInner(state.report).html;
+      return;
+    }
+    if (e.target.closest("#btn-term-all-hist")) {
+      state.termHistLimit = 100000;
+      if (state.report && $("term-hist-body")) $("term-hist-body").innerHTML = renderTerminalHistoryInner(state.report).html;
+    }
+  });
+
+  $("panel-terminal")?.addEventListener("input", e => {
+    if (e.target && e.target.id === "term-search") {
+      state.termSearch = e.target.value || "";
+      state.termHistLimit = 100;
+      if (state.report && $("term-hist-body")) $("term-hist-body").innerHTML = renderTerminalHistoryInner(state.report).html;
+    }
+  });
+
+  // ===== Clean Order Lifecycle (Created/Closed) View =====
+  function getDayEquityBadge(o) {
+    const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
+    if (/EqAboveBalProfitCollect|Eq>Bal Profit Collect/i.test(txt)) return { label: "Eq>Bal Collect", cls: "good" };
+    if (/DailyEquityMaxLossStop|Daily Equity MaxLoss/i.test(txt)) return { label: "DayMaxLoss", cls: "bad" };
+    if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) return { label: "DayResumedStep", cls: "info" };
+    if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) return { label: "DayStep", cls: "info" };
+    if (/DailyEquityTargetHit|Daily Equity Target Hit|DayProfit|ManageDayProfit/i.test(txt)) return { label: "DayTarget", cls: "good" };
+    if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return { label: "StepLadder", cls: "info" };
+    return null;
+  }
+
+  function getFilteredLifecycleOrders(r) {
+    const q = (state.lcSearch || "").trim().toLowerCase();
+    const f = state.lcFilter || "ALL";
+    return (r?.orders || []).filter(o => {
+      const pl = Number(o.netProfit) || 0;
+      const dir = String(o.type || "").toUpperCase();
+      if (f === "WINS" && !(pl > 0.004 || o.rescuedInBasket)) return false;
+      if (f === "LOSSES" && !(pl < -0.004)) return false;
+      if (f === "BUY" && dir !== "BUY") return false;
+      if (f === "SELL" && dir !== "SELL") return false;
+      if (f === "MOD" && !(Number(o.modCount) > 0)) return false;
+      if (f === "COMBO" && !(Number(o.comboSize) >= 2)) return false;
+      if (q) {
+        const hay = `${o.ticket} ${o.rootTicket || ""} ${o.orderComment || ""} ${o.createCaller || ""} ${o.createReason || ""} ${o.lastModifyCaller || ""} ${o.lastModifyReason || ""} ${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderLifecycleDetailGrid(o) {
+    const initSl = o.initialSL ? fmtPx(o.initialSL) : (o.sl ? fmtPx(o.sl) : "0.00");
+    const initTp = o.initialTP ? fmtPx(o.initialTP) : (o.tp ? fmtPx(o.tp) : "0.00");
+    const prevGapTxt = o.previousOrderTicket
+      ? `${o.previousOpenTimeGapMin == null ? "-" : o.previousOpenTimeGapMin + "m"} after #${o.previousOrderTicket}${o.previousOpenPriceGap != null ? ` (${o.previousOpenPriceGap > 0 ? "+" : ""}$${Number(o.previousOpenPriceGap).toFixed(2)})` : ""}`
+      : `First ${o.type || ""} in window`;
+    const eqTag = getDayEquityBadge(o);
+    return `<div class="lc-detail-grid">
+      <div class="lc-step">
+        <div class="lc-step-title">1. Why Closed &amp; Basket</div>
+        <div class="lc-step-main">${esc(o.closingFunction || "-")}${o.closeCaller && o.closeCaller !== o.closingFunction ? ` <span class="kpi-sub">(${esc(o.closeCaller)})</span>` : ""}</div>
+        <div class="lc-step-sub">${esc(o.exitReason || "-")}</div>
+        <div class="lc-step-sub" style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-block-start:0.25rem;">
+          ${Number(o.comboSize) >= 2 ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}" title="${esc(o.comboMembersSummary || "")}">Combo ${o.comboSize}: ${fmtUSD(o.comboNet)}</span>` : `<span class="pill">Solo Close</span>`}
+          ${o.rescuedInBasket ? `<span class="pill good">RESCUED</span>` : ""}
+          ${eqTag ? `<span class="pill ${eqTag.cls}">${esc(eqTag.label)}</span>` : ""}
+        </div>
+      </div>
+      <div class="lc-step">
+        <div class="lc-step-title">2. Why Created</div>
+        <div class="lc-step-main">${esc(o.createCaller || o.methodName || "(EA)")}</div>
+        <div class="lc-step-sub">${esc(o.createReason || o.orderComment || "(None)")}</div>
+        <div class="lc-step-sub">EMA Dist: <span class="mono">${esc(o.openEmaDist ?? "-")}</span> · Init SL/TP: <span class="mono">${initSl} / ${initTp}</span></div>
+        <div class="lc-step-sub">Prev same-type: ${esc(prevGapTxt)}</div>
+        ${o.parentTicket || (o.rootTicket && o.rootTicket !== o.ticket) ? `<div class="lc-step-sub">Root #${o.rootTicket} (${esc(o.rootComment || "")})</div>` : ""}
+      </div>
+      <div class="lc-step">
+        <div class="lc-step-title">3. SL / TP Modifications (${Number(o.modCount) || 0})</div>
+        <div class="lc-step-main">${o.lastModifyCaller ? esc(o.lastModifyCaller) : "Unmodified"}</div>
+        <div class="lc-step-sub">${o.lastModifyReason ? esc(o.lastModifyReason) : "Initial SL/TP kept until close"}</div>
+        <div class="lc-step-sub">Final SL/TP: <span class="mono">${fmtPx(o.sl)} / ${fmtPx(o.tp)}</span></div>
+      </div>
+    </div>`;
+  }
+
+  function renderLifecycleBodyHtml(r) {
+    const filtered = getFilteredLifecycleOrders(r);
+    const limit = Math.max(25, Number(state.ordersLimit) || 150);
+    const shown = filtered.slice(0, limit);
+    const tzLabel = r.tz === "server" ? "SRV" : "GST";
+    const gp = filtered.reduce((s, o) => s + ((Number(o.netProfit) || 0) > 0 ? Number(o.netProfit) : 0), 0);
+    const gl = filtered.reduce((s, o) => s + ((Number(o.netProfit) || 0) < 0 ? Math.abs(Number(o.netProfit)) : 0), 0);
+    const net = gp - gl;
+    const lots = filtered.reduce((s, o) => s + (Number(o.lots) || 0), 0);
+    const wins = filtered.filter(o => (Number(o.netProfit) || 0) > 0.004 || o.rescuedInBasket).length;
+    const wr = filtered.length ? ((wins / filtered.length) * 100).toFixed(1) : "0.0";
+
+    let bodyHtml = "";
+    if (!shown.length) {
+      bodyHtml = `<div class="mt4-empty">No closed orders match this filter.</div>`;
+    } else if (state.lcView === "cards") {
+      bodyHtml = `<div class="lc-card-list">${shown.map(o => {
+        const ot = r.tz === "server" ? (o.openTimeSrv || o.openTimeGst) : o.openTimeGst;
+        const ct = r.tz === "server" ? (o.closeTimeSrv || o.closeTimeGst) : o.closeTimeGst;
+        const pl = Number(o.netProfit) || 0;
+        const cum = Number(o.filteredCumNet) || 0;
+        return `<div class="lc-order-card">
+          <div class="lc-order-head">
+            <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+              ${ticketLink(o.ticket, r.env, r.runId)}
+              ${renderMt4TypeBadge(o.type)}
+              <span class="mono" style="font-size:0.79rem;">${Number(o.lots || 0).toFixed(2)}L</span>
+              <span class="mono" style="font-size:0.76rem;color:var(--text-muted);">${esc(String(ot || "").slice(5, 19))} &rarr; ${esc(String(ct || "").slice(5, 19))} (${fmtHoldShort(o.durationMin)})</span>
+              <span class="mono" style="font-size:0.76rem;">${fmtPx(o.openPrice)} &rarr; ${fmtPx(o.closePrice)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <span class="mono ${usdCls(pl)}" style="font-weight:700;font-size:0.9rem;">${fmtUSD(pl)}</span>
+              <span class="mono kpi-sub" title="Cumulative running net (oldest → newest)">Run ${fmtUSD(cum)}</span>
+              <button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="View on chart">Chart</button>
+            </div>
+          </div>
+          <div class="lc-order-steps">${renderLifecycleDetailGrid(o).replace(/^<div class="lc-detail-grid">|<\/div>$/g, "")}</div>
+        </div>`;
+      }).join("")}</div>`;
+    } else {
+      const rowsHtml = shown.map(o => {
+        const ot = r.tz === "server" ? (o.openTimeSrv || o.openTimeGst) : o.openTimeGst;
+        const ct = r.tz === "server" ? (o.closeTimeSrv || o.closeTimeGst) : o.closeTimeGst;
+        const pl = Number(o.netProfit) || 0;
+        const cum = Number(o.filteredCumNet) || 0;
+        const mods = Number(o.modCount) || 0;
+        const eqTag = getDayEquityBadge(o);
+        const expanded = state.lcExpandedTickets.has(Number(o.ticket));
+        const clsBy = fmtShortCloseMethod(o.closingFunction, o.closeCaller);
+        const mainRow = `<tr>
+          <td><span class="mt4-tkt-cell">
+            <button type="button" class="lc-exp-btn" data-lc-expand="${o.ticket}" title="${expanded ? "Hide" : "Show"} full lifecycle details">${expanded ? "▾" : "▸"}</button>
+            ${ticketLink(o.ticket, r.env, r.runId)}
+            <button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="Focus on chart">Chart</button>
+          </span></td>
+          <td class="mono" style="font-size:0.76rem;color:var(--text-muted);" title="${esc(ot || "")}">${esc(String(ot || "").slice(5, 19))}</td>
+          <td>
+            <div class="mono" style="font-size:0.76rem;" title="${esc(ct || "")}">${esc(String(ct || "").slice(5, 19))}</div>
+            <div class="kpi-sub mono">${fmtHoldShort(o.durationMin)}${o.previousOrderTicket && o.previousOpenTimeGapMin != null ? ` · Gap ${o.previousOpenTimeGapMin}m` : ""}</div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:0.28rem;flex-wrap:wrap;">
+              <strong title="${esc(o.closingFunction || "")}">${esc(clsBy)}</strong>
+              ${Number(o.comboSize) >= 2 ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}" title="${esc(o.comboMembersSummary || "")}">×${o.comboSize}</span>` : ""}
+              ${o.rescuedInBasket ? `<span class="pill good">RESC</span>` : ""}
+              ${eqTag ? `<span class="pill ${eqTag.cls}">${esc(eqTag.label)}</span>` : ""}
+            </div>
+            <div class="kpi-sub lc-trunc" style="max-inline-size:190px;" title="${esc(o.exitReason || "")}">${esc(o.exitReason || "-")}</div>
+          </td>
+          <td>
+            <div class="lc-trunc" title="${esc(o.createCaller || o.methodName || "(EA)")}"><strong>${esc(o.createCaller || o.methodName || "(EA)")}</strong></div>
+            <div class="kpi-sub lc-trunc" title="${esc(o.createReason || o.orderComment || "")}">${esc(o.orderComment || o.createReason || "(None)")}</div>
+          </td>
+          <td class="num">
+            <div class="${usdCls(pl)}" style="font-weight:700;">${fmtUSD(pl)}</div>
+            <div class="kpi-sub ${usdCls(cum)}" title="Cumulative running net (oldest → newest)">Run ${fmtUSD(cum)}</div>
+          </td>
+          <td>${renderMt4TypeBadge(o.type)} <span class="mono" style="margin-inline-start:0.2rem;">${Number(o.lots || 0).toFixed(2)}</span></td>
+          <td class="num">
+            <div>${fmtPx(o.openPrice)} &rarr; ${fmtPx(o.closePrice)}</div>
+            <div class="kpi-sub">SL ${Number(o.sl) > 0 ? fmtPx(o.sl) : "0.00"}</div>
+          </td>
+          <td>
+            <span class="pill ${mods > 0 ? "info" : ""}">${mods} mod${mods === 1 ? "" : "s"}</span>
+            ${o.lastModifyCaller ? `<div class="kpi-sub lc-trunc" style="max-inline-size:120px;" title="${esc(o.lastModifyCaller + ": " + (o.lastModifyReason || ""))}">${esc(o.lastModifyCaller)}</div>` : ""}
+          </td>
+        </tr>`;
+        const detRow = expanded
+          ? `<tr class="lc-detail-row"><td colspan="9">${renderLifecycleDetailGrid(o)}</td></tr>`
+          : "";
+        return mainRow + detRow;
+      }).join("");
+      bodyHtml = `<div class="mt4-table-wrap">
+        <table class="mt4-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Open Date (${tzLabel})</th>
+              <th>Close Date (${tzLabel})</th>
+              <th>Why Closed</th>
+              <th>Why Created</th>
+              <th class="num">Profit / Run</th>
+              <th>Type / Lots</th>
+              <th class="num">Open &rarr; Close Price</th>
+              <th>Mods</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`;
+    }
+
+    const pagerHtml = filtered.length > shown.length
+      ? `<div style="display:flex;gap:0.4rem;align-items:center;"><button type="button" class="btn btn-sm" id="btn-more-orders">Load +250</button><button type="button" class="btn btn-sm" id="btn-all-orders">Show All (${filtered.length})</button></div>`
+      : "";
+
+    return `${bodyHtml}<div class="mt4-foot-bar">
+      <div class="mt4-foot-items">
+        <span>Showing: <strong>${shown.length}/${filtered.length}</strong></span>
+        <span>Lots: <strong>${lots.toFixed(2)}</strong></span>
+        <span>Gross +: <strong class="pos">+$${gp.toFixed(2)}</strong></span>
+        <span>Gross &minus;: <strong class="neg">-$${gl.toFixed(2)}</strong></span>
+        <span>Net: <strong class="${usdCls(net)}">${fmtUSD(net)}</strong></span>
+        <span>Win Rate: <strong>${wr}%</strong></span>
+      </div>
+      ${pagerHtml}
+    </div>`;
+  }
+
+  function renderLifecyclePanel(r) {
+    const panel = $("panel-orders");
+    if (!panel || !r) return;
+    if (document.activeElement && document.activeElement.id === "lc-search") return;
+
+    const k = r.kpis || {};
+    const rawUnclosed = r.openOrUnclosedPlacements || [];
+    const activeUnclosed = rawUnclosed.filter(p => !p.deleteCaller);
+    const deletedUnclosed = rawUnclosed.filter(p => p.deleteCaller);
+    const snap = (state.liveSnapshotEnv === r.env && state.liveSnapshot?.meta) ? state.liveSnapshot : null;
+    const openCount = snap ? snap.openOrders.length : activeUnclosed.length;
+    const pendCount = snap ? snap.pendingOrders.length : 0;
+
+    const summaryStrip = `<div class="mt4-summary-strip">
+      <div class="mt4-stat"><span class="mt4-stat-label">Closed Orders</span><span class="mt4-stat-val">${k.closedTrades || 0}</span><span class="mt4-stat-sub">${k.directWins || 0}W (+${k.rescuedWins || 0} resc) / ${k.pureLosses || 0}L / ${k.breakeven || 0}BE</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Net P/L</span><span class="mt4-stat-val ${usdCls(k.netProfit || 0)}">${fmtUSD(k.netProfit || 0)}</span><span class="mt4-stat-sub">PF ${k.profitFactor || 0} · WR ${k.winRate || 0}%</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Total Lots</span><span class="mt4-stat-val">${Number(k.totalLots || 0).toFixed(2)}</span><span class="mt4-stat-sub">Avg hold ${fmtHoldShort(k.avgDurationMin || 0)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Multi-Order Combos</span><span class="mt4-stat-val ${usdCls(k.multiComboNet || 0)}">${fmtUSD(k.multiComboNet || 0)}</span><span class="mt4-stat-sub">${k.multiComboCount || 0} combo closes</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Active / Pending</span><span class="mt4-stat-val">${openCount}${snap ? ` / ${pendCount}` : ""}</span><span class="mt4-stat-sub">${snap ? "From live snapshot" : `${deletedUnclosed.length} cancelled pendings`}</span></div>
+    </div>`;
+
+    const pill = (key, label) => `<button type="button" class="mt4-pill-btn" data-lc-filter="${key}" aria-pressed="${state.lcFilter === key ? "true" : "false"}">${label}</button>`;
+    const card = `<div class="mt4-card">
+      <div class="mt4-card-head">
+        <h2 class="mt4-card-title">Order Lifecycle History <span class="pill">${(r.orders || []).length}</span></h2>
+        <div class="mt4-toolbar">
+          ${pill("ALL", "All")}
+          ${pill("WINS", "Wins")}
+          ${pill("LOSSES", "Losses")}
+          ${pill("BUY", "BUY")}
+          ${pill("SELL", "SELL")}
+          ${pill("MOD", "Modified")}
+          ${pill("COMBO", "Combo 2+")}
+          <input type="search" id="lc-search" class="mt4-search" value="${esc(state.lcSearch || "")}" placeholder="Ticket, comment, caller…">
+          <button type="button" class="btn btn-sm" id="btn-lc-view-toggle">${state.lcView === "cards" ? "Compact Table" : "Timeline Cards"}</button>
+          ${(r.orders && r.orders.length) ? `<button type="button" class="btn primary btn-sm" data-switch-tab="chart">Open Chart</button>` : ""}
+        </div>
+      </div>
+      <div id="lc-body">${renderLifecycleBodyHtml(r)}</div>
+    </div>`;
+
+    const activeHtml = activeUnclosed.length
+      ? `<div class="mt4-card">
+          <div class="mt4-card-head">
+            <h2 class="mt4-card-title">Unclosed Log Placements <span class="pill info">${activeUnclosed.length}</span></h2>
+            ${["LIVE", "DEMO"].includes(r.env) ? `<button type="button" class="btn btn-sm" data-switch-tab="terminal">Open Live &amp; History &rarr;</button>` : ""}
+          </div>
+          <div class="mt4-table-wrap">
+            <table class="mt4-table">
+              <thead><tr><th>Ticket</th><th>Placed (GST)</th><th>Type</th><th class="num">Lots</th><th class="num">Price</th><th class="num">S / L</th><th>Created By</th><th class="num">Mods</th><th>Reason</th></tr></thead>
+              <tbody>${activeUnclosed.map(p => `<tr>
+                <td>${ticketLink(p.ticket, r.env, r.runId)}</td>
+                <td class="mono" style="color:var(--text-muted);">${esc(p.timeGst || "")}</td>
+                <td>${renderMt4TypeBadge(p.orderType)}</td>
+                <td class="num">${Number(p.lots || 0).toFixed(2)}</td>
+                <td class="num">${fmtPx(p.price)}</td>
+                <td class="num">${fmtPx(p.sl)}</td>
+                <td>${esc(p.createCaller || p.method || "-")}</td>
+                <td class="num">${p.modCount || 0}</td>
+                <td class="mt4-comment-cell" title="${esc(p.createWhy || p.reason || "")}">${esc(p.createWhy || p.reason || "-")}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </div>`
+      : "";
+
+    const deletedHtml = deletedUnclosed.length
+      ? `<details class="panel-details"><summary>Cancelled / Deleted Pending Orders (${deletedUnclosed.length})</summary><div class="mt4-table-wrap"><table class="mt4-table"><thead><tr><th>Ticket</th><th>Placed (GST)</th><th>Type</th><th class="num">Lots</th><th class="num">Price</th><th>Deleted By</th><th>Reason</th></tr></thead><tbody>${deletedUnclosed.map(p => `<tr>
+          <td>${ticketLink(p.ticket, r.env, r.runId)}</td>
+          <td class="mono" style="color:var(--text-muted);">${esc(p.timeGst || "")}</td>
+          <td>${renderMt4TypeBadge(p.orderType)}</td>
+          <td class="num">${Number(p.lots || 0).toFixed(2)}</td>
+          <td class="num">${fmtPx(p.price)}</td>
+          <td>${esc(p.deleteCaller || "-")}</td>
+          <td class="mt4-comment-cell" title="${esc(p.deleteWhy || "")}">${esc(p.deleteWhy || "-")}</td>
+        </tr>`).join("")}</tbody></table></div></details>`
+      : "";
+
+    panel.innerHTML = `${summaryStrip}${card}${activeHtml}${deletedHtml}`;
+  }
+
+  $("panel-orders")?.addEventListener("click", e => {
+    const fBtn = e.target.closest("[data-lc-filter]");
+    if (fBtn) {
+      state.lcFilter = fBtn.dataset.lcFilter || "ALL";
+      state.ordersLimit = 150;
+      document.querySelectorAll("[data-lc-filter]").forEach(b => b.setAttribute("aria-pressed", String(b === fBtn)));
+      if (state.report && $("lc-body")) $("lc-body").innerHTML = renderLifecycleBodyHtml(state.report);
+      return;
+    }
+    const expBtn = e.target.closest("[data-lc-expand]");
+    if (expBtn) {
+      const tkt = Number(expBtn.dataset.lcExpand);
+      if (state.lcExpandedTickets.has(tkt)) state.lcExpandedTickets.delete(tkt);
+      else state.lcExpandedTickets.add(tkt);
+      if (state.report && $("lc-body")) $("lc-body").innerHTML = renderLifecycleBodyHtml(state.report);
+      return;
+    }
+    if (e.target.closest("#btn-lc-view-toggle")) {
+      state.lcView = state.lcView === "cards" ? "table" : "cards";
+      if (state.report) renderLifecyclePanel(state.report);
+      return;
+    }
+  });
+
+  $("panel-orders")?.addEventListener("input", e => {
+    if (e.target && e.target.id === "lc-search") {
+      state.lcSearch = e.target.value || "";
+      state.ordersLimit = 150;
+      if (state.report && $("lc-body")) $("lc-body").innerHTML = renderLifecycleBodyHtml(state.report);
+    }
+  });
+
   function renderReport(r) {
     const ss = r.sourceStats || {};
     const shortVerHdr = ss.shortVersion || extractShortVersion(ss.version);
@@ -3765,6 +5158,7 @@ body {
 
     $("panel-overview").innerHTML = `${testerRunBanner}${kpiHtml}${liveEmptyNote}<div class="card"><h2>Cumulative Profit Curve</h2>${buildEquitySvg(r.equitySeries)}</div>${overviewCloseCats}${dailyTable}${sessionsHtml}`;
 
+    if (r.env === "LIVE" || r.env === "DEMO") renderTerminalPanel(r);
     renderEquityStepsPanel(r);
 
     // 2. Order Comments Panel
@@ -3784,7 +5178,7 @@ body {
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: c => `${c.winRate}%` },
       { key: "buyNet", label: "BUY (N / $)", type: "number", cls: c => `num ${usdCls(c.buyNet)}`, render: c => `${c.buyCount} / ${fmtUSD(c.buyNet)}` },
       { key: "sellNet", label: "SELL (N / $)", type: "number", cls: c => `num ${usdCls(c.sellNet)}`, render: c => `${c.sellCount} / ${fmtUSD(c.sellNet)}` },
-      { key: "lots", label: "Lots", type: "number", cls: "num" },
+      { key: "lots", label: "Lots", type: "number", cls: "num", render: c => Number(c.lots || 0).toFixed(2) },
       { key: "netProfit", label: "Net P&L $", type: "number", defaultSort: "descending", cls: c => `num ${usdCls(c.netProfit)}`, render: c => fmtUSD(c.netProfit) },
       { key: "avgProfit", label: "Avg $", type: "number", cls: c => `num ${usdCls(c.avgProfit)}`, render: c => fmtUSD(c.avgProfit) },
       { key: "profitFactor", label: "PF", type: "number", cls: "num" },
@@ -3819,7 +5213,7 @@ body {
       { key: "winRate", label: "Win %", type: "number", cls: "num", render: f => `${f.winRate}%` },
       { key: "buyNet", label: "BUY (N / $)", type: "number", cls: f => `num ${usdCls(f.buyNet)}`, render: f => `${f.buyCount} / ${fmtUSD(f.buyNet)}` },
       { key: "sellNet", label: "SELL (N / $)", type: "number", cls: f => `num ${usdCls(f.sellNet)}`, render: f => `${f.sellCount} / ${fmtUSD(f.sellNet)}` },
-      { key: "lots", label: "Lots", type: "number", cls: "num" },
+      { key: "lots", label: "Lots", type: "number", cls: "num", render: f => Number(f.lots || 0).toFixed(2) },
       { key: "netProfit", label: "Net P&L $", type: "number", defaultSort: "descending", cls: f => `num ${usdCls(f.netProfit)}`, render: f => fmtUSD(f.netProfit) },
       { key: "avgProfit", label: "Avg $", type: "number", cls: f => `num ${usdCls(f.avgProfit)}`, render: f => fmtUSD(f.avgProfit) },
       { key: "profitFactor", label: "PF", type: "number", cls: "num" }
@@ -4021,78 +5415,8 @@ body {
 
     $("panel-combos").innerHTML = `${exitReasonTable}${m6SummaryBanner}${method6Table}${comboSizeTable}${combosPagerHtml}${multiComboTable}<div class="two-col">${closingFnTable}${methodTable}</div>`;
 
-    // 5. Order Lifecycle Table (paginated for instant rendering)
-    const visibleOrders = (r.orders || []).slice(0, state.ordersLimit);
-    const ordersPagerHtml = (r.orders || []).length > visibleOrders.length
-      ? `<div class="banner info"><span>Showing ${visibleOrders.length} most recent closed orders (out of ${r.orders.length} loaded / ${r.totalMatchingOrders} matching).</span><div style="display:flex;gap:0.4rem;"><button type="button" class="btn btn-sm" id="btn-more-orders">Load +250 Orders</button><button type="button" class="btn btn-sm" id="btn-all-orders">Show All (${r.orders.length})</button></div></div>`
-      : "";
-
-    const ordersTable = buildSortableTable("tbl-orders", "Complete Order Lifecycle: Why Created -> SL/TP Modifications -> Closed By Which Method & Cumulative P/L", [
-      { key: "ticket", label: "Ticket", type: "number", render: o => `<div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">${ticketLink(o.ticket, r.env, r.runId)}<button type="button" class="olc-chip" data-focus-chart-ticket="${o.ticket}" title="Focus #${o.ticket} on candle chart">Chart</button></div>` },
-      { key: "type", label: "Dir / Lots", render: o => `<span class="pill ${o.type === "BUY" ? "info" : "warn"}">${esc(o.type)}</span> <span class="mono">${Number(o.lots).toFixed(2)}</span>` },
-      { key: "closeTimeGst", label: `Open -> Close (${r.tz.toUpperCase()})`, render: o => {
-        const ot = r.tz === "server" ? o.openTimeSrv : o.openTimeGst;
-        const ct = r.tz === "server" ? o.closeTimeSrv : o.closeTimeGst;
-        return `<div class="mono">${esc(ot)}</div><div class="mono neu">→ ${esc(ct)} (${o.durationMin}m)</div>`;
-      }},
-      { key: "previousOpenTimeGapMin", label: "Gap from Previous Same-Type Order", type: "number", render: o => o.previousOrderTicket
-        ? `<div><strong>${o.previousOpenTimeGapMin == null ? "-" : `${o.previousOpenTimeGapMin}m`}</strong></div><div class="kpi-sub">${esc(o.type)} after ticket #${o.previousOrderTicket}</div>`
-        : `<span class="neu">First ${esc(o.type)} in run</span>` },
-      { key: "previousOpenPriceGap", label: "Same-Type Open Price Gap", type: "number", cls: "num", render: o => o.previousOpenPriceGap == null
-        ? `<span class="neu">-</span>`
-        : `<span class="mono">${o.previousOpenPriceGap > 0 ? "+" : ""}$${o.previousOpenPriceGap.toFixed(2)}</span>` },
-      { key: "comboSize", label: "Closed With (Combo)", type: "number", render: o => o.comboSize >= 2
-        ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}">${o.comboSize} orders: ${fmtUSD(o.comboNet)}</span><div class="kpi-sub" title="${esc(o.comboMembersSummary || "")}">${o.comboOutcome}</div>`
-        : `<span class="pill">1 (Solo)</span>` },
-      { key: "netProfit", label: "Order Net $", type: "number", cls: o => `num ${usdCls(o.netProfit)}`, render: o => fmtUSD(o.netProfit) },
-      { key: "filteredCumNet", label: "Cumulative $", type: "number", cls: o => `num ${usdCls(o.filteredCumNet)}`, render: o => fmtUSD(o.filteredCumNet) },
-      { key: "createCaller", label: "Why Created (Caller / Signal / EMA Dist)", render: o => `<div><strong>${esc(o.createCaller || o.methodName || "(EA)")}</strong></div><div class="kpi-sub">${esc(o.createReason || o.orderComment || "(None)")} · EMA Dist ${o.openEmaDist} · InitSL ${o.initialSL ? Number(o.initialSL).toFixed(2) : (o.sl ? Number(o.sl).toFixed(2) : "0")}</div>${o.parentTicket || o.rootTicket !== o.ticket ? `<div class="kpi-sub">Root #${o.rootTicket} (${esc(o.rootComment)})</div>` : ""}` },
-      { key: "modCount", label: "Modifications (SL/TP)", type: "number", render: o => {
-        const cnt = Number(o.modCount) || 0;
-        const pillCls = cnt > 0 ? "info" : "";
-        return `<div><span class="pill ${pillCls}">${cnt} mod${cnt === 1 ? "" : "s"}</span></div>${o.lastModifyCaller ? `<div class="kpi-sub">${esc(o.lastModifyCaller)}: ${esc(o.lastModifyReason || "")}</div>` : `<div class="kpi-sub">Unmodified (${o.sl > 0 ? "SL " + Number(o.sl).toFixed(2) : "No SL"})</div>`}`;
-      }},
-      { key: "closingFunction", label: "Why Closed & By Which Method", render: o => `<div><strong>${esc(o.closingFunction)}</strong>${o.closeCaller && o.closeCaller !== o.closingFunction ? ` <span class="kpi-sub">(${esc(o.closeCaller)})</span>` : ""}</div><div class="kpi-sub">${esc(o.exitReason)}</div>${o.rescuedInBasket ? `<span class="pill good">RESCUED IN BASKET</span>` : ""}` },
-      { key: "dayEquityWhy", label: "Day Equity / Eq>Bal / Step Tag", sortVal: o => {
-        const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
-        if (/EqAboveBalProfitCollect|Eq>Bal Profit Collect/i.test(txt)) return "Eq>Bal Profit Collect";
-        if (/DailyEquityMaxLossStop|Daily Equity MaxLoss/i.test(txt)) return "DayMaxLoss";
-        if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) return "DayResumedStep";
-        if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) return "DayStep";
-        if (/DailyEquityTargetHit|Daily Equity Target Hit|DayProfit|ManageDayProfit/i.test(txt)) return "DayTarget";
-        if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return "DayStepLadderEquity";
-        return o.exitReason || "-";
-      }, render: o => {
-        const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
-        if (/EqAboveBalProfitCollect|Eq>Bal Profit Collect/i.test(txt)) return `<span class="pill good">Eq>Bal Collect</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
-        if (/DailyEquityMaxLossStop|Daily Equity MaxLoss/i.test(txt)) return `<span class="pill bad">DayMaxLoss</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
-        if (/DailyEquityResumedStepHit|Resumed Step/i.test(txt)) return `<span class="pill info">DayResumedStep</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
-        if (/DailyEquityStepHit|Daily Equity .*Step/i.test(txt)) return `<span class="pill info">DayStep</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
-        if (/DailyEquityTargetHit|Daily Equity Target Hit|DayProfit|ManageDayProfit/i.test(txt)) return `<span class="pill good">DayTarget</span><div class="kpi-sub">${esc(o.exitReason || "")}</div>`;
-        if (/EquityLadder|DayStepLadder|EQL/i.test(txt)) return `<span class="pill info">DayStepLadderEquity</span><div class="kpi-sub">${esc(o.exitReason || o.lastModifyReason || "")}</div>`;
-        return `<span class="kpi-sub">${esc(o.exitReason || "-")}</span>`;
-      }}
-    ], visibleOrders);
-
-    const pendingHtml = (r.openOrUnclosedPlacements && r.openOrUnclosedPlacements.length)
-      ? `<details class="panel-details"><summary>Placed Orders Without Close Row (Still Open or Cancelled Pending: ${r.openOrUnclosedPlacements.length})</summary>${buildSortableTable("tbl-unclosed", "Placements Without Close", [
-          { key: "ticket", label: "Ticket", type: "number", render: p => ticketLink(p.ticket, r.env, r.runId) },
-          { key: "timeGst", label: "Placed (GST)" },
-          { key: "orderType", label: "Type" },
-          { key: "lots", label: "Lots", type: "number", cls: "num" },
-          { key: "price", label: "Price", type: "number", cls: "num" },
-          { key: "sl", label: "SL", type: "number", cls: "num" },
-          { key: "status", label: "Status", render: p => `<span class="pill ${p.deleteCaller ? "warn" : "info"}">${esc(p.status || "OPEN")}</span>` },
-          { key: "createCaller", label: "Created By / Why", render: p => `<div><strong>${esc(p.createCaller || p.method || "")}</strong></div><div class="kpi-sub">${esc(p.createWhy || p.reason || "")}</div>` },
-          { key: "modCount", label: "Mods", type: "number", cls: "num" },
-          { key: "deleteWhy", label: "Delete / Outcome Reason", render: p => p.deleteCaller ? `<div><strong>${esc(p.deleteCaller)}</strong></div><div class="kpi-sub">${esc(p.deleteWhy || "")}</div>` : `<span class="neu">Active / Pending in session</span>` }
-        ], r.openOrUnclosedPlacements)}</details>`
-      : "";
-
-    const ordersChartBanner = (r.orders && r.orders.length)
-      ? `<div class="banner info" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;"><span><strong>Visual Mode:</strong> Inspect every order entry, connector line, SL/TP level &amp; P/L badge on live TradingView-style candles.</span><button type="button" class="btn primary btn-sm" data-switch-tab="chart">Open Order Lifecycle Chart</button></div>`
-      : "";
-    $("panel-orders").innerHTML = `${ordersChartBanner}${ordersPagerHtml}${ordersTable}${pendingHtml}`;
+    // 5. Order Lifecycle View (Clean 8-col + expandable details + Timeline Cards)
+    renderLifecyclePanel(r);
 
     // 6. Blocked, Errors & Protections
     const blockedSumTbl = buildSortableTable("tbl-blocked-sum", "Why Orders Were Blocked (Gate Summary)", [
@@ -6865,9 +8189,15 @@ body {
     return { dateFrom: today, dateTo: today, days: "1", label: `Today (${today} GST)` };
   }
 
+  function resolveReportShortVersion(rep) {
+    const ss = rep?.sourceStats || {};
+    const raw = ss.shortVersion || ss.version || rep?.sessions?.[0]?.version || rep?.version || "";
+    return extractShortVersion(raw) || raw || "N/A";
+  }
+
   function renderEnvSideCard(env, rep, slip) {
     const k = rep?.kpis || {};
-    const ver = extractShortVersion(rep?.sourceStats?.version || "") || rep?.sourceStats?.version || "N/A";
+    const ver = resolveReportShortVersion(rep);
     const acc = rep?.sourceStats?.account ? `#${rep.sourceStats.account}` : "N/A";
     const orders = [...(rep?.orders || [])]
       .sort((a, b) => String(b.closeTime || b.openTime || "").localeCompare(String(a.closeTime || a.openTime || "")))
@@ -6882,20 +8212,20 @@ body {
           const pl = Number(o.netProfit ?? o.netProfitUSD ?? 0);
           const tm = String(o.closeTime || o.openTime || "").slice(5, 19);
           return `<tr>
-            <td class="mono">${esc(tm)}</td>
-            <td class="mono">${esc(o.type || "")} ${Number(o.lots || 0).toFixed(2)}L</td>
-            <td class="mono" style="max-inline-size:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(o.comment || o.orderComment || "")}">${esc(o.comment || o.orderComment || "-")}</td>
-            <td class="num mono ${usdCls(pl)}">${fmtUSD(pl)}</td>
+            <td class="mono" style="text-align:left;">${esc(tm)}</td>
+            <td class="mono" style="text-align:left;">${esc(o.type || "")} ${Number(o.lots || 0).toFixed(2)}L</td>
+            <td class="mono" style="text-align:left;max-inline-size:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(o.comment || o.orderComment || "")}">${esc(o.comment || o.orderComment || "-")}</td>
+            <td class="num mono ${usdCls(pl)}" style="text-align:right;">${fmtUSD(pl)}</td>
           </tr>`;
         }).join("")
       : `<tr><td colspan="4" class="kpi-sub" style="text-align:center;padding:0.6rem;">No closed orders in window.</td></tr>`;
 
     const cmtRows = cmts.length
       ? cmts.map(c => `<tr>
-          <td class="mono" style="max-inline-size:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(c.comment || "")}">${esc(c.comment || "-")}</td>
-          <td class="num mono">${c.trades}</td>
-          <td class="num mono">${Number(c.lots || 0).toFixed(2)}</td>
-          <td class="num mono ${usdCls(c.netProfit)}">${fmtUSD(c.netProfit)}</td>
+          <td class="mono" style="text-align:left;max-inline-size:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(c.comment || "")}">${esc(c.comment || "-")}</td>
+          <td class="num mono" style="text-align:right;">${c.trades}</td>
+          <td class="num mono" style="text-align:right;">${Number(c.lots || 0).toFixed(2)}</td>
+          <td class="num mono ${usdCls(c.netProfit)}" style="text-align:right;">${fmtUSD(c.netProfit)}</td>
         </tr>`).join("")
       : `<tr><td colspan="4" class="kpi-sub" style="text-align:center;padding:0.6rem;">No comment stats yet.</td></tr>`;
 
@@ -6915,81 +8245,94 @@ body {
       </div>
       <h3 style="margin:0.35rem 0 0.3rem;font-size:0.84rem;color:var(--text-muted);">Latest 5 Closed Orders</h3>
       <div style="overflow-x:auto;margin-block-end:0.65rem;">
-        <table class="data-table" style="width:100%;font-size:0.8rem;">
-          <thead><tr><th>Time</th><th>Order</th><th>Comment</th><th class="num">Net</th></tr></thead>
+        <table class="data-table" style="width:100%;table-layout:fixed;font-size:0.8rem;">
+          <colgroup><col style="width:26%;"><col style="width:22%;"><col style="width:34%;"><col style="width:18%;"></colgroup>
+          <thead><tr><th style="text-align:left;">Time</th><th style="text-align:left;">Order</th><th style="text-align:left;">Comment</th><th class="num" style="text-align:right;">Net</th></tr></thead>
           <tbody>${ordRows}</tbody>
         </table>
       </div>
       <h3 style="margin:0.35rem 0 0.3rem;font-size:0.84rem;color:var(--text-muted);">Top 5 Comments</h3>
       <div style="overflow-x:auto;">
-        <table class="data-table" style="width:100%;font-size:0.8rem;">
-          <thead><tr><th>Comment</th><th class="num">Trades</th><th class="num">Lots</th><th class="num">Net</th></tr></thead>
+        <table class="data-table" style="width:100%;table-layout:fixed;font-size:0.8rem;">
+          <colgroup><col style="width:46%;"><col style="width:16%;"><col style="width:16%;"><col style="width:22%;"></colgroup>
+          <thead><tr><th style="text-align:left;">Comment</th><th class="num" style="text-align:right;">Trades</th><th class="num" style="text-align:right;">Lots</th><th class="num" style="text-align:right;">Net</th></tr></thead>
           <tbody>${cmtRows}</tbody>
         </table>
       </div>
     `;
   }
 
-  function renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip) {
+  function renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip, flags = {}) {
+    const { liveLoading = false, demoLoading = false, slipLoading = false } = flags;
     const lK = liveR?.kpis || {}, dK = demoR?.kpis || {};
-    const lVer = extractShortVersion(liveR?.sourceStats?.version || "") || liveR?.sourceStats?.version || "N/A";
-    const dVer = extractShortVersion(demoR?.sourceStats?.version || "") || demoR?.sourceStats?.version || "N/A";
-    const verMatch = lVer !== "N/A" && dVer !== "N/A" && lVer === dVer;
-    const verWarn = (lVer !== "N/A" && dVer !== "N/A" && lVer !== dVer)
-      ? `<span class="pill bad">Version Mismatch</span>`
-      : (verMatch ? `<span class="pill good">Same Version</span>` : `<span class="pill warn">Waiting for both</span>`);
+    const lVer = liveR ? resolveReportShortVersion(liveR) : (liveLoading ? "…" : "N/A");
+    const dVer = demoR ? resolveReportShortVersion(demoR) : (demoLoading ? "…" : "N/A");
+    const verMatch = liveR && demoR && lVer !== "N/A" && dVer !== "N/A" && lVer === dVer;
+    const verWarn = (liveLoading || demoLoading)
+      ? `<span class="pill info">Loading…</span>`
+      : (lVer !== "N/A" && dVer !== "N/A" && lVer !== dVer)
+        ? `<span class="pill bad">Version Mismatch</span>`
+        : (verMatch ? `<span class="pill good">Same Version</span>` : `<span class="pill warn">Waiting for both</span>`);
 
-    const lErr = liveSlip?.execQuality?.totalErrors ?? (lK.errorCount || 0);
-    const dErr = demoSlip?.execQuality?.totalErrors ?? (dK.errorCount || 0);
+    const lErr = liveSlip?.execQuality?.totalErrors ?? (liveR ? (lK.errorCount || 0) : null);
+    const dErr = demoSlip?.execQuality?.totalErrors ?? (demoR ? (dK.errorCount || 0) : null);
     const lSpr = liveSlip?.spread?.samples ? liveSlip.spread.avgPts : null;
     const dSpr = demoSlip?.spread?.samples ? demoSlip.spread.avgPts : null;
     const lSlp = liveSlip?.summary?.count ? liveSlip.summary.avgRaw : null;
     const dSlp = demoSlip?.summary?.count ? demoSlip.summary.avgRaw : null;
 
-    const fmtDiff = (lv, dv, fmt = v => v.toFixed(2), goodHigh = true) => {
-      if (lv == null || dv == null || !Number.isFinite(lv) || !Number.isFinite(dv)) return "-";
+    const fmtDiff = (lv, dv, fmt = v => Math.abs(v).toFixed(2), goodHigh = true) => {
+      if (lv == null || dv == null || !Number.isFinite(lv) || !Number.isFinite(dv)) return "—";
       const diff = lv - dv;
       if (Math.abs(diff) < 0.005) return `<span class="mono">0</span>`;
       const cls = (goodHigh ? diff > 0 : diff < 0) ? "pos" : "neg";
-      return `<span class="mono ${cls}">${diff > 0 ? "+" : ""}${fmt(diff)}</span>`;
+      const sgn = diff > 0 ? "+" : "-";
+      return `<span class="mono ${cls}">${fmt(diff, sgn)}</span>`;
     };
+    const lCell = (valHtml) => liveLoading ? `<span class="kpi-sub">…</span>` : valHtml;
+    const dCell = (valHtml) => demoLoading ? `<span class="kpi-sub">…</span>` : valHtml;
+    const sVal = (val, ready, txt) => (slipLoading && !ready) ? `<span class="kpi-sub">…</span>` : (val != null ? txt : "—");
 
     const rows = [
       ["EA Version", `<span class="mono">${esc(lVer)}</span>`, `<span class="mono">${esc(dVer)}</span>`, verWarn],
-      ["Closed Trades", `<span class="mono">${lK.closedTrades || 0}</span>`, `<span class="mono">${dK.closedTrades || 0}</span>`, fmtDiff(lK.closedTrades || 0, dK.closedTrades || 0, v => String(Math.round(v)), true)],
-      ["Net P/L ($)", `<span class="mono ${usdCls(lK.netProfit || 0)}">${fmtUSD(lK.netProfit || 0)}</span>`, `<span class="mono ${usdCls(dK.netProfit || 0)}">${fmtUSD(dK.netProfit || 0)}</span>`, fmtDiff(lK.netProfit || 0, dK.netProfit || 0, v => `$${v.toFixed(2)}`, true)],
-      ["Win Rate (%)", `<span class="mono">${lK.winRate || 0}%</span>`, `<span class="mono">${dK.winRate || 0}%</span>`, fmtDiff(Number(lK.winRate || 0), Number(dK.winRate || 0), v => `${v.toFixed(1)}%`, true)],
-      ["Profit Factor", `<span class="mono">${Number(lK.profitFactor || 0).toFixed(2)}</span>`, `<span class="mono">${Number(dK.profitFactor || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.profitFactor || 0), Number(dK.profitFactor || 0), v => v.toFixed(2), true)],
-      ["Max Drawdown ($)", `<span class="mono neg">-$${Number(lK.maxDrawdownUSD || 0).toFixed(2)}</span>`, `<span class="mono neg">-$${Number(dK.maxDrawdownUSD || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.maxDrawdownUSD || 0), Number(dK.maxDrawdownUSD || 0), v => `$${v.toFixed(2)}`, false)],
-      ["Total Lots", `<span class="mono">${Number(lK.totalLots || 0).toFixed(2)}</span>`, `<span class="mono">${Number(dK.totalLots || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.totalLots || 0), Number(dK.totalLots || 0), v => v.toFixed(2), true)],
-      ["Avg Hold (min)", `<span class="mono">${Number(lK.avgDurationMin || 0).toFixed(1)}</span>`, `<span class="mono">${Number(dK.avgDurationMin || 0).toFixed(1)}</span>`, fmtDiff(Number(lK.avgDurationMin || 0), Number(dK.avgDurationMin || 0), v => `${v.toFixed(1)}m`, false)],
-      ["Blocked Orders", `<span class="mono">${lK.blockedCount || 0}</span>`, `<span class="mono">${dK.blockedCount || 0}</span>`, fmtDiff(lK.blockedCount || 0, dK.blockedCount || 0, v => String(Math.round(v)), false)],
-      ["Server Errors", `<span class="mono ${lErr ? "neg" : "pos"}">${lErr}</span>`, `<span class="mono ${dErr ? "neg" : "pos"}">${dErr}</span>`, fmtDiff(lErr, dErr, v => String(Math.round(v)), false)],
-      ["Avg Spread (pts)", `<span class="mono">${lSpr != null ? lSpr : "—"}</span>`, `<span class="mono">${dSpr != null ? dSpr : "—"}</span>`, fmtDiff(lSpr, dSpr, v => `${v.toFixed(1)}p`, false)],
-      ["Avg Slippage (raw)", `<span class="mono">${lSlp != null ? (lSlp >= 0 ? "+" : "-") + "$" + Math.abs(lSlp).toFixed(2) + "r" : "—"}</span>`, `<span class="mono">${dSlp != null ? (dSlp >= 0 ? "+" : "-") + "$" + Math.abs(dSlp).toFixed(2) + "r" : "—"}</span>`, fmtDiff(lSlp, dSlp, v => `$${v.toFixed(2)}r`, true)]
+      ["Closed Trades", lCell(`<span class="mono">${lK.closedTrades || 0}</span>`), dCell(`<span class="mono">${dK.closedTrades || 0}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(lK.closedTrades || 0, dK.closedTrades || 0, (v, s) => `${s}${Math.round(Math.abs(v))}`, true) : "—"],
+      ["Net P/L ($)", lCell(`<span class="mono ${usdCls(lK.netProfit || 0)}">${fmtUSD(lK.netProfit || 0)}</span>`), dCell(`<span class="mono ${usdCls(dK.netProfit || 0)}">${fmtUSD(dK.netProfit || 0)}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(lK.netProfit || 0, dK.netProfit || 0, (v, s) => `${s}$${Math.abs(v).toFixed(2)}`, true) : "—"],
+      ["Win Rate (%)", lCell(`<span class="mono">${lK.winRate || 0}%</span>`), dCell(`<span class="mono">${dK.winRate || 0}%</span>`), (!liveLoading && !demoLoading) ? fmtDiff(Number(lK.winRate || 0), Number(dK.winRate || 0), (v, s) => `${s}${Math.abs(v).toFixed(1)}%`, true) : "—"],
+      ["Profit Factor", lCell(`<span class="mono">${Number(lK.profitFactor || 0).toFixed(2)}</span>`), dCell(`<span class="mono">${Number(dK.profitFactor || 0).toFixed(2)}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(Number(lK.profitFactor || 0), Number(dK.profitFactor || 0), (v, s) => `${s}${Math.abs(v).toFixed(2)}`, true) : "—"],
+      ["Max Drawdown ($)", lCell(`<span class="mono neg">-$${Number(lK.maxDrawdownUSD || 0).toFixed(2)}</span>`), dCell(`<span class="mono neg">-$${Number(dK.maxDrawdownUSD || 0).toFixed(2)}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(Number(lK.maxDrawdownUSD || 0), Number(dK.maxDrawdownUSD || 0), (v, s) => `${s}$${Math.abs(v).toFixed(2)}`, false) : "—"],
+      ["Total Lots", lCell(`<span class="mono">${Number(lK.totalLots || 0).toFixed(2)}</span>`), dCell(`<span class="mono">${Number(dK.totalLots || 0).toFixed(2)}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(Number(lK.totalLots || 0), Number(dK.totalLots || 0), (v, s) => `${s}${Math.abs(v).toFixed(2)}`, true) : "—"],
+      ["Avg Hold (min)", lCell(`<span class="mono">${Number(lK.avgDurationMin || 0).toFixed(1)}</span>`), dCell(`<span class="mono">${Number(dK.avgDurationMin || 0).toFixed(1)}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(Number(lK.avgDurationMin || 0), Number(dK.avgDurationMin || 0), (v, s) => `${s}${Math.abs(v).toFixed(1)}m`, false) : "—"],
+      ["Blocked Orders", lCell(`<span class="mono">${lK.blockedCount || 0}</span>`), dCell(`<span class="mono">${dK.blockedCount || 0}</span>`), (!liveLoading && !demoLoading) ? fmtDiff(lK.blockedCount || 0, dK.blockedCount || 0, (v, s) => `${s}${Math.round(Math.abs(v))}`, false) : "—"],
+      ["Server Errors", lErr == null ? `<span class="kpi-sub">…</span>` : `<span class="mono ${lErr ? "neg" : "pos"}">${lErr}</span>`, dErr == null ? `<span class="kpi-sub">…</span>` : `<span class="mono ${dErr ? "neg" : "pos"}">${dErr}</span>`, fmtDiff(lErr, dErr, (v, s) => `${s}${Math.round(Math.abs(v))}`, false)],
+      ["Avg Spread (pts)", sVal(lSpr, Boolean(liveSlip), `<span class="mono">${lSpr}</span>`), sVal(dSpr, Boolean(demoSlip), `<span class="mono">${dSpr}</span>`), fmtDiff(lSpr, dSpr, (v, s) => `${s}${Math.abs(v).toFixed(1)}p`, false)],
+      ["Avg Slippage (raw)", sVal(lSlp, Boolean(liveSlip), `<span class="mono">${lSlp != null ? (lSlp >= 0 ? "+" : "-") + "$" + Math.abs(lSlp).toFixed(2) + "r" : "—"}</span>`), sVal(dSlp, Boolean(demoSlip), `<span class="mono">${dSlp != null ? (dSlp >= 0 ? "+" : "-") + "$" + Math.abs(dSlp).toFixed(2) + "r" : "—"}</span>`), fmtDiff(lSlp, dSlp, (v, s) => `${s}$${Math.abs(v).toFixed(2)}r`, true)]
     ];
 
-    $("cmp-status-bar").textContent = `Window: ${win.label} · Auto-refresh reads local + Git-synced EA_Logs · Last updated ${new Date().toLocaleTimeString()}`;
+    const anyLoading = liveLoading || demoLoading || slipLoading;
+    $("cmp-status-bar").textContent = `Window: ${win.label} · ${anyLoading ? "Loading live & demo data…" : `Last updated ${new Date().toLocaleTimeString()}`}`;
     $("cmp-lvd-summary").innerHTML = `
       <div style="overflow-x:auto;">
-        <table class="data-table" style="width:100%;font-size:0.84rem;">
+        <table class="data-table" style="width:100%;table-layout:fixed;font-size:0.84rem;">
+          <colgroup><col style="width:34%;"><col style="width:22%;"><col style="width:22%;"><col style="width:22%;"></colgroup>
           <thead>
             <tr>
-              <th>Metric (${esc(win.label)})</th>
-              <th class="num">LIVE</th>
-              <th class="num">DEMO</th>
-              <th class="num">Diff (LIVE − DEMO)</th>
+              <th style="text-align:left;">Metric (${esc(win.label)})</th>
+              <th class="num" style="text-align:right;">LIVE</th>
+              <th class="num" style="text-align:right;">DEMO</th>
+              <th class="num" style="text-align:right;">Diff (LIVE &minus; DEMO)</th>
             </tr>
           </thead>
           <tbody>
-            ${rows.map(([m, lv, dv, df]) => `<tr><td><strong>${m}</strong></td><td class="num">${lv}</td><td class="num">${dv}</td><td class="num">${df}</td></tr>`).join("")}
+            ${rows.map(([m, lv, dv, df]) => `<tr><td style="text-align:left;"><strong>${m}</strong></td><td class="num" style="text-align:right;">${lv}</td><td class="num" style="text-align:right;">${dv}</td><td class="num" style="text-align:right;">${df}</td></tr>`).join("")}
           </tbody>
         </table>
       </div>`;
 
-    $("cmp-live-panel").innerHTML = renderEnvSideCard("LIVE", liveR, liveSlip);
-    $("cmp-demo-panel").innerHTML = renderEnvSideCard("DEMO", demoR, demoSlip);
+    if (!liveLoading) $("cmp-live-panel").innerHTML = renderEnvSideCard("LIVE", liveR, liveSlip);
+    if (!demoLoading) $("cmp-demo-panel").innerHTML = renderEnvSideCard("DEMO", demoR, demoSlip);
   }
+
+  let cmpSeq = 0;
 
   async function fetchEnvReportQuick(env, win) {
     const params = {
@@ -7007,13 +8350,21 @@ body {
       comboSize: "ALL",
       comboWindowSec: "2",
       search: "",
-      groupByRootComment: "0"
+      groupByRootComment: "0",
+      lite: "1"
     };
     if (state.serverHasReportApi && !state.offlineFilesMap) {
-      const qs = new URLSearchParams(params);
-      const r = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
-      return r.ok ? await r.json() : null;
+      try {
+        const qs = new URLSearchParams(params);
+        const r = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
+        if (r.ok) return await r.json();
+        if (r.status === 404) state.serverHasReportApi = false;
+        else return null;
+      } catch (_) {
+        return null;
+      }
     }
+    await ensureMeta();
     return await computeClientSideReport(env, params);
   }
 
@@ -7038,24 +8389,50 @@ body {
   }
 
   async function loadLiveVsDemoOnly() {
+    const seq = ++cmpSeq;
     const win = resolveCompareWindow();
-    const [liveR, demoR, liveSlip, demoSlip] = await Promise.all([
-      fetchEnvReportQuick("LIVE", win),
-      fetchEnvReportQuick("DEMO", win),
-      fetchEnvSlipQuick("LIVE", win),
-      fetchEnvSlipQuick("DEMO", win)
-    ]);
-    renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip);
+    let liveR = null, demoR = null, liveSlip = null, demoSlip = null;
+    let liveLoading = true, demoLoading = true, liveSlipLoading = true, demoSlipLoading = true;
+    const paint = () => {
+      if (seq !== cmpSeq) return;
+      renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip, {
+        liveLoading,
+        demoLoading,
+        slipLoading: liveSlipLoading || demoSlipLoading
+      });
+    };
+    const pLiveR = fetchEnvReportQuick("LIVE", win).then(d => { liveR = d; liveLoading = false; paint(); });
+    const pDemoR = fetchEnvReportQuick("DEMO", win).then(d => { demoR = d; demoLoading = false; paint(); });
+    const pLiveS = fetchEnvSlipQuick("LIVE", win).then(d => { liveSlip = d; liveSlipLoading = false; paint(); });
+    const pDemoS = fetchEnvSlipQuick("DEMO", win).then(d => { demoSlip = d; demoSlipLoading = false; paint(); });
+    await Promise.all([pLiveR, pDemoR, pLiveS, pDemoS]);
   }
 
   // Comparison view
-  async function loadComparison() {
+  async function loadComparison(forceRefresh = false) {
     const box = $("compare-content");
     box.innerHTML = `<p>Building comparison across Demo, Live, and Strategy Tester runs...</p>`;
-    await ensureMeta();
-    await loadLiveVsDemoOnly();
     scheduleCompareAutoRefresh();
-    if (!state.serverHasReportApi || state.offlineFilesMap) {
+
+    // Run Live vs Demo AND All-Environments Scorecard in parallel without blocking on /api/report-meta
+    const lvdPromise = loadLiveVsDemoOnly();
+    const scorecardPromise = (async () => {
+      if (state.serverHasReportApi && !state.offlineFilesMap) {
+        try {
+          const qs = forceRefresh ? "limit=30&refresh=1" : "limit=30";
+          const res = await fetch(`/api/compare?${qs}`, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            state.compare = data.rows || [];
+            renderCompare(state.compare);
+            return;
+          }
+          if (res.status === 404) state.serverHasReportApi = false;
+        } catch (_) {
+          // fall through to client-side fallback
+        }
+      }
+      await ensureMeta();
       const [demoR, liveR, testerRuns] = await Promise.all([
         computeClientSideReport("DEMO", {}),
         computeClientSideReport("LIVE", {}),
@@ -7082,12 +8459,9 @@ body {
         bestHourGst: tr.bestHourGst
       }));
       renderCompare([mkEnvRow("DEMO", demoR), mkEnvRow("LIVE", liveR), ...testerRows]);
-      return;
-    }
-    const res = await fetch("/api/compare?limit=30");
-    const data = await res.json();
-    state.compare = data.rows || [];
-    renderCompare(state.compare);
+    })();
+
+    await Promise.all([lvdPromise, scorecardPromise]);
   }
 
   function renderCompare(rows) {
@@ -7109,7 +8483,7 @@ body {
       { key: "bestHourGst", label: "Best Hour (GST)" }
     ], rows);
   }
-  $("btn-reload-compare").addEventListener("click", loadComparison);
+  $("btn-reload-compare").addEventListener("click", () => loadComparison(true));
   $("cmp-window")?.addEventListener("change", loadLiveVsDemoOnly);
   $("cmp-refresh")?.addEventListener("change", scheduleCompareAutoRefresh);
 
@@ -9534,8 +10908,8 @@ body {
     if (document.hidden) return;
     try {
       const [rDemo, rLive] = await Promise.all([
-        fetch("/api/slippage?env=DEMO&days=ALL&limit=1", { cache: "no-store" }),
-        fetch("/api/slippage?env=LIVE&days=ALL&limit=1", { cache: "no-store" })
+        fetch("/api/slippage?env=DEMO&days=ALL&limit=1", { cache: "no-store", priority: "low" }),
+        fetch("/api/slippage?env=LIVE&days=ALL&limit=1", { cache: "no-store", priority: "low" })
       ]);
       if (!rDemo.ok && !rLive.ok) {
         notifApiReady = false;
@@ -9602,7 +10976,7 @@ body {
         btnErrNotif.setAttribute("aria-expanded", "false");
       }
     });
-    pollServerErrorNotifications();
+    setTimeout(pollServerErrorNotifications, 1500);
     setInterval(pollServerErrorNotifications, 30000);
   }
 
