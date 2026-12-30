@@ -941,7 +941,8 @@ void ManagePriorSrProfitStopLossNearELowEHigh()
       return;
    bool checkEhl = (InpPriorSrProfitSLNearELowEHigh && InpPriorSrProfitSLNearEHLBufferRaw > 0.0);
    bool checkTB  = (InpPriorSrProfitSLNearTopBot    && InpPriorSrProfitSLNearTopBotBufferRaw > 0.0);
-   if(!checkEhl && !checkTB)
+   bool checkHL  = (InpPriorSrProfitSLNearHLine     && InpPriorSrProfitSLNearHLineBufferRaw > 0.0);
+   if(!checkEhl && !checkTB && !checkHL)
       return;
    if(!IsConnected() || TradeOperationFailedThisTick || GetTotalEAOrders() <= 0)
       return;
@@ -1001,12 +1002,29 @@ void ManagePriorSrProfitStopLossNearELowEHigh()
         }
      }
 
+   if(checkHL)
+     {
+      double hlBuf = InpPriorSrProfitSLNearHLineBufferRaw;
+      bool activeGreen = (g_lastEqLowPrice > 0.0 && g_lastEqLowLineStart > 0 && g_endedEqLowStart != g_lastEqLowLineStart);
+      bool activeRed   = (g_lastEqHighPrice > 0.0 && g_lastEqHighLineStart > 0 && g_endedEqHighStart != g_lastEqHighLineStart);
+      if(activeGreen)
+        {
+         double d = MathAbs(midPx - g_lastEqLowPrice);
+         if(d <= hlBuf && d < hitDst) { hitTag = "EQL-G"; hitLvl = g_lastEqLowPrice; hitDst = d; hitBuf = hlBuf; }
+        }
+      if(activeRed)
+        {
+         double d = MathAbs(midPx - g_lastEqHighPrice);
+         if(d <= hlBuf && d < hitDst) { hitTag = "EQH-R"; hitLvl = g_lastEqHighPrice; hitDst = d; hitBuf = hlBuf; }
+        }
+     }
+
    if(hitTag == "")
       return;
 
-   // LIVE 1033: Tighten only the side approaching the boundary so bounce entries breathe
-   // (E-LOW / BOT / BOX BOT -> SELL only; E-HIGH / TOP / BOX TOP -> BUY only)
-   int targetSide = (hitTag == "E-LOW" || hitTag == "BOT" || hitTag == "BOX BOT") ? OP_SELL : OP_BUY;
+   // LIVE 1033 / 1045: Tighten only the side approaching the boundary so bounce entries breathe
+   // (E-LOW / BOT / BOX BOT / EQL-G -> SELL only; E-HIGH / TOP / BOX TOP / EQH-R -> BUY only)
+   int targetSide = (hitTag == "E-LOW" || hitTag == "BOT" || hitTag == "BOX BOT" || hitTag == "EQL-G") ? OP_SELL : OP_BUY;
    string ctx = StringFormat("Near %s %.2f (Dist=$%.0f <= $%.0f)", hitTag, hitLvl, hitDst, hitBuf);
    ManagePriorSrProfitStopLoss(targetSide, true, ctx);
   }
