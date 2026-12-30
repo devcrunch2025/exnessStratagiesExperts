@@ -1,5 +1,6 @@
 "use strict";
 
+const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const fsSync = require("node:fs");
 const http = require("node:http");
@@ -21,9 +22,15 @@ const CANDLE_CACHE_TTL_MS = 60000;
 const aiBundleCache = new Map();
 const AI_BUNDLE_CACHE_TTL_MS = 25000;
 let defaultTesterRunCache = { at: 0, runId: "" };
+let filesListCache = { at: 0, list: null };
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT) || 1234;
+const INGEST_HOST = process.env.INGEST_HOST || "0.0.0.0";
+const INGEST_PORT = Number(process.env.INGEST_PORT) || 1235;
+const INGEST_TOKEN_FILE = path.join(__dirname, ".log_ingest_token");
+const INGEST_MAX_BYTES = 10 * 1024 * 1024;
+const INGEST_SAFE_NAME_RE = /^(LIVE|DEMO)_[A-Za-z0-9._-]{1,120}\.(log|csv|txt)$/i;
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
@@ -707,7 +714,55 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/files") {
     try {
-      const files = await listCanonicalFiles(TERMINAL_ROOT, LOG_ROOTS);
+      const force = url.searchParams.get("refresh") === "1";
+      const envParam = String(url.searchParams.get("env") || "ALL").toUpperCase();
+      let files;
+      if (envParam === "LIVE" || envParam === "DEMO") {
+        // Direct fast scan: avoids scanning 11,000+ Common/TESTER files (drops 6s -> ~3ms)
+        const candidates = [
+          { relBase: `MQL4/Experts/EA_Logs/${envParam}`, abs: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", envParam), src: "terminal" },
+          { relBase: `MQL4/Files/EA_Logs/${envParam}`,   abs: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", envParam),   src: "terminal" },
+          { relBase: `COMMON/EA_Logs/${envParam}`,       abs: path.resolve(TERMINAL_ROOT, "..", "Common", "Files", "EA_Logs", envParam), src: "common" }
+        ];
+        const byName = new Map();
+        for (const cand of candidates) {
+          let names = [];
+          try { names = await fs.readdir(cand.abs); } catch (_) { continue; }
+          for (const nm of names) {
+            const ext = path.extname(nm).toLowerCase();
+            if (![".log", ".csv", ".txt"].includes(ext)) continue;
+            const fp = path.join(cand.abs, nm);
+            let st;
+            try { st = await fs.stat(fp); } catch (_) { continue; }
+            if (!st.isFile()) continue;
+            const prev = byName.get(nm);
+            if (!prev || st.size > prev.size || (st.size === prev.size && st.mtimeMs > prev.lastModified)) {
+              byName.set(nm, {
+                path: `${cand.relBase}/${nm}`,
+                name: nm,
+                size: st.size,
+                lastModified: st.mtimeMs,
+                env: envParam,
+                kind: ext === ".csv" ? "orders_csv" : (ext === ".log" ? "ea_log" : "txt"),
+                runId: `${envParam}_FAST`,
+                runLabel: envParam,
+                fileDate: (nm.match(/(\d{4}-\d{2}-\d{2})/) || ["", ""])[1],
+                account: (nm.match(/Acc(\d+)/) || ["", ""])[1],
+                magic: (nm.match(/_M(\d+)/) || ["", ""])[1],
+                source: cand.src
+              });
+            }
+          }
+        }
+        files = Array.from(byName.values()).sort((a, b) => b.name.localeCompare(a.name));
+      } else {
+        if (!force && filesListCache.list && (Date.now() - filesListCache.at) < 15000) {
+          files = filesListCache.list;
+        } else {
+          files = await listCanonicalFiles(TERMINAL_ROOT, LOG_ROOTS);
+          filesListCache = { at: Date.now(), list: files };
+        }
+      }
       sendJson(response, 200, files.map(f => ({
         path: f.path,
         name: f.name,
@@ -1541,6 +1596,141 @@ server.on("error", error => {
 server.listen(PORT, HOST, () => {
   console.log(`EA Log Viewer: http://${HOST}:${PORT}/`);
   console.log(`Terminal data folder: ${TERMINAL_ROOT}`);
-  console.log("Read-only file access is limited to the configured MT4 log folders.");
+  console.log("Read-only viewer UI stays bound to localhost (127.0.0.1).");
   console.log("Press Ctrl+C to stop the server.");
 });
+
+// ===== Dedicated Token-Protected Live Log Ingest Server (Port 1235) =====
+function loadOrCreateIngestToken() {
+  if (process.env.INGEST_TOKEN && process.env.INGEST_TOKEN.trim().length >= 16) {
+    return process.env.INGEST_TOKEN.trim();
+  }
+  try {
+    const existing = fsSync.readFileSync(INGEST_TOKEN_FILE, "utf8").trim();
+    if (existing.length >= 16) return existing;
+  } catch (_) {}
+  const fresh = crypto.randomBytes(24).toString("hex");
+  try {
+    fsSync.writeFileSync(INGEST_TOKEN_FILE, fresh + "\n", { encoding: "utf8", mode: 0o600 });
+  } catch (_) {}
+  return fresh;
+}
+
+function timingSafeTokenMatch(given, expected) {
+  const a = Buffer.from(String(given || ""), "utf8");
+  const b = Buffer.from(String(expected || ""), "utf8");
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function readRequestBodyLimited(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on("data", chunk => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(Object.assign(new Error("Payload too large."), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+async function handleIngestRequest(request, response, expectedToken) {
+  const reqUrl = new URL(request.url || "/", "http://127.0.0.1");
+  if (request.method === "GET" && reqUrl.pathname === "/api/ingest/health") {
+    sendJson(response, 200, { ok: true, service: "ea-live-log-ingest" });
+    return;
+  }
+  if (request.method !== "POST" || reqUrl.pathname !== "/api/ingest/live-log") {
+    sendJson(response, 404, { error: "Not found." });
+    return;
+  }
+  const token = request.headers["x-log-token"];
+  if (!timingSafeTokenMatch(token, expectedToken)) {
+    sendJson(response, 401, { error: "Unauthorized: invalid X-Log-Token." });
+    return;
+  }
+  let payload;
+  try {
+    const raw = await readRequestBodyLimited(request, INGEST_MAX_BYTES + 65536);
+    payload = JSON.parse(raw.toString("utf8"));
+  } catch (err) {
+    sendJson(response, err.statusCode || 400, { error: err.message || "Invalid JSON body." });
+    return;
+  }
+
+  const filename = String(payload.filename || "").trim();
+  if (!INGEST_SAFE_NAME_RE.test(filename) || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
+    sendJson(response, 400, { error: "Invalid filename. Expected LIVE_*.log/csv/txt or DEMO_*.log/csv/txt." });
+    return;
+  }
+  const env = filename.toUpperCase().startsWith("LIVE_") ? "LIVE" : "DEMO";
+  const destDir = path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", env);
+  const destPath = path.resolve(destDir, filename);
+  if (path.dirname(destPath) !== path.resolve(destDir)) {
+    sendJson(response, 403, { error: "Forbidden path." });
+    return;
+  }
+
+  const mode = String(payload.mode || "append").toLowerCase();
+  const dataBuf = Buffer.from(String(payload.contentBase64 || ""), "base64");
+  if (dataBuf.length > INGEST_MAX_BYTES) {
+    sendJson(response, 413, { error: "Decoded chunk exceeds 10 MB limit." });
+    return;
+  }
+
+  await fs.mkdir(destDir, { recursive: true });
+  let curSize = 0;
+  try { curSize = (await fs.stat(destPath)).size; } catch (_) { curSize = 0; }
+
+  if (mode === "replace") {
+    const tmpPath = destPath + ".ingest.tmp";
+    await fs.writeFile(tmpPath, dataBuf);
+    await fs.rename(tmpPath, destPath);
+    curSize = dataBuf.length;
+  } else if (mode === "append") {
+    const reqOffset = Number(payload.offset);
+    if (Number.isFinite(reqOffset) && reqOffset >= 0 && reqOffset !== curSize) {
+      sendJson(response, 409, { error: "Offset mismatch.", needReset: true, serverSize: curSize });
+      return;
+    }
+    if (dataBuf.length > 0) {
+      await fs.appendFile(destPath, dataBuf);
+      curSize += dataBuf.length;
+    }
+  } else {
+    sendJson(response, 400, { error: "Invalid mode. Use 'append' or 'replace'." });
+    return;
+  }
+
+  // Invalidate caches so viewer tabs reflect incoming Live logs immediately
+  filesListCache = { at: 0, list: null };
+  spreadFileCache.delete(destPath);
+  logErrorFileCache.delete(destPath);
+
+  sendJson(response, 200, { ok: true, env, filename, mode, writtenBytes: dataBuf.length, serverSize: curSize });
+}
+
+if (INGEST_PORT > 0 && require.main === module) {
+  const ingestToken = loadOrCreateIngestToken();
+  const ingestServer = http.createServer((req, res) => {
+    handleIngestRequest(req, res, ingestToken).catch(err => {
+      console.error("Ingest server error:", err.message);
+      if (!res.headersSent) sendJson(res, 500, { error: "Ingest write failed." });
+      else res.destroy(err);
+    });
+  });
+  ingestServer.on("error", err => {
+    console.error(`Could not start Live log ingest server on ${INGEST_HOST}:${INGEST_PORT}:`, err.message);
+  });
+  ingestServer.listen(INGEST_PORT, INGEST_HOST, () => {
+    console.log(`Live Log Ingest API: http://${INGEST_HOST}:${INGEST_PORT}/api/ingest/live-log`);
+    console.log(`Ingest Token file:   ${INGEST_TOKEN_FILE}`);
+  });
+}

@@ -3,3 +3,5 @@ V-TV-Signals.ex4
 scratch/*
 temp/*
 EA_Logs/TESTER/*
+htmlreports/.log_ingest_token
+push_live_config.json

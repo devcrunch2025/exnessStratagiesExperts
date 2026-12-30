@@ -1800,12 +1800,39 @@ body {
   <section id="view-compare" aria-labelledby="compare-heading" hidden>
     <div class="page-title-bar">
       <div>
-        <h1 id="compare-heading">Tester vs Demo vs Live Comparison</h1>
-        <div class="kpi-sub">Compare recent Strategy Tester runs side-by-side against Demo &amp; Live accounts. Click any row to open its full report.</div>
+        <h1 id="compare-heading">Live vs Demo Realtime &amp; Comparison</h1>
+        <div class="kpi-sub">Side-by-side Live vs Demo process check (version, trades, P/L, spread, slippage, errors, latest orders) plus Strategy Tester scorecard below.</div>
       </div>
-      <button type="button" class="btn primary btn-sm" id="btn-reload-compare">Reload Comparison</button>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center;">
+        <select id="cmp-window" class="btn btn-sm" aria-label="Live vs Demo date window">
+          <option value="today" selected>Today (GST)</option>
+          <option value="3d">Last 3 Days</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="all">All Dates</option>
+        </select>
+        <select id="cmp-refresh" class="btn btn-sm" aria-label="Auto-refresh interval">
+          <option value="0">Auto: Off</option>
+          <option value="15000">Auto: 15s</option>
+          <option value="30000" selected>Auto: 30s</option>
+          <option value="60000">Auto: 60s</option>
+        </select>
+        <button type="button" class="btn primary btn-sm" id="btn-reload-compare">Reload</button>
+      </div>
     </div>
-    <div id="compare-content" class="card">Loading comparison...</div>
+
+    <div id="cmp-status-bar" class="kpi-sub" style="margin-block-end:0.65rem;"></div>
+
+    <div id="cmp-lvd-summary" class="card" style="margin-block-end:0.85rem;">Loading Live vs Demo comparison...</div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:0.85rem;margin-block-end:0.95rem;">
+      <div id="cmp-live-panel" class="card">Loading LIVE...</div>
+      <div id="cmp-demo-panel" class="card">Loading DEMO...</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-block-start:0;font-size:0.98rem;">All Environments &amp; Strategy Tester Scorecard</h2>
+      <div id="compare-content">Loading comparison...</div>
+    </div>
   </section>
 
   <!-- Original Raw Log & MT4 Journal Explorer -->
@@ -6785,11 +6812,210 @@ body {
     URL.revokeObjectURL(a.href);
   });
 
+  // ===== Live vs Demo Realtime Side-by-Side Comparison =====
+  let cmpTimer = null;
+
+  function resolveCompareWindow() {
+    const w = ($("cmp-window")?.value || "today");
+    if (w === "all") return { dateFrom: "", dateTo: "", days: "ALL", label: "All Dates" };
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    const fmt = d => d.toISOString().slice(0, 10);
+    const today = fmt(now);
+    if (w === "3d") return { dateFrom: fmt(new Date(now.getTime() - 2 * 86400000)), dateTo: today, days: "3", label: "Last 3 Days" };
+    if (w === "7d") return { dateFrom: fmt(new Date(now.getTime() - 6 * 86400000)), dateTo: today, days: "7", label: "Last 7 Days" };
+    return { dateFrom: today, dateTo: today, days: "1", label: `Today (${today} GST)` };
+  }
+
+  function renderEnvSideCard(env, rep, slip) {
+    const k = rep?.kpis || {};
+    const ver = extractShortVersion(rep?.sourceStats?.version || "") || rep?.sourceStats?.version || "N/A";
+    const acc = rep?.sourceStats?.account ? `#${rep.sourceStats.account}` : "N/A";
+    const orders = [...(rep?.orders || [])]
+      .sort((a, b) => String(b.closeTime || b.openTime || "").localeCompare(String(a.closeTime || a.openTime || "")))
+      .slice(0, 5);
+    const cmts = (rep?.commentStats || []).slice(0, 5);
+    const pillCls = env === "LIVE" ? "good" : "info";
+    const sprTxt = slip?.spread?.samples ? `${slip.spread.avgPts}p ($${slip.spread.avgRaw.toFixed(2)}r)` : "—";
+    const slpTxt = slip?.summary?.count ? `${(slip.summary.avgRaw >= 0 ? "+" : "-")}$${Math.abs(slip.summary.avgRaw).toFixed(2)}r` : "—";
+
+    const ordRows = orders.length
+      ? orders.map(o => {
+          const pl = Number(o.netProfit ?? o.netProfitUSD ?? 0);
+          const tm = String(o.closeTime || o.openTime || "").slice(5, 19);
+          return `<tr>
+            <td class="mono">${esc(tm)}</td>
+            <td class="mono">${esc(o.type || "")} ${Number(o.lots || 0).toFixed(2)}L</td>
+            <td class="mono" style="max-inline-size:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(o.comment || o.orderComment || "")}">${esc(o.comment || o.orderComment || "-")}</td>
+            <td class="num mono ${usdCls(pl)}">${fmtUSD(pl)}</td>
+          </tr>`;
+        }).join("")
+      : `<tr><td colspan="4" class="kpi-sub" style="text-align:center;padding:0.6rem;">No closed orders in window.</td></tr>`;
+
+    const cmtRows = cmts.length
+      ? cmts.map(c => `<tr>
+          <td class="mono" style="max-inline-size:165px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(c.comment || "")}">${esc(c.comment || "-")}</td>
+          <td class="num mono">${c.trades}</td>
+          <td class="num mono">${Number(c.lots || 0).toFixed(2)}</td>
+          <td class="num mono ${usdCls(c.netProfit)}">${fmtUSD(c.netProfit)}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="4" class="kpi-sub" style="text-align:center;padding:0.6rem;">No comment stats yet.</td></tr>`;
+
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-block-end:0.55rem;">
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+          <span class="pill ${pillCls}">${env}</span>
+          <strong>Account ${esc(acc)}</strong>
+          <span class="mono kpi-sub">${esc(ver)}</span>
+        </div>
+        <button type="button" class="btn btn-sm" data-switch-route="${env.toLowerCase()}">Open ${env}</button>
+      </div>
+      <div class="kpi-sub" style="margin-block-end:0.55rem;">
+        Spread: <strong class="mono">${esc(sprTxt)}</strong> &middot;
+        Avg Slip: <strong class="mono">${esc(slpTxt)}</strong> &middot;
+        Net: <strong class="mono ${usdCls(k.netProfit || 0)}">${fmtUSD(k.netProfit || 0)}</strong>
+      </div>
+      <h3 style="margin:0.35rem 0 0.3rem;font-size:0.84rem;color:var(--text-muted);">Latest 5 Closed Orders</h3>
+      <div style="overflow-x:auto;margin-block-end:0.65rem;">
+        <table class="data-table" style="width:100%;font-size:0.8rem;">
+          <thead><tr><th>Time</th><th>Order</th><th>Comment</th><th class="num">Net</th></tr></thead>
+          <tbody>${ordRows}</tbody>
+        </table>
+      </div>
+      <h3 style="margin:0.35rem 0 0.3rem;font-size:0.84rem;color:var(--text-muted);">Top 5 Comments</h3>
+      <div style="overflow-x:auto;">
+        <table class="data-table" style="width:100%;font-size:0.8rem;">
+          <thead><tr><th>Comment</th><th class="num">Trades</th><th class="num">Lots</th><th class="num">Net</th></tr></thead>
+          <tbody>${cmtRows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip) {
+    const lK = liveR?.kpis || {}, dK = demoR?.kpis || {};
+    const lVer = extractShortVersion(liveR?.sourceStats?.version || "") || liveR?.sourceStats?.version || "N/A";
+    const dVer = extractShortVersion(demoR?.sourceStats?.version || "") || demoR?.sourceStats?.version || "N/A";
+    const verMatch = lVer !== "N/A" && dVer !== "N/A" && lVer === dVer;
+    const verWarn = (lVer !== "N/A" && dVer !== "N/A" && lVer !== dVer)
+      ? `<span class="pill bad">Version Mismatch</span>`
+      : (verMatch ? `<span class="pill good">Same Version</span>` : `<span class="pill warn">Waiting for both</span>`);
+
+    const lErr = liveSlip?.execQuality?.totalErrors ?? (lK.errorCount || 0);
+    const dErr = demoSlip?.execQuality?.totalErrors ?? (dK.errorCount || 0);
+    const lSpr = liveSlip?.spread?.samples ? liveSlip.spread.avgPts : null;
+    const dSpr = demoSlip?.spread?.samples ? demoSlip.spread.avgPts : null;
+    const lSlp = liveSlip?.summary?.count ? liveSlip.summary.avgRaw : null;
+    const dSlp = demoSlip?.summary?.count ? demoSlip.summary.avgRaw : null;
+
+    const fmtDiff = (lv, dv, fmt = v => v.toFixed(2), goodHigh = true) => {
+      if (lv == null || dv == null || !Number.isFinite(lv) || !Number.isFinite(dv)) return "-";
+      const diff = lv - dv;
+      if (Math.abs(diff) < 0.005) return `<span class="mono">0</span>`;
+      const cls = (goodHigh ? diff > 0 : diff < 0) ? "pos" : "neg";
+      return `<span class="mono ${cls}">${diff > 0 ? "+" : ""}${fmt(diff)}</span>`;
+    };
+
+    const rows = [
+      ["EA Version", `<span class="mono">${esc(lVer)}</span>`, `<span class="mono">${esc(dVer)}</span>`, verWarn],
+      ["Closed Trades", `<span class="mono">${lK.closedTrades || 0}</span>`, `<span class="mono">${dK.closedTrades || 0}</span>`, fmtDiff(lK.closedTrades || 0, dK.closedTrades || 0, v => String(Math.round(v)), true)],
+      ["Net P/L ($)", `<span class="mono ${usdCls(lK.netProfit || 0)}">${fmtUSD(lK.netProfit || 0)}</span>`, `<span class="mono ${usdCls(dK.netProfit || 0)}">${fmtUSD(dK.netProfit || 0)}</span>`, fmtDiff(lK.netProfit || 0, dK.netProfit || 0, v => `$${v.toFixed(2)}`, true)],
+      ["Win Rate (%)", `<span class="mono">${lK.winRate || 0}%</span>`, `<span class="mono">${dK.winRate || 0}%</span>`, fmtDiff(Number(lK.winRate || 0), Number(dK.winRate || 0), v => `${v.toFixed(1)}%`, true)],
+      ["Profit Factor", `<span class="mono">${Number(lK.profitFactor || 0).toFixed(2)}</span>`, `<span class="mono">${Number(dK.profitFactor || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.profitFactor || 0), Number(dK.profitFactor || 0), v => v.toFixed(2), true)],
+      ["Max Drawdown ($)", `<span class="mono neg">-$${Number(lK.maxDrawdownUSD || 0).toFixed(2)}</span>`, `<span class="mono neg">-$${Number(dK.maxDrawdownUSD || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.maxDrawdownUSD || 0), Number(dK.maxDrawdownUSD || 0), v => `$${v.toFixed(2)}`, false)],
+      ["Total Lots", `<span class="mono">${Number(lK.totalLots || 0).toFixed(2)}</span>`, `<span class="mono">${Number(dK.totalLots || 0).toFixed(2)}</span>`, fmtDiff(Number(lK.totalLots || 0), Number(dK.totalLots || 0), v => v.toFixed(2), true)],
+      ["Avg Hold (min)", `<span class="mono">${Number(lK.avgDurationMin || 0).toFixed(1)}</span>`, `<span class="mono">${Number(dK.avgDurationMin || 0).toFixed(1)}</span>`, fmtDiff(Number(lK.avgDurationMin || 0), Number(dK.avgDurationMin || 0), v => `${v.toFixed(1)}m`, false)],
+      ["Blocked Orders", `<span class="mono">${lK.blockedCount || 0}</span>`, `<span class="mono">${dK.blockedCount || 0}</span>`, fmtDiff(lK.blockedCount || 0, dK.blockedCount || 0, v => String(Math.round(v)), false)],
+      ["Server Errors", `<span class="mono ${lErr ? "neg" : "pos"}">${lErr}</span>`, `<span class="mono ${dErr ? "neg" : "pos"}">${dErr}</span>`, fmtDiff(lErr, dErr, v => String(Math.round(v)), false)],
+      ["Avg Spread (pts)", `<span class="mono">${lSpr != null ? lSpr : "—"}</span>`, `<span class="mono">${dSpr != null ? dSpr : "—"}</span>`, fmtDiff(lSpr, dSpr, v => `${v.toFixed(1)}p`, false)],
+      ["Avg Slippage (raw)", `<span class="mono">${lSlp != null ? (lSlp >= 0 ? "+" : "-") + "$" + Math.abs(lSlp).toFixed(2) + "r" : "—"}</span>`, `<span class="mono">${dSlp != null ? (dSlp >= 0 ? "+" : "-") + "$" + Math.abs(dSlp).toFixed(2) + "r" : "—"}</span>`, fmtDiff(lSlp, dSlp, v => `$${v.toFixed(2)}r`, true)]
+    ];
+
+    $("cmp-status-bar").textContent = `Window: ${win.label} · Auto-refresh reads local + Git-synced EA_Logs · Last updated ${new Date().toLocaleTimeString()}`;
+    $("cmp-lvd-summary").innerHTML = `
+      <div style="overflow-x:auto;">
+        <table class="data-table" style="width:100%;font-size:0.84rem;">
+          <thead>
+            <tr>
+              <th>Metric (${esc(win.label)})</th>
+              <th class="num">LIVE</th>
+              <th class="num">DEMO</th>
+              <th class="num">Diff (LIVE − DEMO)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map(([m, lv, dv, df]) => `<tr><td><strong>${m}</strong></td><td class="num">${lv}</td><td class="num">${dv}</td><td class="num">${df}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      </div>`;
+
+    $("cmp-live-panel").innerHTML = renderEnvSideCard("LIVE", liveR, liveSlip);
+    $("cmp-demo-panel").innerHTML = renderEnvSideCard("DEMO", demoR, demoSlip);
+  }
+
+  async function fetchEnvReportQuick(env, win) {
+    const params = {
+      env,
+      dateFrom: win.dateFrom,
+      dateTo: win.dateTo,
+      tz: "gst",
+      dateBasis: "close",
+      hourBasis: "open",
+      direction: "ALL",
+      comment: "ALL",
+      method: "ALL",
+      closingFn: "ALL",
+      outcome: "ALL",
+      comboSize: "ALL",
+      comboWindowSec: "2",
+      search: "",
+      groupByRootComment: "0"
+    };
+    if (state.serverHasReportApi && !state.offlineFilesMap) {
+      const qs = new URLSearchParams(params);
+      const r = await fetch(`/api/report?${qs.toString()}`, { cache: "no-store" });
+      return r.ok ? await r.json() : null;
+    }
+    return await computeClientSideReport(env, params);
+  }
+
+  async function fetchEnvSlipQuick(env, win) {
+    if (state.offlineFilesMap) return null;
+    try {
+      const r = await fetch(`/api/slippage?env=${encodeURIComponent(env)}&days=${encodeURIComponent(win.days)}&limit=1`, { cache: "no-store" });
+      return r.ok ? await r.json() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function scheduleCompareAutoRefresh() {
+    if (cmpTimer) { clearInterval(cmpTimer); cmpTimer = null; }
+    const ms = Number($("cmp-refresh")?.value) || 0;
+    if (ms > 0) {
+      cmpTimer = setInterval(() => {
+        if (!document.hidden && state.route === "compare") loadLiveVsDemoOnly();
+      }, ms);
+    }
+  }
+
+  async function loadLiveVsDemoOnly() {
+    const win = resolveCompareWindow();
+    const [liveR, demoR, liveSlip, demoSlip] = await Promise.all([
+      fetchEnvReportQuick("LIVE", win),
+      fetchEnvReportQuick("DEMO", win),
+      fetchEnvSlipQuick("LIVE", win),
+      fetchEnvSlipQuick("DEMO", win)
+    ]);
+    renderLiveVsDemoPanel(win, liveR, demoR, liveSlip, demoSlip);
+  }
+
   // Comparison view
   async function loadComparison() {
     const box = $("compare-content");
     box.innerHTML = `<p>Building comparison across Demo, Live, and Strategy Tester runs...</p>`;
     await ensureMeta();
+    await loadLiveVsDemoOnly();
+    scheduleCompareAutoRefresh();
     if (!state.serverHasReportApi || state.offlineFilesMap) {
       const [demoR, liveR, testerRuns] = await Promise.all([
         computeClientSideReport("DEMO", {}),
@@ -6845,12 +7071,25 @@ body {
     ], rows);
   }
   $("btn-reload-compare").addEventListener("click", loadComparison);
+  $("cmp-window")?.addEventListener("change", loadLiveVsDemoOnly);
+  $("cmp-refresh")?.addEventListener("change", scheduleCompareAutoRefresh);
 
   // Raw Log Explorer
   async function loadRawFilesList() {
     if (!state.offlineFilesMap) {
-      const res = await fetch("/api/files");
-      state.files = await res.json();
+      const envF = $("raw-env-filter")?.value || "ALL";
+      $("raw-file-count").textContent = "Loading…";
+      $("raw-file-list").innerHTML = `<div class="kpi-sub" style="padding:0.5rem;">Scanning ${esc(envF)} log folders…</div>`;
+      try {
+        const qs = (envF === "LIVE" || envF === "DEMO") ? `?env=${encodeURIComponent(envF)}` : "";
+        const res = await fetch(`/api/files${qs}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        state.files = await res.json();
+      } catch (err) {
+        $("raw-file-count").textContent = "Error";
+        $("raw-file-list").innerHTML = `<div class="kpi-sub neg" style="padding:0.5rem;">Could not load files (${esc(err.message)}).</div>`;
+        return;
+      }
     } else {
       state.files = Array.from(state.offlineFilesMap.values());
     }
@@ -6861,13 +7100,23 @@ body {
     const envF = $("raw-env-filter").value;
     const q = $("raw-file-search").value.trim().toLowerCase();
     const list = state.files.filter(f => {
-      const p = (f.path || f.name || "").toUpperCase();
-      const guessedEnv = f.env || (p.includes("/TESTER/") ? "TESTER" : p.includes("/DEMO/") ? "DEMO" : p.includes("/LIVE/") ? "LIVE" : "TERMINAL_LOG");
+      const p = (f.path || f.name || "").replace(/\\/g, "/").toUpperCase();
+      const base = (f.name || p.split("/").pop() || "").toUpperCase();
+      const guessedEnv = f.env || (
+        (p.includes("/TESTER/") || base.startsWith("TESTER_")) ? "TESTER" :
+        (p.includes("/DEMO/") || base.startsWith("DEMO_")) ? "DEMO" :
+        (p.includes("/LIVE/") || base.startsWith("LIVE_")) ? "LIVE" :
+        "TERMINAL_LOG"
+      );
       if (envF !== "ALL" && guessedEnv !== envF) return false;
       if (q && !(f.path || f.name).toLowerCase().includes(q)) return false;
       return true;
     });
     $("raw-file-count").textContent = `${list.length} files`;
+    if (!list.length) {
+      $("raw-file-list").innerHTML = `<div class="kpi-sub" style="padding:0.5rem;">No ${esc(envF)} files found.</div>`;
+      return;
+    }
     $("raw-file-list").innerHTML = list.slice(0, 300).map(f => {
       const active = state.rawSelected && state.rawSelected.path === f.path ? ' aria-current="true"' : "";
       return `<button type="button" class="file-item-btn"${active} data-raw-path="${esc(f.path)}">
@@ -6928,7 +7177,7 @@ body {
     $("raw-content-pre").textContent = filtered.join("\n") || "(No lines match filter)";
   }
 
-  $("raw-env-filter").addEventListener("change", renderRawFilesList);
+  $("raw-env-filter").addEventListener("change", loadRawFilesList);
   $("raw-file-search").addEventListener("input", renderRawFilesList);
   $("raw-line-search").addEventListener("input", renderRawContent);
   $("btn-raw-load-more").addEventListener("click", () => state.rawSelected && openRawFile(state.rawSelected, true));
