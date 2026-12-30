@@ -1,0 +1,8 @@
+====================================================================================================
+[2026-12-26 00:44:32 GST | Srv 20:44:32] [DEMO] [INFO] [SESSION_START] Date=2026-12-26 | Version=VMULTI-1305- Disable Spread Spike Gate | Symbol=BTCUSDm | Period=M1 | Magic=6600123
+[2026-12-26 00:44:32 GST | Srv 20:44:32] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$602.68 | Eq=$285.94 | FreeMgn=$282.66
+[2026-12-26 00:44:32 GST | Srv 20:44:32] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-26 00:44:32 GST | Srv 20:44:32] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-26_M6600123.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-26_M6600123_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-26_M6600123_Summary.txt
+[2026-12-26 00:44:32 GST | Srv 20:44:32] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=139 | OpenOrders=11
+[2026-12-26 00:44:49 GST | Srv 20:44:49] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$602.68 LowestEq=$283.38 Gap=-$319.30 Threshold=$50.00 ($50) Target=$600.68
+[2026-12-26 00:48:34 GST | Srv 20:48:34] [DEMO] [INFO] [SESSION_END] Reason=1 (EA removed from chart) | DailyErrors=0 | SessionErrors=0 | Bal=$602.68 | Eq=$284.59 | OpenOrds=12

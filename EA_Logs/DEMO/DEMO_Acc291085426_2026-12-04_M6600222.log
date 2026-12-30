@@ -1,0 +1,623 @@
+====================================================================================================
+[2026-12-04 00:00:00 GST | Srv 20:00:00] [DEMO] [INFO] [DAILY_ROLLOVER] Date=2026-12-04 | Version=LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:00:00 GST | Srv 20:00:00] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$338.68 | Eq=$337.74 | FreeMgn=$336.46
+[2026-12-04 00:00:00 GST | Srv 20:00:00] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:00:00 GST | Srv 20:00:00] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:00:38 GST | Srv 20:00:38] [DEMO] [INFO] [ORDER_CLOSED] #141854331 SELL 0.01L | Open=51342.21 Close=51292.29 | Net=+$0.50 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$339.18 Eq=$336.02
+[2026-12-04 00:00:46 GST | Srv 20:00:46] [DEMO] [INFO] [ORDER_CLOSED] #141854857 SELL 0.01L | Open=51366.08 Close=51275.93 | Net=+$0.90 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$340.08 Eq=$336.96
+[2026-12-04 00:01:01 GST | Srv 20:01:01] [DEMO] [INFO] [ORDER_CLOSED] #141850841 SELL 0.01L | Open=51324.29 Close=51374.29 | Net=-$0.50 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$339.58 Eq=$333.27
+[2026-12-04 00:02:21 GST | Srv 20:02:21] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$339.58 | Eq=$334.08 | OpenOrds=2
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$339.58 | Eq=$334.07 | FreeMgn=$333.30
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=115 | OpenOrders=2
+[2026-12-04 00:02:23 GST | Srv 20:02:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$334.07 (SpikeState=0)
+[2026-12-04 00:06:15 GST | Srv 20:06:15] [DEMO] [ERROR] [Err=6: No connection with trade server] Op=ConnectionMonitor | Ticket=N/A | Bid=51211.19 Ask=51217.59 Spr=640 | Bal=$339.58 Eq=$338.29 FreeMgn=$337.01 OpenOrds=4 | Conn=N TradeOK=Y | Details=Lost connection to broker trade server (Exness-Trial15)
+[2026-12-04 00:06:15 GST | Srv 20:06:15] [DEMO] [INFO] [SESSION_END] Reason=9 (Terminal closed) | DailyErrors=1 | SessionErrors=1 | Bal=$339.58 | Eq=$338.29 | OpenOrds=4
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$319.40 | Eq=$277.83 | FreeMgn=$277.06
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=116 | OpenOrders=3
+[2026-12-04 00:11:41 GST | Srv 20:11:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-41.39, SpikeDir=+1)
+[2026-12-04 00:13:19 GST | Srv 20:13:19] [DEMO] [INFO] [ORDER_CLOSED] #141858495 BUY 0.01L | Open=52345.57 Close=52431.69 | Net=+$0.86 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$320.26 Eq=$281.90
+[2026-12-04 00:13:52 GST | Srv 20:13:52] [DEMO] [INFO] [ORDER_CLOSED] #141858542 BUY 0.06L | Open=52617.68 Close=52875.03 | Net=+$15.44 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$335.70 Eq=$328.07
+[2026-12-04 00:13:52 GST | Srv 20:13:52] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$335.70 LowestEq=$271.70 Gap=-$64.00 Threshold=$50.00 ($50) Target=$333.70
+[2026-12-04 00:15:17 GST | Srv 20:15:17] [DEMO] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$322.96 FreshTarget=$326.96 NextStep=$327.96 (+Step=$5.00) Floor=$320.96 (-$2.00) Mult=1
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141858556 BUY 0.01L | Open=52804.15 Close=52803.60 | Net=+$0.00 [BREAKEVEN] | Strat=OTHER | Reason=STEP_TRAILING_SL_BE | Bal=$322.96 Eq=$322.90
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141858565 BUY 0.14L | Open=52617.68 Close=52784.36 | Net=+$23.33 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141856794 SELL 0.01L | Open=51167.27 Close=52822.54 | Net=-$16.56 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141856542 SELL 0.01L | Open=51329.37 Close=52820.92 | Net=-$14.92 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141856089 SELL 0.01L | Open=51165.22 Close=52848.01 | Net=-$16.83 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141858103 BUY 0.01L | Open=52610.39 Close=53181.74 | Net=+$5.72 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [INFO] [ORDER_CLOSED] #141858536 BUY 0.01L | Open=52519.22 Close=53170.92 | Net=+$6.52 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$322.96 Eq=$322.87
+[2026-12-04 00:15:18 GST | Srv 20:15:18] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$335.70 LowestEq=$271.70 Gap=-$64.00 Threshold=$50.00 ($50) Target=$333.70
+[2026-12-04 00:17:00 GST | Srv 20:17:00] [DEMO] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$321.62 FreshTarget=$325.62 NextStep=$326.62 (+Step=$5.00) Floor=$319.62 (-$2.00) Mult=1
+[2026-12-04 00:17:00 GST | Srv 20:17:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$321.62 (SpikeState=0)
+[2026-12-04 00:17:00 GST | Srv 20:17:00] [DEMO] [INFO] [ORDER_CLOSED] #141858841 BUY 0.01L | Open=53206.01 Close=53072.39 | Net=-$1.34 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$321.62 Eq=$321.62
+[2026-12-04 00:17:09 GST | Srv 20:17:09] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$321.62 DayBase=$321.62
+[2026-12-04 00:17:09 GST | Srv 20:17:09] [DEMO] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$321.62 FreshTarget=$325.62 NextStep=$326.62 (+Step=$5.00) Floor=$319.62 (-$2.00) Mult=1
+[2026-12-04 00:17:09 GST | Srv 20:17:09] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$321.62 (SpikeState=0)
+[2026-12-04 00:17:10 GST | Srv 20:17:10] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$321.62 DayBase=$321.62
+[2026-12-04 00:17:21 GST | Srv 20:17:21] [DEMO] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$321.62 FreshTarget=$325.62 NextStep=$326.62 (+Step=$5.00) Floor=$319.62 (-$2.00) Mult=1
+[2026-12-04 00:17:21 GST | Srv 20:17:21] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$321.62 (SpikeState=0)
+[2026-12-04 00:17:22 GST | Srv 20:17:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$321.62 DayBase=$321.62
+[2026-12-04 00:17:22 GST | Srv 20:17:22] [DEMO] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$321.62 FreshTarget=$325.62 NextStep=$326.62 (+Step=$5.00) Floor=$319.62 (-$2.00) Mult=1
+[2026-12-04 00:17:22 GST | Srv 20:17:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$321.62 (SpikeState=0)
+[2026-12-04 00:17:29 GST | Srv 20:17:29] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$321.62 DayBase=$321.62
+[2026-12-04 00:28:04 GST | Srv 20:28:04] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$321.62 | Eq=$321.62 | OpenOrds=0
+[2026-12-04 00:28:05 GST | Srv 20:28:05] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3002  - BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:28:05 GST | Srv 20:28:05] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$321.62 | Eq=$321.62 | FreeMgn=$321.62
+[2026-12-04 00:28:05 GST | Srv 20:28:05] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:28:05 GST | Srv 20:28:05] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:28:05 GST | Srv 20:28:05] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=126 | OpenOrders=0
+[2026-12-04 00:44:40 GST | Srv 20:44:40] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$321.62 | Eq=$321.62 | OpenOrds=0
+[2026-12-04 00:44:42 GST | Srv 20:44:42] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:44:42 GST | Srv 20:44:42] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$321.62 | Eq=$321.62 | FreeMgn=$321.62
+[2026-12-04 00:44:42 GST | Srv 20:44:42] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:44:42 GST | Srv 20:44:42] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:44:42 GST | Srv 20:44:42] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=129 | OpenOrders=0
+[2026-12-04 00:50:56 GST | Srv 20:50:56] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$321.62 | Eq=$321.62 | OpenOrds=0
+[2026-12-04 00:50:58 GST | Srv 20:50:58] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:50:58 GST | Srv 20:50:58] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$321.62 | Eq=$321.62 | FreeMgn=$321.62
+[2026-12-04 00:50:58 GST | Srv 20:50:58] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:50:58 GST | Srv 20:50:58] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:50:58 GST | Srv 20:50:58] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=130 | OpenOrders=0
+[2026-12-04 00:57:15 GST | Srv 20:57:15] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$321.62 | Eq=$321.62 | OpenOrds=0
+[2026-12-04 00:57:17 GST | Srv 20:57:17] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 00:57:17 GST | Srv 20:57:17] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$321.62 | Eq=$321.62 | FreeMgn=$321.62
+[2026-12-04 00:57:17 GST | Srv 20:57:17] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 00:57:17 GST | Srv 20:57:17] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 00:57:17 GST | Srv 20:57:17] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=130 | OpenOrders=0
+[2026-12-04 00:57:45 GST | Srv 20:57:45] [DEMO] [INFO] [ORDER_CLOSED] #141865245 BUY 0.01L | Open=52406.71 Close=52405.26 | Net=-$0.02 [BREAKEVEN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_BE | Bal=$321.60 Eq=$321.60
+[2026-12-04 01:04:41 GST | Srv 21:04:41] [DEMO] [INFO] [ORDER_CLOSED] #141865983 SELL 0.01L | Open=52309.95 Close=52218.38 | Net=+$0.92 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$322.52 Eq=$322.52
+[2026-12-04 01:05:11 GST | Srv 21:05:11] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$322.52 | Eq=$322.52 | OpenOrds=0
+[2026-12-04 01:05:13 GST | Srv 21:05:13] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 01:05:13 GST | Srv 21:05:13] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$322.52 | Eq=$322.52 | FreeMgn=$322.52
+[2026-12-04 01:05:13 GST | Srv 21:05:13] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 01:05:13 GST | Srv 21:05:13] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 01:05:13 GST | Srv 21:05:13] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=133 | OpenOrders=0
+[2026-12-04 01:14:01 GST | Srv 21:14:01] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$322.52 | Eq=$322.52 | OpenOrds=0
+[2026-12-04 01:14:03 GST | Srv 21:14:03] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 01:14:03 GST | Srv 21:14:03] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$322.52 | Eq=$322.52 | FreeMgn=$322.52
+[2026-12-04 01:14:03 GST | Srv 21:14:03] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 01:14:03 GST | Srv 21:14:03] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 01:14:03 GST | Srv 21:14:03] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=134 | OpenOrders=0
+[2026-12-04 01:19:22 GST | Srv 21:19:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-6.66, SpikeDir=+1)
+[2026-12-04 01:19:36 GST | Srv 21:19:36] [DEMO] [INFO] [ORDER_CLOSED] #141867667 BUY 0.03L | Open=52943.64 Close=52919.24 | Net=-$0.73 [LOSS] | Strat=SSL_LONG | Reason=STOP_LOSS_HIT | Bal=$321.79 Eq=$319.17
+[2026-12-04 01:19:37 GST | Srv 21:19:37] [DEMO] [INFO] [ORDER_CLOSED] #141867655 BUY 0.01L | Open=52746.96 Close=52898.89 | Net=+$1.52 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$323.31 Eq=$318.11
+[2026-12-04 01:19:50 GST | Srv 21:19:50] [DEMO] [INFO] [ORDER_CLOSED] #141867114 SELL 0.01L | Open=52069.28 Close=53148.77 | Net=-$10.80 [LOSS] | Strat=SSL_SHORT | Reason=LOSS_CLOSE_LOGIC | Bal=$323.47 Eq=$326.22
+[2026-12-04 01:19:50 GST | Srv 21:19:50] [DEMO] [INFO] [ORDER_CLOSED] #141867649 BUY 0.03L | Open=52803.61 Close=53102.43 | Net=+$8.96 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$323.47 Eq=$326.22
+[2026-12-04 01:19:50 GST | Srv 21:19:50] [DEMO] [INFO] [ORDER_CLOSED] #141867661 BUY 0.01L | Open=52890.32 Close=53090.32 | Net=+$2.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$323.47 Eq=$326.22
+[2026-12-04 01:19:50 GST | Srv 21:19:50] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$326.22 (SpikeState=1)
+[2026-12-04 01:19:55 GST | Srv 21:19:55] [DEMO] [INFO] [ORDER_CLOSED] #141867682 BUY 0.01L | Open=53130.32 Close=53199.11 | Net=+$0.69 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$324.60 Eq=$325.46
+[2026-12-04 01:19:55 GST | Srv 21:19:55] [DEMO] [INFO] [ORDER_CLOSED] #141867703 BUY 0.02L | Open=53130.32 Close=53152.47 | Net=+$0.44 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$324.60 Eq=$325.38
+[2026-12-04 01:19:59 GST | Srv 21:19:59] [DEMO] [INFO] [ORDER_CLOSED] #141867678 BUY 0.01L | Open=53020.58 Close=53190.96 | Net=+$1.70 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$326.30 Eq=$325.66
+[2026-12-04 01:20:24 GST | Srv 21:20:24] [DEMO] [INFO] [ORDER_CLOSED] #141867808 BUY 0.01L | Open=53707.36 Close=53772.98 | Net=+$0.66 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$332.19 Eq=$334.27
+[2026-12-04 01:20:24 GST | Srv 21:20:24] [DEMO] [INFO] [ORDER_CLOSED] #141867701 BUY 0.01L | Open=53242.87 Close=53765.61 | Net=+$5.23 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$332.19 Eq=$334.27
+[2026-12-04 01:20:25 GST | Srv 21:20:25] [DEMO] [INFO] [ORDER_CLOSED] #141867768 BUY 0.01L | Open=53462.64 Close=53707.25 | Net=+$2.44 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$334.63 Eq=$334.63
+[2026-12-04 01:23:07 GST | Srv 21:23:07] [DEMO] [INFO] [ORDER_CLOSED] #141868157 BUY 0.01L | Open=53928.97 Close=53980.33 | Net=+$0.51 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$335.14 Eq=$333.91
+[2026-12-04 01:23:12 GST | Srv 21:23:12] [DEMO] [INFO] [ORDER_CLOSED] #141868223 BUY 0.01L | Open=54244.78 Close=54387.28 | Net=+$1.42 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$338.76 Eq=$338.76
+[2026-12-04 01:23:12 GST | Srv 21:23:12] [DEMO] [INFO] [ORDER_CLOSED] #141868192 BUY 0.01L | Open=54101.01 Close=54321.33 | Net=+$2.20 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$338.76 Eq=$338.76
+[2026-12-04 01:29:11 GST | Srv 21:29:11] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.07, SpikeDir=+1)
+[2026-12-04 01:29:11 GST | Srv 21:29:11] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-3.40 CurEq=$322.82 DayBase=$319.12
+[2026-12-04 01:30:13 GST | Srv 21:30:13] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$329.31 (SpikeState=2)
+[2026-12-04 01:30:13 GST | Srv 21:30:13] [DEMO] [INFO] [ORDER_CLOSED] #141868725 SELL 0.01L | Open=53648.21 Close=54303.28 | Net=-$6.55 [LOSS] | Strat=SSL_SHORT | Reason=STOP_LOSS_HIT | Bal=$332.21 Eq=$329.27
+[2026-12-04 01:32:52 GST | Srv 21:32:52] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.09, SpikeDir=+1)
+[2026-12-04 01:32:52 GST | Srv 21:32:52] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-10.45 CurEq=$318.86 DayBase=$308.67
+[2026-12-04 01:33:18 GST | Srv 21:33:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.73 (SpikeState=2)
+[2026-12-04 01:33:18 GST | Srv 21:33:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.19, SpikeDir=+1)
+[2026-12-04 01:33:18 GST | Srv 21:33:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.22 CurEq=$318.95 DayBase=$308.89
+[2026-12-04 01:33:20 GST | Srv 21:33:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.77 (SpikeState=2)
+[2026-12-04 01:33:22 GST | Srv 21:33:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.02, SpikeDir=+1)
+[2026-12-04 01:33:22 GST | Srv 21:33:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.02 CurEq=$318.79 DayBase=$308.91
+[2026-12-04 01:34:12 GST | Srv 21:34:12] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.76 (SpikeState=2)
+[2026-12-04 01:34:20 GST | Srv 21:34:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 01:34:20 GST | Srv 21:34:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.02 CurEq=$318.78 DayBase=$308.93
+[2026-12-04 01:34:21 GST | Srv 21:34:21] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.61 (SpikeState=2)
+[2026-12-04 01:34:30 GST | Srv 21:34:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.03, SpikeDir=+1)
+[2026-12-04 01:34:30 GST | Srv 21:34:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.19 CurEq=$318.80 DayBase=$309.12
+[2026-12-04 01:34:30 GST | Srv 21:34:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.73 (SpikeState=2)
+[2026-12-04 01:34:32 GST | Srv 21:34:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.02, SpikeDir=+1)
+[2026-12-04 01:34:32 GST | Srv 21:34:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.06 CurEq=$318.79 DayBase=$309.18
+[2026-12-04 01:34:35 GST | Srv 21:34:35] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.76 (SpikeState=2)
+[2026-12-04 01:34:35 GST | Srv 21:34:35] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.09, SpikeDir=+1)
+[2026-12-04 01:34:35 GST | Srv 21:34:35] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.10 CurEq=$318.86 DayBase=$309.28
+[2026-12-04 01:37:18 GST | Srv 21:37:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.75 (SpikeState=2)
+[2026-12-04 01:37:18 GST | Srv 21:37:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.18, SpikeDir=+1)
+[2026-12-04 01:37:18 GST | Srv 21:37:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.19 CurEq=$318.94 DayBase=$309.47
+[2026-12-04 01:37:26 GST | Srv 21:37:26] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.75 (SpikeState=2)
+[2026-12-04 01:37:27 GST | Srv 21:37:27] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 01:37:27 GST | Srv 21:37:27] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.03 CurEq=$318.78 DayBase=$309.50
+[2026-12-04 01:37:29 GST | Srv 21:37:29] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.73 (SpikeState=2)
+[2026-12-04 01:37:30 GST | Srv 21:37:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.07, SpikeDir=+1)
+[2026-12-04 01:37:30 GST | Srv 21:37:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.10 CurEq=$318.83 DayBase=$309.60
+[2026-12-04 01:37:31 GST | Srv 21:37:31] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$318.53 (SpikeState=2)
+[2026-12-04 01:37:35 GST | Srv 21:37:35] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$332.21 | Eq=$317.34 | OpenOrds=2
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$332.21 | Eq=$317.39 | FreeMgn=$316.58
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=150 | OpenOrders=2
+[2026-12-04 01:37:36 GST | Srv 21:37:36] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$317.39 (SpikeState=0)
+[2026-12-04 01:38:07 GST | Srv 21:38:07] [DEMO] [INFO] [ORDER_CLOSED] #141869063 SELL 0.01L | Open=53776.46 Close=53583.95 | Net=+$1.92 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$334.13 Eq=$316.22
+[2026-12-04 01:42:39 GST | Srv 21:42:39] [DEMO] [INFO] [ORDER_CLOSED] #141869744 BUY 0.01L | Open=53605.73 Close=53695.68 | Net=+$0.90 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$335.03 Eq=$320.09
+[2026-12-04 02:07:17 GST | Srv 22:07:17] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$335.03 | Eq=$317.65 | OpenOrds=1
+[2026-12-04 02:07:19 GST | Srv 22:07:19] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3003 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 02:07:19 GST | Srv 22:07:19] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$335.03 | Eq=$317.04 | FreeMgn=$314.68
+[2026-12-04 02:07:19 GST | Srv 22:07:19] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 02:07:19 GST | Srv 22:07:19] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 02:07:20 GST | Srv 22:07:20] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=153 | OpenOrders=1
+[2026-12-04 02:07:20 GST | Srv 22:07:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$317.04 (SpikeState=0)
+[2026-12-04 02:08:23 GST | Srv 22:08:23] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$335.03 | Eq=$316.31 | OpenOrds=2
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$335.03 | Eq=$317.41 | FreeMgn=$313.71
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=153 | OpenOrders=2
+[2026-12-04 02:08:25 GST | Srv 22:08:25] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$317.41 (SpikeState=0)
+[2026-12-04 02:12:34 GST | Srv 22:12:34] [DEMO] [INFO] [ORDER_CLOSED] #141872017 BUY 0.01L | Open=53528.83 Close=53615.64 | Net=+$0.87 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$335.90 Eq=$320.21
+[2026-12-04 02:12:42 GST | Srv 22:12:42] [DEMO] [INFO] [ORDER_CLOSED] #141872187 BUY 0.02L | Open=53670.11 Close=53766.15 | Net=+$1.92 [PROFIT_WIN] | Strat=FLIP_SUPPORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$337.82 Eq=$326.67
+[2026-12-04 02:12:46 GST | Srv 22:12:46] [DEMO] [INFO] [ORDER_CLOSED] #141872061 BUY 0.01L | Open=53563.68 Close=53761.03 | Net=+$1.97 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$339.79 Eq=$326.23
+[2026-12-04 02:18:03 GST | Srv 22:18:03] [DEMO] [INFO] [ORDER_CLOSED] #141872198 BUY 0.01L | Open=53739.90 Close=53936.55 | Net=+$1.97 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$341.76 Eq=$331.78
+[2026-12-04 02:22:41 GST | Srv 22:22:41] [DEMO] [INFO] [ORDER_CLOSED] #141872937 BUY 0.01L | Open=53924.03 Close=53955.06 | Net=+$0.31 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$342.07 Eq=$332.19
+[2026-12-04 02:27:54 GST | Srv 22:27:54] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$342.07 | Eq=$329.61 | OpenOrds=1
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$342.07 | Eq=$329.70 | FreeMgn=$327.34
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=158 | OpenOrders=1
+[2026-12-04 02:27:57 GST | Srv 22:27:57] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$329.84 (SpikeState=0)
+[2026-12-04 02:29:00 GST | Srv 22:29:00] [DEMO] [INFO] [ORDER_CLOSED] #141874490 BUY 0.01L | Open=53998.13 Close=54075.37 | Net=+$0.77 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$345.20 Eq=$337.83
+[2026-12-04 02:29:00 GST | Srv 22:29:00] [DEMO] [INFO] [ORDER_CLOSED] #141874385 BUY 0.01L | Open=53838.52 Close=54075.37 | Net=+$2.36 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$345.20 Eq=$337.78
+[2026-12-04 02:29:30 GST | Srv 22:29:30] [DEMO] [INFO] [ORDER_CLOSED] #141874551 BUY 0.01L | Open=54151.33 Close=54198.45 | Net=+$0.47 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$345.67 Eq=$340.68
+[2026-12-04 03:04:50 GST | Srv 23:04:50] [DEMO] [INFO] [ORDER_CLOSED] #141879835 BUY 0.01L | Open=53370.96 Close=53474.51 | Net=+$1.04 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$346.71 Eq=$327.32
+[2026-12-04 03:07:16 GST | Srv 23:07:16] [DEMO] [INFO] [ORDER_CLOSED] #141880357 BUY 0.01L | Open=53533.92 Close=53564.67 | Net=+$0.31 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$347.02 Eq=$329.28
+[2026-12-04 03:21:53 GST | Srv 23:21:53] [DEMO] [INFO] [ORDER_CLOSED] #141882684 BUY 0.01L | Open=53713.80 Close=53124.00 | Net=-$5.90 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$314.90 Eq=$314.90
+[2026-12-04 03:21:53 GST | Srv 23:21:53] [DEMO] [INFO] [ORDER_CLOSED] #141868326 BUY 0.02L | Open=54441.78 Close=53130.85 | Net=-$26.22 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$314.90 Eq=$314.90
+[2026-12-04 03:21:53 GST | Srv 23:21:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-14.94 CurEq=$314.90 DayBase=$327.13
+[2026-12-04 03:36:19 GST | Srv 23:36:19] [DEMO] [INFO] [ORDER_CLOSED] #141885958 BUY 0.02L | Open=52932.31 Close=53008.64 | Net=+$1.52 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$316.42 Eq=$316.42
+[2026-12-04 03:53:09 GST | Srv 23:53:09] [DEMO] [INFO] [ORDER_CLOSED] #141886442 BUY 0.02L | Open=53058.21 Close=53167.21 | Net=+$2.18 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$318.60 Eq=$318.60
+[2026-12-04 03:59:13 GST | Srv 23:59:13] [DEMO] [INFO] [ORDER_CLOSED] #141890279 SELL 0.01L | Open=52963.49 Close=52868.78 | Net=+$0.94 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$319.54 Eq=$319.54
+[2026-12-04 04:00:01 GST | Srv 00:00:01] [DEMO] [INFO] [ORDER_CLOSED] #141890644 SELL 0.01L | Open=52803.45 Close=52807.96 | Net=-$0.05 [BREAKEVEN] | Strat=REENTRY | Reason=BREAKEVEN_CLOSE | Bal=$319.49 Eq=$319.49
+[2026-12-04 04:22:09 GST | Srv 00:22:09] [DEMO] [INFO] [ORDER_CLOSED] #141893624 BUY 0.01L | Open=52733.88 Close=52815.40 | Net=+$0.81 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$320.30 Eq=$320.30
+[2026-12-04 04:56:44 GST | Srv 00:56:44] [DEMO] [INFO] [ORDER_CLOSED] #141901915 SELL 0.01L | Open=52885.69 Close=52733.00 | Net=+$1.53 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$321.83 Eq=$321.83
+[2026-12-04 05:16:47 GST | Srv 01:16:47] [DEMO] [INFO] [ORDER_CLOSED] #141910778 SELL 0.02L | Open=53162.14 Close=53053.12 | Net=+$2.18 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$324.01 Eq=$324.01
+[2026-12-04 05:33:20 GST | Srv 01:33:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$324.01 (SpikeState=0)
+[2026-12-04 05:33:31 GST | Srv 01:33:31] [DEMO] [INFO] [ORDER_CLOSED] #141916856 SELL 0.03L | Open=52467.98 Close=52449.40 | Net=+$0.56 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$324.57 Eq=$324.12
+[2026-12-04 05:33:46 GST | Srv 01:33:46] [DEMO] [INFO] [ORDER_CLOSED] #141916986 SELL 0.01L | Open=52419.18 Close=52326.23 | Net=+$0.93 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$325.50 Eq=$325.43
+[2026-12-04 05:33:56 GST | Srv 01:33:56] [DEMO] [INFO] [ORDER_CLOSED] #141917028 SELL 0.01L | Open=52319.83 Close=52318.37 | Net=+$0.02 [BREAKEVEN] | Strat=OTHER | Reason=STEP_TRAILING_SL_BE | Bal=$325.52 Eq=$324.52
+[2026-12-04 05:34:35 GST | Srv 01:34:35] [DEMO] [INFO] [ORDER_CLOSED] #141917252 SELL 0.01L | Open=52376.97 Close=52347.15 | Net=+$0.30 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$325.82 Eq=$324.14
+[2026-12-04 05:35:05 GST | Srv 01:35:05] [DEMO] [INFO] [ORDER_CLOSED] #141917300 SELL 0.01L | Open=52336.01 Close=52305.80 | Net=+$0.30 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$324.22 Eq=$324.22
+[2026-12-04 05:35:05 GST | Srv 01:35:05] [DEMO] [INFO] [ORDER_CLOSED] #141917056 SELL 0.02L | Open=52268.28 Close=52363.35 | Net=-$1.90 [LOSS] | Strat=SSL_SHORT | Reason=Spike SELL Ladder 50% Retrace Hit: Peak=$0.56, Closed=$-1.87 <= Floor=$0.28 (Min=$0.50, Lvl 0) | Bal=$324.22 Eq=$324.22
+[2026-12-04 05:35:05 GST | Srv 01:35:05] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.21 CurEq=$324.22 DayBase=$327.34
+[2026-12-04 05:41:48 GST | Srv 01:41:48] [DEMO] [INFO] [ORDER_CLOSED] #141918886 BUY 0.02L | Open=52723.44 Close=52809.37 | Net=+$1.72 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$325.94 Eq=$325.94
+[2026-12-04 06:35:51 GST | Srv 02:35:51] [DEMO] [INFO] [ORDER_CLOSED] #141919542 BUY 0.01L | Open=52843.85 Close=51938.32 | Net=-$9.06 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$316.88 Eq=$307.82
+[2026-12-04 07:46:05 GST | Srv 03:46:05] [DEMO] [INFO] [ORDER_CLOSED] #141955439 SELL 0.01L | Open=52381.74 Close=52176.91 | Net=+$2.05 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$318.93 Eq=$314.25
+[2026-12-04 07:46:17 GST | Srv 03:46:17] [DEMO] [INFO] [ORDER_CLOSED] #141958858 SELL 0.01L | Open=52381.74 Close=52187.53 | Net=+$1.94 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$320.87 Eq=$314.12
+[2026-12-04 07:59:02 GST | Srv 03:59:02] [DEMO] [INFO] [ORDER_CLOSED] #141958876 SELL 0.02L | Open=52142.80 Close=52046.72 | Net=+$1.93 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$322.80 Eq=$314.76
+[2026-12-04 08:00:08 GST | Srv 04:00:08] [DEMO] [INFO] [ORDER_CLOSED] #141961824 SELL 0.02L | Open=52016.72 Close=51912.73 | Net=+$2.08 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$324.88 Eq=$315.40
+[2026-12-04 08:08:21 GST | Srv 04:08:21] [DEMO] [INFO] [ORDER_CLOSED] #141962212 SELL 0.02L | Open=51877.45 Close=51857.23 | Net=+$0.41 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$325.29 Eq=$315.27
+[2026-12-04 08:09:18 GST | Srv 04:09:18] [DEMO] [INFO] [ORDER_CLOSED] #141964066 SELL 0.02L | Open=51827.23 Close=51807.96 | Net=+$0.38 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$325.67 Eq=$315.25
+[2026-12-04 08:12:48 GST | Srv 04:12:48] [DEMO] [INFO] [ORDER_CLOSED] #141964206 SELL 0.02L | Open=51777.96 Close=51719.07 | Net=+$1.18 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$326.85 Eq=$315.53
+[2026-12-04 08:18:15 GST | Srv 04:18:15] [DEMO] [INFO] [ORDER_CLOSED] #141965067 SELL 0.02L | Open=51689.07 Close=51663.90 | Net=+$0.50 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$327.35 Eq=$315.06
+[2026-12-04 08:19:08 GST | Srv 04:19:08] [DEMO] [INFO] [ORDER_CLOSED] #141966139 SELL 0.02L | Open=51592.75 Close=51598.23 | Net=-$0.10 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$327.25 Eq=$314.74
+[2026-12-04 09:06:08 GST | Srv 05:06:08] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$327.25 | Eq=$314.97 | OpenOrds=1
+[2026-12-04 09:06:09 GST | Srv 05:06:09] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 09:06:09 GST | Srv 05:06:09] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$327.25 | Eq=$314.55 | FreeMgn=$314.29
+[2026-12-04 09:06:09 GST | Srv 05:06:09] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 09:06:09 GST | Srv 05:06:09] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 09:06:09 GST | Srv 05:06:09] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=198 | OpenOrders=1
+[2026-12-04 09:10:11 GST | Srv 05:10:11] [DEMO] [INFO] [ORDER_CLOSED] #141979212 SELL 0.02L | Open=51543.62 Close=51445.13 | Net=+$1.97 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$329.22 Eq=$315.05
+[2026-12-04 09:13:25 GST | Srv 05:13:25] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$329.22 | Eq=$314.77 | OpenOrds=2
+[2026-12-04 09:13:27 GST | Srv 05:13:27] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 09:13:27 GST | Srv 05:13:27] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$329.22 | Eq=$314.83 | FreeMgn=$314.57
+[2026-12-04 09:13:27 GST | Srv 05:13:27] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 09:13:27 GST | Srv 05:13:27] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 09:13:27 GST | Srv 05:13:27] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=199 | OpenOrders=2
+[2026-12-04 09:15:08 GST | Srv 05:15:08] [DEMO] [INFO] [ORDER_CLOSED] #141980223 SELL 0.02L | Open=51404.54 Close=51316.56 | Net=+$1.76 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$330.98 Eq=$315.78
+[2026-12-04 10:36:45 GST | Srv 06:36:45] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$326.23 (SpikeState=0)
+[2026-12-04 10:38:58 GST | Srv 06:38:58] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+3.65 CurEq=$329.88 DayBase=$332.87
+[2026-12-04 10:38:58 GST | Srv 06:38:58] [DEMO] [INFO] [ORDER_CLOSED] #142005580 BUY 0.03L | Open=52368.00 Close=52459.69 | Net=+$2.75 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$333.73 Eq=$329.88
+[2026-12-04 10:39:49 GST | Srv 06:39:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$330.90 (SpikeState=0)
+[2026-12-04 10:39:50 GST | Srv 06:39:50] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.21, SpikeDir=+1)
+[2026-12-04 10:39:50 GST | Srv 06:39:50] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.21 CurEq=$331.11 DayBase=$333.08
+[2026-12-04 10:39:51 GST | Srv 06:39:51] [DEMO] [INFO] [ORDER_CLOSED] #142006079 SELL 0.03L | Open=52576.29 Close=52574.14 | Net=+$0.07 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$333.80 Eq=$331.25
+[2026-12-04 10:39:51 GST | Srv 06:39:51] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$331.25 (SpikeState=0)
+[2026-12-04 10:39:53 GST | Srv 06:39:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.09, SpikeDir=+1)
+[2026-12-04 10:39:53 GST | Srv 06:39:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-0.94 CurEq=$330.31 DayBase=$332.14
+[2026-12-04 10:39:53 GST | Srv 06:39:53] [DEMO] [INFO] [ORDER_CLOSED] #142006086 SELL 0.01L | Open=52541.79 Close=52546.93 | Net=-$0.05 [BREAKEVEN] | Strat=SSL_SHORT | Reason=BREAKEVEN_CLOSE | Bal=$333.75 Eq=$330.25
+[2026-12-04 10:39:53 GST | Srv 06:39:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$330.25 (SpikeState=0)
+[2026-12-04 10:41:10 GST | Srv 06:41:10] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$333.75 | Eq=$326.54 | OpenOrds=2
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3004 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$333.75 | Eq=$326.42 | FreeMgn=$325.63
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=207 | OpenOrders=2
+[2026-12-04 10:41:13 GST | Srv 06:41:13] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$326.42 (SpikeState=0)
+[2026-12-04 10:41:18 GST | Srv 06:41:18] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$333.75 | Eq=$327.28 | OpenOrds=3
+[2026-12-04 10:41:19 GST | Srv 06:41:19] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 10:41:19 GST | Srv 06:41:19] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$333.75 | Eq=$327.30 | FreeMgn=$326.25
+[2026-12-04 10:41:19 GST | Srv 06:41:19] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 10:41:19 GST | Srv 06:41:19] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 10:41:20 GST | Srv 06:41:20] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=207 | OpenOrders=3
+[2026-12-04 10:41:20 GST | Srv 06:41:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$327.30 (SpikeState=0)
+[2026-12-04 10:46:59 GST | Srv 06:46:59] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.04, SpikeDir=+1)
+[2026-12-04 10:46:59 GST | Srv 06:46:59] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-6.53 CurEq=$320.77 DayBase=$327.22
+[2026-12-04 10:47:00 GST | Srv 06:47:00] [DEMO] [INFO] [ORDER_CLOSED] #142007577 SELL 0.01L | Open=52301.06 Close=52306.00 | Net=-$0.05 [BREAKEVEN] | Strat=SSL_SHORT | Reason=BREAKEVEN_CLOSE | Bal=$333.70 Eq=$320.41
+[2026-12-04 10:47:00 GST | Srv 06:47:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$320.41 (SpikeState=0)
+[2026-12-04 10:47:38 GST | Srv 06:47:38] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.08, SpikeDir=+1)
+[2026-12-04 10:47:38 GST | Srv 06:47:38] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-1.21 CurEq=$319.20 DayBase=$326.01
+[2026-12-04 10:47:39 GST | Srv 06:47:39] [DEMO] [INFO] [ORDER_CLOSED] #142007661 SELL 0.01L | Open=52276.00 Close=52303.15 | Net=-$0.27 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$333.43 Eq=$320.50
+[2026-12-04 10:47:39 GST | Srv 06:47:39] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$320.50 (SpikeState=0)
+[2026-12-04 10:47:41 GST | Srv 06:47:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.06, SpikeDir=+1)
+[2026-12-04 10:47:41 GST | Srv 06:47:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-1.75 CurEq=$318.75 DayBase=$324.26
+[2026-12-04 10:47:44 GST | Srv 06:47:44] [DEMO] [INFO] [ORDER_CLOSED] #142007791 SELL 0.01L | Open=52271.08 Close=52232.65 | Net=+$0.38 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$333.81 Eq=$313.69
+[2026-12-04 10:47:44 GST | Srv 06:47:44] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$313.69 (SpikeState=0)
+[2026-12-04 10:47:49 GST | Srv 06:47:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.06, SpikeDir=+1)
+[2026-12-04 10:47:49 GST | Srv 06:47:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-1.33 CurEq=$312.36 DayBase=$322.93
+[2026-12-04 10:47:49 GST | Srv 06:47:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$310.98 (SpikeState=0)
+[2026-12-04 10:48:00 GST | Srv 06:48:00] [DEMO] [INFO] [ORDER_CLOSED] #142007830 SELL 0.01L | Open=52142.92 Close=52053.34 | Net=+$0.90 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$334.71 Eq=$308.89
+[2026-12-04 10:48:04 GST | Srv 06:48:04] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.02, SpikeDir=+1)
+[2026-12-04 10:48:04 GST | Srv 06:48:04] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-3.66 CurEq=$307.32 DayBase=$319.27
+[2026-12-04 10:48:05 GST | Srv 06:48:05] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$306.92 (SpikeState=0)
+[2026-12-04 10:48:10 GST | Srv 06:48:10] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.02, SpikeDir=+1)
+[2026-12-04 10:48:10 GST | Srv 06:48:10] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.43 CurEq=$307.35 DayBase=$319.70
+[2026-12-04 10:48:12 GST | Srv 06:48:12] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.27 (SpikeState=0)
+[2026-12-04 10:48:13 GST | Srv 06:48:13] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 10:48:13 GST | Srv 06:48:13] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.04 CurEq=$307.31 DayBase=$319.74
+[2026-12-04 10:48:13 GST | Srv 06:48:13] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.20 (SpikeState=0)
+[2026-12-04 10:48:18 GST | Srv 06:48:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 10:48:18 GST | Srv 06:48:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.08 CurEq=$307.28 DayBase=$319.82
+[2026-12-04 10:48:19 GST | Srv 06:48:19] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$306.44 (SpikeState=0)
+[2026-12-04 10:48:38 GST | Srv 06:48:38] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.11, SpikeDir=+1)
+[2026-12-04 10:48:38 GST | Srv 06:48:38] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+1.24 CurEq=$307.68 DayBase=$321.06
+[2026-12-04 10:48:38 GST | Srv 06:48:38] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.00 (SpikeState=0)
+[2026-12-04 10:48:41 GST | Srv 06:48:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.05, SpikeDir=+1)
+[2026-12-04 10:48:41 GST | Srv 06:48:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.47 CurEq=$307.47 DayBase=$321.53
+[2026-12-04 10:48:42 GST | Srv 06:48:42] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.24 (SpikeState=0)
+[2026-12-04 10:48:42 GST | Srv 06:48:42] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.05, SpikeDir=+1)
+[2026-12-04 10:48:42 GST | Srv 06:48:42] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.24 CurEq=$307.48 DayBase=$321.77
+[2026-12-04 10:48:47 GST | Srv 06:48:47] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.20 (SpikeState=0)
+[2026-12-04 10:48:47 GST | Srv 06:48:47] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 10:48:47 GST | Srv 06:48:47] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.08 CurEq=$307.28 DayBase=$321.85
+[2026-12-04 10:48:49 GST | Srv 06:48:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$306.64 (SpikeState=0)
+[2026-12-04 10:49:11 GST | Srv 06:49:11] [DEMO] [INFO] [ORDER_CLOSED] #142006436 BUY 0.01L | Open=52435.96 Close=51742.14 | Net=-$6.94 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$293.45 Eq=$296.33
+[2026-12-04 10:49:11 GST | Srv 06:49:11] [DEMO] [INFO] [ORDER_CLOSED] #142006412 BUY 0.01L | Open=52419.60 Close=51745.19 | Net=-$6.75 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$293.45 Eq=$296.33
+[2026-12-04 10:49:12 GST | Srv 06:49:12] [DEMO] [INFO] [ORDER_CLOSED] #142006080 BUY 0.02L | Open=52564.05 Close=51740.57 | Net=-$16.47 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$293.45 Eq=$296.33
+[2026-12-04 10:49:12 GST | Srv 06:49:12] [DEMO] [INFO] [ORDER_CLOSED] #141935983 BUY 0.01L | Open=52843.85 Close=51733.73 | Net=-$11.10 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$293.45 Eq=$296.27
+[2026-12-04 10:49:26 GST | Srv 06:49:26] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-9.46 CurEq=$297.18 DayBase=$312.39
+[2026-12-04 10:49:26 GST | Srv 06:49:26] [DEMO] [INFO] [ORDER_CLOSED] #142008146 SELL 0.01L | Open=51748.68 Close=51699.41 | Net=+$0.50 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$293.95 Eq=$297.12
+[2026-12-04 10:49:35 GST | Srv 06:49:35] [DEMO] [INFO] [ORDER_CLOSED] #142007846 SELL 0.01L | Open=52023.34 Close=51637.04 | Net=+$3.86 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$297.81 Eq=$297.81
+[2026-12-04 10:58:21 GST | Srv 06:58:21] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$297.81 | Eq=$297.81 | OpenOrds=0
+[2026-12-04 10:58:23 GST | Srv 06:58:23] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 10:58:23 GST | Srv 06:58:23] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$297.81 | Eq=$297.81 | FreeMgn=$297.81
+[2026-12-04 10:58:23 GST | Srv 06:58:23] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 10:58:23 GST | Srv 06:58:23] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 10:58:23 GST | Srv 06:58:23] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=217 | OpenOrders=0
+[2026-12-04 11:11:36 GST | Srv 07:11:36] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$297.81 | Eq=$292.46 | OpenOrds=1
+[2026-12-04 11:11:38 GST | Srv 07:11:38] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 11:11:38 GST | Srv 07:11:38] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$297.81 | Eq=$292.43 | FreeMgn=$291.92
+[2026-12-04 11:11:38 GST | Srv 07:11:38] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 11:11:38 GST | Srv 07:11:38] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 11:11:38 GST | Srv 07:11:38] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=49 | OpenOrders=1
+[2026-12-04 11:30:36 GST | Srv 07:30:36] [DEMO] [INFO] [ORDER_CLOSED] #142012321 BUY 0.02L | Open=51367.27 Close=51455.25 | Net=+$1.76 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$299.57 Eq=$299.57
+[2026-12-04 11:41:38 GST | Srv 07:41:38] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$299.57 | Eq=$299.57 | OpenOrds=0
+[2026-12-04 11:41:41 GST | Srv 07:41:41] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 11:41:41 GST | Srv 07:41:41] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$299.57 | Eq=$299.57 | FreeMgn=$299.57
+[2026-12-04 11:41:41 GST | Srv 07:41:41] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 11:41:41 GST | Srv 07:41:41] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 11:41:41 GST | Srv 07:41:41] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=50 | OpenOrders=0
+[2026-12-04 11:43:25 GST | Srv 07:43:25] [DEMO] [INFO] [ORDER_CLOSED] #142021578 SELL 0.01L | Open=51239.99 Close=51143.64 | Net=+$0.96 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$300.53 Eq=$300.53
+[2026-12-04 11:44:30 GST | Srv 07:44:30] [DEMO] [INFO] [ORDER_CLOSED] #142021842 SELL 0.01L | Open=51112.63 Close=51026.79 | Net=+$0.86 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$301.39 Eq=$301.39
+[2026-12-04 11:49:20 GST | Srv 07:49:20] [DEMO] [INFO] [ORDER_CLOSED] #142022014 SELL 0.01L | Open=50994.80 Close=50900.96 | Net=+$0.94 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$302.33 Eq=$302.33
+[2026-12-04 11:50:14 GST | Srv 07:50:14] [DEMO] [INFO] [ORDER_CLOSED] #142023327 SELL 0.01L | Open=50856.17 Close=50656.17 | Net=+$2.00 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$304.33 Eq=$304.33
+[2026-12-04 11:50:17 GST | Srv 07:50:17] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$304.14 (SpikeState=0)
+[2026-12-04 11:50:30 GST | Srv 07:50:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+3.28 CurEq=$307.42 DayBase=$302.85
+[2026-12-04 11:50:31 GST | Srv 07:50:31] [DEMO] [INFO] [ORDER_CLOSED] #142023512 SELL 0.03L | Open=50593.28 Close=50490.31 | Net=+$3.09 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$307.42 Eq=$307.42
+[2026-12-04 11:50:32 GST | Srv 07:50:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.42 (SpikeState=0)
+[2026-12-04 11:50:33 GST | Srv 07:50:33] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.42 DayBase=$302.85
+[2026-12-04 11:50:33 GST | Srv 07:50:33] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.42 (SpikeState=0)
+[2026-12-04 11:50:34 GST | Srv 07:50:34] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.42 DayBase=$302.85
+[2026-12-04 11:50:35 GST | Srv 07:50:35] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.42 (SpikeState=0)
+[2026-12-04 11:51:36 GST | Srv 07:51:36] [DEMO] [INFO] [ORDER_CLOSED] #142023623 SELL 0.01L | Open=50415.54 Close=50426.99 | Net=-$0.11 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$307.31 Eq=$307.31
+[2026-12-04 11:52:00 GST | Srv 07:52:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.11 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:00 GST | Srv 07:52:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:00 GST | Srv 07:52:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:01 GST | Srv 07:52:01] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:23 GST | Srv 07:52:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:23 GST | Srv 07:52:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:23 GST | Srv 07:52:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:40 GST | Srv 07:52:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:40 GST | Srv 07:52:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:40 GST | Srv 07:52:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:40 GST | Srv 07:52:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:41 GST | Srv 07:52:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:41 GST | Srv 07:52:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:41 GST | Srv 07:52:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:41 GST | Srv 07:52:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:53 GST | Srv 07:52:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:54 GST | Srv 07:52:54] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:57 GST | Srv 07:52:57] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:52:58 GST | Srv 07:52:58] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:52:58 GST | Srv 07:52:58] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:53:00 GST | Srv 07:53:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:53:07 GST | Srv 07:53:07] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:53:07 GST | Srv 07:53:07] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$307.31 DayBase=$302.74
+[2026-12-04 11:53:07 GST | Srv 07:53:07] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$307.31 (SpikeState=0)
+[2026-12-04 11:55:16 GST | Srv 07:55:16] [DEMO] [INFO] [ORDER_CLOSED] #142023969 SELL 0.01L | Open=50249.19 Close=50149.19 | Net=+$1.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$308.31 Eq=$308.31
+[2026-12-04 11:55:16 GST | Srv 07:55:16] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.00 CurEq=$308.31 DayBase=$303.74
+[2026-12-04 12:14:39 GST | Srv 08:14:39] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$308.31 | Eq=$308.31 | OpenOrds=0
+[2026-12-04 12:14:40 GST | Srv 08:14:40] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 12:14:40 GST | Srv 08:14:40] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$308.31 | Eq=$308.31 | FreeMgn=$308.31
+[2026-12-04 12:14:40 GST | Srv 08:14:40] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 12:14:40 GST | Srv 08:14:40] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 12:14:40 GST | Srv 08:14:40] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=58 | OpenOrders=0
+[2026-12-04 12:17:02 GST | Srv 08:17:02] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$308.24 (SpikeState=0)
+[2026-12-04 12:22:34 GST | Srv 08:22:34] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.07 CurEq=$309.31 DayBase=$309.38
+[2026-12-04 12:22:34 GST | Srv 08:22:34] [DEMO] [INFO] [ORDER_CLOSED] #142029085 SELL 0.01L | Open=50298.41 Close=50198.41 | Net=+$1.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$309.31 Eq=$309.31
+[2026-12-04 12:23:52 GST | Srv 08:23:52] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$309.12 (SpikeState=0)
+[2026-12-04 12:25:27 GST | Srv 08:25:27] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$309.31 | Eq=$299.29 | OpenOrds=1
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$309.31 | Eq=$299.28 | FreeMgn=$298.53
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=60 | OpenOrders=1
+[2026-12-04 12:25:29 GST | Srv 08:25:29] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$299.28 (SpikeState=0)
+[2026-12-04 12:25:51 GST | Srv 08:25:51] [DEMO] [INFO] [ORDER_CLOSED] #142031052 SELL 0.01L | Open=50366.68 Close=50322.00 | Net=+$0.45 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$309.76 Eq=$300.71
+[2026-12-04 12:26:26 GST | Srv 08:26:26] [DEMO] [INFO] [ORDER_CLOSED] #142031209 SELL 0.01L | Open=50192.39 Close=50108.78 | Net=+$0.83 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$310.59 Eq=$307.35
+[2026-12-04 12:33:18 GST | Srv 08:33:18] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$259.93 Gap=-$50.66 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 12:33:18 GST | Srv 08:33:18] [DEMO] [INFO] [EQ_SEP_PROTECT] LOCKED! SepPoint=$305.71 Bal=$310.59 Eq=$259.87 Gap=$50.72
+[2026-12-04 12:33:19 GST | Srv 08:33:19] [DEMO] [INFO] [ORDER_CLOSED] #142030725 SELL 0.03L | Open=50038.54 Close=50919.03 | Net=-$26.41 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$284.18 Eq=$256.45
+[2026-12-04 12:33:19 GST | Srv 08:33:19] [DEMO] [INFO] [ORDER_CLOSED] #142031218 SELL 0.03L | Open=50074.67 Close=50999.01 | Net=-$27.73 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$256.45 Eq=$256.45
+[2026-12-04 12:33:19 GST | Srv 08:33:19] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-42.83 CurEq=$256.45 DayBase=$266.48
+[2026-12-04 12:40:23 GST | Srv 08:40:23] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$256.12 Gap=-$54.47 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 12:40:32 GST | Srv 08:40:32] [DEMO] [INFO] [ORDER_CLOSED] #142034031 SELL 0.01L | Open=50697.75 Close=50753.59 | Net=-$0.56 [LOSS] | Strat=SSL_SHORT | Reason=STOP_LOSS_HIT | Bal=$255.89 Eq=$255.89
+[2026-12-04 13:07:51 GST | Srv 09:07:51] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$255.83 Gap=-$54.76 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:08:10 GST | Srv 09:08:10] [DEMO] [INFO] [ORDER_CLOSED] #142040385 SELL 0.01L | Open=50926.68 Close=50947.93 | Net=-$0.21 [LOSS] | Strat=SSL_SHORT | Reason=STOP_LOSS_HIT | Bal=$255.68 Eq=$255.68
+[2026-12-04 13:09:24 GST | Srv 09:09:24] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$255.33 Gap=-$55.26 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:09:40 GST | Srv 09:09:40] [DEMO] [INFO] [ORDER_CLOSED] #142040445 SELL 0.02L | Open=50911.65 Close=50873.63 | Net=+$0.76 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$256.44 Eq=$256.44
+[2026-12-04 13:09:49 GST | Srv 09:09:49] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$256.23 Gap=-$54.36 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:10:03 GST | Srv 09:10:03] [DEMO] [INFO] [ORDER_CLOSED] #142040651 SELL 0.02L | Open=50843.63 Close=50876.31 | Net=-$0.66 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$255.78 Eq=$255.78
+[2026-12-04 13:10:09 GST | Srv 09:10:09] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$255.79 Gap=-$54.80 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:10:21 GST | Srv 09:10:21] [DEMO] [INFO] [ORDER_CLOSED] #142040749 SELL 0.02L | Open=50846.31 Close=50832.82 | Net=+$0.27 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$256.05 Eq=$256.05
+[2026-12-04 13:10:24 GST | Srv 09:10:24] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$256.05 Gap=-$54.54 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:10:33 GST | Srv 09:10:33] [DEMO] [INFO] [ORDER_CLOSED] #142040805 SELL 0.02L | Open=50802.82 Close=50822.02 | Net=-$0.38 [LOSS] | Strat=REENTRY | Reason=STOP_LOSS_HIT | Bal=$255.67 Eq=$255.67
+[2026-12-04 13:11:57 GST | Srv 09:11:57] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$255.60 Gap=-$54.99 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:12:12 GST | Srv 09:12:12] [DEMO] [INFO] [ORDER_CLOSED] #142040822 SELL 0.02L | Open=50792.02 Close=50781.78 | Net=+$0.20 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$255.87 Eq=$255.87
+[2026-12-04 13:16:15 GST | Srv 09:16:15] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$255.75 Gap=-$54.84 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:24:28 GST | Srv 09:24:28] [DEMO] [INFO] [ORDER_CLOSED] #142042174 BUY 0.02L | Open=50983.23 Close=51047.96 | Net=+$1.30 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$257.17 Eq=$257.17
+[2026-12-04 13:28:28 GST | Srv 09:28:28] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$256.75 Gap=-$53.84 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:29:06 GST | Srv 09:29:06] [DEMO] [INFO] [ORDER_CLOSED] #142044448 SELL 0.02L | Open=50858.88 Close=50845.02 | Net=+$0.28 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$257.45 Eq=$257.45
+[2026-12-04 13:29:59 GST | Srv 09:29:59] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$257.38 Gap=-$53.21 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:30:07 GST | Srv 09:30:07] [DEMO] [INFO] [ORDER_CLOSED] #142044610 SELL 0.02L | Open=50815.02 Close=50863.11 | Net=-$0.96 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$256.49 Eq=$256.49
+[2026-12-04 13:31:15 GST | Srv 09:31:15] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$256.41 Gap=-$54.18 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:31:30 GST | Srv 09:31:30] [DEMO] [INFO] [ORDER_CLOSED] #142044964 SELL 0.02L | Open=50818.49 Close=50714.53 | Net=+$2.08 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$258.57 Eq=$258.57
+[2026-12-04 13:32:05 GST | Srv 09:32:05] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$258.51 Gap=-$52.08 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:32:09 GST | Srv 09:32:09] [DEMO] [INFO] [ORDER_CLOSED] #142045278 SELL 0.02L | Open=50682.68 Close=50703.98 | Net=-$0.43 [LOSS] | Strat=REENTRY | Reason=STOP_LOSS_HIT | Bal=$258.14 Eq=$258.14
+[2026-12-04 13:32:10 GST | Srv 09:32:10] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$258.00 Gap=-$52.59 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 13:32:13 GST | Srv 09:32:13] [DEMO] [INFO] [ORDER_CLOSED] #142045400 SELL 0.02L | Open=50673.98 Close=50702.94 | Net=-$0.58 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$257.56 Eq=$257.56
+[2026-12-04 13:54:39 GST | Srv 09:54:39] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$310.59 LowestEq=$257.56 Gap=-$53.03 Threshold=$50.00 ($50) Target=$308.59
+[2026-12-04 14:16:07 GST | Srv 10:16:07] [DEMO] [INFO] [ORDER_CLOSED] #142050741 BUY 0.01L | Open=50521.88 Close=50616.68 | Net=+$0.95 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$258.51 Eq=$253.43
+[2026-12-04 14:22:14 GST | Srv 10:22:14] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-20.55, SpikeDir=+1)
+[2026-12-04 14:22:15 GST | Srv 10:22:15] [DEMO] [INFO] [ORDER_CLOSED] #142052860 SELL 0.02L | Open=50361.47 Close=51400.92 | Net=-$20.79 [LOSS] | Strat=SSL_SHORT | Reason=LOSS_CLOSE_LOGIC | Bal=$237.72 Eq=$237.52
+[2026-12-04 14:22:15 GST | Srv 10:22:15] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.52 (SpikeState=0)
+[2026-12-04 14:26:12 GST | Srv 10:26:12] [DEMO] [INFO] [ORDER_CLOSED] #142055792 BUY 0.01L | Open=51396.50 Close=51554.34 | Net=+$1.57 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$239.29 Eq=$242.34
+[2026-12-04 14:26:13 GST | Srv 10:26:13] [DEMO] [INFO] [ORDER_CLOSED] #142056446 BUY 0.01L | Open=51396.50 Close=51622.47 | Net=+$2.25 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$241.54 Eq=$244.36
+[2026-12-04 14:26:19 GST | Srv 10:26:19] [DEMO] [INFO] [ORDER_CLOSED] #142056435 BUY 0.01L | Open=51564.65 Close=51764.65 | Net=+$2.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$243.54 Eq=$248.23
+[2026-12-04 14:26:21 GST | Srv 10:26:21] [DEMO] [INFO] [ORDER_CLOSED] #142056449 BUY 0.01L | Open=51396.50 Close=51696.50 | Net=+$3.00 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$246.54 Eq=$246.30
+[2026-12-04 15:12:21 GST | Srv 11:12:21] [DEMO] [INFO] [ORDER_CLOSED] #142062057 BUY 0.01L | Open=51159.43 Close=51250.89 | Net=+$0.92 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$247.46 Eq=$239.48
+[2026-12-04 15:12:42 GST | Srv 11:12:42] [DEMO] [INFO] [ORDER_CLOSED] #142065935 BUY 0.01L | Open=51188.58 Close=51284.24 | Net=+$0.95 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$248.41 Eq=$240.73
+[2026-12-04 15:12:42 GST | Srv 11:12:42] [DEMO] [INFO] [ORDER_CLOSED] #142065308 BUY 0.01L | Open=51176.37 Close=51266.93 | Net=+$0.91 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$249.32 Eq=$240.25
+[2026-12-04 15:20:03 GST | Srv 11:20:03] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.13, SpikeDir=+1)
+[2026-12-04 15:20:03 GST | Srv 11:20:03] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-0.30 CurEq=$237.22 DayBase=$266.18
+[2026-12-04 15:20:03 GST | Srv 11:20:03] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.40 (SpikeState=0)
+[2026-12-04 15:20:03 GST | Srv 11:20:03] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.05, SpikeDir=+1)
+[2026-12-04 15:20:03 GST | Srv 11:20:03] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.00 CurEq=$237.40 DayBase=$266.18
+[2026-12-04 15:20:04 GST | Srv 11:20:04] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.40 (SpikeState=0)
+[2026-12-04 15:20:04 GST | Srv 11:20:04] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 15:20:04 GST | Srv 11:20:04] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.00 CurEq=$237.40 DayBase=$266.18
+[2026-12-04 15:20:05 GST | Srv 11:20:05] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.41 (SpikeState=0)
+[2026-12-04 15:20:08 GST | Srv 11:20:08] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.01, SpikeDir=+1)
+[2026-12-04 15:20:08 GST | Srv 11:20:08] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-0.01 CurEq=$237.40 DayBase=$266.17
+[2026-12-04 15:21:00 GST | Srv 11:21:00] [DEMO] [INFO] [ORDER_CLOSED] #142068360 SELL 0.02L | Open=51131.17 Close=51206.90 | Net=-$1.52 [LOSS] | Strat=SSL_SHORT | Reason=LOSS_CLOSE_LOGIC | Bal=$247.80 Eq=$237.40
+[2026-12-04 15:21:00 GST | Srv 11:21:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.40 (SpikeState=0)
+[2026-12-04 15:24:22 GST | Srv 11:24:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.03, SpikeDir=+1)
+[2026-12-04 15:24:22 GST | Srv 11:24:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.78 CurEq=$238.18 DayBase=$266.95
+[2026-12-04 15:24:23 GST | Srv 11:24:23] [DEMO] [INFO] [ORDER_CLOSED] #142069103 SELL 0.01L | Open=51280.41 Close=51281.31 | Net=-$0.01 [BREAKEVEN] | Strat=SSL_SHORT | Reason=BREAKEVEN_CLOSE | Bal=$247.79 Eq=$238.14
+[2026-12-04 15:24:23 GST | Srv 11:24:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$238.14 (SpikeState=0)
+[2026-12-04 15:25:48 GST | Srv 11:25:48] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.06, SpikeDir=+1)
+[2026-12-04 15:25:48 GST | Srv 11:25:48] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-3.52 CurEq=$234.62 DayBase=$263.43
+[2026-12-04 15:25:53 GST | Srv 11:25:53] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$234.50 (SpikeState=0)
+[2026-12-04 15:26:35 GST | Srv 11:26:35] [DEMO] [INFO] [ORDER_CLOSED] #142070051 SELL 0.01L | Open=51159.89 Close=51074.70 | Net=+$0.85 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$248.64 Eq=$232.86
+[2026-12-04 15:26:59 GST | Srv 11:26:59] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-20.89, SpikeDir=-1)
+[2026-12-04 15:26:59 GST | Srv 11:26:59] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-6.82 CurEq=$227.68 DayBase=$256.61
+[2026-12-04 15:33:20 GST | Srv 11:33:20] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$248.64 | Eq=$227.75 | OpenOrds=4
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$248.64 | Eq=$227.80 | FreeMgn=$227.54
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=96 | OpenOrders=4
+[2026-12-04 15:33:27 GST | Srv 11:33:27] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-19.88, SpikeDir=-1)
+[2026-12-04 15:40:04 GST | Srv 11:40:04] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$248.64 | Eq=$229.18 | OpenOrds=5
+[2026-12-04 15:40:06 GST | Srv 11:40:06] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 15:40:06 GST | Srv 11:40:06] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$248.64 | Eq=$229.31 | FreeMgn=$229.05
+[2026-12-04 15:40:06 GST | Srv 11:40:06] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 15:40:06 GST | Srv 11:40:06] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 15:40:07 GST | Srv 11:40:07] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=98 | OpenOrders=4
+[2026-12-04 15:40:07 GST | Srv 11:40:07] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-3.92, SpikeDir=+1)
+[2026-12-04 16:12:56 GST | Srv 12:12:56] [DEMO] [INFO] [ORDER_CLOSED] #142075602 BUY 0.01L | Open=51203.08 Close=51301.18 | Net=+$0.98 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$249.62 Eq=$231.04
+[2026-12-04 16:13:53 GST | Srv 12:13:53] [DEMO] [INFO] [ORDER_CLOSED] #142074177 BUY 0.01L | Open=51100.93 Close=51225.93 | Net=+$1.25 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$250.87 Eq=$229.65
+[2026-12-04 16:14:37 GST | Srv 12:14:37] [DEMO] [INFO] [ORDER_CLOSED] #142082309 BUY 0.01L | Open=51223.60 Close=51223.60 | Net=+$0.00 [BREAKEVEN] | Strat=OTHER | Reason=STEP_TRAILING_SL_BE | Bal=$250.87 Eq=$229.55
+[2026-12-04 16:18:31 GST | Srv 12:18:31] [DEMO] [INFO] [ORDER_CLOSED] #142084254 BUY 0.01L | Open=51389.51 Close=51474.98 | Net=+$0.85 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$251.72 Eq=$230.02
+[2026-12-04 16:18:38 GST | Srv 12:18:38] [DEMO] [INFO] [ORDER_CLOSED] #142069212 BUY 0.01L | Open=51348.98 Close=51445.23 | Net=+$0.96 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$252.68 Eq=$229.41
+[2026-12-04 16:19:58 GST | Srv 12:19:58] [DEMO] [INFO] [ORDER_CLOSED] #142084268 BUY 0.02L | Open=51493.77 Close=51578.85 | Net=+$1.70 [PROFIT_WIN] | Strat=FLIP_SUPPORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$254.38 Eq=$231.10
+[2026-12-04 16:20:11 GST | Srv 12:20:11] [DEMO] [INFO] [ORDER_CLOSED] #142084340 BUY 0.01L | Open=51545.41 Close=51644.84 | Net=+$1.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$255.38 Eq=$231.15
+[2026-12-04 16:21:27 GST | Srv 12:21:27] [DEMO] [INFO] [ORDER_CLOSED] #142056461 BUY 0.01L | Open=51720.58 Close=51825.45 | Net=+$1.04 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$256.42 Eq=$232.28
+[2026-12-04 16:21:29 GST | Srv 12:21:29] [DEMO] [INFO] [ORDER_CLOSED] #142085081 BUY 0.02L | Open=51867.80 Close=51887.03 | Net=+$0.38 [PROFIT_WIN] | Strat=SSL_LONG | Reason=Spike BUY Ladder 50% Retrace Hit: Peak=$1.45, Closed=$0.72 <= Floor=$0.72 (Min=$0.50, Lvl 0) | Bal=$257.88 Eq=$233.11
+[2026-12-04 16:21:29 GST | Srv 12:21:29] [DEMO] [INFO] [ORDER_CLOSED] #142084942 BUY 0.01L | Open=51790.04 Close=51898.41 | Net=+$1.08 [PROFIT_WIN] | Strat=SSL_LONG | Reason=Spike BUY Ladder 50% Retrace Hit: Peak=$1.45, Closed=$0.72 <= Floor=$0.72 (Min=$0.50, Lvl 0) | Bal=$257.88 Eq=$233.11
+[2026-12-04 16:21:33 GST | Srv 12:21:33] [DEMO] [INFO] [ORDER_CLOSED] #142084769 BUY 0.02L | Open=51708.28 Close=51912.95 | Net=+$4.09 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$261.97 Eq=$233.14
+[2026-12-04 16:21:43 GST | Srv 12:21:43] [DEMO] [INFO] [ORDER_CLOSED] #142085073 BUY 0.01L | Open=51720.58 Close=51814.14 | Net=+$0.93 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$262.90 Eq=$234.37
+[2026-12-04 16:22:55 GST | Srv 12:22:55] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$230.78 (SpikeState=2)
+[2026-12-04 16:22:56 GST | Srv 12:22:56] [DEMO] [INFO] [ORDER_CLOSED] #142085090 BUY 0.01L | Open=51893.07 Close=51986.74 | Net=+$0.94 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$263.84 Eq=$231.08
+[2026-12-04 16:22:57 GST | Srv 12:22:57] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.13, SpikeDir=-1)
+[2026-12-04 16:22:57 GST | Srv 12:22:57] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-1.45 CurEq=$229.33 DayBase=$247.19
+[2026-12-04 16:22:59 GST | Srv 12:22:59] [DEMO] [INFO] [ORDER_CLOSED] #142085726 BUY 0.02L | Open=52038.26 Close=52143.19 | Net=+$2.09 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$265.93 Eq=$228.39
+[2026-12-04 16:29:22 GST | Srv 12:29:22] [DEMO] [INFO] [ORDER_CLOSED] #142085734 BUY 0.01L | Open=52127.48 Close=52310.66 | Net=+$1.84 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$267.77 Eq=$226.00
+[2026-12-04 16:31:02 GST | Srv 12:31:02] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$267.77 | Eq=$228.49 | OpenOrds=4
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$267.77 | Eq=$228.23 | FreeMgn=$227.72
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=114 | OpenOrders=4
+[2026-12-04 16:31:05 GST | Srv 12:31:05] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-38.40, SpikeDir=+1)
+[2026-12-04 16:42:41 GST | Srv 12:42:41] [DEMO] [INFO] [ORDER_CLOSED] #142088170 BUY 0.01L | Open=52172.25 Close=52352.65 | Net=+$1.81 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$269.58 Eq=$226.86
+[2026-12-04 16:42:45 GST | Srv 12:42:45] [DEMO] [INFO] [ORDER_CLOSED] #142088173 BUY 0.01L | Open=52160.39 Close=52285.39 | Net=+$1.25 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$270.83 Eq=$226.43
+[2026-12-04 16:43:09 GST | Srv 12:43:09] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$270.83 | Eq=$226.43 | OpenOrds=5
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$270.83 | Eq=$226.42 | FreeMgn=$226.42
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=117 | OpenOrders=5
+[2026-12-04 16:43:14 GST | Srv 12:43:14] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-42.90, SpikeDir=+1)
+[2026-12-04 16:44:25 GST | Srv 12:44:25] [DEMO] [INFO] [ORDER_CLOSED] #142091989 BUY 0.01L | Open=52327.44 Close=52419.82 | Net=+$0.93 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$271.76 Eq=$228.28
+[2026-12-04 16:44:32 GST | Srv 12:44:32] [DEMO] [INFO] [ORDER_CLOSED] #142087549 BUY 0.01L | Open=52280.11 Close=52346.76 | Net=+$0.67 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$272.43 Eq=$227.64
+[2026-12-04 16:44:33 GST | Srv 12:44:33] [DEMO] [INFO] [ORDER_CLOSED] #142091993 BUY 0.01L | Open=52318.60 Close=52343.60 | Net=+$0.25 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$272.68 Eq=$227.62
+[2026-12-04 17:28:31 GST | Srv 13:28:31] [DEMO] [INFO] [ORDER_CLOSED] #142107889 BUY 0.01L | Open=52122.84 Close=52033.41 | Net=-$0.90 [LOSS] | Strat=SSL_LONG | Reason=STOP_LOSS_HIT | Bal=$271.78 Eq=$229.93
+[2026-12-04 17:30:09 GST | Srv 13:30:09] [DEMO] [INFO] [ORDER_CLOSED] #142108657 BUY 0.01L | Open=52300.25 Close=52351.25 | Net=+$0.51 [PROFIT_WIN] | Strat=SSL_LONG | Reason=Spike BUY Ladder 50% Retrace Hit: Peak=$3.03, Closed=$0.92 <= Floor=$1.51 (Min=$0.50, Lvl 1) | Bal=$272.29 Eq=$227.45
+[2026-12-04 17:30:14 GST | Srv 13:30:14] [DEMO] [INFO] [ORDER_CLOSED] #142091723 BUY 0.01L | Open=52409.20 Close=52507.01 | Net=+$0.98 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$273.27 Eq=$225.31
+[2026-12-04 17:30:20 GST | Srv 13:30:20] [DEMO] [INFO] [ORDER_CLOSED] #142109771 BUY 0.01L | Open=52521.00 Close=52504.81 | Net=-$0.16 [LOSS] | Strat=SSL_LONG | Reason=Spike BUY Ladder 50% Retrace Hit: Peak=$0.50, Closed=$0.14 <= Floor=$0.25 (Min=$0.50, Lvl 0) | Bal=$273.11 Eq=$230.45
+[2026-12-04 17:30:20 GST | Srv 13:30:20] [DEMO] [INFO] [ORDER_CLOSED] #142109588 BUY 0.01L | Open=52409.20 Close=52409.20 | Net=+$0.00 [BREAKEVEN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_BE | Bal=$273.11 Eq=$230.45
+[2026-12-04 17:30:20 GST | Srv 13:30:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$230.27 (SpikeState=2)
+[2026-12-04 17:30:21 GST | Srv 13:30:21] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-45.18, SpikeDir=+1)
+[2026-12-04 17:30:21 GST | Srv 13:30:21] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-2.49 CurEq=$227.78 DayBase=$268.34
+[2026-12-04 17:30:22 GST | Srv 13:30:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$228.98 (SpikeState=2)
+[2026-12-04 17:30:23 GST | Srv 13:30:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-44.76, SpikeDir=+1)
+[2026-12-04 17:30:23 GST | Srv 13:30:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-0.63 CurEq=$228.35 DayBase=$267.71
+[2026-12-04 17:30:23 GST | Srv 13:30:23] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$228.77 (SpikeState=2)
+[2026-12-04 17:30:49 GST | Srv 13:30:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-45.18, SpikeDir=+1)
+[2026-12-04 17:30:49 GST | Srv 13:30:49] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-0.84 CurEq=$227.93 DayBase=$266.87
+[2026-12-04 17:30:58 GST | Srv 13:30:58] [DEMO] [INFO] [ORDER_CLOSED] #142111135 BUY 0.01L | Open=52385.09 Close=52408.16 | Net=+$0.23 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$273.34 Eq=$227.38
+[2026-12-04 17:31:15 GST | Srv 13:31:15] [DEMO] [INFO] [ORDER_CLOSED] #142111619 BUY 0.01L | Open=52365.73 Close=52377.04 | Net=+$0.11 [PROFIT_WIN] | Strat=SSL_LONG | Reason=Spike BUY Ladder 50% Retrace Hit: Peak=$1.08, Closed=$0.23 <= Floor=$0.54 (Min=$0.50, Lvl 0) | Bal=$273.45 Eq=$228.72
+[2026-12-04 17:31:15 GST | Srv 13:31:15] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$228.72 (SpikeState=2)
+[2026-12-04 17:41:41 GST | Srv 13:41:41] [DEMO] [WARN] [DEEP_DD_SHIELD] ARMED! HighestBal=$273.45 LowestEq=$223.38 Gap=-$50.07 Threshold=$50.00 ($50) Target=$271.45
+[2026-12-04 17:41:41 GST | Srv 13:41:41] [DEMO] [INFO] [EQ_SEP_PROTECT] LOCKED! SepPoint=$226.42 Bal=$273.45 Eq=$223.38 Gap=$50.07
+[2026-12-04 17:59:04 GST | Srv 13:59:04] [DEMO] [CRITICAL] [DEEP_DD_SHIELD] TRIGGERED! CurEq=$244.53 >= 90% Target=$244.31 (Armed Target=$271.45, EMA Angle=6.5° > 6.0°) Clamping 3 orders to Live SL & deleting pendings
+[2026-12-04 18:00:31 GST | Srv 14:00:31] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-32.40, SpikeDir=+1)
+[2026-12-04 18:00:31 GST | Srv 14:00:31] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+12.49 CurEq=$241.21 DayBase=$279.36
+[2026-12-04 18:00:32 GST | Srv 14:00:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$242.58 (SpikeState=2)
+[2026-12-04 18:00:32 GST | Srv 14:00:32] [DEMO] [INFO] [ORDER_CLOSED] #142137793 BUY 0.01L | Open=51948.72 Close=51898.05 | Net=-$0.51 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$272.94 Eq=$242.67
+[2026-12-04 18:04:30 GST | Srv 14:04:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-34.05, SpikeDir=+1)
+[2026-12-04 18:04:30 GST | Srv 14:04:30] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-3.72 CurEq=$238.86 DayBase=$275.64
+[2026-12-04 18:04:32 GST | Srv 14:04:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$239.28 (SpikeState=2)
+[2026-12-04 18:04:32 GST | Srv 14:04:32] [DEMO] [INFO] [ORDER_CLOSED] #142140899 BUY 0.01L | Open=52023.57 Close=51997.17 | Net=-$0.27 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$272.67 Eq=$238.98
+[2026-12-04 18:05:19 GST | Srv 14:05:19] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-39.63, SpikeDir=+1)
+[2026-12-04 18:05:19 GST | Srv 14:05:19] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-6.07 CurEq=$233.21 DayBase=$269.57
+[2026-12-04 18:05:20 GST | Srv 14:05:20] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$233.82 (SpikeState=2)
+[2026-12-04 18:05:20 GST | Srv 14:05:20] [DEMO] [INFO] [ORDER_CLOSED] #142141537 BUY 0.01L | Open=52189.19 Close=52179.98 | Net=-$0.09 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$272.58 Eq=$233.82
+[2026-12-04 18:15:17 GST | Srv 14:15:17] [DEMO] [INFO] [ORDER_CLOSED] #142076806 SELL 0.01L | Open=50890.49 Close=51753.96 | Net=-$8.64 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$263.94 Eq=$246.66
+[2026-12-04 18:15:17 GST | Srv 14:15:17] [DEMO] [INFO] [ORDER_CLOSED] #142071090 SELL 0.01L | Open=50886.16 Close=51759.37 | Net=-$8.73 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$255.21 Eq=$246.56
+[2026-12-04 18:15:18 GST | Srv 14:15:18] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+12.74 CurEq=$246.56 DayBase=$282.31
+[2026-12-04 18:15:18 GST | Srv 14:15:18] [DEMO] [INFO] [ORDER_CLOSED] #142070545 SELL 0.01L | Open=50900.45 Close=51764.57 | Net=-$8.65 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$246.56 Eq=$246.56
+[2026-12-04 18:15:18 GST | Srv 14:15:18] [DEMO] [INFO] [DEEP_DD_SHIELD] Basket exited! Capital protected at Balance=$246.56 Cooldown until 2026.12.04 14:45:18
+[2026-12-04 18:15:18 GST | Srv 14:15:18] [DEMO] [INFO] [DEEP_DD_SHIELD] Basket exited! Capital protected at Balance=$246.56 Cooldown until 2026.12.04 14:45:18
+[2026-12-04 18:46:07 GST | Srv 14:46:07] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$246.56 (SpikeState=2)
+[2026-12-04 18:51:40 GST | Srv 14:51:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.12, SpikeDir=-1)
+[2026-12-04 18:51:40 GST | Srv 14:51:40] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-8.73 CurEq=$237.83 DayBase=$273.58
+[2026-12-04 18:51:41 GST | Srv 14:51:41] [DEMO] [INFO] [ORDER_CLOSED] #142168720 BUY 0.01L | Open=51324.29 Close=51334.63 | Net=+$0.11 [PROFIT_WIN] | Strat=SSL_LONG | Reason=PROFIT_CLOSE_LOGIC | Bal=$246.67 Eq=$237.51
+[2026-12-04 18:51:41 GST | Srv 14:51:41] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$237.51 (SpikeState=2)
+[2026-12-04 19:04:18 GST | Srv 15:04:18] [DEMO] [INFO] [ORDER_CLOSED] #142175062 SELL 0.01L | Open=51503.42 Close=51403.42 | Net=+$1.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$247.67 Eq=$236.74
+[2026-12-04 19:05:10 GST | Srv 15:05:10] [DEMO] [INFO] [ORDER_CLOSED] #142175607 SELL 0.01L | Open=51352.70 Close=51205.32 | Net=+$1.48 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$249.15 Eq=$244.36
+[2026-12-04 19:10:11 GST | Srv 15:10:11] [DEMO] [INFO] [ORDER_CLOSED] #142175886 SELL 0.01L | Open=51173.98 Close=51081.96 | Net=+$0.92 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$250.07 Eq=$248.51
+[2026-12-04 19:15:39 GST | Srv 15:15:39] [DEMO] [INFO] [ORDER_CLOSED] #142165472 SELL 0.01L | Open=51031.30 Close=50884.42 | Net=+$1.47 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$251.54 Eq=$256.88
+[2026-12-04 19:15:39 GST | Srv 15:15:39] [DEMO] [INFO] [ORDER_CLOSED] #142181641 SELL 0.01L | Open=51031.30 Close=50840.03 | Net=+$1.91 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$253.45 Eq=$256.82
+[2026-12-04 19:15:44 GST | Srv 15:15:44] [DEMO] [INFO] [ORDER_CLOSED] #142181657 SELL 0.01L | Open=50818.32 Close=50819.06 | Net=-$0.01 [BREAKEVEN] | Strat=REENTRY | Reason=BREAKEVEN_CLOSE | Bal=$255.57 Eq=$257.13
+[2026-12-04 19:15:44 GST | Srv 15:15:44] [DEMO] [INFO] [ORDER_CLOSED] #142181659 SELL 0.01L | Open=51031.30 Close=50817.68 | Net=+$2.13 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$255.57 Eq=$257.13
+[2026-12-04 19:15:57 GST | Srv 15:15:57] [DEMO] [INFO] [ORDER_CLOSED] #142178976 SELL 0.01L | Open=51008.25 Close=50812.92 | Net=+$1.95 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$257.52 Eq=$257.16
+[2026-12-04 19:17:39 GST | Srv 15:17:39] [DEMO] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.07, SpikeDir=-1)
+[2026-12-04 19:17:39 GST | Srv 15:17:39] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+7.63 CurEq=$245.14 DayBase=$281.21
+[2026-12-04 19:17:39 GST | Srv 15:17:39] [DEMO] [INFO] [ORDER_CLOSED] #142182611 BUY 0.01L | Open=51217.03 Close=51215.00 | Net=-$0.02 [BREAKEVEN] | Strat=SSL_LONG | Reason=BREAKEVEN_CLOSE | Bal=$257.50 Eq=$245.05
+[2026-12-04 19:17:39 GST | Srv 15:17:39] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$245.05 (SpikeState=2)
+[2026-12-04 19:30:42 GST | Srv 15:30:42] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+15.33 CurEq=$260.38 DayBase=$296.54
+[2026-12-04 19:30:42 GST | Srv 15:30:42] [DEMO] [INFO] [ORDER_CLOSED] #142181679 SELL 0.03L | Open=50806.37 Close=50710.23 | Net=+$2.88 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$260.38 Eq=$260.38
+[2026-12-04 20:21:05 GST | Srv 16:21:05] [DEMO] [INFO] [ORDER_CLOSED] #142212035 SELL 0.02L | Open=51194.39 Close=51099.48 | Net=+$1.90 [PROFIT_WIN] | Strat=FLIP_SUPPORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$262.28 Eq=$258.05
+[2026-12-04 20:24:45 GST | Srv 16:24:45] [DEMO] [INFO] [ORDER_CLOSED] #142212433 SELL 0.01L | Open=51074.34 Close=50987.24 | Net=+$0.87 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$263.15 Eq=$260.18
+[2026-12-04 20:32:30 GST | Srv 16:32:30] [DEMO] [INFO] [ORDER_CLOSED] #142188724 SELL 0.01L | Open=50680.23 Close=50680.23 | Net=+$0.00 [BREAKEVEN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_BE | Bal=$264.15 Eq=$264.15
+[2026-12-04 20:32:30 GST | Srv 16:32:30] [DEMO] [INFO] [ORDER_CLOSED] #142215696 SELL 0.01L | Open=50777.37 Close=50677.37 | Net=+$1.00 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$264.15 Eq=$264.15
+[2026-12-04 20:32:55 GST | Srv 16:32:55] [DEMO] [INFO] [ORDER_CLOSED] #142215834 SELL 0.01L | Open=50647.37 Close=50556.79 | Net=+$0.90 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$265.05 Eq=$265.05
+[2026-12-04 20:38:17 GST | Srv 16:38:17] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$262.67 | Eq=$262.67 | OpenOrds=0
+[2026-12-04 20:38:17 GST | Srv 16:38:17] [DEMO] [INFO] [ORDER_CLOSED] #142215910 SELL 0.01L | Open=50523.84 Close=50761.56 | Net=-$2.38 [LOSS] | Strat=REENTRY | Reason=LOSS_CLOSE_LOGIC | Bal=$262.67 Eq=$262.67
+[2026-12-04 20:38:19 GST | Srv 16:38:19] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 20:38:19 GST | Srv 16:38:19] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$262.67 | Eq=$262.67 | FreeMgn=$262.67
+[2026-12-04 20:38:19 GST | Srv 16:38:19] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 20:38:19 GST | Srv 16:38:19] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 20:38:19 GST | Srv 16:38:19] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=153 | OpenOrders=0
+[2026-12-04 20:38:48 GST | Srv 16:38:48] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$262.67 | Eq=$263.24 | OpenOrds=1
+[2026-12-04 20:38:50 GST | Srv 16:38:50] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3005 - RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 20:38:50 GST | Srv 16:38:50] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$262.67 | Eq=$263.26 | FreeMgn=$263.01
+[2026-12-04 20:38:50 GST | Srv 16:38:50] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 20:38:50 GST | Srv 16:38:50] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 20:38:50 GST | Srv 16:38:50] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=153 | OpenOrders=1
+[2026-12-04 20:39:33 GST | Srv 16:39:33] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$262.67 | Eq=$263.24 | OpenOrds=1
+[2026-12-04 20:39:34 GST | Srv 16:39:34] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 20:39:34 GST | Srv 16:39:34] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$262.67 | Eq=$263.29 | FreeMgn=$263.04
+[2026-12-04 20:39:34 GST | Srv 16:39:34] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 20:39:34 GST | Srv 16:39:34] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 20:39:34 GST | Srv 16:39:34] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=153 | OpenOrders=1
+[2026-12-04 20:43:34 GST | Srv 16:43:34] [DEMO] [INFO] [ORDER_CLOSED] #142217435 SELL 0.01L | Open=50687.81 Close=50491.41 | Net=+$1.97 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$264.64 Eq=$264.64
+[2026-12-04 21:00:06 GST | Srv 17:00:06] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$264.64 | Eq=$264.64 | OpenOrds=0
+[2026-12-04 21:00:07 GST | Srv 17:00:07] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 21:00:07 GST | Srv 17:00:07] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$264.64 | Eq=$264.64 | FreeMgn=$264.64
+[2026-12-04 21:00:07 GST | Srv 17:00:07] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 21:00:07 GST | Srv 17:00:07] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 21:00:07 GST | Srv 17:00:07] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=154 | OpenOrders=0
+[2026-12-04 21:01:02 GST | Srv 17:01:02] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$264.64 | Eq=$264.64 | OpenOrds=1
+[2026-12-04 21:01:03 GST | Srv 17:01:03] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 21:01:03 GST | Srv 17:01:03] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$264.64 | Eq=$264.64 | FreeMgn=$264.64
+[2026-12-04 21:01:03 GST | Srv 17:01:03] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 21:01:03 GST | Srv 17:01:03] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 21:01:03 GST | Srv 17:01:03] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=155 | OpenOrders=0
+[2026-12-04 21:02:50 GST | Srv 17:02:50] [DEMO] [INFO] [ORDER_CLOSED] #142225922 SELL 0.01L | Open=50642.27 Close=50552.61 | Net=+$0.89 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$265.53 Eq=$265.53
+[2026-12-04 21:18:44 GST | Srv 17:18:44] [DEMO] [INFO] [ORDER_CLOSED] #142227108 SELL 0.01L | Open=50461.62 Close=50511.62 | Net=-$0.50 [LOSS] | Strat=SSL_SHORT | Reason=STOP_LOSS_HIT | Bal=$265.03 Eq=$265.03
+[2026-12-04 22:00:19 GST | Srv 18:00:19] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$265.03 (SpikeState=0)
+[2026-12-04 22:00:30 GST | Srv 18:00:30] [DEMO] [INFO] [ORDER_CLOSED] #142241462 SELL 0.01L | Open=49784.07 Close=49940.03 | Net=-$1.56 [LOSS] | Strat=SSL_SHORT | Reason=STOP_LOSS_HIT | Bal=$263.47 Eq=$262.65
+[2026-12-04 22:00:40 GST | Srv 18:00:40] [DEMO] [INFO] [ORDER_CLOSED] #142241429 SELL 0.01L | Open=49852.42 Close=49807.72 | Net=+$0.44 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$263.91 Eq=$263.91
+[2026-12-04 22:01:13 GST | Srv 18:01:13] [DEMO] [INFO] [ORDER_CLOSED] #142241637 SELL 0.01L | Open=49759.38 Close=49568.97 | Net=+$1.90 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$265.81 Eq=$266.62
+[2026-12-04 22:01:13 GST | Srv 18:01:13] [DEMO] [INFO] [ORDER_CLOSED] #142241727 SELL 0.01L | Open=49570.48 Close=49578.00 | Net=-$0.08 [LOSS] | Strat=SSL_SHORT | Reason=Spike SELL Ladder 50% Retrace Hit: Peak=$2.02, Closed=$-0.07 <= Floor=$1.01 (Min=$0.50, Lvl 1) | Bal=$265.73 Eq=$266.74
+[2026-12-04 22:01:22 GST | Srv 18:01:22] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+3.51 CurEq=$268.54 DayBase=$268.15
+[2026-12-04 22:01:23 GST | Srv 18:01:23] [DEMO] [INFO] [ORDER_CLOSED] #142241717 SELL 0.03L | Open=49606.18 Close=49512.52 | Net=+$2.81 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$268.54 Eq=$268.54
+[2026-12-04 22:02:32 GST | Srv 18:02:32] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$270.04 (SpikeState=2)
+[2026-12-04 22:02:35 GST | Srv 18:02:35] [DEMO] [INFO] [ORDER_CLOSED] #142241878 SELL 0.01L | Open=49488.80 Close=49388.80 | Net=+$1.00 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$269.54 Eq=$269.51
+[2026-12-04 22:04:12 GST | Srv 18:04:12] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.37 CurEq=$269.67 DayBase=$267.78
+[2026-12-04 22:04:12 GST | Srv 18:04:12] [DEMO] [INFO] [ORDER_CLOSED] #142242051 SELL 0.01L | Open=49396.98 Close=49384.04 | Net=+$0.13 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$269.67 Eq=$269.67
+[2026-12-04 22:53:34 GST | Srv 18:53:34] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$269.67 (SpikeState=2)
+[2026-12-04 22:53:44 GST | Srv 18:53:44] [DEMO] [INFO] [ORDER_CLOSED] #142253423 SELL 0.01L | Open=49300.84 Close=49200.84 | Net=+$1.00 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$270.05 Eq=$270.05
+[2026-12-04 22:53:44 GST | Srv 18:53:44] [DEMO] [INFO] [ORDER_CLOSED] #142253442 SELL 0.01L | Open=49196.97 Close=49259.36 | Net=-$0.62 [LOSS] | Strat=SSL_SHORT | Reason=Spike SELL Ladder 50% Retrace Hit: Peak=$1.36, Closed=$-0.28 <= Floor=$0.68 (Min=$0.50, Lvl 0) | Bal=$270.05 Eq=$270.05
+[2026-12-04 22:54:00 GST | Srv 18:54:00] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.38 CurEq=$270.05 DayBase=$268.16
+[2026-12-04 23:22:16 GST | Srv 19:22:16] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$270.05 | Eq=$270.05 | OpenOrds=0
+[2026-12-04 23:22:17 GST | Srv 19:22:17] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 23:22:17 GST | Srv 19:22:17] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$270.05 | Eq=$270.05 | FreeMgn=$270.05
+[2026-12-04 23:22:17 GST | Srv 19:22:17] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 23:22:17 GST | Srv 19:22:17] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 23:22:17 GST | Srv 19:22:17] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=166 | OpenOrders=0
+[2026-12-04 23:27:50 GST | Srv 19:27:50] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$270.05 | Eq=$268.69 | OpenOrds=1
+[2026-12-04 23:27:51 GST | Srv 19:27:51] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 23:27:51 GST | Srv 19:27:51] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$270.05 | Eq=$268.58 | FreeMgn=$267.35
+[2026-12-04 23:27:51 GST | Srv 19:27:51] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 23:27:51 GST | Srv 19:27:51] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 23:27:51 GST | Srv 19:27:51] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=166 | OpenOrders=1
+[2026-12-04 23:34:50 GST | Srv 19:34:50] [DEMO] [INFO] [SESSION_END] Reason=2 (EA recompiled) | DailyErrors=0 | SessionErrors=0 | Bal=$270.05 | Eq=$268.87 | OpenOrds=1
+[2026-12-04 23:34:51 GST | Srv 19:34:51] [DEMO] [INFO] [SESSION_START] Date=2026-12-04 | Version=LIVE  V-SMALL -3006 - Profit Reentry blocked RESUME EMA Flip BLOCK EMA+1 SLIP changed to 0.03 BUY <=4 AND SPIKE and Dynamic Stoploss  $400 or balance multipler is >1 then set to StopLossRawPriceGap = 4000;  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-04 23:34:51 GST | Srv 19:34:51] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$270.05 | Eq=$268.79 | FreeMgn=$267.56
+[2026-12-04 23:34:51 GST | Srv 19:34:51] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-04 23:34:51 GST | Srv 19:34:51] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291085426_2026-12-04_M6600222_Summary.txt
+[2026-12-04 23:34:52 GST | Srv 19:34:52] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=167 | OpenOrders=1
+[2026-12-04 23:41:16 GST | Srv 19:41:16] [DEMO] [INFO] [ORDER_CLOSED] #142261949 SELL 0.01L | Open=49212.56 Close=49123.35 | Net=+$0.90 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$270.95 Eq=$270.95
+[2026-12-04 23:47:46 GST | Srv 19:47:46] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$270.86 (SpikeState=0)
+[2026-12-04 23:49:45 GST | Srv 19:49:45] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.96 CurEq=$271.82 DayBase=$271.01
+[2026-12-04 23:49:45 GST | Srv 19:49:45] [DEMO] [INFO] [ORDER_CLOSED] #142267258 SELL 0.01L | Open=48850.97 Close=48763.52 | Net=+$0.87 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$271.82 Eq=$271.82
+[2026-12-04 23:50:43 GST | Srv 19:50:43] [DEMO] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$271.63 (SpikeState=0)
+[2026-12-04 23:57:11 GST | Srv 19:57:11] [DEMO] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.06 CurEq=$273.69 DayBase=$273.07
+[2026-12-04 23:57:11 GST | Srv 19:57:11] [DEMO] [INFO] [ORDER_CLOSED] #142267877 SELL 0.03L | Open=48675.74 Close=48613.32 | Net=+$1.87 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$273.69 Eq=$273.69
+[2026-12-05 00:00:00 GST | Srv 20:00:00] [DEMO] [INFO] [DAILY_ROLLOVER] Day ended (2026-12-04 -> 2026-12-05) | Errors Today=0 | Bal=$273.69 Eq=$273.69

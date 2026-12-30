@@ -1,0 +1,7 @@
+====================================================================================================
+[2026-11-18 14:36:26 GST | Srv 10:36:26] [DEMO] [INFO] [SESSION_START] Date=2026-11-18 | Version=VMULTI-1002 - SMALL Budget $100 | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-11-18 14:36:26 GST | Srv 10:36:26] [DEMO] [INFO] [ACCOUNT] Acc=#291085426 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$132.39 | Eq=$132.39 | FreeMgn=$132.39
+[2026-11-18 14:36:26 GST | Srv 10:36:26] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-11-18 14:36:26 GST | Srv 10:36:26] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_2026-11-18_291085426_6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_2026-11-18_291085426_6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_2026-11-18_291085426_6600222_Summary.txt
+[2026-11-18 14:36:26 GST | Srv 10:36:26] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=158 | OpenOrders=0
+[2026-11-18 14:37:14 GST | Srv 10:37:14] [DEMO] [INFO] [SESSION_END] Reason=4 (Chart closed) | DailyErrors=0 | SessionErrors=0 | Bal=$132.39 | Eq=$132.48 | OpenOrds=1

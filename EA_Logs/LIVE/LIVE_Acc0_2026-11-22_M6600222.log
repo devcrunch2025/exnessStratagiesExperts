@@ -1,0 +1,19 @@
+====================================================================================================
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_START] Date=2026-11-22 | Version=V-SMALL-1016- Add SHOW HIDE Dashboard button | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [ACCOUNT] Acc=#0 | Broker= | Server= | Currency= | Lev=1:0 | Bal=$0.00 | Eq=$0.00 | FreeMgn=$0.00
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.00 | LotStep=0.00 | MaxLot=0.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Summary.txt
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [ERROR] [Err=0: No error] Op=OnInit | Ticket=N/A | Bid=58905.06 Ask=58911.46 Spr=640 | Bal=$0.00 Eq=$0.00 FreeMgn=$0.00 OpenOrds=0 | Conn=Y TradeOK=Y | Details=INIT_FAILED: Account Balance ($0.00) < MinimumOpeningBalanceUSD ($90.00)
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_END] Reason=8 (OnInit() failed) | DailyErrors=1 | SessionErrors=1 | Bal=$0.00 | Eq=$0.00 | OpenOrds=0
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_START] Date=2026-11-22 | Version=V-SMALL-1016- Add SHOW HIDE Dashboard button | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [ACCOUNT] Acc=#0 | Broker= | Server= | Currency= | Lev=1:0 | Bal=$0.00 | Eq=$0.00 | FreeMgn=$0.00
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.00 | LotStep=0.00 | MaxLot=0.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Summary.txt
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [ERROR] [Err=0: No error] Op=OnInit | Ticket=N/A | Bid=58905.06 Ask=58911.46 Spr=640 | Bal=$0.00 Eq=$0.00 FreeMgn=$0.00 OpenOrds=0 | Conn=Y TradeOK=Y | Details=INIT_FAILED: Account Balance ($0.00) < MinimumOpeningBalanceUSD ($90.00)
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_END] Reason=8 (OnInit() failed) | DailyErrors=1 | SessionErrors=1 | Bal=$0.00 | Eq=$0.00 | OpenOrds=0
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_START] Date=2026-11-22 | Version=V-SMALL-1016- Add SHOW HIDE Dashboard button | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [ACCOUNT] Acc=#0 | Broker= | Server= | Currency= | Lev=1:0 | Bal=$0.00 | Eq=$0.00 | FreeMgn=$0.00
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.00 | LotStep=0.00 | MaxLot=0.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc0_2026-11-22_M6600222_Summary.txt
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [ERROR] [Err=0: No error] Op=OnInit | Ticket=N/A | Bid=58905.06 Ask=58911.46 Spr=640 | Bal=$0.00 Eq=$0.00 FreeMgn=$0.00 OpenOrds=0 | Conn=Y TradeOK=Y | Details=INIT_FAILED: Account Balance ($0.00) < MinimumOpeningBalanceUSD ($90.00)
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [LIVE] [INFO] [SESSION_END] Reason=8 (OnInit() failed) | DailyErrors=1 | SessionErrors=1 | Bal=$0.00 | Eq=$0.00 | OpenOrds=0

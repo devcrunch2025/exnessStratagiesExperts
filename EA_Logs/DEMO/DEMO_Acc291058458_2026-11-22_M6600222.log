@@ -1,0 +1,6 @@
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [SESSION_END] Reason=1 (EA removed from chart) | DailyErrors=0 | SessionErrors=0 | Bal=$0.00 | Eq=$0.00 | OpenOrds=0
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [SESSION_START] Date=2026-11-22 | Version=V-SMALL-1016- Add SHOW HIDE Dashboard button | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [ACCOUNT] Acc=#291058458 | Broker=Exness Technologies Ltd | Server=Exness-Trial15 | Currency=USD | Lev=1:2000 | Bal=$0.00 | Eq=$0.00 | FreeMgn=$0.00
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=NO
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [FILES] ErrorLog=EA_Logs\DEMO\DEMO_Acc291058458_2026-11-22_M6600222.log | OrdersCSV=EA_Logs\DEMO\DEMO_Acc291058458_2026-11-22_M6600222_Orders.csv | Summary=EA_Logs\DEMO\DEMO_Acc291058458_2026-11-22_M6600222_Summary.txt
+[2026-11-22 10:01:09 GST | Srv 06:01:09] [DEMO] [INFO] [INIT_COMPLETE] Logger ready (DEMO) | Existing history skipped=0 | OpenOrders=0

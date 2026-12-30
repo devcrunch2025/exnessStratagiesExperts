@@ -35,6 +35,7 @@ const SLIPPAGE_HTML_FILE = path.join(__dirname, "Slippage_History.html");
 const HISTORY_ROOT = path.join(TERMINAL_ROOT, "history");
 const ALLOWED_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const LOG_ROOTS = [
+  "MQL4/Experts/EA_Logs",
   "MQL4/Files/EA_Logs",
   "tester/files/EA_Logs",
   "logs",
@@ -942,6 +943,7 @@ const spreadFileCache = new Map();
 async function collectSpreadStats(envDirs) {
   let samples = 0, sumPts = 0, minPts = Infinity, maxPts = -Infinity, latestPts = 0, latestFile = "", filesScanned = 0;
   const re = /Spread=(\d+)\s*pts/g;
+  const pickedByName = new Map();
   for (const { env, dir } of envDirs) {
     let files = (await listDirSafe(dir)).filter(f => f.endsWith(".log")).sort();
     const cap = env === "TESTER" ? 30 : 60;
@@ -949,32 +951,40 @@ async function collectSpreadStats(envDirs) {
     for (const fp of files) {
       let st;
       try { st = await fs.stat(fp); } catch (_) { continue; }
-      filesScanned++;
-      let entry = spreadFileCache.get(fp);
-      if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
-        let text = "";
-        try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
-        let c = 0, s = 0, mn = Infinity, mx = -Infinity, last = 0, m;
-        re.lastIndex = 0;
-        while ((m = re.exec(text)) !== null) {
-          const v = Number(m[1]);
-          if (v > 0 && v < 100000) {
-            c++; s += v; last = v;
-            if (v < mn) mn = v;
-            if (v > mx) mx = v;
-          }
+      const key = `${env}|${path.basename(fp)}`;
+      const prev = pickedByName.get(key);
+      if (!prev || st.size > prev.st.size || (st.size === prev.st.size && st.mtimeMs > prev.st.mtimeMs)) {
+        pickedByName.set(key, { fp, st });
+      }
+    }
+  }
+  const uniqueFiles = Array.from(pickedByName.values()).sort((a, b) => path.basename(a.fp).localeCompare(path.basename(b.fp)));
+  for (const { fp, st } of uniqueFiles) {
+    filesScanned++;
+    let entry = spreadFileCache.get(fp);
+    if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+      let text = "";
+      try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
+      let c = 0, s = 0, mn = Infinity, mx = -Infinity, last = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(text)) !== null) {
+        const v = Number(m[1]);
+        if (v > 0 && v < 100000) {
+          c++; s += v; last = v;
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
         }
-        entry = { mtimeMs: st.mtimeMs, size: st.size, count: c, sum: s, min: mn, max: mx, latest: last };
-        spreadFileCache.set(fp, entry);
       }
-      if (entry.count > 0) {
-        samples += entry.count;
-        sumPts += entry.sum;
-        if (entry.min < minPts) minPts = entry.min;
-        if (entry.max > maxPts) maxPts = entry.max;
-        latestPts = entry.latest;
-        latestFile = path.basename(fp);
-      }
+      entry = { mtimeMs: st.mtimeMs, size: st.size, count: c, sum: s, min: mn, max: mx, latest: last };
+      spreadFileCache.set(fp, entry);
+    }
+    if (entry.count > 0) {
+      samples += entry.count;
+      sumPts += entry.sum;
+      if (entry.min < minPts) minPts = entry.min;
+      if (entry.max > maxPts) maxPts = entry.max;
+      latestPts = entry.latest;
+      latestFile = path.basename(fp);
     }
   }
   if (!samples) return { samples: 0, filesScanned, minPts: 0, avgPts: 0, maxPts: 0, latestPts: 0, minRaw: 0, avgRaw: 0, maxRaw: 0, latestRaw: 0, latestFile: "" };
@@ -1091,12 +1101,15 @@ async function collectHistoricalLogErrors(envDirs, daysParam = "ALL") {
 
 async function collectExecQuality(envDirs, daysParam = "ALL") {
   const rows = [];
+  const seenKeys = new Set();
+  const seenFileNames = new Set();
   let fileCount = 0;
   for (const { env, dir } of envDirs) {
     let files = (await listDirSafe(dir)).filter(f => f.endsWith("_ExecQuality.csv")).sort();
     if (env === "TESTER" && files.length > 60) files = files.slice(-60);
     for (const fp of files) {
-      fileCount++;
+      const fk = `${env}|${path.basename(fp)}`;
+      if (!seenFileNames.has(fk)) { seenFileNames.add(fk); fileCount++; }
       let text = "";
       try { text = await fs.readFile(fp, "utf8"); } catch (_) { continue; }
       const lines = text.split(/\r?\n/);
@@ -1110,23 +1123,31 @@ async function collectExecQuality(envDirs, daysParam = "ALL") {
         const action = String(c[idx.Action] || "").toUpperCase();
         const status = String(c[idx.Status] || "").toUpperCase();
         if (!action || !status) continue;
+        const recTime = String(c[idx.Time] || "");
+        const recEnv = String(c[idx.Env] || env).toUpperCase();
+        const recTkt = Number(c[idx.Ticket]) || 0;
+        const recErr = Number(c[idx.ErrCode]) || 0;
+        const recCaller = String(c[idx.Caller] || "");
+        const dk = `${recEnv}|${recTime}|${action}|${status}|${recTkt}|${recErr}|${recCaller}`;
+        if (seenKeys.has(dk)) continue;
+        seenKeys.add(dk);
         rows.push({
-          time: String(c[idx.Time] || ""),
-          env: String(c[idx.Env] || env).toUpperCase(),
+          time: recTime,
+          env: recEnv,
           action,
           status,
-          ticket: Number(c[idx.Ticket]) || 0,
+          ticket: recTkt,
           type: String(c[idx.Type] || ""),
           lots: Number(c[idx.Lots]) || 0,
           reqPx: Number(c[idx.RequestedPrice]) || 0,
           fillPx: Number(c[idx.FillPrice]) || 0,
           slipRaw: Number(c[idx.SlipRaw]) || 0,
           slipUSD: Number(c[idx.SlipUSD]) || 0,
-          errCode: Number(c[idx.ErrCode]) || 0,
+          errCode: recErr,
           errText: String(c[idx.ErrText] || ""),
           latencyMs: Number(c[idx.LatencyMs]) || 0,
           spreadPts: Number(c[idx.SpreadPts]) || 0,
-          caller: String(c[idx.Caller] || ""),
+          caller: recCaller,
           comment: String(c[idx.Comment] || "")
         });
       }
@@ -1210,7 +1231,9 @@ async function collectExecQuality(envDirs, daysParam = "ALL") {
 
 async function collectSlippageHistory({ envFilter = "ALL", evtFilter = "ALL", daysParam = "ALL", limit = 500 } = {}) {
   const allEnvDirs = [
+    { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "LIVE") },
     { env: "LIVE",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "LIVE") },
+    { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Experts", "EA_Logs", "DEMO") },
     { env: "DEMO",   dir: path.join(TERMINAL_ROOT, "MQL4", "Files", "EA_Logs", "DEMO") },
     { env: "TESTER", dir: path.join(TERMINAL_ROOT, "tester", "files", "EA_Logs", "TESTER") }
   ];
