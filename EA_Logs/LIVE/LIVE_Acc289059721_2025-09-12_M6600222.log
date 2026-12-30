@@ -1,0 +1,8 @@
+====================================================================================================
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [DAILY_ROLLOVER] Date=2025-09-12 | Version=VMULTI-1002 - SMALL Budget $100 | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$101.00 | Eq=$101.00 | FreeMgn=$101.00
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=16039 pts | TradeAllowed=NO | Connected=YES
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2025-09-12_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2025-09-12_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2025-09-12_M6600222_Summary.txt
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [SESSION_END] Reason=6 (Account changed / reconnected) | DailyErrors=3 | SessionErrors=3 | Bal=$101.00 | Eq=$101.00 | OpenOrds=0
+[2025-09-12 15:38:58 GST | Srv 11:38:58] [LIVE] [INFO] [CONNECTION] Connection RESTORED to broker server (Exness-Real38)
+[2026-11-18 15:12:04 GST | Srv 11:12:04] [LIVE] [INFO] [DAILY_ROLLOVER] Day ended (2025-09-12 -> 2026-11-18) | Errors Today=0 | Bal=$101.00 Eq=$101.00

@@ -1,0 +1,62 @@
+========================================================================================
+                LIVE ACCOUNT ORDER & LOSS ANALYSIS REPORT
+========================================================================================
+Mode: LIVE | Date: 2026-12-24 | Generated: 2026.12.24 16:35:49 | Symbol: BTCUSDm | Period: M1 | Version: LIVE 7056 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING
+Account: #289059721 (Exness-Real38) | Magic: 6600222 | Balance: $780.59 | Equity: $274.57
+Daily Errors: 1 | Session Errors: 1 | ErrorLog: EA_Logs\LIVE\LIVE_Acc289059721_2026-12-24_M6600222.log
+----------------------------------------------------------------------------------------
+>>> OVERALL PERFORMANCE METRICS:
+Total Trades Closed : 76
+Effective Winners   : 59 (77.63%) [Direct Wins=59, Rescued Basket Wins=0]
+Pure Losing Trades   : 11 (14.47%)
+Breakeven Trades     : 6
+Gross Profit         : +$59.37 USD
+Gross Loss           : -$61.99 USD
+Net Profit           : -$2.68 USD
+Profit Factor        : 0.96
+----------------------------------------------------------------------------------------
+>>> WHICH METHOD BOOKED PROFITS (METHOD PROFITABILITY ANALYSIS):
+1.  SSL / MOM Regular       : Total= 20 | Wins= 18 (90.0%) | Losses=  1 | Net=+$24.28 USD
+2.  ReEntry Orders          : Total=  4 | Wins=  3 (75.0%) | Losses=  0 | Net=+$7.55 USD
+3.  Recovery Type 1 Classic : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+4.  Recovery Type 2 (LSD)   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+5.  Recovery Type 3 WeakEMA : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+6.  Recovery Rev100 / Hedge : Total=  1 | Wins=  1 (100.0%) | Losses=  0 | Net=+$1.19 USD
+7.  FLIP Basket Support     : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+8.  V-Shape Reversal (V_)   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+9.  Chart Patterns (PAT_)   : Total=  3 | Wins=  1 (33.3%) | Losses=  1 | Net=+$0.58 USD
+10. Type 3 Spike Orders     : Total=  2 | Wins=  1 (50.0%) | Losses=  0 | Net=+$1.09 USD
+11. T3 Exhaustion / Rev     : Total=  1 | Wins=  1 (100.0%) | Losses=  0 | Net=+$2.78 USD
+12. Two-Way M7 Rise/Fall    : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+13. H-Line / T1 Stall       : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+14. Recovering Str (RSB_)   : Total=  1 | Wins=  1 (100.0%) | Losses=  0 | Net=+$0.13 USD
+15. SFP Sweep (SFP_)        : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+16. Failed Breakout (TRAP_) : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+17. Spike End Rev (SPK_REV) : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+18. Other / Partial Split   : Total= 44 | Wins= 33 (75.0%) | Losses=  9 | Net=-$40.28 USD
+----------------------------------------------------------------------------------------
+>>> OSCILLATION ENGINE & BOUNDARY ASYMMETRY METRICS:
+Final Oscillation Range : $2835.48 USD [MOMENTUM_BREAKOUT] (RelPos: 94.4%)
+Blocked Counter BUYs    : 0 (Upper Ceiling / Bearish Breakout Gate)
+Blocked Counter SELLs   : 0 (Lower Floor / Bullish Breakout Gate)
+----------------------------------------------------------------------------------------
+>>> WHY ORDERS LOST / EXITED (LOSS & EXIT TRIGGER ANALYSIS):
+- Stop Loss (SL) Hits        : Count=  3 | Total Net=-$1.57 USD
+- Step-Trailing SL Profit    : Count= 21 | Total Net=+$24.12 USD
+- Take Profit (TP) Hits      : Count=  0 | Total Net=+$0.00 USD
+- Recovery Basket Closes     : Count=  0 | Total Net=+$0.00 USD
+- Scalp / Secure $1 Closes   : Count=  0 | Total Net=+$0.00 USD
+- Basket Profit (Net $1)     : Count=  0 | Total Net=+$0.00 USD
+- Other / Logic Closes       : Count= 52 | Total Net=-$25.23 USD
+========================================================================================
+----------------------------------------------------------------------------------------
+>>> FUNCTION-WISE CLOSING & CUMULATIVE P/L BREAKDOWN:
+1. Individual Step-Trailing Profit : Net=+$3.71 USD
+2. SELL Basket Profit Closes       : Net=+$0.00 USD
+3. BUY Basket Profit Closes        : Net=+$0.00 USD
+4. $1 / Combination Profit Closes  : Net=+$0.00 USD
+5. Recovery Baskets (LSD & Rev100)  : Net=+$0.00 USD
+6. Breakeven Step Trailing Stop    : Net=+$0.00 USD (Protected Trades)
+7. Stop Loss Hits (Adverse Moves)  : Net=-$0.09 USD
+8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
+9. Partial Close Runners           : Net=+$0.00 USD

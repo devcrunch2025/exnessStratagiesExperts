@@ -1,0 +1,3 @@
+Time,Env,Ticket,Type,Lots,Event,RequestedPrice,FillPrice,SlipRaw,SlipUSD,Comment
+2026.12.30 08:24:02,LIVE,10775926,BUY,0.01,SL,48630.41,48630.41,0.00,0.00,SSL Long[sl]
+2026.12.30 12:16:52,LIVE,10778936,SELL,0.02,SL,48651.46,48651.46,0.00,0.00,SSL Short[sl]

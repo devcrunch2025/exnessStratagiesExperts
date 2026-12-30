@@ -1,0 +1,62 @@
+========================================================================================
+                LIVE ACCOUNT ORDER & LOSS ANALYSIS REPORT
+========================================================================================
+Mode: LIVE | Date: 2026-12-20 | Generated: 2026.12.20 14:36:31 | Symbol: BTCUSDm | Period: M1 | Version: LIVE 7007 Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING
+Account: #289059721 (Exness-Real38) | Magic: 6600222 | Balance: $691.96 | Equity: $550.70
+Daily Errors: 0 | Session Errors: 0 | ErrorLog: EA_Logs\LIVE\LIVE_Acc289059721_2026-12-20_M6600222.log
+----------------------------------------------------------------------------------------
+>>> OVERALL PERFORMANCE METRICS:
+Total Trades Closed : 21
+Effective Winners   : 13 (61.90%) [Direct Wins=13, Rescued Basket Wins=0]
+Pure Losing Trades   : 8 (38.10%)
+Breakeven Trades     : 0
+Gross Profit         : +$23.71 USD
+Gross Loss           : -$12.74 USD
+Net Profit           : +$10.97 USD
+Profit Factor        : 1.86
+----------------------------------------------------------------------------------------
+>>> WHICH METHOD BOOKED PROFITS (METHOD PROFITABILITY ANALYSIS):
+1.  SSL / MOM Regular       : Total=  3 | Wins=  3 (100.0%) | Losses=  0 | Net=+$7.27 USD
+2.  ReEntry Orders          : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+3.  Recovery Type 1 Classic : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+4.  Recovery Type 2 (LSD)   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+5.  Recovery Type 3 WeakEMA : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+6.  Recovery Rev100 / Hedge : Total=  2 | Wins=  1 (50.0%) | Losses=  1 | Net=+$1.29 USD
+7.  FLIP Basket Support     : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+8.  V-Shape Reversal (V_)   : Total=  1 | Wins=  0 (0.0%) | Losses=  1 | Net=-$1.49 USD
+9.  Chart Patterns (PAT_)   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+10. Type 3 Spike Orders     : Total= 15 | Wins=  9 (60.0%) | Losses=  6 | Net=+$3.90 USD
+11. T3 Exhaustion / Rev     : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+12. Two-Way M7 Rise/Fall    : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+13. H-Line / T1 Stall       : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+14. Recovering Str (RSB_)   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+15. SFP Sweep (SFP_)        : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+16. Failed Breakout (TRAP_) : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+17. Spike End Rev (SPK_REV) : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+18. Other / Partial Split   : Total=  0 | Wins=  0 (0.0%) | Losses=  0 | Net=+$0.00 USD
+----------------------------------------------------------------------------------------
+>>> OSCILLATION ENGINE & BOUNDARY ASYMMETRY METRICS:
+Final Oscillation Range : $1543.48 USD [MACRO_OSCILLATION] (RelPos: 24.2%)
+Blocked Counter BUYs    : 0 (Upper Ceiling / Bearish Breakout Gate)
+Blocked Counter SELLs   : 0 (Lower Floor / Bullish Breakout Gate)
+----------------------------------------------------------------------------------------
+>>> WHY ORDERS LOST / EXITED (LOSS & EXIT TRIGGER ANALYSIS):
+- Stop Loss (SL) Hits        : Count=  2 | Total Net=-$1.85 USD
+- Step-Trailing SL Profit    : Count=  1 | Total Net=+$2.50 USD
+- Take Profit (TP) Hits      : Count=  0 | Total Net=+$0.00 USD
+- Recovery Basket Closes     : Count=  0 | Total Net=+$0.00 USD
+- Scalp / Secure $1 Closes   : Count=  0 | Total Net=+$0.00 USD
+- Basket Profit (Net $1)     : Count=  0 | Total Net=+$0.00 USD
+- Other / Logic Closes       : Count= 18 | Total Net=+$10.32 USD
+========================================================================================
+----------------------------------------------------------------------------------------
+>>> FUNCTION-WISE CLOSING & CUMULATIVE P/L BREAKDOWN:
+1. Individual Step-Trailing Profit : Net=+$0.00 USD
+2. SELL Basket Profit Closes       : Net=+$0.00 USD
+3. BUY Basket Profit Closes        : Net=+$0.00 USD
+4. $1 / Combination Profit Closes  : Net=+$0.00 USD
+5. Recovery Baskets (LSD & Rev100)  : Net=+$0.00 USD
+6. Breakeven Step Trailing Stop    : Net=+$0.00 USD (Protected Trades)
+7. Stop Loss Hits (Adverse Moves)  : Net=-$1.85 USD
+8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
+9. Partial Close Runners           : Net=+$0.00 USD

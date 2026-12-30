@@ -1,0 +1,497 @@
+====================================================================================================
+[2026-12-03 00:00:00 GST | Srv 20:00:00] [LIVE] [INFO] [DAILY_ROLLOVER] Date=2026-12-03 | Version=FINAL V-SMALL-2008 - CLOSE ORDERS ON CIRCLE  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-03 00:00:00 GST | Srv 20:00:00] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$122.92 | Eq=$122.92 | FreeMgn=$122.92
+[2026-12-03 00:00:00 GST | Srv 20:00:00] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-03 00:00:00 GST | Srv 20:00:00] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Summary.txt
+[2026-12-03 01:45:33 GST | Srv 21:45:33] [LIVE] [INFO] [ORDER_CLOSED] #10257914 SELL 0.01L | Open=59342.99 Close=58991.11 | Net=+$3.52 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$126.44 Eq=$130.02
+[2026-12-03 01:49:40 GST | Srv 21:49:40] [LIVE] [INFO] [ORDER_CLOSED] #10258011 SELL 0.01L | Open=59342.99 Close=59142.99 | Net=+$2.00 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$128.44 Eq=$128.44
+[2026-12-03 04:56:41 GST | Srv 00:56:41] [LIVE] [INFO] [ORDER_CLOSED] #10259146 BUY 0.02L | Open=59216.63 Close=59124.65 | Net=-$1.84 [LOSS] | Strat=SSL_LONG | Reason=STOP_LOSS_HIT | Bal=$126.60 Eq=$126.75
+[2026-12-03 05:35:00 GST | Srv 01:35:00] [LIVE] [INFO] [ORDER_CLOSED] #10259458 BUY 0.01L | Open=59216.16 Close=59315.45 | Net=+$0.99 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$127.59 Eq=$125.81
+[2026-12-03 07:18:23 GST | Srv 03:18:23] [LIVE] [INFO] [ORDER_CLOSED] #10260608 BUY 0.01L | Open=59311.53 Close=59306.99 | Net=-$0.05 [BREAKEVEN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_BE | Bal=$127.54 Eq=$125.89
+[2026-12-03 07:31:54 GST | Srv 03:31:54] [LIVE] [INFO] [ORDER_CLOSED] #10261208 SELL 0.02L | Open=59256.74 Close=59237.25 | Net=+$0.38 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$127.92 Eq=$126.97
+[2026-12-03 07:50:22 GST | Srv 03:50:22] [LIVE] [INFO] [ORDER_CLOSED] #10261514 BUY 0.02L | Open=59311.56 Close=59329.38 | Net=+$0.36 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$128.28 Eq=$126.40
+[2026-12-03 07:54:50 GST | Srv 03:54:50] [LIVE] [INFO] [ORDER_CLOSED] #10261732 SELL 0.01L | Open=59260.10 Close=59197.63 | Net=+$0.62 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$128.90 Eq=$125.03
+[2026-12-03 08:19:18 GST | Srv 04:19:18] [LIVE] [INFO] [ORDER_CLOSED] #10259087 SELL 0.01L | Open=59144.71 Close=59086.64 | Net=+$0.58 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=PROFIT_CLOSE_LOGIC | Bal=$129.48 Eq=$123.99
+[2026-12-03 08:38:51 GST | Srv 04:38:51] [LIVE] [INFO] [ORDER_CLOSED] #10262076 SELL 0.01L | Open=58975.44 Close=58843.43 | Net=+$1.32 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$130.80 Eq=$117.46
+[2026-12-03 08:47:20 GST | Srv 04:47:20] [LIVE] [INFO] [ORDER_CLOSED] #10262329 SELL 0.01L | Open=58813.43 Close=58704.80 | Net=+$1.08 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$131.88 Eq=$113.97
+[2026-12-03 09:03:04 GST | Srv 05:03:04] [LIVE] [INFO] [ORDER_CLOSED] #10262464 SELL 0.01L | Open=58668.07 Close=58552.65 | Net=+$1.15 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$133.03 Eq=$110.59
+[2026-12-03 09:04:11 GST | Srv 05:04:11] [LIVE] [INFO] [MANUAL_PAUSE] User clicked PAUSE TRADING button. Trading paused! Equity=$110.59 Bal=$133.03 DeletedPend=0 Closed=0
+[2026-12-03 09:18:08 GST | Srv 05:18:08] [LIVE] [INFO] [RESUME_DAY_TRADING] [MANUAL BUTTON CLICK] Resume Trail Step! Base=$105.26 FreshTarget=$109.26 NextStep=$110.26 (+Step=$5.00) Floor=$103.26 (-$2.00) Mult=1
+[2026-12-03 09:18:08 GST | Srv 05:18:08] [LIVE] [INFO] [ORDER_CLOSED] #10262662 SELL 0.01L | Open=58522.65 Close=58513.16 | Net=+$0.10 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$113.13 Eq=$105.20
+[2026-12-03 09:18:08 GST | Srv 05:18:08] [LIVE] [INFO] [ORDER_CLOSED] #10261695 BUY 0.02L | Open=59359.38 Close=58359.38 | Net=-$20.00 [LOSS] | Strat=REENTRY | Reason=STOP_LOSS_HIT | Bal=$113.13 Eq=$105.20
+[2026-12-03 09:22:24 GST | Srv 05:22:24] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$103.12 FreshTarget=$107.12 NextStep=$108.12 (+Step=$5.00) Floor=$101.12 (-$2.00) Mult=1
+[2026-12-03 09:22:24 GST | Srv 05:22:24] [LIVE] [INFO] [ORDER_CLOSED] #10262162 BUY 0.01L | Open=59126.31 Close=58125.31 | Net=-$10.01 [LOSS] | Strat=SSL_LONG | Reason=LOSS_CLOSE_LOGIC | Bal=$103.12 Eq=$103.06
+[2026-12-03 09:22:24 GST | Srv 05:22:24] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$103.06 (SpikeState=0)
+[2026-12-03 09:25:39 GST | Srv 05:25:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.99 CurEq=$105.05 DayBase=$105.11
+[2026-12-03 09:55:39 GST | Srv 05:55:39] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$105.05 FreshTarget=$109.05 NextStep=$110.05 (+Step=$5.00) Floor=$103.05 (-$2.00) Mult=1
+[2026-12-03 09:55:39 GST | Srv 05:55:39] [LIVE] [INFO] [ORDER_CLOSED] #10262935 SELL 0.01L | Open=57995.96 Close=57802.93 | Net=+$1.93 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$105.05 Eq=$104.99
+[2026-12-03 09:55:39 GST | Srv 05:55:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$104.99 (SpikeState=0)
+[2026-12-03 09:58:07 GST | Srv 05:58:07] [LIVE] [INFO] [ORDER_CLOSED] #10263423 SELL 0.01L | Open=57035.85 Close=56935.85 | Net=+$1.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$106.05 Eq=$105.69
+[2026-12-03 10:00:41 GST | Srv 06:00:41] [LIVE] [INFO] [ORDER_CLOSED] #10263430 SELL 0.01L | Open=56900.71 Close=56872.71 | Net=+$0.28 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$106.33 Eq=$104.37
+[2026-12-03 10:07:51 GST | Srv 06:07:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.24 CurEq=$107.23 DayBase=$107.29
+[2026-12-03 10:07:51 GST | Srv 06:07:51] [LIVE] [INFO] [ORDER_CLOSED] #10263498 SELL 0.01L | Open=56675.41 Close=56585.22 | Net=+$0.90 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$107.23 Eq=$107.23
+[2026-12-03 10:09:29 GST | Srv 06:09:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$107.10 (SpikeState=0)
+[2026-12-03 10:17:45 GST | Srv 06:17:45] [LIVE] [INFO] [ORDER_CLOSED] #10263663 SELL 0.02L | Open=56342.07 Close=56069.41 | Net=+$5.45 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$112.68 Eq=$112.68
+[2026-12-03 10:17:45 GST | Srv 06:17:45] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+5.58 CurEq=$112.68 DayBase=$112.87
+[2026-12-03 10:17:46 GST | Srv 06:17:46] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$112.55 (SpikeState=0)
+[2026-12-03 10:21:35 GST | Srv 06:21:35] [LIVE] [INFO] [ORDER_CLOSED] #10263813 SELL 0.01L | Open=55984.24 Close=56919.61 | Net=-$9.36 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$103.32 Eq=$93.96
+[2026-12-03 10:21:35 GST | Srv 06:21:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-18.59 CurEq=$93.96 DayBase=$94.28
+[2026-12-03 10:23:40 GST | Srv 06:23:40] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:23:40 GST | Srv 06:23:40] [LIVE] [INFO] [ORDER_CLOSED] #10263897 SELL 0.01L | Open=55984.24 Close=57093.67 | Net=-$11.10 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$92.22 Eq=$92.22
+[2026-12-03 10:23:40 GST | Srv 06:23:40] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:24:13 GST | Srv 06:24:13] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:24:34 GST | Srv 06:24:34] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:24:40 GST | Srv 06:24:40] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:25:20 GST | Srv 06:25:20] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:25:43 GST | Srv 06:25:43] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:25:53 GST | Srv 06:25:53] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:25:55 GST | Srv 06:25:55] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:26:00 GST | Srv 06:26:00] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:26:57 GST | Srv 06:26:57] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:27:08 GST | Srv 06:27:08] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:27:09 GST | Srv 06:27:09] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:27:17 GST | Srv 06:27:17] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:27:17 GST | Srv 06:27:17] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$92.22 FreshTarget=$96.22 NextStep=$97.22 (+Step=$5.00) Floor=$90.22 (-$2.00) Mult=1
+[2026-12-03 10:41:05 GST | Srv 06:41:05] [LIVE] [INFO] [SESSION_END] Reason=9 (Terminal closed) | DailyErrors=0 | SessionErrors=0 | Bal=$92.22 | Eq=$92.22 | OpenOrds=0
+[2026-12-03 10:41:05 GST | Srv 06:41:05] [LIVE] [ERROR] [Err=6: No connection with trade server] Op=ConnectionMonitor | Ticket=N/A | Bid=57316.47 Ask=57322.87 Spr=640 | Bal=$92.22 Eq=$92.22 FreeMgn=$92.22 OpenOrds=0 | Conn=N TradeOK=Y | Details=Lost connection to broker trade server (Exness-Real38)
+[2026-12-03 10:41:22 GST | Srv 06:41:22] [LIVE] [INFO] [SESSION_START] Date=2026-12-03 | Version=FINAL V-SMALL-2008 - CLOSE ORDERS ON CIRCLE  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-03 10:41:22 GST | Srv 06:41:22] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$92.22 | Eq=$92.22 | FreeMgn=$92.22
+[2026-12-03 10:41:22 GST | Srv 06:41:22] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-03 10:41:22 GST | Srv 06:41:22] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Summary.txt
+[2026-12-03 10:41:22 GST | Srv 06:41:22] [LIVE] [INFO] [INIT_COMPLETE] Logger ready (LIVE) | Existing history skipped=27 | OpenOrders=0
+[2026-12-03 10:47:07 GST | Srv 06:47:07] [LIVE] [INFO] [ORDER_CLOSED] #10264324 SELL 0.01L | Open=57260.72 Close=57082.65 | Net=+$1.78 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=STEP_TRAILING_SL_PROFIT | Bal=$94.00 Eq=$94.00
+[2026-12-03 10:47:30 GST | Srv 06:47:30] [LIVE] [INFO] [ORDER_CLOSED] #10264548 SELL 0.01L | Open=57052.65 Close=57011.56 | Net=+$0.41 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$94.41 Eq=$94.41
+[2026-12-03 10:48:20 GST | Srv 06:48:20] [LIVE] [INFO] [ORDER_CLOSED] #10264559 SELL 0.01L | Open=56981.56 Close=56943.16 | Net=+$0.39 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$94.80 Eq=$94.80
+[2026-12-03 10:49:22 GST | Srv 06:49:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$95.00 (SpikeState=0)
+[2026-12-03 10:49:26 GST | Srv 06:49:26] [LIVE] [INFO] [ORDER_CLOSED] #10264575 SELL 0.01L | Open=56913.16 Close=56841.35 | Net=+$0.72 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$95.52 Eq=$95.92
+[2026-12-03 11:03:11 GST | Srv 07:03:11] [LIVE] [INFO] [ORDER_CLOSED] #10264593 SELL 0.01L | Open=56876.59 Close=56737.29 | Net=+$1.40 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$96.92 Eq=$96.92
+[2026-12-03 11:03:11 GST | Srv 07:03:11] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.92 CurEq=$96.92 DayBase=$94.14
+[2026-12-03 11:03:39 GST | Srv 07:03:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$96.83 (SpikeState=0)
+[2026-12-03 11:04:33 GST | Srv 07:04:33] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.75 CurEq=$98.58 DayBase=$95.89
+[2026-12-03 11:04:33 GST | Srv 07:04:33] [LIVE] [INFO] [ORDER_CLOSED] #10264922 SELL 0.02L | Open=56591.28 Close=56508.59 | Net=+$1.66 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$98.58 Eq=$98.58
+[2026-12-03 11:06:19 GST | Srv 07:06:19] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$98.45 (SpikeState=0)
+[2026-12-03 11:19:39 GST | Srv 07:19:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.35 CurEq=$100.80 DayBase=$98.24
+[2026-12-03 11:19:39 GST | Srv 07:19:39] [LIVE] [INFO] [ORDER_CLOSED] #10264998 SELL 0.02L | Open=56398.16 Close=56287.18 | Net=+$2.22 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$100.80 Eq=$100.80
+[2026-12-03 11:25:54 GST | Srv 07:25:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$100.75 (SpikeState=0)
+[2026-12-03 11:27:12 GST | Srv 07:27:12] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.95 CurEq=$99.80 DayBase=$97.29
+[2026-12-03 11:27:12 GST | Srv 07:27:12] [LIVE] [INFO] [ORDER_CLOSED] #10265487 SELL 0.02L | Open=56020.40 Close=56070.40 | Net=-$1.00 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$99.80 Eq=$99.80
+[2026-12-03 11:31:53 GST | Srv 07:31:53] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$99.68 (SpikeState=0)
+[2026-12-03 12:05:02 GST | Srv 08:05:02] [LIVE] [INFO] [ORDER_CLOSED] #10265605 SELL 0.02L | Open=55783.79 Close=56199.33 | Net=-$8.31 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$91.49 Eq=$91.49
+[2026-12-03 12:05:02 GST | Srv 08:05:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-8.19 CurEq=$91.49 DayBase=$89.10
+[2026-12-03 12:46:37 GST | Srv 08:46:37] [LIVE] [INFO] [SESSION_END] Reason=1 (EA removed from chart) | DailyErrors=0 | SessionErrors=0 | Bal=$91.49 | Eq=$91.49 | OpenOrds=0
+[2026-12-03 12:46:41 GST | Srv 08:46:41] [LIVE] [INFO] [SESSION_START] Date=2026-12-03 | Version=FINAL V-SMALL-2009 - Moify only profit ORDERS ON CIRCLE  LESS LOSS with  StopLoss to $1000- NOV Tested with $5000 difference  | Symbol=BTCUSDm | Period=M1 | Magic=6600222
+[2026-12-03 12:46:41 GST | Srv 08:46:41] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$91.49 | Eq=$91.49 | FreeMgn=$91.49
+[2026-12-03 12:46:41 GST | Srv 08:46:41] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2026-12-03 12:46:41 GST | Srv 08:46:41] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2026-12-03_M6600222_Summary.txt
+[2026-12-03 12:46:41 GST | Srv 08:46:41] [LIVE] [INFO] [INIT_COMPLETE] Logger ready (LIVE) | Existing history skipped=36 | OpenOrders=0
+[2026-12-03 13:04:35 GST | Srv 09:04:35] [LIVE] [INFO] [ORDER_CLOSED] #10267035 SELL 0.02L | Open=55888.22 Close=55629.58 | Net=+$5.17 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=PROFIT_CLOSE_LOGIC | Bal=$96.66 Eq=$96.66
+[2026-12-03 13:06:02 GST | Srv 09:06:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$96.81 (SpikeState=0)
+[2026-12-03 13:25:44 GST | Srv 09:25:44] [LIVE] [INFO] [ORDER_CLOSED] #10267344 SELL 0.01L | Open=55598.43 Close=55298.43 | Net=+$3.00 [PROFIT_WIN] | Strat=REENTRY | Reason=STEP_TRAILING_SL_PROFIT | Bal=$99.66 Eq=$101.24
+[2026-12-03 13:29:00 GST | Srv 09:29:00] [LIVE] [INFO] [ORDER_CLOSED] #10267655 SELL 0.02L | Open=55251.11 Close=55171.59 | Net=+$1.59 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$101.25 Eq=$103.23
+[2026-12-03 13:29:01 GST | Srv 09:29:01] [LIVE] [INFO] [ORDER_CLOSED] #10267381 SELL 0.01L | Open=55570.58 Close=55179.90 | Net=+$3.91 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$105.16 Eq=$103.55
+[2026-12-03 13:30:00 GST | Srv 09:30:00] [LIVE] [INFO] [ORDER_CLOSED] #10267721 SELL 0.02L | Open=55085.20 Close=55270.90 | Net=-$3.72 [LOSS] | Strat=OTHER | Reason=15M_PLAN_C_DAY_PROFIT_10PCT | Bal=$101.44 Eq=$101.44
+[2026-12-03 13:30:00 GST | Srv 09:30:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+4.63 CurEq=$101.44 DayBase=$96.12
+[2026-12-03 13:37:50 GST | Srv 09:37:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$101.31 (SpikeState=0)
+[2026-12-03 13:39:10 GST | Srv 09:39:10] [LIVE] [INFO] [ORDER_CLOSED] #10267960 SELL 0.02L | Open=54783.56 Close=54596.33 | Net=+$3.74 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$105.18 Eq=$105.18
+[2026-12-03 13:39:23 GST | Srv 09:39:23] [LIVE] [INFO] [ORDER_CLOSED] #10268002 SELL 0.01L | Open=54574.27 Close=54446.11 | Net=+$1.28 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$106.46 Eq=$114.42
+[2026-12-03 13:39:31 GST | Srv 09:39:31] [LIVE] [INFO] [ORDER_CLOSED] #10268032 SELL 0.04L | Open=54100.02 Close=54126.42 | Net=-$1.06 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$105.40 Eq=$125.95
+[2026-12-03 13:39:38 GST | Srv 09:39:38] [LIVE] [INFO] [ORDER_CLOSED] #10268042 SELL 0.04L | Open=53622.89 Close=53414.84 | Net=+$8.33 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$182.16 Eq=$182.16
+[2026-12-03 13:39:38 GST | Srv 09:39:38] [LIVE] [INFO] [ORDER_CLOSED] #10268021 SELL 0.04L | Open=54256.85 Close=53408.06 | Net=+$33.95 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$182.16 Eq=$182.16
+[2026-12-03 13:39:38 GST | Srv 09:39:38] [LIVE] [INFO] [ORDER_CLOSED] #10268019 SELL 0.03L | Open=54574.27 Close=53425.01 | Net=+$34.48 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$182.16 Eq=$182.16
+[2026-12-03 13:39:51 GST | Srv 09:39:51] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=53853.87 Ask=53860.27 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=53471.18 SL=54477.58 TP=48471.18 Cmt=M7_FALL_SELL
+[2026-12-03 13:42:00 GST | Srv 09:42:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+80.85 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:48 GST | Srv 09:42:48] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:52 GST | Srv 09:42:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:54 GST | Srv 09:42:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:54 GST | Srv 09:42:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:54 GST | Srv 09:42:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:57 GST | Srv 09:42:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:58 GST | Srv 09:42:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:58 GST | Srv 09:42:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:59 GST | Srv 09:42:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:59 GST | Srv 09:42:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:59 GST | Srv 09:42:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:42:59 GST | Srv 09:42:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:42:59 GST | Srv 09:42:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:43:00 GST | Srv 09:43:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:43:00 GST | Srv 09:43:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:43:00 GST | Srv 09:43:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:43:00 GST | Srv 09:43:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:43:01 GST | Srv 09:43:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:43:02 GST | Srv 09:43:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:43:04 GST | Srv 09:43:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:43:04 GST | Srv 09:43:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:44:00 GST | Srv 09:44:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:46:28 GST | Srv 09:46:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:46:28 GST | Srv 09:46:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:46:28 GST | Srv 09:46:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:46:28 GST | Srv 09:46:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:46:29 GST | Srv 09:46:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:46:30 GST | Srv 09:46:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:39 GST | Srv 09:51:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:40 GST | Srv 09:51:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:40 GST | Srv 09:51:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:40 GST | Srv 09:51:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:40 GST | Srv 09:51:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:40 GST | Srv 09:51:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:41 GST | Srv 09:51:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:41 GST | Srv 09:51:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:42 GST | Srv 09:51:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:42 GST | Srv 09:51:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:42 GST | Srv 09:51:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:43 GST | Srv 09:51:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:51:43 GST | Srv 09:51:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:51:59 GST | Srv 09:51:59] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=53063.42 Ask=53069.82 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.02 Px=53217.33 SL=54223.73 TP=48217.33 Cmt=M7_FALL_SELL
+[2026-12-03 13:52:10 GST | Srv 09:52:10] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52854.37 Ask=52860.77 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.02 Px=52986.88 SL=53993.28 TP=47986.88 Cmt=M7_FALL_SELL
+[2026-12-03 13:52:22 GST | Srv 09:52:22] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52603.44 Ask=52609.84 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.04 Px=52770.85 SL=53777.25 TP=47770.85 Cmt=M7_FALL_SELL
+[2026-12-03 13:52:33 GST | Srv 09:52:33] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=53004.44 Ask=53010.84 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52772.74 SL=53779.14 TP=47772.74 Cmt=M7_FALL_SELL
+[2026-12-03 13:52:44 GST | Srv 09:52:44] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52990.37 Ask=52996.77 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52970.23 SL=53976.63 TP=47970.23 Cmt=M7_FALL_SELL
+[2026-12-03 13:52:55 GST | Srv 09:52:55] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52923.96 Ask=52930.36 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52977.96 SL=53984.36 TP=47977.96 Cmt=M7_FALL_SELL
+[2026-12-03 13:53:07 GST | Srv 09:53:07] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52871.14 Ask=52877.54 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52931.88 SL=53938.28 TP=47931.88 Cmt=M7_FALL_SELL
+[2026-12-03 13:53:19 GST | Srv 09:53:19] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52639.69 Ask=52646.09 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52763.97 SL=53770.37 TP=47763.97 Cmt=M7_FALL_SELL
+[2026-12-03 13:53:31 GST | Srv 09:53:31] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52502.36 Ask=52508.76 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.04 Px=52549.45 SL=53555.85 TP=47549.45 Cmt=M7_FALL_SELL
+[2026-12-03 13:53:42 GST | Srv 09:53:42] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52621.87 Ask=52628.27 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.04 Px=52536.37 SL=53542.77 TP=47536.37 Cmt=M7_FALL_SELL
+[2026-12-03 13:53:53 GST | Srv 09:53:53] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52525.04 Ask=52531.44 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52542.66 SL=53549.06 TP=47542.66 Cmt=M7_FALL_SELL
+[2026-12-03 13:54:05 GST | Srv 09:54:05] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52369.98 Ask=52376.38 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52556.66 SL=53563.06 TP=47556.66 Cmt=M7_FALL_SELL
+[2026-12-03 13:54:17 GST | Srv 09:54:17] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52241.52 Ask=52247.92 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.02 Px=52361.47 SL=53367.87 TP=47361.47 Cmt=M7_FALL_SELL
+[2026-12-03 13:54:29 GST | Srv 09:54:29] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52170.53 Ask=52176.93 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.02 Px=52239.67 SL=53246.07 TP=47239.67 Cmt=M7_FALL_SELL
+[2026-12-03 13:54:39 GST | Srv 09:54:39] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52237.85 Ask=52244.25 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.04 Px=52129.44 SL=53135.84 TP=47129.44 Cmt=M7_FALL_SELL
+[2026-12-03 13:54:51 GST | Srv 09:54:51] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52563.69 Ask=52570.09 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52315.54 SL=53321.94 TP=47315.54 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:02 GST | Srv 09:55:02] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52720.69 Ask=52727.09 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52615.69 SL=53622.09 TP=47615.69 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:14 GST | Srv 09:55:14] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52682.39 Ask=52688.79 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52840.43 SL=53846.83 TP=47840.43 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:26 GST | Srv 09:55:26] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52727.05 Ask=52733.45 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52716.53 SL=53722.93 TP=47716.53 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:38 GST | Srv 09:55:38] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=53023.22 Ask=53029.62 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52760.25 SL=53766.65 TP=47760.25 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:38 GST | Srv 09:55:38] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:55:50 GST | Srv 09:55:50] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52992.99 Ask=52999.39 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=53079.95 SL=54086.35 TP=48079.95 Cmt=M7_FALL_SELL
+[2026-12-03 13:55:50 GST | Srv 09:55:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.16 (SpikeState=0)
+[2026-12-03 13:56:01 GST | Srv 09:56:01] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=53090.00 Ask=53096.40 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=52975.20 SL=53981.60 TP=47975.20 Cmt=M7_FALL_SELL
+[2026-12-03 13:56:02 GST | Srv 09:56:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$182.16 DayBase=$176.97
+[2026-12-03 13:56:13 GST | Srv 09:56:13] [LIVE] [ERROR] [Err=136: Off quotes] Op=OrderSend | Ticket=N/A | Bid=52908.94 Ask=52915.34 Spr=640 | Bal=$182.16 Eq=$182.16 FreeMgn=$182.16 OpenOrds=0 | Conn=Y TradeOK=Y | Details=Type=SELL Lots=0.01 Px=53069.15 SL=54075.55 TP=48069.15 Cmt=M7_FALL_SELL
+[2026-12-03 13:56:21 GST | Srv 09:56:21] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.18 (SpikeState=0)
+[2026-12-03 13:57:02 GST | Srv 09:57:02] [LIVE] [INFO] [ORDER_CLOSED] #10268610 SELL 0.01L | Open=52788.01 Close=52714.61 | Net=+$0.73 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$182.89 Eq=$182.67
+[2026-12-03 13:57:25 GST | Srv 09:57:25] [LIVE] [INFO] [ORDER_CLOSED] #10268642 SELL 0.01L | Open=52698.88 Close=52498.88 | Net=+$2.00 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$184.89 Eq=$184.62
+[2026-12-03 13:57:28 GST | Srv 09:57:28] [LIVE] [INFO] [ORDER_CLOSED] #10268675 SELL 0.01L | Open=52474.81 Close=52355.70 | Net=+$1.19 [PROFIT_WIN] | Strat=OTHER | Reason=PROFIT_CLOSE_LOGIC | Bal=$186.08 Eq=$186.08
+[2026-12-03 13:57:28 GST | Srv 09:57:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+3.90 CurEq=$186.08 DayBase=$180.87
+[2026-12-03 13:57:28 GST | Srv 09:57:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$186.01 (SpikeState=0)
+[2026-12-03 13:57:56 GST | Srv 09:57:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-1.13 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 13:57:57 GST | Srv 09:57:57] [LIVE] [INFO] [ORDER_CLOSED] #10268685 SELL 0.01L | Open=52342.14 Close=52461.63 | Net=-$1.20 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$184.88 Eq=$184.88
+[2026-12-03 16:08:59 GST | Srv 12:08:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:08:59 GST | Srv 12:08:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:26 GST | Srv 12:09:26] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:29 GST | Srv 12:09:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:30 GST | Srv 12:09:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:39 GST | Srv 12:09:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:39 GST | Srv 12:09:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:40 GST | Srv 12:09:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:42 GST | Srv 12:09:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:43 GST | Srv 12:09:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:43 GST | Srv 12:09:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:43 GST | Srv 12:09:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:43 GST | Srv 12:09:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:48 GST | Srv 12:09:48] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:09:48 GST | Srv 12:09:48] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:09:48 GST | Srv 12:09:48] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:07 GST | Srv 12:11:07] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:07 GST | Srv 12:11:07] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:16 GST | Srv 12:11:16] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:17 GST | Srv 12:11:17] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:17 GST | Srv 12:11:17] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:18 GST | Srv 12:11:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:18 GST | Srv 12:11:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:18 GST | Srv 12:11:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:27 GST | Srv 12:11:27] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:28 GST | Srv 12:11:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:28 GST | Srv 12:11:28] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:29 GST | Srv 12:11:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:30 GST | Srv 12:11:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:30 GST | Srv 12:11:30] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:50 GST | Srv 12:11:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:50 GST | Srv 12:11:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:57 GST | Srv 12:11:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:58 GST | Srv 12:11:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:59 GST | Srv 12:11:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:11:59 GST | Srv 12:11:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:11:59 GST | Srv 12:11:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:00 GST | Srv 12:12:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:00 GST | Srv 12:12:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:01 GST | Srv 12:12:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:01 GST | Srv 12:12:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:01 GST | Srv 12:12:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:01 GST | Srv 12:12:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:02 GST | Srv 12:12:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:02 GST | Srv 12:12:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:02 GST | Srv 12:12:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:02 GST | Srv 12:12:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:02 GST | Srv 12:12:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:03 GST | Srv 12:12:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:04 GST | Srv 12:12:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:04 GST | Srv 12:12:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:04 GST | Srv 12:12:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:12:04 GST | Srv 12:12:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:12:04 GST | Srv 12:12:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:00 GST | Srv 12:13:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:18 GST | Srv 12:13:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:18 GST | Srv 12:13:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:18 GST | Srv 12:13:18] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:22 GST | Srv 12:13:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:22 GST | Srv 12:13:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:22 GST | Srv 12:13:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:22 GST | Srv 12:13:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:22 GST | Srv 12:13:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:23 GST | Srv 12:13:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:23 GST | Srv 12:13:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:23 GST | Srv 12:13:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:24 GST | Srv 12:13:24] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:25 GST | Srv 12:13:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:25 GST | Srv 12:13:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:25 GST | Srv 12:13:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:25 GST | Srv 12:13:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:13:25 GST | Srv 12:13:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:13:26 GST | Srv 12:13:26] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:14:16 GST | Srv 12:14:16] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:14:16 GST | Srv 12:14:16] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:16:00 GST | Srv 12:16:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:16:20 GST | Srv 12:16:20] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:21:40 GST | Srv 12:21:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:21:40 GST | Srv 12:21:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:21:41 GST | Srv 12:21:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:21:41 GST | Srv 12:21:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:28:14 GST | Srv 12:28:14] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:28:14 GST | Srv 12:28:14] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:45:36 GST | Srv 12:45:36] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:45:36 GST | Srv 12:45:36] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:51 GST | Srv 12:48:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:52 GST | Srv 12:48:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:52 GST | Srv 12:48:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:52 GST | Srv 12:48:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:52 GST | Srv 12:48:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:53 GST | Srv 12:48:53] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:53 GST | Srv 12:48:53] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:53 GST | Srv 12:48:53] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:54 GST | Srv 12:48:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:55 GST | Srv 12:48:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:57 GST | Srv 12:48:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:57 GST | Srv 12:48:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:57 GST | Srv 12:48:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:58 GST | Srv 12:48:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:48:58 GST | Srv 12:48:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:48:59 GST | Srv 12:48:59] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:00 GST | Srv 12:49:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:33 GST | Srv 12:49:33] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:33 GST | Srv 12:49:33] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:34 GST | Srv 12:49:34] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:34 GST | Srv 12:49:34] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:35 GST | Srv 12:49:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:35 GST | Srv 12:49:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:36 GST | Srv 12:49:36] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:37 GST | Srv 12:49:37] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:37 GST | Srv 12:49:37] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:37 GST | Srv 12:49:37] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:37 GST | Srv 12:49:37] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:39 GST | Srv 12:49:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:39 GST | Srv 12:49:39] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:40 GST | Srv 12:49:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:41 GST | Srv 12:49:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:41 GST | Srv 12:49:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:41 GST | Srv 12:49:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:55 GST | Srv 12:49:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 16:49:55 GST | Srv 12:49:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$184.88 (SpikeState=0)
+[2026-12-03 16:49:56 GST | Srv 12:49:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$184.88 DayBase=$179.74
+[2026-12-03 18:06:40 GST | Srv 14:06:40] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$182.42 FreshTarget=$186.42 NextStep=$187.42 (+Step=$5.00) Floor=$180.42 (-$2.00) Mult=1
+[2026-12-03 18:06:40 GST | Srv 14:06:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$182.42 (SpikeState=0)
+[2026-12-03 18:06:41 GST | Srv 14:06:41] [LIVE] [INFO] [ORDER_CLOSED] #10275973 SELL 0.01L | Open=52355.57 Close=52602.31 | Net=-$2.46 [LOSS] | Strat=SSL_SHORT | Reason=LOSS_CLOSE_LOGIC | Bal=$182.42 Eq=$182.42
+[2026-12-03 18:11:27 GST | Srv 14:11:27] [LIVE] [INFO] [ORDER_CLOSED] #10276240 BUY 0.01L | Open=53110.51 Close=53339.90 | Net=+$2.29 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$184.71 Eq=$186.97
+[2026-12-03 18:11:27 GST | Srv 14:11:27] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+4.55 CurEq=$186.97 DayBase=$186.97
+[2026-12-03 18:30:32 GST | Srv 14:30:32] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$187.17 FreshTarget=$191.17 NextStep=$192.17 (+Step=$5.00) Floor=$185.17 (-$2.00) Mult=1
+[2026-12-03 18:30:32 GST | Srv 14:30:32] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$187.17 (SpikeState=0)
+[2026-12-03 18:30:33 GST | Srv 14:30:33] [LIVE] [INFO] [ORDER_CLOSED] #10276406 BUY 0.01L | Open=53110.51 Close=53357.48 | Net=+$2.46 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$187.17 Eq=$187.03
+[2026-12-03 18:31:08 GST | Srv 14:31:08] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$184.69 FreshTarget=$188.69 NextStep=$189.69 (+Step=$5.00) Floor=$182.69 (-$2.00) Mult=1
+[2026-12-03 18:31:08 GST | Srv 14:31:08] [LIVE] [INFO] [ORDER_CLOSED] #10276838 BUY 0.01L | Open=53229.66 Close=52981.95 | Net=-$2.48 [LOSS] | Strat=SSL_LONG | Reason=STOP_LOSS_HIT | Bal=$184.69 Eq=$184.69
+[2026-12-03 18:31:09 GST | Srv 14:31:09] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$184.69 FreshTarget=$188.69 NextStep=$189.69 (+Step=$5.00) Floor=$182.69 (-$2.00) Mult=1
+[2026-12-03 18:34:03 GST | Srv 14:34:03] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$184.69 FreshTarget=$188.69 NextStep=$189.69 (+Step=$5.00) Floor=$182.69 (-$2.00) Mult=1
+[2026-12-03 18:37:01 GST | Srv 14:37:01] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.64 FreshTarget=$190.64 NextStep=$191.64 (+Step=$5.00) Floor=$184.64 (-$2.00) Mult=1
+[2026-12-03 18:37:01 GST | Srv 14:37:01] [LIVE] [INFO] [ORDER_CLOSED] #10276952 BUY 0.01L | Open=53323.78 Close=53518.50 | Net=+$1.95 [PROFIT_WIN] | Strat=SSL_LONG | Reason=STEP_TRAILING_SL_PROFIT | Bal=$186.64 Eq=$186.64
+[2026-12-03 18:37:28 GST | Srv 14:37:28] [LIVE] [INFO] [ORDER_CLOSED] #10277068 BUY 0.01L | Open=53458.88 Close=53442.14 | Net=-$0.17 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$186.47 Eq=$186.47
+[2026-12-03 18:37:34 GST | Srv 14:37:34] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:38 GST | Srv 14:37:38] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:44 GST | Srv 14:37:44] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:51 GST | Srv 14:37:51] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:53 GST | Srv 14:37:53] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:54 GST | Srv 14:37:54] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:55 GST | Srv 14:37:55] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:56 GST | Srv 14:37:56] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:37:58 GST | Srv 14:37:58] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:39:37 GST | Srv 14:39:37] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$186.47 FreshTarget=$190.47 NextStep=$191.47 (+Step=$5.00) Floor=$184.47 (-$2.00) Mult=1
+[2026-12-03 18:44:26 GST | Srv 14:44:26] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-9.85 CurEq=$176.62 DayBase=$176.62
+[2026-12-03 18:44:26 GST | Srv 14:44:26] [LIVE] [INFO] [RESUME_DAY_TRADING] [CIRCLE SIGNAL CREATED (RED EQH-R CIRCLE @ 53690.71)] Resume Trail Step! Base=$176.62 FreshTarget=$180.62 NextStep=$181.62 (+Step=$5.00) Floor=$174.62 (-$2.00) Mult=1
+[2026-12-03 18:44:26 GST | Srv 14:44:26] [LIVE] [INFO] [ORDER_CLOSED] #10277165 BUY 0.01L | Open=53630.87 Close=52646.33 | Net=-$9.85 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$176.62 Eq=$176.62
+[2026-12-03 18:46:08 GST | Srv 14:46:08] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$176.62 (SpikeState=2)
+[2026-12-03 18:48:07 GST | Srv 14:48:07] [LIVE] [INFO] [ORDER_CLOSED] #10277437 SELL 0.01L | Open=52487.88 Close=52413.14 | Net=+$0.75 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$177.37 Eq=$172.25
+[2026-12-03 18:48:21 GST | Srv 14:48:21] [LIVE] [INFO] [ORDER_CLOSED] #10277444 SELL 0.01L | Open=52516.20 Close=52421.53 | Net=+$0.94 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$178.31 Eq=$171.33
+[2026-12-03 18:52:39 GST | Srv 14:52:39] [LIVE] [INFO] [ORDER_CLOSED] #10277561 SELL 0.01L | Open=52482.65 Close=52389.30 | Net=+$0.94 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$179.25 Eq=$169.56
+[2026-12-03 18:53:12 GST | Srv 14:53:12] [LIVE] [INFO] [ORDER_CLOSED] #10277450 SELL 0.02L | Open=52333.66 Close=52329.12 | Net=+$0.09 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$179.34 Eq=$173.18
+[2026-12-03 18:54:31 GST | Srv 14:54:31] [LIVE] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.13, SpikeDir=-1)
+[2026-12-03 18:54:31 GST | Srv 14:54:31] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=-16.00 CurEq=$160.62 DayBase=$160.62
+[2026-12-03 18:54:32 GST | Srv 14:54:32] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$160.34 (SpikeState=2)
+[2026-12-03 18:54:34 GST | Srv 14:54:34] [LIVE] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.02, SpikeDir=-1)
+[2026-12-03 18:54:34 GST | Srv 14:54:34] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.12 CurEq=$160.46 DayBase=$160.74
+[2026-12-03 18:54:35 GST | Srv 14:54:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$160.25 (SpikeState=2)
+[2026-12-03 18:54:35 GST | Srv 14:54:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.08, SpikeDir=-1)
+[2026-12-03 18:54:35 GST | Srv 14:54:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.30 CurEq=$160.55 DayBase=$161.04
+[2026-12-03 18:54:49 GST | Srv 14:54:49] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$159.50 (SpikeState=2)
+[2026-12-03 18:54:50 GST | Srv 14:54:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.03, SpikeDir=-1)
+[2026-12-03 18:54:50 GST | Srv 14:54:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.09 CurEq=$159.59 DayBase=$161.13
+[2026-12-03 18:54:52 GST | Srv 14:54:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$159.51 (SpikeState=2)
+[2026-12-03 18:54:57 GST | Srv 14:54:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_OPP_LOSS] Continuing DayProfit for opposite loss ($-0.25, SpikeDir=-1)
+[2026-12-03 18:54:57 GST | Srv 14:54:57] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (OppLoss) | SpikeDelta=+0.52 CurEq=$160.03 DayBase=$161.65
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$157.48 FreshTarget=$161.48 NextStep=$162.48 (+Step=$5.00) Floor=$155.48 (-$2.00) Mult=1
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$157.48 (SpikeState=2)
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [ORDER_CLOSED] #10277667 SELL 0.01L | Open=52488.49 Close=52579.67 | Net=-$0.92 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$157.48 Eq=$157.27
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [ORDER_CLOSED] #10277664 BUY 0.02L | Open=52570.93 Close=52574.14 | Net=+$0.06 [PROFIT_WIN] | Strat=SSL_LONG | Reason=PROFIT_CLOSE_LOGIC | Bal=$157.48 Eq=$157.27
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [ORDER_CLOSED] #10277628 SELL 0.01L | Open=52316.40 Close=52614.73 | Net=-$2.99 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$157.48 Eq=$157.16
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [ORDER_CLOSED] #10277484 SELL 0.02L | Open=52192.62 Close=52621.94 | Net=-$8.59 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$157.48 Eq=$157.16
+[2026-12-03 19:17:15 GST | Srv 15:17:15] [LIVE] [INFO] [ORDER_CLOSED] #10277387 SELL 0.02L | Open=52147.32 Close=52618.38 | Net=-$9.42 [LOSS] | Strat=OTHER | Reason=LOSS_CLOSE_LOGIC | Bal=$157.48 Eq=$156.98
+[2026-12-03 19:18:55 GST | Srv 15:18:55] [LIVE] [INFO] [ORDER_CLOSED] #10278254 BUY 0.01L | Open=53338.60 Close=53725.18 | Net=+$3.86 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$161.34 Eq=$165.27
+[2026-12-03 19:18:55 GST | Srv 15:18:55] [LIVE] [INFO] [RESUME_DAY_TRADING] [CIRCLE SIGNAL CREATED (GREEN EQL-G CIRCLE @ 52134.99)] Resume Trail Step! Base=$165.60 FreshTarget=$169.60 NextStep=$170.60 (+Step=$5.00) Floor=$163.60 (-$2.00) Mult=1
+[2026-12-03 19:18:56 GST | Srv 15:18:56] [LIVE] [INFO] [ORDER_CLOSED] #10278297 BUY 0.01L | Open=53338.60 Close=53764.52 | Net=+$4.26 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$165.60 Eq=$165.34
+[2026-12-03 19:18:59 GST | Srv 15:18:59] [LIVE] [INFO] [ORDER_CLOSED] #10278300 BUY 0.04L | Open=53760.96 Close=53758.69 | Net=-$0.09 [LOSS] | Strat=OTHER | Reason=STOP_LOSS_HIT | Bal=$165.51 Eq=$165.51
+[2026-12-03 19:21:03 GST | Srv 15:21:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.09 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:21:04 GST | Srv 15:21:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:21:04 GST | Srv 15:21:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:21:04 GST | Srv 15:21:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:21:07 GST | Srv 15:21:07] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:21:08 GST | Srv 15:21:08] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:21:40 GST | Srv 15:21:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:21:46 GST | Srv 15:21:46] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:00 GST | Srv 15:22:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:00 GST | Srv 15:22:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:01 GST | Srv 15:22:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:01 GST | Srv 15:22:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:02 GST | Srv 15:22:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:02 GST | Srv 15:22:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:02 GST | Srv 15:22:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:02 GST | Srv 15:22:02] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:03 GST | Srv 15:22:03] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:08 GST | Srv 15:22:08] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:14 GST | Srv 15:22:14] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:19 GST | Srv 15:22:19] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:19 GST | Srv 15:22:19] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:20 GST | Srv 15:22:20] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:20 GST | Srv 15:22:20] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:20 GST | Srv 15:22:20] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:20 GST | Srv 15:22:20] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:21 GST | Srv 15:22:21] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:22 GST | Srv 15:22:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:22 GST | Srv 15:22:22] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:23 GST | Srv 15:22:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:23 GST | Srv 15:22:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:23 GST | Srv 15:22:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:23 GST | Srv 15:22:23] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:24 GST | Srv 15:22:24] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:24 GST | Srv 15:22:24] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:24 GST | Srv 15:22:24] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:25 GST | Srv 15:22:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:25 GST | Srv 15:22:25] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:26 GST | Srv 15:22:26] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:26 GST | Srv 15:22:26] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:27 GST | Srv 15:22:27] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:27 GST | Srv 15:22:27] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:33 GST | Srv 15:22:33] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:33 GST | Srv 15:22:33] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:35 GST | Srv 15:22:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:22:35 GST | Srv 15:22:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:22:35 GST | Srv 15:22:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.51 (SpikeState=2)
+[2026-12-03 19:23:00 GST | Srv 15:23:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$165.51 DayBase=$165.51
+[2026-12-03 19:28:07 GST | Srv 15:28:07] [LIVE] [INFO] [RESUME_DAY_TRADING] [TYPE3 SPIKE DETECTED (Fast 5-Min / Climax EMA Distance Expansion)] Resume Trail Step! Base=$163.45 FreshTarget=$167.45 NextStep=$168.45 (+Step=$5.00) Floor=$161.45 (-$2.00) Mult=1
+[2026-12-03 19:28:07 GST | Srv 15:28:07] [LIVE] [INFO] [ORDER_CLOSED] #10278449 SELL 0.01L | Open=53349.94 Close=53555.59 | Net=-$2.06 [LOSS] | Strat=SSL_SHORT | Reason=LOSS_CLOSE_LOGIC | Bal=$163.45 Eq=$163.45
+[2026-12-03 19:28:07 GST | Srv 15:28:07] [LIVE] [INFO] [RESUME_DAY_TRADING] [CIRCLE SIGNAL CREATED (GREEN EQL-G CIRCLE @ 52134.99)] Resume Trail Step! Base=$163.45 FreshTarget=$167.45 NextStep=$168.45 (+Step=$5.00) Floor=$161.45 (-$2.00) Mult=1
+[2026-12-03 19:33:04 GST | Srv 15:33:04] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$163.32 (SpikeState=2)
+[2026-12-03 19:33:14 GST | Srv 15:33:14] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.48 CurEq=$164.80 DayBase=$164.93
+[2026-12-03 19:33:15 GST | Srv 15:33:15] [LIVE] [INFO] [ORDER_CLOSED] #10278668 BUY 0.02L | Open=54117.06 Close=54184.36 | Net=+$1.35 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$164.80 Eq=$164.80
+[2026-12-03 19:34:13 GST | Srv 15:34:13] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$164.67 (SpikeState=2)
+[2026-12-03 19:34:32 GST | Srv 15:34:32] [LIVE] [INFO] [ORDER_CLOSED] #10278695 BUY 0.02L | Open=54245.77 Close=54349.61 | Net=+$2.07 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$166.87 Eq=$166.87
+[2026-12-03 19:34:51 GST | Srv 15:34:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.20 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:52 GST | Srv 15:34:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:52 GST | Srv 15:34:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:52 GST | Srv 15:34:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:55 GST | Srv 15:34:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:56 GST | Srv 15:34:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:56 GST | Srv 15:34:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:56 GST | Srv 15:34:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:34:56 GST | Srv 15:34:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.87 (SpikeState=2)
+[2026-12-03 19:34:58 GST | Srv 15:34:58] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$166.87 DayBase=$167.13
+[2026-12-03 19:58:54 GST | Srv 15:58:54] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.80 (SpikeState=2)
+[2026-12-03 20:00:01 GST | Srv 16:00:01] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$165.42 (SpikeState=2)
+[2026-12-03 20:02:05 GST | Srv 16:02:05] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+1.60 CurEq=$167.02 DayBase=$168.47
+[2026-12-03 20:02:05 GST | Srv 16:02:05] [LIVE] [INFO] [ORDER_CLOSED] #10279301 BUY 0.01L | Open=54729.51 Close=54744.86 | Net=+$0.15 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$167.02 Eq=$167.02
+[2026-12-03 20:05:29 GST | Srv 16:05:29] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$166.89 (SpikeState=2)
+[2026-12-03 20:48:38 GST | Srv 16:48:38] [LIVE] [INFO] [ORDER_CLOSED] #10279505 BUY 0.01L | Open=54992.91 Close=54086.68 | Net=-$9.06 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$157.96 Eq=$148.96
+[2026-12-03 20:48:38 GST | Srv 16:48:38] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-17.90 CurEq=$148.99 DayBase=$150.57
+[2026-12-03 21:46:25 GST | Srv 17:46:25] [LIVE] [INFO] [ORDER_CLOSED] #10280299 BUY 0.01L | Open=54992.91 Close=52959.78 | Net=-$20.33 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STOP_LOSS_HIT | Bal=$137.63 Eq=$137.63
+[2026-12-03 22:02:23 GST | Srv 18:02:23] [LIVE] [INFO] [ORDER_CLOSED] #10281312 SELL 0.02L | Open=52933.96 Close=52660.84 | Net=+$5.46 [PROFIT_WIN] | Strat=SSL_SHORT | Reason=PROFIT_CLOSE_LOGIC | Bal=$143.09 Eq=$143.09
+[2026-12-03 22:05:49 GST | Srv 18:05:49] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$144.97 (SpikeState=2)
+[2026-12-03 22:11:11 GST | Srv 18:11:11] [LIVE] [INFO] [ORDER_CLOSED] #10281643 SELL 0.02L | Open=52247.32 Close=52244.32 | Net=+$0.06 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$143.15 Eq=$153.69
+[2026-12-03 22:11:11 GST | Srv 18:11:11] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+8.81 CurEq=$153.78 DayBase=$159.38
+[2026-12-03 22:11:11 GST | Srv 18:11:11] [LIVE] [INFO] [ORDER_CLOSED] #10281549 SELL 0.01L | Open=52511.02 Close=52244.46 | Net=+$2.67 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$145.82 Eq=$153.81
+[2026-12-03 22:11:21 GST | Srv 18:11:21] [LIVE] [INFO] [ORDER_CLOSED] #10281483 SELL 0.02L | Open=52630.84 Close=52251.04 | Net=+$7.60 [PROFIT_WIN] | Strat=REENTRY | Reason=PROFIT_CLOSE_LOGIC | Bal=$153.42 Eq=$153.42
+[2026-12-03 22:11:34 GST | Srv 18:11:34] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$153.29 (SpikeState=2)
+[2026-12-03 22:13:22 GST | Srv 18:13:22] [LIVE] [INFO] [ORDER_CLOSED] #10281703 SELL 0.01L | Open=51907.42 Close=51913.90 | Net=-$0.07 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=LOSS_CLOSE_LOGIC | Bal=$153.35 Eq=$158.15
+[2026-12-03 22:13:30 GST | Srv 18:13:30] [LIVE] [INFO] [ORDER_CLOSED] #10281708 SELL 0.01L | Open=51907.42 Close=51957.42 | Net=-$0.50 [LOSS] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STOP_LOSS_HIT | Bal=$152.85 Eq=$156.50
+[2026-12-03 22:13:36 GST | Srv 18:13:36] [LIVE] [INFO] [ORDER_CLOSED] #10281661 SELL 0.01L | Open=52107.99 Close=51906.21 | Net=+$2.02 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$154.87 Eq=$157.17
+[2026-12-03 22:13:40 GST | Srv 18:13:40] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+3.57 CurEq=$156.86 DayBase=$162.95
+[2026-12-03 22:13:44 GST | Srv 18:13:44] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$156.91 (SpikeState=2)
+[2026-12-03 22:13:45 GST | Srv 18:13:45] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.02 CurEq=$156.89 DayBase=$162.93
+[2026-12-03 22:13:47 GST | Srv 18:13:47] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$156.92 (SpikeState=2)
+[2026-12-03 22:13:47 GST | Srv 18:13:47] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=-0.03 CurEq=$156.89 DayBase=$162.90
+[2026-12-03 22:13:48 GST | Srv 18:13:48] [LIVE] [INFO] [ORDER_CLOSED] #10281719 SELL 0.01L | Open=52107.99 Close=51915.82 | Net=+$1.92 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$156.79 Eq=$156.79
+[2026-12-03 22:13:56 GST | Srv 18:13:56] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$156.79 (SpikeState=2)
+[2026-12-03 22:14:00 GST | Srv 18:14:00] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$156.79 DayBase=$162.90
+[2026-12-03 22:18:35 GST | Srv 18:18:35] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$156.66 (SpikeState=2)
+[2026-12-03 22:20:43 GST | Srv 18:20:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.20 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:20:43 GST | Srv 18:20:43] [LIVE] [INFO] [ORDER_CLOSED] #10281822 SELL 0.02L | Open=51724.51 Close=51621.20 | Net=+$2.07 [PROFIT_WIN] | Strat=OTHER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$158.86 Eq=$158.86
+[2026-12-03 22:21:41 GST | Srv 18:21:41] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:42 GST | Srv 18:21:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:42 GST | Srv 18:21:42] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:43 GST | Srv 18:21:43] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:49 GST | Srv 18:21:49] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:50 GST | Srv 18:21:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:50 GST | Srv 18:21:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:50 GST | Srv 18:21:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:50 GST | Srv 18:21:50] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:51 GST | Srv 18:21:51] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:52 GST | Srv 18:21:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 22:21:52 GST | Srv 18:21:52] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+0.00 CurEq=$158.86 DayBase=$165.10
+[2026-12-03 22:21:55 GST | Srv 18:21:55] [LIVE] [INFO] [DAY_PROFIT_SPIKE_PAUSE] Paused DayProfit at Eq=$158.86 (SpikeState=2)
+[2026-12-03 23:18:27 GST | Srv 19:18:27] [LIVE] [INFO] [ORDER_CLOSED] #10281912 SELL 0.01L | Open=51477.76 Close=51408.65 | Net=+$0.69 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=PROFIT_CLOSE_LOGIC | Bal=$159.55 Eq=$161.51
+[2026-12-03 23:18:27 GST | Srv 19:18:27] [LIVE] [INFO] [DAY_PROFIT_SPIKE_RESUME] Resumed DayProfit (SpikeEnd) | SpikeDelta=+2.65 CurEq=$161.51 DayBase=$167.75
+[2026-12-03 23:18:28 GST | Srv 19:18:28] [LIVE] [INFO] [ORDER_CLOSED] #10282822 SELL 0.03L | Open=51477.76 Close=51445.57 | Net=+$0.96 [PROFIT_WIN] | Strat=PARTIAL_CLOSE_RUNNER | Reason=STEP_TRAILING_SL_PROFIT | Bal=$160.51 Eq=$160.51
+[2026-12-04 00:00:00 GST | Srv 20:00:00] [LIVE] [INFO] [DAILY_ROLLOVER] Day ended (2026-12-03 -> 2026-12-04) | Errors Today=24 | Bal=$160.51 Eq=$160.51
