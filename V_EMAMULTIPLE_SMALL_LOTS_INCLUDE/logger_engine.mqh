@@ -2012,7 +2012,10 @@ void ProcessOrderLoggerTick()
         {
          if(!OrderSelect(h, SELECT_BY_POS, MODE_HISTORY))
             continue;
-         if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         if(OrderSymbol() != Symbol())
+            continue;
+         int hMagic = OrderMagicNumber();
+         if(hMagic != MagicNumber && (IsTesting() || IsOptimization() || hMagic != 0))
             continue;
          int oType = OrderType();
          if(oType != OP_BUY && oType != OP_SELL)
@@ -2053,17 +2056,20 @@ void LogClosedOrderRecord(int ticket)
    double netProfit  = grossProfit + swap + comm;
    double durMin     = (closeTime > openTime) ? ((closeTime - openTime) / 60.0) : 0.0;
    string rawComment = OrderComment();
+   bool   isManualTrade = (OrderMagicNumber() == 0);
 
-   string strategy = CategorizeOrderStrategy(ticket, rawComment);
-   string reason   = DetermineOrderCloseReason(ticket, rawComment, openPrice, closePrice, sl, tp, netProfit, strategy);
+   string strategy = isManualTrade ? "MANUAL" : CategorizeOrderStrategy(ticket, rawComment);
+   string reason   = isManualTrade
+                     ? (((StringFind(rawComment, "[sl]") >= 0) ? "MANUAL_SL" : ((StringFind(rawComment, "[tp]") >= 0) ? "MANUAL_TP" : "MANUAL_CLOSE")) + " [Manual Magic=0]")
+                     : DetermineOrderCloseReason(ticket, rawComment, openPrice, closePrice, sl, tp, netProfit, strategy);
 
    int parentTicket = 0;
-   if(StringFind(strategy, "RECOVERY") >= 0)
+   if(!isManualTrade && StringFind(strategy, "RECOVERY") >= 0)
       parentTicket = GetRecoveryOrderParentTicket(ticket, rawComment);
 
    double basketNet = 0.0;
    int recTicket = 0;
-   bool wasRescuedInBasket = IsTicketRescuedInProfitableBasket(ticket, basketNet, recTicket);
+   bool wasRescuedInBasket = isManualTrade ? false : IsTicketRescuedInProfitableBasket(ticket, basketNet, recTicket);
 
    string outcome = "BREAKEVEN";
    if(wasRescuedInBasket)
@@ -2073,7 +2079,9 @@ void LogClosedOrderRecord(int ticket)
    else if(netProfit < -0.05)
       outcome = "LOSS";
 
-   string lossExplanation = ExplainLossReasonWithinTick(ticket, netProfit, reason, openPrice, closePrice, sl, tp, strategy, rawComment);
+   string lossExplanation = isManualTrade
+                            ? StringFormat("Manual trade (Magic=0, %s)", (netProfit >= 0 ? "Profit/BE" : "Loss"))
+                            : ExplainLossReasonWithinTick(ticket, netProfit, reason, openPrice, closePrice, sl, tp, strategy, rawComment);
 
    double openEmaDist = 0.0;
    int    openEmaDir  = 0;
@@ -2086,7 +2094,7 @@ void LogClosedOrderRecord(int ticket)
    string lastModReason = "";
    string modTrail      = "";
 
-   int aIdx = FindActiveOrderLogIndex(ticket);
+   int aIdx = isManualTrade ? -1 : FindActiveOrderLogIndex(ticket);
    if(aIdx >= 0)
      {
       openEmaDist   = g_activeOrderLogInfo[aIdx].openEmaDist;
@@ -2100,10 +2108,18 @@ void LogClosedOrderRecord(int ticket)
       lastModReason = g_activeOrderLogInfo[aIdx].lastModReason;
       modTrail      = g_activeOrderLogInfo[aIdx].modTrail;
      }
-   if(createCaller == "" || createReason == "")
-      DeriveOrderCreateContextFromComment(rawComment, oType, createCaller, createReason);
-   if(parentTicket <= 0)
-      parentTicket = ExtractParentTicketFromComment(rawComment);
+   if(isManualTrade)
+     {
+      createCaller = "MANUAL";
+      createReason = (rawComment != "" ? rawComment : "Manual trade (Magic=0)");
+     }
+   else
+     {
+      if(createCaller == "" || createReason == "")
+         DeriveOrderCreateContextFromComment(rawComment, oType, createCaller, createReason);
+      if(parentTicket <= 0)
+         parentTicket = ExtractParentTicketFromComment(rawComment);
+     }
 
    double closeEma = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 0);
    double closeEmaDist = (closeEma > 0.0) ? MathAbs(closePrice - closeEma) : 0.0;
@@ -2113,67 +2129,73 @@ void LogClosedOrderRecord(int ticket)
    if(flipTime == 0) flipTime = GetActualEmaFlipTime(EMADirection);
    int flipElapsedMin = (flipTime > 0 && closeTime >= flipTime) ? (int)((closeTime - flipTime) / 60) : 0;
 
-   string closingFunction = GetClosingFunctionName(reason, strategy);
-   string closeCaller = GetOrderCloseCaller(ticket);
-   if(closeCaller == "" && lastModCaller != "" &&
+   string closingFunction = isManualTrade
+                            ? ((StringFind(rawComment, "[sl]") >= 0) ? "MANUAL_SL" : ((StringFind(rawComment, "[tp]") >= 0) ? "MANUAL_TP" : "MANUAL_CLOSE"))
+                            : GetClosingFunctionName(reason, strategy);
+   string closeCaller = isManualTrade ? "MANUAL" : GetOrderCloseCaller(ticket);
+   if(!isManualTrade && closeCaller == "" && lastModCaller != "" &&
       (StringFind(reason, "STEP_TRAILING_SL") == 0 || StringFind(reason, "STOP_LOSS_HIT") == 0 || StringFind(reason, "TAKE_PROFIT_HIT") == 0))
       closeCaller = lastModCaller;
    if(closeCaller == "" && StringFind(reason, "[By:") < 0)
       closeCaller = closingFunction;
 
    string lifecycleNote = AppendTrailStep(modTrail, "Closed:" + closeCaller + "(" + closingFunction + ")");
+   string loggedComment = isManualTrade ? (rawComment == "" ? "MANUAL" : ("MANUAL " + rawComment)) : rawComment;
 
-   g_cumAccountNetUSD += netProfit;
    double funcCumNet = 0.0;
-   if(closingFunction == "STEP_TRAILING_PROFIT")
+   if(!isManualTrade)
      {
-      g_cumFuncNet_StepTrailProfit += netProfit;
-      funcCumNet = g_cumFuncNet_StepTrailProfit;
-     }
-   else if(closingFunction == "SELL_BASKET_CLOSE")
-     {
-      g_cumFuncNet_SellBasket += netProfit;
-      funcCumNet = g_cumFuncNet_SellBasket;
-     }
-   else if(closingFunction == "BUY_BASKET_CLOSE")
-     {
-      g_cumFuncNet_BuyBasket += netProfit;
-      funcCumNet = g_cumFuncNet_BuyBasket;
-     }
-   else if(closingFunction == "COMBINATION_PROFIT_CLOSE")
-     {
-      g_cumFuncNet_Combination += netProfit;
-      funcCumNet = g_cumFuncNet_Combination;
-     }
-   else if(closingFunction == "RECOVERY_BASKET_CLOSE")
-     {
-      g_cumFuncNet_RecoveryBasket += netProfit;
-      funcCumNet = g_cumFuncNet_RecoveryBasket;
-     }
-   else if(closingFunction == "BREAKEVEN_TRAILING_STOP")
-     {
-      g_cumFuncNet_BreakevenSL += netProfit;
-      funcCumNet = g_cumFuncNet_BreakevenSL;
-     }
-   else if(closingFunction == "STOP_LOSS_HIT")
-     {
-      g_cumFuncNet_StopLossHit += netProfit;
-      funcCumNet = g_cumFuncNet_StopLossHit;
-     }
-   else if(closingFunction == "LOSS_CLOSE_LOGIC")
-     {
-      g_cumFuncNet_LossCloseLogic += netProfit;
-      funcCumNet = g_cumFuncNet_LossCloseLogic;
-     }
-   else if(closingFunction == "PARTIAL_CLOSE_RUNNER")
-     {
-      g_cumFuncNet_RunnerProtect += netProfit;
-      funcCumNet = g_cumFuncNet_RunnerProtect;
-     }
-   else
-     {
-      g_cumFuncNet_Other += netProfit;
-      funcCumNet = g_cumFuncNet_Other;
+      g_cumAccountNetUSD += netProfit;
+      if(closingFunction == "STEP_TRAILING_PROFIT")
+        {
+         g_cumFuncNet_StepTrailProfit += netProfit;
+         funcCumNet = g_cumFuncNet_StepTrailProfit;
+        }
+      else if(closingFunction == "SELL_BASKET_CLOSE")
+        {
+         g_cumFuncNet_SellBasket += netProfit;
+         funcCumNet = g_cumFuncNet_SellBasket;
+        }
+      else if(closingFunction == "BUY_BASKET_CLOSE")
+        {
+         g_cumFuncNet_BuyBasket += netProfit;
+         funcCumNet = g_cumFuncNet_BuyBasket;
+        }
+      else if(closingFunction == "COMBINATION_PROFIT_CLOSE")
+        {
+         g_cumFuncNet_Combination += netProfit;
+         funcCumNet = g_cumFuncNet_Combination;
+        }
+      else if(closingFunction == "RECOVERY_BASKET_CLOSE")
+        {
+         g_cumFuncNet_RecoveryBasket += netProfit;
+         funcCumNet = g_cumFuncNet_RecoveryBasket;
+        }
+      else if(closingFunction == "BREAKEVEN_TRAILING_STOP")
+        {
+         g_cumFuncNet_BreakevenSL += netProfit;
+         funcCumNet = g_cumFuncNet_BreakevenSL;
+        }
+      else if(closingFunction == "STOP_LOSS_HIT")
+        {
+         g_cumFuncNet_StopLossHit += netProfit;
+         funcCumNet = g_cumFuncNet_StopLossHit;
+        }
+      else if(closingFunction == "LOSS_CLOSE_LOGIC")
+        {
+         g_cumFuncNet_LossCloseLogic += netProfit;
+         funcCumNet = g_cumFuncNet_LossCloseLogic;
+        }
+      else if(closingFunction == "PARTIAL_CLOSE_RUNNER")
+        {
+         g_cumFuncNet_RunnerProtect += netProfit;
+         funcCumNet = g_cumFuncNet_RunnerProtect;
+        }
+      else
+        {
+         g_cumFuncNet_Other += netProfit;
+         funcCumNet = g_cumFuncNet_Other;
+        }
      }
 
    // CSV Columns: Ticket..OscillationRegime,CreateCaller,CreateReason,InitialSL,InitialTP,ModCount,LastModifyCaller,LastModifyReason,LifecycleNote
@@ -2191,7 +2213,7 @@ void LogClosedOrderRecord(int ticket)
                                  SanitizeCsvField(reason), SanitizeCsvField(lossExplanation),
                                  (wasRescuedInBasket ? "YES" : "NO"),
                                  sl, tp, openEmaDist, closeEmaDist, closeEmaDir, flipElapsedMin,
-                                 SanitizeCsvField(rawComment), rWidth, regimeStr,
+                                 SanitizeCsvField(loggedComment), rWidth, regimeStr,
                                  SanitizeCsvField(createCaller), SanitizeCsvField(createReason),
                                  initialSL, initialTP, modCount,
                                  SanitizeCsvField(lastModCaller), SanitizeCsvField(lastModReason),

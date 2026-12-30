@@ -1746,6 +1746,11 @@ class ReportEngine {
       o.partialCloses = pcs;
       o.closeCaller = (cl && cl.caller) || "";
       o.logCloseReason = cl ? cl.reason : "";
+      const _openSrc = (op && op.bal) ? op : ((pl && pl.bal) ? pl : null);
+      const _openBal = _openSrc && _openSrc.bal ? parseLogDollarValue(_openSrc.bal) : null;
+      const _openEq  = _openSrc && _openSrc.eq  ? parseLogDollarValue(_openSrc.eq)  : null;
+      o.openBalUSD = Number.isFinite(_openBal) ? _openBal : null;
+      o.openEqUSD  = Number.isFinite(_openEq)  ? _openEq  : null;
       o.closeBalUSD = (cl && Number.isFinite(cl.balNum)) ? cl.balNum : null;
       o.closeEqUSD = (cl && Number.isFinite(cl.eqNum)) ? cl.eqNum : null;
       o.closeCategory = classifyCloseCategory(o);

@@ -867,8 +867,8 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverr
            }
         }
 
-      // Priority 2 fallback: profit > $0.20 * mult (when P1 did not lock) ->
-      // try S/R/V with broker minStopDist (no $50 gap), else OpenPrice breakeven
+      // Priority 2 fallback: profit > $0.10 * mult (when P1 did not lock) ->
+      // try S/R/V with broker minStopDist, else BE+$20 raw ONLY after $50 favorable move (LIVE 1043 V5)
       if(bestLvl <= 0.0 && minProfitP2 > 0.0 && netPL > minProfitP2)
         {
          if(g_srLvlCount > 0)
@@ -880,11 +880,16 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverr
            }
          else
            {
-            bestLvl    = openPx + (isBuy ? Point * 2.0 : -Point * 2.0);
-            bestTag    = "BREAKEVEN";
-            tierTag    = "P2-BE";
-            usedThresh = minProfitP2;
-            isP2BE     = true;
+            double favMoveRaw = isBuy ? (Bid - openPx) : (openPx - Ask);
+            if(favMoveRaw >= minLiveGap)
+              {
+               double beOff = MathMax(Point * 2.0, InpPriorSrProfitSLBEOffsetRaw);
+               bestLvl    = openPx + (isBuy ? beOff : -beOff);
+               bestTag    = StringFormat("BE+$%.0f", beOff);
+               tierTag    = "P2-BE";
+               usedThresh = minProfitP2;
+               isP2BE     = true;
+              }
            }
         }
 

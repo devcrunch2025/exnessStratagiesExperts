@@ -4391,6 +4391,9 @@ body {
     const map = {
       STOP_LOSS_HIT: "Stop Loss",
       TAKE_PROFIT_HIT: "Take Profit",
+      MANUAL_CLOSE: "Manual Close",
+      MANUAL_SL: "Manual SL",
+      MANUAL_TP: "Manual TP",
       BREAKEVEN_TRAILING_STOP: "Breakeven SL",
       STEP_TRAILING_PROFIT: "Step Trail SL",
       CloseMarketOrderDirect: "Combo Profit",
@@ -4423,6 +4426,12 @@ body {
     return `<span class="mt4-type-pill ${cls}">${esc(t.toUpperCase())}</span>`;
   }
 
+  function isManualOrder(o) {
+    return String(o?.methodName || "").toUpperCase() === "MANUAL" ||
+           String(o?.createCaller || "").toUpperCase() === "MANUAL" ||
+           /^MANUAL(\b|_)/i.test(String(o?.orderComment || ""));
+  }
+
   function getFilteredTerminalHistory(r) {
     const q = (state.termSearch || "").trim().toLowerCase();
     const f = state.termFilter || "ALL";
@@ -4433,6 +4442,8 @@ body {
       if (f === "LOSSES" && !(pl < -0.004)) return false;
       if (f === "BUY" && dir !== "BUY") return false;
       if (f === "SELL" && dir !== "SELL") return false;
+      if (f === "EA" && isManualOrder(o)) return false;
+      if (f === "MANUAL" && !isManualOrder(o)) return false;
       if (q) {
         const hay = `${o.ticket} ${o.orderComment || ""} ${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.createCaller || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -4458,13 +4469,12 @@ body {
           const ot = r.tz === "server" ? (o.openTimeSrv || o.openTimeGst) : o.openTimeGst;
           const ct = r.tz === "server" ? (o.closeTimeSrv || o.closeTimeGst) : o.closeTimeGst;
           const pl = Number(o.netProfit) || 0;
-          const cum = Number(o.filteredCumNet) || 0;
           const slTxt = Number(o.sl) > 0 ? fmtPx(o.sl) : "0.00";
           const tpTxt = Number(o.tp) > 0 ? fmtPx(o.tp) : "0.00";
           const clsBy = fmtShortCloseMethod(o.closingFunction, o.closeCaller);
           const rawWhy = `${o.closingFunction || ""}${o.closeCaller && o.closeCaller !== o.closingFunction ? " / " + o.closeCaller : ""}${o.exitReason ? " — " + o.exitReason : ""}`;
           return `<tr>
-            <td><span class="mt4-tkt-cell">${ticketLink(o.ticket, r.env, r.runId)}<button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="View #${o.ticket} on chart">Chart</button></span></td>
+            <td><span class="mt4-tkt-cell">${ticketLink(o.ticket, r.env, r.runId)}${isManualOrder(o) ? `<span class="pill warn" style="font-size:0.65rem;padding:0.06rem 0.32rem;">MANUAL</span>` : ""}<button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="View #${o.ticket} on chart">Chart</button></span></td>
             <td class="mono" style="color:var(--text-muted);">${esc(String(ot || "").slice(5, 19))}</td>
             <td class="mono">${esc(String(ct || "").slice(5, 19))}</td>
             <td>${renderMt4TypeBadge(o.type)}</td>
@@ -4476,7 +4486,7 @@ body {
             <td class="num" style="color:var(--text-muted);">${fmtHoldShort(o.durationMin)}</td>
             <td title="${esc(rawWhy)}">${esc(clsBy)}</td>
             <td class="num ${usdCls(pl)}" style="font-weight:700;">${fmtUSD(pl)}</td>
-            <td class="num ${usdCls(cum)}" title="Cumulative running net (oldest → newest)">${fmtUSD(cum)}</td>
+            <td class="num">${fmtBalEqInline(o)}</td>
             <td class="mt4-comment-cell" title="${esc(o.orderComment || "")}">${esc(o.orderComment || "")}</td>
           </tr>`;
         }).join("")
@@ -4503,7 +4513,7 @@ body {
               <th class="num">Hold</th>
               <th>Closed By</th>
               <th class="num">Profit</th>
-              <th class="num">Running Net</th>
+              <th class="num">Bal / Equity</th>
               <th>Comment</th>
             </tr>
           </thead>
@@ -4580,7 +4590,7 @@ body {
             const totPl = o.profit + o.swap + o.commission;
             const sym = o.symbol || ss.symbol || "";
             return `<tr>
-              <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+              <td><span class="mt4-tkt-cell">${ticketLink(o.ticket, r.env, r.runId)}${Number(o.magic) === 0 ? `<span class="pill warn" style="font-size:0.65rem;padding:0.06rem 0.32rem;">MANUAL</span>` : ""}</span></td>
               <td class="mono" style="color:var(--text-muted);">${esc(o.openTime)}</td>
               <td>${renderMt4TypeBadge(o.type)}</td>
               <td class="num">${o.lots.toFixed(2)}</td>
@@ -4658,7 +4668,7 @@ body {
       ? pendList.map(o => {
           if (hasSnap) {
             return `<tr>
-              <td>${ticketLink(o.ticket, r.env, r.runId)}</td>
+              <td><span class="mt4-tkt-cell">${ticketLink(o.ticket, r.env, r.runId)}${Number(o.magic) === 0 ? `<span class="pill warn" style="font-size:0.65rem;padding:0.06rem 0.32rem;">MANUAL</span>` : ""}</span></td>
               <td class="mono" style="color:var(--text-muted);">${esc(o.openTime)}</td>
               <td>${renderMt4TypeBadge(o.type)}</td>
               <td class="num">${o.lots.toFixed(2)}</td>
@@ -4727,6 +4737,8 @@ body {
           ${pill("LOSSES", "Losses")}
           ${pill("BUY", "BUY")}
           ${pill("SELL", "SELL")}
+          ${pill("EA", "EA Only")}
+          ${pill("MANUAL", "Manual")}
           <input type="search" id="term-search" class="mt4-search" value="${esc(state.termSearch || "")}" placeholder="Search ticket, comment…">
           <button type="button" class="btn btn-sm" data-switch-tab="orders">Detailed Lifecycle &rarr;</button>
         </div>
@@ -4765,6 +4777,23 @@ body {
     }
   });
 
+  function fmtBalEqInline(o) {
+    const cBal = Number.isFinite(Number(o?.closeBalUSD)) && o?.closeBalUSD != null ? `$${Number(o.closeBalUSD).toFixed(2)}` : "";
+    const cEq  = Number.isFinite(Number(o?.closeEqUSD)) && o?.closeEqUSD != null ? `$${Number(o.closeEqUSD).toFixed(2)}` : "";
+    const oBal = Number.isFinite(Number(o?.openBalUSD)) && o?.openBalUSD != null ? `$${Number(o.openBalUSD).toFixed(2)}` : "";
+    const oEq  = Number.isFinite(Number(o?.openEqUSD)) && o?.openEqUSD != null ? `$${Number(o.openEqUSD).toFixed(2)}` : "";
+    if (!cBal && !cEq && !oBal && !oEq) return `<span class="kpi-sub">—</span>`;
+    const tipParts = [];
+    if (oBal || oEq) tipParts.push(`After Add: Bal ${oBal || "—"} | Eq ${oEq || "—"}`);
+    if (cBal || cEq) tipParts.push(`After Close: Bal ${cBal || "—"} | Eq ${cEq || "—"}`);
+    const topTxt = (cBal || cEq) ? `Bal ${cBal || "—"}` : `Add ${oBal || "—"}`;
+    const botTxt = (cBal || cEq) ? `Eq ${cEq || "—"}` : `Eq ${oEq || "—"}`;
+    const addLine = ((cBal || cEq) && (oBal || oEq))
+      ? `<div class="kpi-sub" style="font-size:0.68rem;">Add: ${oBal || "—"} / ${oEq || "—"}</div>`
+      : "";
+    return `<div title="${esc(tipParts.join(" · "))}"><div>${esc(topTxt)}</div><div class="kpi-sub">${esc(botTxt)}</div>${addLine}</div>`;
+  }
+
   // ===== Clean Order Lifecycle (Created/Closed) View =====
   function getDayEquityBadge(o) {
     const txt = `${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""} ${o.lastModifyCaller || ""}`;
@@ -4789,6 +4818,8 @@ body {
       if (f === "SELL" && dir !== "SELL") return false;
       if (f === "MOD" && !(Number(o.modCount) > 0)) return false;
       if (f === "COMBO" && !(Number(o.comboSize) >= 2)) return false;
+      if (f === "EA" && isManualOrder(o)) return false;
+      if (f === "MANUAL" && !isManualOrder(o)) return false;
       if (q) {
         const hay = `${o.ticket} ${o.rootTicket || ""} ${o.orderComment || ""} ${o.createCaller || ""} ${o.createReason || ""} ${o.lastModifyCaller || ""} ${o.lastModifyReason || ""} ${o.closingFunction || ""} ${o.closeCaller || ""} ${o.exitReason || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -4864,7 +4895,7 @@ body {
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span class="mono ${usdCls(pl)}" style="font-weight:700;font-size:0.9rem;">${fmtUSD(pl)}</span>
-              <span class="mono kpi-sub" title="Cumulative running net (oldest → newest)">Run ${fmtUSD(cum)}</span>
+              <span class="mono kpi-sub">${Number.isFinite(Number(o.closeBalUSD)) && o.closeBalUSD != null ? `Bal $${Number(o.closeBalUSD).toFixed(2)} · Eq $${Number(o.closeEqUSD ?? 0).toFixed(2)}` : (Number.isFinite(Number(o.openBalUSD)) && o.openBalUSD != null ? `Add Bal $${Number(o.openBalUSD).toFixed(2)} · Eq $${Number(o.openEqUSD ?? 0).toFixed(2)}` : "Bal/Eq —")}</span>
               <button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="View on chart">Chart</button>
             </div>
           </div>
@@ -4885,6 +4916,7 @@ body {
           <td><span class="mt4-tkt-cell">
             <button type="button" class="lc-exp-btn" data-lc-expand="${o.ticket}" title="${expanded ? "Hide" : "Show"} full lifecycle details">${expanded ? "▾" : "▸"}</button>
             ${ticketLink(o.ticket, r.env, r.runId)}
+            ${isManualOrder(o) ? `<span class="pill warn" style="font-size:0.65rem;padding:0.06rem 0.32rem;">MANUAL</span>` : ""}
             <button type="button" class="mt4-chart-mini" data-focus-chart-ticket="${o.ticket}" title="Focus on chart">Chart</button>
           </span></td>
           <td class="mono" style="font-size:0.76rem;color:var(--text-muted);" title="${esc(ot || "")}">${esc(String(ot || "").slice(5, 19))}</td>
@@ -4895,20 +4927,20 @@ body {
           <td>
             <div style="display:flex;align-items:center;gap:0.28rem;flex-wrap:wrap;">
               <strong title="${esc(o.closingFunction || "")}">${esc(clsBy)}</strong>
-              ${Number(o.comboSize) >= 2 ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : "bad"}" title="${esc(o.comboMembersSummary || "")}">×${o.comboSize}</span>` : ""}
               ${o.rescuedInBasket ? `<span class="pill good">RESC</span>` : ""}
               ${eqTag ? `<span class="pill ${eqTag.cls}">${esc(eqTag.label)}</span>` : ""}
             </div>
             <div class="kpi-sub lc-trunc" style="max-inline-size:190px;" title="${esc(o.exitReason || "")}">${esc(o.exitReason || "-")}</div>
           </td>
+          <td>${Number(o.comboSize) >= 2
+            ? `<span class="pill ${o.comboOutcome === "PROFIT" ? "good" : o.comboOutcome === "LOSS" ? "bad" : "info"}" title="${esc(o.comboMembersSummary || "")}">Yes (&times;${o.comboSize})</span><div class="kpi-sub mono ${usdCls(o.comboNet)}">${fmtUSD(o.comboNet)}</div>`
+            : `<span class="pill">No (Solo)</span>`}</td>
           <td>
             <div class="lc-trunc" title="${esc(o.createCaller || o.methodName || "(EA)")}"><strong>${esc(o.createCaller || o.methodName || "(EA)")}</strong></div>
             <div class="kpi-sub lc-trunc" title="${esc(o.createReason || o.orderComment || "")}">${esc(o.orderComment || o.createReason || "(None)")}</div>
           </td>
-          <td class="num">
-            <div class="${usdCls(pl)}" style="font-weight:700;">${fmtUSD(pl)}</div>
-            <div class="kpi-sub ${usdCls(cum)}" title="Cumulative running net (oldest → newest)">Run ${fmtUSD(cum)}</div>
-          </td>
+          <td class="num ${usdCls(pl)}" style="font-weight:700;">${fmtUSD(pl)}</td>
+          <td class="num">${fmtBalEqInline(o)}</td>
           <td>${renderMt4TypeBadge(o.type)} <span class="mono" style="margin-inline-start:0.2rem;">${Number(o.lots || 0).toFixed(2)}</span></td>
           <td class="num">
             <div>${fmtPx(o.openPrice)} &rarr; ${fmtPx(o.closePrice)}</div>
@@ -4920,7 +4952,7 @@ body {
           </td>
         </tr>`;
         const detRow = expanded
-          ? `<tr class="lc-detail-row"><td colspan="9">${renderLifecycleDetailGrid(o)}</td></tr>`
+          ? `<tr class="lc-detail-row"><td colspan="11">${renderLifecycleDetailGrid(o)}</td></tr>`
           : "";
         return mainRow + detRow;
       }).join("");
@@ -4932,8 +4964,10 @@ body {
               <th>Open Date (${tzLabel})</th>
               <th>Close Date (${tzLabel})</th>
               <th>Why Closed</th>
+              <th>Combo</th>
               <th>Why Created</th>
-              <th class="num">Profit / Run</th>
+              <th class="num">Profit</th>
+              <th class="num">Bal / Equity</th>
               <th>Type / Lots</th>
               <th class="num">Open &rarr; Close Price</th>
               <th>Mods</th>
@@ -4994,6 +5028,8 @@ body {
           ${pill("SELL", "SELL")}
           ${pill("MOD", "Modified")}
           ${pill("COMBO", "Combo 2+")}
+          ${pill("EA", "EA Only")}
+          ${pill("MANUAL", "Manual")}
           <input type="search" id="lc-search" class="mt4-search" value="${esc(state.lcSearch || "")}" placeholder="Ticket, comment, caller…">
           <button type="button" class="btn btn-sm" id="btn-lc-view-toggle">${state.lcView === "cards" ? "Compact Table" : "Timeline Cards"}</button>
           ${(r.orders && r.orders.length) ? `<button type="button" class="btn primary btn-sm" data-switch-tab="chart">Open Chart</button>` : ""}
@@ -5010,7 +5046,7 @@ body {
           </div>
           <div class="mt4-table-wrap">
             <table class="mt4-table">
-              <thead><tr><th>Ticket</th><th>Placed (GST)</th><th>Type</th><th class="num">Lots</th><th class="num">Price</th><th class="num">S / L</th><th>Created By</th><th class="num">Mods</th><th>Reason</th></tr></thead>
+              <thead><tr><th>Ticket</th><th>Placed (GST)</th><th>Type</th><th class="num">Lots</th><th class="num">Price</th><th class="num">S / L</th><th class="num">Bal / Equity</th><th>Created By</th><th class="num">Mods</th><th>Reason</th></tr></thead>
               <tbody>${activeUnclosed.map(p => `<tr>
                 <td>${ticketLink(p.ticket, r.env, r.runId)}</td>
                 <td class="mono" style="color:var(--text-muted);">${esc(p.timeGst || "")}</td>
@@ -5018,6 +5054,7 @@ body {
                 <td class="num">${Number(p.lots || 0).toFixed(2)}</td>
                 <td class="num">${fmtPx(p.price)}</td>
                 <td class="num">${fmtPx(p.sl)}</td>
+                <td class="num">${p.bal || p.eq ? `<div>Bal ${esc(p.bal || "—")}</div><div class="kpi-sub">Eq ${esc(p.eq || "—")}</div>` : `<span class="kpi-sub">—</span>`}</td>
                 <td>${esc(p.createCaller || p.method || "-")}</td>
                 <td class="num">${p.modCount || 0}</td>
                 <td class="mt4-comment-cell" title="${esc(p.createWhy || p.reason || "")}">${esc(p.createWhy || p.reason || "-")}</td>
