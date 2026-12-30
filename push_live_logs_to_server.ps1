@@ -137,7 +137,17 @@ while ($true) {
         $fs.Close()
       }
     }
-    if ($sentAny) { Save-PushState }
+    if ($sentAny) {
+      Save-PushState
+    } else {
+      # Keep Viewer PC's green indicator alive even when logs didn't grow
+      try {
+        Invoke-RestMethod -Uri "$ServerUrl/api/ingest/heartbeat" -Method Post -Headers @{ "X-Log-Token" = $Token } -ContentType "application/json" -Body "{}" -TimeoutSec 10 | Out-Null
+      } catch {
+        # Ignore 404 from older server versions
+        if (-not ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404)) { throw }
+      }
+    }
   } catch {
     Write-Host "[$(Get-Date -Format 'HH:mm:ss')] Push error: $($_.Exception.Message) (retrying in ${IntervalSec}s)" -ForegroundColor Red
   }

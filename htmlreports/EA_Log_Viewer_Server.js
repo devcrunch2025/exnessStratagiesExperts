@@ -31,6 +31,17 @@ const INGEST_PORT = Number(process.env.INGEST_PORT) || 1235;
 const INGEST_TOKEN_FILE = path.join(__dirname, ".log_ingest_token");
 const INGEST_MAX_BYTES = 10 * 1024 * 1024;
 const INGEST_SAFE_NAME_RE = /^(LIVE|DEMO)_[A-Za-z0-9._-]{1,120}\.(log|csv|txt)$/i;
+const INGEST_CONNECTED_TIMEOUT_MS = 35000;
+const ingestStatus = {
+  lastPushAt: 0,
+  lastFilePushAt: 0,
+  lastFile: "",
+  lastEnv: "",
+  lastBytes: 0,
+  totalPushes: 0,
+  totalBytes: 0,
+  lastClientIp: ""
+};
 const TERMINAL_ROOT = path.resolve(__dirname, "..", "..", "..");
 const VIEWER_FILE = path.join(__dirname, "EA_Log_Viewer.html");
 const PERF_VIEWER_FILE = path.join(__dirname, "Method_Time_Performance_Report.html");
@@ -709,6 +720,27 @@ async function handleRequest(request, response) {
       console.error("Could not load method perf CSVs:", error);
       sendJson(response, 500, { error: error.message || "Could not load method perf CSVs." });
     }
+    return;
+  }
+
+  if (url.pathname === "/api/ingest/status") {
+    const now = Date.now();
+    const ageMs = ingestStatus.lastPushAt > 0 ? (now - ingestStatus.lastPushAt) : null;
+    const connected = ageMs !== null && ageMs <= INGEST_CONNECTED_TIMEOUT_MS;
+    sendJson(response, 200, {
+      ok: true,
+      connected,
+      ageSec: ageMs !== null ? Math.round(ageMs / 1000) : null,
+      lastPushAt: ingestStatus.lastPushAt || null,
+      lastFilePushAt: ingestStatus.lastFilePushAt || null,
+      lastFile: ingestStatus.lastFile,
+      lastEnv: ingestStatus.lastEnv,
+      lastBytes: ingestStatus.lastBytes,
+      totalPushes: ingestStatus.totalPushes,
+      totalBytes: ingestStatus.totalBytes,
+      lastClientIp: ingestStatus.lastClientIp,
+      ingestPort: INGEST_PORT
+    });
     return;
   }
 
@@ -1647,6 +1679,17 @@ async function handleIngestRequest(request, response, expectedToken) {
     sendJson(response, 200, { ok: true, service: "ea-live-log-ingest" });
     return;
   }
+  if (request.method === "POST" && reqUrl.pathname === "/api/ingest/heartbeat") {
+    const token = request.headers["x-log-token"];
+    if (!timingSafeTokenMatch(token, expectedToken)) {
+      sendJson(response, 401, { error: "Unauthorized: invalid X-Log-Token." });
+      return;
+    }
+    ingestStatus.lastPushAt = Date.now();
+    ingestStatus.lastClientIp = String(request.socket?.remoteAddress || "").replace(/^::ffff:/, "");
+    sendJson(response, 200, { ok: true, connected: true });
+    return;
+  }
   if (request.method !== "POST" || reqUrl.pathname !== "/api/ingest/live-log") {
     sendJson(response, 404, { error: "Not found." });
     return;
@@ -1713,6 +1756,15 @@ async function handleIngestRequest(request, response, expectedToken) {
   filesListCache = { at: 0, list: null };
   spreadFileCache.delete(destPath);
   logErrorFileCache.delete(destPath);
+
+  ingestStatus.lastPushAt = Date.now();
+  ingestStatus.lastFilePushAt = ingestStatus.lastPushAt;
+  ingestStatus.lastFile = filename;
+  ingestStatus.lastEnv = env;
+  ingestStatus.lastBytes = dataBuf.length;
+  ingestStatus.totalPushes++;
+  ingestStatus.totalBytes += dataBuf.length;
+  ingestStatus.lastClientIp = String(request.socket?.remoteAddress || "").replace(/^::ffff:/, "");
 
   sendJson(response, 200, { ok: true, env, filename, mode, writtenBytes: dataBuf.length, serverSize: curSize });
 }

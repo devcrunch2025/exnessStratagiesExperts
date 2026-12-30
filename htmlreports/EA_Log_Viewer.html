@@ -257,6 +257,41 @@ body {
   display: inline-flex;
   align-items: center;
 }
+.live-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  min-block-size: 1.95rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: default;
+}
+.live-link-dot {
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.22);
+  flex-shrink: 0;
+}
+.live-link-pill.online {
+  border-color: rgba(34, 197, 94, 0.55);
+  color: var(--good);
+}
+.live-link-pill.online .live-link-dot {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+}
+.live-link-pill.offline {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: var(--bad);
+}
 .notif-btn {
   position: relative;
   min-inline-size: 2.35rem;
@@ -1601,6 +1636,10 @@ body {
         <option value="dark">Dark</option>
         <option value="light">Light</option>
       </select>
+      <span class="live-link-pill offline" id="live-push-pill" role="status" aria-live="polite" title="Live PC not pushing yet (waiting on port 1235)">
+        <span class="live-link-dot" aria-hidden="true"></span>
+        <span>LIVE</span>
+      </span>
       <div class="notif-wrap" id="err-notif-wrap">
         <button type="button" class="btn btn-sm notif-btn" id="btn-err-notif" aria-haspopup="true" aria-expanded="false" aria-controls="err-notif-popover" title="Server Errors notifications">
           <span aria-hidden="true">🔔</span>
@@ -9566,6 +9605,39 @@ body {
     pollServerErrorNotifications();
     setInterval(pollServerErrorNotifications, 30000);
   }
+
+  // ===== Top-Right Live PC Push Status Indicator (Green = Connected, Red = Offline) =====
+  async function pollLivePushStatus() {
+    const pill = $("live-push-pill");
+    if (!pill || document.hidden) return;
+    try {
+      const r = await fetch("/api/ingest/status", { cache: "no-store" });
+      if (!r.ok) {
+        pill.className = "live-link-pill offline";
+        pill.title = "Restart EA_Log_Viewer_Server.js to enable Live push status";
+        return;
+      }
+      const d = await r.json();
+      if (d.connected) {
+        pill.className = "live-link-pill online";
+        const fileNote = d.lastFile ? ` · Last file: ${d.lastFile}` : "";
+        const ipNote = d.lastClientIp ? ` (${d.lastClientIp})` : "";
+        pill.title = `Live PC pushing${ipNote} · ${d.ageSec ?? 0}s ago${fileNote} · ${d.totalPushes || 0} push(es)`;
+      } else {
+        pill.className = "live-link-pill offline";
+        if (d.ageSec != null) {
+          pill.title = `Live PC disconnected · last seen ${d.ageSec}s ago${d.lastFile ? " · " + d.lastFile : ""}`;
+        } else {
+          pill.title = `Live PC not pushing yet (listening on port ${d.ingestPort || 1235})`;
+        }
+      }
+    } catch (_) {
+      pill.className = "live-link-pill offline";
+      pill.title = "Live PC status unavailable (server unreachable)";
+    }
+  }
+  pollLivePushStatus();
+  setInterval(pollLivePushStatus, 5000);
 
   // Init
   setRoute(resolveRouteFromUrl(), false);
