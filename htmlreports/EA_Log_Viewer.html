@@ -2069,8 +2069,9 @@ body {
 
   function restoreEnvFilters(route) {
     const saved = state.perEnvFilters[route];
-    $("f-dateFrom").value = saved ? saved.dateFrom : "";
-    $("f-dateTo").value = saved ? saved.dateTo : "";
+    const defaultDate = (route === "demo" || route === "live") ? getGstTodayIso() : "";
+    $("f-dateFrom").value = saved ? saved.dateFrom : defaultDate;
+    $("f-dateTo").value = saved ? saved.dateTo : defaultDate;
     $("f-direction").value = saved ? saved.direction : "ALL";
     $("f-comment").value = saved ? saved.comment : "ALL";
     $("f-method").value = saved ? saved.method : "ALL";
@@ -6732,8 +6733,9 @@ body {
     $(id).addEventListener("change", () => loadActiveReport());
   });
   $("btn-reset-filters").addEventListener("click", () => {
-    $("f-dateFrom").value = "";
-    $("f-dateTo").value = "";
+    const defaultDate = (state.route === "demo" || state.route === "live") ? getGstTodayIso() : "";
+    $("f-dateFrom").value = defaultDate;
+    $("f-dateTo").value = defaultDate;
     $("f-direction").value = "ALL";
     $("f-comment").value = "ALL";
     $("f-method").value = "ALL";
