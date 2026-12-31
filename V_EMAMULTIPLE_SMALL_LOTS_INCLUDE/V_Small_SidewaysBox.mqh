@@ -1783,15 +1783,37 @@ void BackfillPostSpikeSW24h()
       datetime wStartT = 0;
       int      wTopT = 0, wBotT = 0, wMidX = 0, wFlips = 0;
       int      cdLeft = 0;
+      bool     endedByEma = false;
       datetime wLastBuyT = 0, wLastSellT = 0;
       bool     wSigAct = false, wBuyPaused = false, wSellPaused = false;
       int      wSigSide = 0, wWins = 0, wLosses = 0;
       datetime wSigTime = 0;
       double   wSigEntry = 0.0, wSigTP = 0.0, wSigSL = 0.0, wSigAL = 0.0, wSigAH = 0.0, wNetUSD = 0.0;
 
-      for(int x = endX + lb; x < nextStartX && x < N; x++)
+      // LIVE 1055: Check EMA300 flip strictly starting at endX + 1 so pre-lb flips also close session immediately
+      for(int x = endX + 1; x < nextStartX && x < N; x++)
         {
          int sh = totalBars - x;
+         if(InpPostSpikeSWStopOnEmaFlip &&
+            ((dir > 0 && Close[sh] <= emaArr[x]) || (dir < 0 && Close[sh] >= emaArr[x])))
+           {
+            endedByEma = true;
+            if(wAct)
+              {
+               ResolvePostSpikeSWSignalOnBar(sessEndT, wCount, sh, wWidth, true,
+                                             wSigAct, wSigSide, wSigTime, wSigEntry, wSigTP, wSigSL, wSigAL, wSigAH,
+                                             wBuyPaused, wSellPaused, wWins, wLosses, wNetUSD, false);
+               int dmE = (int)MathMax(0, (Time[sh] - wStartT) / 60);
+               PostSpikeSWDrawWave(sessEndT, wCount, wStartT, Time[sh], wBot, wTop,
+                                   wWidth, dmE, wFlips, wMidX,
+                                   FormatPswWaveStatusTag("EMA_FLIP", wWins, wLosses, wBuyPaused, wSellPaused), false);
+               totWins += wWins; totLosses += wLosses; totNetUSD += wNetUSD;
+               wAct = false;
+              }
+            break;
+           }
+         if(x < endX + lb)
+            continue;
          if(Time[sh] > sessEndT + maxSec)
            {
             if(wAct)
@@ -1875,7 +1897,7 @@ void BackfillPostSpikeSW24h()
       if(wAct)
         {
          int lastSh = MathMax(1, totalBars - MathMin(nextStartX - 1, N - 1));
-         bool isCurrentLive = (s == spCnt - 1 && st == 0 && (Time[0] - sessEndT) <= maxSec);
+         bool isCurrentLive = (!endedByEma && s == spCnt - 1 && st == 0 && (Time[0] - sessEndT) <= maxSec);
          if(!isCurrentLive)
             ResolvePostSpikeSWSignalOnBar(sessEndT, wCount, lastSh, wWidth, true,
                                           wSigAct, wSigSide, wSigTime, wSigEntry, wSigTP, wSigSL, wSigAL, wSigAH,
@@ -1921,7 +1943,7 @@ void BackfillPostSpikeSW24h()
             g_pswWaveNetUSD        = wNetUSD;
            }
         }
-      else if(s == spCnt - 1 && st == 0 && (Time[0] - sessEndT) <= maxSec)
+      else if(!endedByEma && s == spCnt - 1 && st == 0 && (Time[0] - sessEndT) <= maxSec)
         {
          g_pswArmed             = true;
          g_pswArmedSpikeEndTime = sessEndT;
@@ -1932,9 +1954,10 @@ void BackfillPostSpikeSW24h()
         }
 
       if(summary != "") summary += " | ";
-      summary += StringFormat("%s %s:%dw",
+      summary += StringFormat("%s %s:%dw%s",
                               TimeToString(sessEndT, TIME_MINUTES),
-                              (dir > 0 ? "BULL" : "BEAR"), wCount);
+                              (dir > 0 ? "BULL" : "BEAR"), wCount,
+                              (endedByEma ? "(EMA)" : ""));
      }
 
    double wr = (totWins + totLosses > 0) ? (100.0 * totWins / (totWins + totLosses)) : 0.0;
@@ -2013,6 +2036,35 @@ void UpdatePostSpikeSidewaysDetector()
 
    if(!g_pswArmed)
       return;
+
+   // 3A. LIVE 1055: Stop PSW cleanly when price crosses/flips EMA300 (same EMA area only, no flip)
+   if(InpPostSpikeSWStopOnEmaFlip && g_pswSpikeDir != 0)
+     {
+      double ema1Psw = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
+      bool emaFlipped = (ema1Psw > 0.0) &&
+                        ((g_pswSpikeDir > 0 && Close[1] <= ema1Psw) ||
+                         (g_pswSpikeDir < 0 && Close[1] >= ema1Psw));
+      if(emaFlipped)
+        {
+         if(g_pswActive)
+           {
+            ResolvePostSpikeSWSignalOnBar(g_pswArmedSpikeEndTime, g_pswWaveCount, 1, g_pswWidth, true,
+                                          g_pswSigActive, g_pswSigSide, g_pswSigTime, g_pswSigEntry, g_pswSigTP, g_pswSigSL,
+                                          g_pswSigAnchorLow, g_pswSigAnchorHigh, g_pswBuyPaused, g_pswSellPaused,
+                                          g_pswWaveWins, g_pswWaveLosses, g_pswWaveNetUSD, true);
+            int durMinE = (int)MathMax(0, (Time[1] - g_pswStartTime) / 60);
+            PostSpikeSWDrawWave(g_pswArmedSpikeEndTime, g_pswWaveCount, g_pswStartTime, Time[1],
+                                g_pswBot, g_pswTop, g_pswWidth, durMinE, g_pswSslFlips, g_pswMidCrosses,
+                                FormatPswWaveStatusTag("EMA_FLIP", g_pswWaveWins, g_pswWaveLosses, g_pswBuyPaused, g_pswSellPaused), false);
+           }
+         LogEAEvent("INFO", "POST_SPIKE_SW_EMA_FLIP_END",
+                    StringFormat("Closed %s session on EMA300 flip (Close[1]=%.2f vs EMA=%.2f) -> total PSW waves=%d",
+                                 (g_pswSpikeDir > 0 ? "BULL" : "BEAR"), Close[1], ema1Psw, g_pswWaveCount));
+         g_pswArmed  = false;
+         g_pswActive = false;
+         return;
+        }
+     }
 
    // 3. Stop tracking after InpPostSpikeSWMaxHours past SPIKE_END
    int maxSec = MathMax(1, InpPostSpikeSWMaxHours) * 3600;
