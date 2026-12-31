@@ -345,14 +345,28 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
 }
 bool     g_stairWasSpikePaused       = false;
 
-// LIVE 8038: Disable ALL staircase logic while Spike signal is active (respects LIVE 8013 auto-release cap)
+// LIVE 8038 / 1066: Disable ALL staircase logic only after a REAL spike duration (>= InpStairSpikeMinPauseDurationSec)
 bool IsStaircasePausedByActiveSpike()
 {
+   static datetime s_stairSpikeRawStartT = 0;
    if(!InpStaircaseDisableDuringSpike)
+   {
+      s_stairSpikeRawStartT = 0;
       return false;
+   }
    if(!(IsType3SpikeActive(false) || s_spikeLifecycleState == 1))
+   {
+      s_stairSpikeRawStartT = 0;
       return false;
+   }
    datetime nowT = TimeCurrent();
+   if(InpStairSpikeMinPauseDurationSec > 0)
+   {
+      if(s_stairSpikeRawStartT <= 0 || nowT < s_stairSpikeRawStartT)
+         s_stairSpikeRawStartT = nowT;
+      if((nowT - s_stairSpikeRawStartT) < InpStairSpikeMinPauseDurationSec)
+         return false;
+   }
    datetime lastSpikeAct = s_lastSpikeSignalTime;
    for(int i = OrdersTotal() - 1; i >= 0; i--)
    {
