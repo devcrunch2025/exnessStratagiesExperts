@@ -9,14 +9,17 @@
 
 #define LHLL_OBJ_PREFIX  "EA_LHLL_"
 #define LHLL_OBJ_PREFIX4 "EA_LHLL4_"
+#define LHLL_OBJ_PREFIX3 "EA_LHLL3_"
 #define LHLL_MAX_PIVOTS  12
 #define LHLL_MAX_OPEN    12
 
 // Rolling ZigZag state (seeded on 24h backfill, stepped O(1) per new bar)
-bool     g_lhllBackfilled24h    = false;
-datetime g_lhllLastScanBarTime  = 0;
-datetime g_lhllLastEmitPivTime  = 0;
-datetime g_lhll4LastEmitPivTime = 0;
+bool     g_lhllBackfilled24h         = false;
+datetime g_lhllLastScanBarTime       = 0;
+datetime g_lhllLastEmitPivTime       = 0;
+datetime g_lhll4LastEmitPivTime      = 0;
+datetime g_lhll3LastEmitPivTime      = 0;
+datetime g_lhll3LastOrderEmaFlipTime = 0;
 int      g_lhllZzDir            = 0;
 datetime g_lhllZzExtTime        = 0;
 double   g_lhllZzExtPx          = 0.0;
@@ -49,7 +52,7 @@ void LHLLDeleteVisuals()
    for(int i = ObjectsTotal() - 1; i >= 0; i--)
      {
       string nm = ObjectName(i);
-      if(StringFind(nm, LHLL_OBJ_PREFIX, 0) == 0 || StringFind(nm, LHLL_OBJ_PREFIX4, 0) == 0)
+      if(StringFind(nm, LHLL_OBJ_PREFIX, 0) == 0 || StringFind(nm, LHLL_OBJ_PREFIX4, 0) == 0 || StringFind(nm, LHLL_OBJ_PREFIX3, 0) == 0)
          ObjectDelete(0, nm);
      }
   }
@@ -60,14 +63,17 @@ void LHLLPruneOldVisuals(datetime cutoffTime)
       return;
    string pfx  = LHLL_OBJ_PREFIX + "S";
    string pfx4 = LHLL_OBJ_PREFIX4 + "S";
+   string pfx3 = LHLL_OBJ_PREFIX3 + "S";
    int    pLen = StringLen(pfx);
    int    p4Ln = StringLen(pfx4);
+   int    p3Ln = StringLen(pfx3);
    for(int i = ObjectsTotal() - 1; i >= 0; i--)
      {
       string nm = ObjectName(i);
       int startIdx = -1;
       if(StringFind(nm, pfx, 0) == 0)       startIdx = pLen;
       else if(StringFind(nm, pfx4, 0) == 0) startIdx = p4Ln;
+      else if(StringFind(nm, pfx3, 0) == 0) startIdx = p3Ln;
       else continue;
       int us = StringFind(nm, "_", startIdx);
       if(us <= startIdx)
@@ -82,8 +88,10 @@ void ResetDoubleLHLLState(bool deleteObjs = true)
   {
    g_lhllBackfilled24h   = false;
    g_lhllLastScanBarTime = 0;
-   g_lhllLastEmitPivTime  = 0;
-   g_lhll4LastEmitPivTime = 0;
+   g_lhllLastEmitPivTime       = 0;
+   g_lhll4LastEmitPivTime      = 0;
+   g_lhll3LastEmitPivTime      = 0;
+   g_lhll3LastOrderEmaFlipTime = 0;
    g_lhllZzDir           = 0;
    g_lhllZzExtTime       = 0;
    g_lhllZzExtPx         = 0.0;
@@ -828,6 +836,191 @@ void ManageDoubleLHLLOrders()
      }
   }
 
+// LIVE 1060: 3-pivot H1<H0 (SELL) / L1>L0 (BUY) check + restart-proof 1-order-per-EMA-flip trade execution
+bool HasLHLL3OrderInCurrentEmaFlip(datetime curFlipT)
+  {
+   if(curFlipT <= 0)
+      return false;
+   if(g_lhll3LastOrderEmaFlipTime == curFlipT)
+      return true;
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      string oc = OrderComment();
+      if((StringFind(oc, "LHLL_H1_", 0) == 0 || StringFind(oc, "LHLL_L1_", 0) == 0) && OrderOpenTime() >= curFlipT)
+        {
+         g_lhll3LastOrderEmaFlipTime = curFlipT;
+         return true;
+        }
+     }
+
+   int hTot = OrdersHistoryTotal();
+   for(int j = hTot - 1; j >= 0 && j >= hTot - 150; j--)
+     {
+      if(!OrderSelect(j, SELECT_BY_POS, MODE_HISTORY))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      if(OrderOpenTime() < curFlipT)
+         continue;
+      string hc = OrderComment();
+      if(StringFind(hc, "LHLL_H1_", 0) == 0 || StringFind(hc, "LHLL_L1_", 0) == 0)
+        {
+         g_lhll3LastOrderEmaFlipTime = curFlipT;
+         return true;
+        }
+     }
+
+   return false;
+  }
+
+int LHLL3CheckPatternAtConfirm(double &outP0, double &outP1, double &outP2)
+  {
+   outP0 = 0.0; outP1 = 0.0; outP2 = 0.0;
+   if(g_lhllPivCount < 3)
+      return 0;
+   int i2 = g_lhllPivCount - 1;
+   int i1 = i2 - 1;
+   int i0 = i2 - 2;
+   if(g_lhllPivTime[i2] == g_lhll3LastEmitPivTime)
+      return 0;
+
+   double minDiff = MathMax(0.0, InpLHLL3MinStepDiffRaw);
+
+   // SELL: H0(1) -> L0(-1) -> H1(1) where (H0 - H1) >= minDiff (fires for H1<H0, H2<H1, H3<H2...)
+   if(g_lhllPivType[i0] == 1 && g_lhllPivType[i1] == -1 && g_lhllPivType[i2] == 1 && (g_lhllPivPx[i0] - g_lhllPivPx[i2]) >= minDiff)
+     {
+      g_lhll3LastEmitPivTime = g_lhllPivTime[i2];
+      outP0 = g_lhllPivPx[i0]; outP1 = g_lhllPivPx[i1]; outP2 = g_lhllPivPx[i2];
+      return -1;
+     }
+
+   // BUY: L0(-1) -> H0(1) -> L1(-1) where (L1 - L0) >= minDiff (fires for L1>L0, L2>L1, L3>L2...)
+   if(g_lhllPivType[i0] == -1 && g_lhllPivType[i1] == 1 && g_lhllPivType[i2] == -1 && (g_lhllPivPx[i2] - g_lhllPivPx[i0]) >= minDiff)
+     {
+      g_lhll3LastEmitPivTime = g_lhllPivTime[i2];
+      outP0 = g_lhllPivPx[i0]; outP1 = g_lhllPivPx[i1]; outP2 = g_lhllPivPx[i2];
+      return 1;
+     }
+   return 0;
+  }
+
+void TryOpenLHLL3Order(bool isSell, double p0, double p1, double p2, double emaConf, datetime confTime)
+  {
+   if(!InpLHLL3TradeEnable || !EnableTrading || g_manualTradingPaused ||
+      g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
+      g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
+      !IsDayProfitLadderTradingAllowed() || IsDubaiTradingPauseHour())
+      return;
+   if(GetTotalEAOrders() >= MaxOpenOrders)
+      return;
+
+   bool   isBuy   = !isSell;
+   int    ordType = isBuy ? OP_BUY : OP_SELL;
+   string cmt     = isBuy ? "LHLL_L1_BUY" : "LHLL_H1_SELL";
+   string tag     = isBuy ? "L1>L0 BUY" : "H1<H0 SELL";
+
+   // EMA300 side alignment (backtest: improves PF, Net & DD vs unfiltered)
+   if(InpLHLL3RequireEmaSide && emaConf > 0.0)
+     {
+      bool emaOk = isBuy ? (Close[1] >= emaConf) : (Close[1] <= emaConf);
+      if(!emaOk)
+        {
+         LogEAEvent("INFO", "LHLL3_ORDER_SKIPPED",
+                    StringFormat("%s skipped: Close[1]=%.2f wrong side of EMA=%.2f", tag, Close[1], emaConf));
+         return;
+        }
+     }
+
+   datetime curFlipT = GetActualEmaFlipTime(0);
+   if(curFlipT <= 0)
+      curFlipT = EmaFlipTime;
+   if(InpLHLL3OneOrderPerEmaFlip)
+     {
+      if(curFlipT <= 0)
+        {
+         LogEAEvent("WARN", "LHLL3_ORDER_SKIPPED", StringFormat("%s skipped: EMA flip time unavailable", tag));
+         return;
+        }
+      if(HasLHLL3OrderInCurrentEmaFlip(curFlipT))
+        {
+         string fRsn = StringFormat("%s skipped: already opened 1 order in EMA flip %s", tag, TimeToString(curFlipT, TIME_DATE|TIME_MINUTES));
+         RecordLastOrderCreationBlock((isBuy ? "BUY" : "SELL") + " BLOCKED | 1 PER EMA FLIP", fRsn, ordType, cmt);
+         LogEAEvent("INFO", "LHLL3_ORDER_SKIPPED", fRsn);
+         return;
+        }
+     }
+
+   RefreshRates();
+   double entryPx = isBuy ? Ask : Bid;
+   double mult    = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
+   double baseLot = (InpLHLL3TradeLotBase > 0.0) ? MathMin(0.01, InpLHLL3TradeLotBase) : 0.01;
+   double lots    = NormalizeLots(baseLot * mult);
+   if(lots <= 0.0)
+      return;
+
+   // Explicit regular same-order-type dynamic minimum order gap check
+   double dynGap = GetDynamicOrderGap(ordType);
+   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx))
+     {
+      string gRsn = StringFormat("Gap < Req=$%.0f (regular same-type gap) for '%s' @ %.2f", dynGap, cmt, entryPx);
+      RecordLastOrderCreationBlock((isBuy ? "BUY" : "SELL") + " BLOCKED | LHLL3 MIN GAP", gRsn, ordType, cmt);
+      LogEAEvent("WARN", "LHLL3_ORDER_SKIPPED", gRsn);
+      return;
+     }
+
+   double minStop = GetRequiredStopDistance();
+   double slDist  = (InpLHLL3TradeSLRaw > 0.0) ? MathMax(minStop, InpLHLL3TradeSLRaw) : MathMax(minStop, GetDynamicStopLossRawPriceGap(cmt));
+   double slPx    = isBuy ? NormalizeDouble(entryPx - slDist, Digits) : NormalizeDouble(entryPx + slDist, Digits);
+   double tpPx    = 0.0;
+   if(InpLHLL3TradeTPRaw > 0.0)
+     {
+      double tpDist = MathMax(minStop, InpLHLL3TradeTPRaw);
+      tpPx = isBuy ? NormalizeDouble(entryPx + tpDist, Digits) : NormalizeDouble(entryPx - tpDist, Digits);
+     }
+
+   double stepDiff = MathAbs(p0 - p2);
+   string why = StringFormat("%s [%.2f->%.2f->%.2f Diff=$%.0f>=$%.0f | Flip=%s] SL=%.2f TP=%.2f Lot=%.2f (0.01x%.0f)",
+                             tag, p0, p1, p2, stepDiff, MathMax(0.0, InpLHLL3MinStepDiffRaw),
+                             TimeToString(curFlipT, TIME_DATE|TIME_MINUTES), slPx, tpPx, lots, mult);
+
+   int tkt = SafeOrderSend(Symbol(), ordType, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber,
+                           (isBuy ? clrLime : clrOrangeRed), "DoubleLHLL3Pivot", why);
+   if(tkt > 0)
+     {
+      if(curFlipT > 0)
+         g_lhll3LastOrderEmaFlipTime = curFlipT;
+      if(InpLHLLShowVisuals && !IsOptimization() && confTime > 0)
+        {
+         string pfx3 = StringFormat("%sS%d_", LHLL_OBJ_PREFIX3, (int)confTime);
+         double gap3 = MathMax(Point * 60.0, 35.0);
+         double pxA  = isSell ? (High[1] + gap3) : (Low[1] - gap3);
+         double pxT  = isSell ? (High[1] + gap3 * 2.1) : (Low[1] - gap3 * 2.1);
+         color  c3   = isSell ? clrGold : clrAqua;
+         string aNm  = pfx3 + "ARR";
+         if(ObjectFind(0, aNm) < 0)
+            ObjectCreate(0, aNm, OBJ_ARROW, 0, confTime, pxA);
+         ObjectMove(0, aNm, 0, confTime, pxA);
+         ObjectSetInteger(0, aNm, OBJPROP_ARROWCODE, isSell ? 234 : 233);
+         ObjectSetInteger(0, aNm, OBJPROP_COLOR, c3);
+         ObjectSetInteger(0, aNm, OBJPROP_WIDTH, 1);
+         ObjectSetInteger(0, aNm, OBJPROP_ANCHOR, isSell ? ANCHOR_BOTTOM : ANCHOR_TOP);
+         ObjectSetInteger(0, aNm, OBJPROP_BACK, false);
+         ObjectSetInteger(0, aNm, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, aNm, OBJPROP_HIDDEN, true);
+         ObjectSetString(0, aNm, OBJPROP_TOOLTIP, StringFormat("#%d %s | %s", tkt, cmt, why));
+         LHLLDrawText(pfx3 + "LBL", confTime, pxT, (isSell ? "H1<H0 S" : "L1>L0 B"), c3, isSell ? ANCHOR_LOWER : ANCHOR_UPPER, 7, why);
+        }
+      LogEAEvent("INFO", "LHLL3_ORDER_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+     }
+   else
+      LogEAEvent("INFO", "LHLL3_ORDER_SKIPPED", StringFormat("SafeOrderSend blocked %s %.2fL @ %.2f (see ORDER_BLOCKED)", cmt, lots, entryPx));
+  }
+
 void UpdateDoubleLHLLDetector()
   {
    if(!IsOptimization())
@@ -840,7 +1033,7 @@ void UpdateDoubleLHLLDetector()
       return;
      }
 
-   // Run strictly once per new bar (zero per-tick overhead, zero orders)
+   // Run strictly once per new bar (zero per-tick overhead)
    if(Time[0] == g_lhllLastScanBarTime)
       return;
    g_lhllLastScanBarTime = Time[0];
@@ -863,7 +1056,7 @@ void UpdateDoubleLHLLDetector()
    double revRaw = MathMax(30.0, InpLHLLZigZagRevRaw);
    if(!LHLLStepZigZagBar(Time[1], High[1], Low[1], Close[1], revRaw))
       return;
-   if(g_lhllPivCount < 5)
+   if(g_lhllPivCount < 3)
       return;
 
    int    i4      = g_lhllPivCount - 1;
@@ -872,29 +1065,36 @@ void UpdateDoubleLHLLDetector()
    double emaConf = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
 
    double dropRaw = 0.0, bncPct = 0.0;
-   int sig = LHLLCheckPatternAtConfirm(emaP4, emaConf, Close[1], dropRaw, bncPct);
+   int sig = (g_lhllPivCount >= 5) ? LHLLCheckPatternAtConfirm(emaP4, emaConf, Close[1], dropRaw, bncPct) : 0;
    if(sig == 0)
      {
-      double d4 = 0.0, b4 = 0.0;
-      int sig4 = LHLL4CheckPatternAtConfirm(emaP4, emaConf, Close[1], d4, b4);
-      if(sig4 != 0)
+      if(g_lhllPivCount >= 4)
         {
-         bool   isS4 = (sig4 == -1);
-         double sl4t = MathMax(50.0, InpLHLLVerifySLTP_Raw);
-         double ent4 = Close[1];
-         double tp4  = isS4 ? NormalizeDouble(ent4 - sl4t, Digits) : NormalizeDouble(ent4 + sl4t, Digits);
-         double sl4  = isS4 ? NormalizeDouble(ent4 + sl4t, Digits) : NormalizeDouble(ent4 - sl4t, Digits);
-         LHLL4DrawPattern(Time[1], isS4,
-                          g_lhllPivTime[i4 - 3], g_lhllPivPx[i4 - 3],
-                          g_lhllPivTime[i4 - 2], g_lhllPivPx[i4 - 2],
-                          g_lhllPivTime[i4 - 1], g_lhllPivPx[i4 - 1],
-                          g_lhllPivTime[i4],     g_lhllPivPx[i4],
-                          ent4, tp4, sl4, Low[1], High[1], d4, b4);
-         LHLLRegisterOpen(sig4, Time[1], ent4, tp4, sl4, Low[1], High[1], g_lhllPivPx[i4 - 1], d4, b4, true);
-         LogEAEvent("INFO", "LHLL4_SIGNAL_DETECTED",
-                    StringFormat("%s @ %.2f | Drop=$%.0f Bnc=%.0f%% [DISPLAY ONLY - NO REAL ORDERS]",
-                                 (isS4 ? "4P-SELL" : "4P-BUY"), ent4, d4, b4 * 100.0));
+         double d4 = 0.0, b4 = 0.0;
+         int sig4 = LHLL4CheckPatternAtConfirm(emaP4, emaConf, Close[1], d4, b4);
+         if(sig4 != 0)
+           {
+            bool   isS4 = (sig4 == -1);
+            double sl4t = MathMax(50.0, InpLHLLVerifySLTP_Raw);
+            double ent4 = Close[1];
+            double tp4  = isS4 ? NormalizeDouble(ent4 - sl4t, Digits) : NormalizeDouble(ent4 + sl4t, Digits);
+            double sl4  = isS4 ? NormalizeDouble(ent4 + sl4t, Digits) : NormalizeDouble(ent4 - sl4t, Digits);
+            LHLL4DrawPattern(Time[1], isS4,
+                             g_lhllPivTime[i4 - 3], g_lhllPivPx[i4 - 3],
+                             g_lhllPivTime[i4 - 2], g_lhllPivPx[i4 - 2],
+                             g_lhllPivTime[i4 - 1], g_lhllPivPx[i4 - 1],
+                             g_lhllPivTime[i4],     g_lhllPivPx[i4],
+                             ent4, tp4, sl4, Low[1], High[1], d4, b4);
+            LHLLRegisterOpen(sig4, Time[1], ent4, tp4, sl4, Low[1], High[1], g_lhllPivPx[i4 - 1], d4, b4, true);
+            LogEAEvent("INFO", "LHLL4_SIGNAL_DETECTED",
+                       StringFormat("%s @ %.2f | Drop=$%.0f Bnc=%.0f%% [DISPLAY ONLY - NO REAL ORDERS]",
+                                    (isS4 ? "4P-SELL" : "4P-BUY"), ent4, d4, b4 * 100.0));
+           }
         }
+      double p3_0 = 0.0, p3_1 = 0.0, p3_2 = 0.0;
+      int sig3 = LHLL3CheckPatternAtConfirm(p3_0, p3_1, p3_2);
+      if(sig3 != 0)
+         TryOpenLHLL3Order((sig3 == -1), p3_0, p3_1, p3_2, emaConf, Time[1]);
       return;
      }
 

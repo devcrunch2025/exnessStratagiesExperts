@@ -54,6 +54,159 @@ int      g_sdwClosedWins        = 0;
 int      g_sdwClosedLosses      = 0;
 double   g_sdwClosedNetPL       = 0.0;
 
+// LIVE 1059: Zero-lookahead persistent 4-pivot structure direction state (0=NONE, +1=BULL HH+HL, -1=BEAR LL+LH)
+bool     g_s4pSeeded            = false;
+datetime g_s4pLastBarTime       = 0;
+double   g_s4pSeededRev         = 0.0;
+int      g_s4pZzDir             = 0;
+datetime g_s4pZzInitHiT         = 0;
+datetime g_s4pZzInitLoT         = 0;
+double   g_s4pZzInitHiP         = 0.0;
+double   g_s4pZzInitLoP         = 0.0;
+double   g_s4pZzExtP            = 0.0;
+int      g_s4pPivCnt            = 0;
+int      g_s4pPivType[8];
+double   g_s4pPivPx[8];
+int      g_s4pDir               = 0;
+double   g_s4pInvPx             = 0.0;
+
+void ResetStruct4PState()
+  {
+   g_s4pSeeded      = false;
+   g_s4pLastBarTime = 0;
+   g_s4pSeededRev   = 0.0;
+   g_s4pZzDir       = 0;
+   g_s4pZzInitHiT   = 0;
+   g_s4pZzInitLoT   = 0;
+   g_s4pZzInitHiP   = 0.0;
+   g_s4pZzInitLoP   = 0.0;
+   g_s4pZzExtP      = 0.0;
+   g_s4pPivCnt      = 0;
+   g_s4pDir         = 0;
+   g_s4pInvPx       = 0.0;
+  }
+
+void Struct4PPushPivot(int pType, double pPx)
+  {
+   if(g_s4pPivCnt >= 8)
+     {
+      for(int k = 1; k < 8; k++)
+        {
+         g_s4pPivType[k - 1] = g_s4pPivType[k];
+         g_s4pPivPx[k - 1]   = g_s4pPivPx[k];
+        }
+      g_s4pPivCnt = 7;
+     }
+   g_s4pPivType[g_s4pPivCnt] = pType;
+   g_s4pPivPx[g_s4pPivCnt]   = pPx;
+   g_s4pPivCnt++;
+  }
+
+void Struct4PStepBar(datetime bt, double hi, double lo, double cl, double revRaw)
+  {
+   bool cf = false;
+   if(g_s4pZzDir == 0)
+     {
+      if(g_s4pZzInitHiP <= 0.0 || hi > g_s4pZzInitHiP) { g_s4pZzInitHiP = hi; g_s4pZzInitHiT = bt; }
+      if(g_s4pZzInitLoP <= 0.0 || lo < g_s4pZzInitLoP) { g_s4pZzInitLoP = lo; g_s4pZzInitLoT = bt; }
+      if((g_s4pZzInitHiP - g_s4pZzInitLoP) >= revRaw)
+        {
+         if(g_s4pZzInitHiT > g_s4pZzInitLoT)
+           {
+            Struct4PPushPivot(-1, g_s4pZzInitLoP);
+            g_s4pZzDir = 1; g_s4pZzExtP = g_s4pZzInitHiP;
+           }
+         else
+           {
+            Struct4PPushPivot(1, g_s4pZzInitHiP);
+            g_s4pZzDir = -1; g_s4pZzExtP = g_s4pZzInitLoP;
+           }
+         cf = true;
+        }
+     }
+   else if(g_s4pZzDir == 1)
+     {
+      if(hi >= g_s4pZzExtP)
+         g_s4pZzExtP = hi;
+      else if((g_s4pZzExtP - lo) >= revRaw)
+        {
+         Struct4PPushPivot(1, g_s4pZzExtP);
+         g_s4pZzDir = -1; g_s4pZzExtP = lo; cf = true;
+        }
+     }
+   else
+     {
+      if(lo <= g_s4pZzExtP)
+         g_s4pZzExtP = lo;
+      else if((hi - g_s4pZzExtP) >= revRaw)
+        {
+         Struct4PPushPivot(-1, g_s4pZzExtP);
+         g_s4pZzDir = 1; g_s4pZzExtP = hi; cf = true;
+        }
+     }
+
+   if(cf && g_s4pPivCnt >= 4)
+     {
+      int idx = g_s4pPivCnt - 1;
+      int tA = g_s4pPivType[idx - 3], tB = g_s4pPivType[idx - 2], tC = g_s4pPivType[idx - 1], tD = g_s4pPivType[idx];
+      double pA = g_s4pPivPx[idx - 3], pB = g_s4pPivPx[idx - 2], pC = g_s4pPivPx[idx - 1], pD = g_s4pPivPx[idx];
+      // BEAR: L1->H1->L2<L1->H2<H1 | BULL: H1->L1->H2>H1->L2>L1
+      if(tA == -1 && tB == 1 && tC == -1 && tD == 1 && pC < pA && pD < pB)
+        {
+         g_s4pDir = -1; g_s4pInvPx = pD;
+        }
+      else if(tA == 1 && tB == -1 && tC == 1 && tD == -1 && pC > pA && pD > pB)
+        {
+         g_s4pDir = 1; g_s4pInvPx = pD;
+        }
+     }
+
+   if(g_s4pDir == -1 && cl > g_s4pInvPx)
+      g_s4pDir = 0;
+   else if(g_s4pDir == 1 && cl < g_s4pInvPx)
+      g_s4pDir = 0;
+  }
+
+void UpdateStruct4PState()
+  {
+   if(!InpStruct4PFilterEnable || Bars < 10)
+      return;
+   double revRaw = MathMax(20.0, InpStruct4PZigZagRevRaw);
+   if(!g_s4pSeeded || MathAbs(revRaw - g_s4pSeededRev) > 0.01)
+     {
+      ResetStruct4PState();
+      int startSh = MathMin(Bars - 1, 700);
+      for(int sh = startSh; sh >= 1; sh--)
+         Struct4PStepBar(Time[sh], High[sh], Low[sh], Close[sh], revRaw);
+      g_s4pSeeded      = true;
+      g_s4pSeededRev   = revRaw;
+      g_s4pLastBarTime = Time[0];
+      return;
+     }
+   if(Time[0] != g_s4pLastBarTime)
+     {
+      g_s4pLastBarTime = Time[0];
+      Struct4PStepBar(Time[1], High[1], Low[1], Close[1], revRaw);
+     }
+  }
+
+bool CheckStruct4PDirectionGate(bool isBuy, string orderTag, string &outReason)
+  {
+   outReason = "";
+   if(!InpStruct4PFilterEnable)
+      return true;
+   UpdateStruct4PState();
+   int  wantDir = isBuy ? 1 : -1;
+   bool allow   = InpStruct4PMatchOnly ? (g_s4pDir == wantDir) : (g_s4pDir != -wantDir);
+   if(allow)
+      return true;
+   string stTxt = (g_s4pDir > 0) ? "BULL(HH+HL)" : ((g_s4pDir < 0) ? "BEAR(LL+LH)" : "NEUTRAL");
+   outReason = StringFormat("4P=%s (Inv=%.2f, ZZ=$%.0f, Mode=%s) blocked %s",
+                            stTxt, g_s4pInvPx, MathMax(20.0, InpStruct4PZigZagRevRaw),
+                            (InpStruct4PMatchOnly ? "MATCH_ONLY" : "BLOCK_OPP"), orderTag);
+   return false;
+  }
+
 void SidewaysDeleteVisuals()
   {
    for(int i = ObjectsTotal() - 1; i >= 0; i--)
@@ -90,6 +243,7 @@ void ResetSidewaysBoxState(bool deleteObjs = true)
    g_sdwTrackedBuyBestPx  = 0.0;
    g_sdwTrackedSellTkt    = -1;
    g_sdwTrackedSellBestPx = 0.0;
+   ResetStruct4PState();
    if(deleteObjs)
       SidewaysDeleteVisuals();
   }
@@ -691,22 +845,37 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
               }
             else
               {
-               double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_SELL"));
-               double slPx    = NormalizeDouble(entryPx + slDist, Digits);
-               double tpPx    = CalcSidewaysTargetTP(OP_SELL, entryPx);
-               if(tpPx > 0.0 && (entryPx - tpPx) < MathMax(minStop, 80.0))
-                  tpPx = NormalizeDouble(entryPx - MathMax(minStop, 100.0), Digits);
-               string cmt = "SDW_SELL";
-               string why = StringFormat("Sideways HIGHEST SELL [%.2f-%.2f W=$%.0f TopDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
-                                         g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(g_sdwTop - entryPx), entryTol, sPatConf, tpPx, slPx);
-               int tkt = SafeOrderSend(Symbol(), OP_SELL, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrTomato,
-                                       "SidewaysBoxEngine", why);
-               if(tkt > 0)
+               string s4pRsn = "";
+               if(InpStruct4PApplyToSDW && !CheckStruct4PDirectionGate(false, "SDW_SELL", s4pRsn))
                  {
-                  g_sdwLastSellEntryBar  = Time[0];
-                  g_sdwTrackedSellTkt    = tkt;
-                  g_sdwTrackedSellBestPx = entryPx;
-                  LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                  static datetime lastSell4pLogBar = 0;
+                  if(lastSell4pLogBar != Time[0])
+                    {
+                     lastSell4pLogBar = Time[0];
+                     RecordLastOrderCreationBlock("SELL SIDEWAYS BLOCKED | 4P STRUCTURE", s4pRsn, OP_SELL, "SDW_SELL");
+                     LogEAEvent("INFO", "SDW_4P_BLOCKED", s4pRsn);
+                     PrintFormat(">>> [SIDEWAYS 4P BLOCK] SDW_SELL | %s", s4pRsn);
+                    }
+                 }
+               else
+                 {
+                  double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_SELL"));
+                  double slPx    = NormalizeDouble(entryPx + slDist, Digits);
+                  double tpPx    = CalcSidewaysTargetTP(OP_SELL, entryPx);
+                  if(tpPx > 0.0 && (entryPx - tpPx) < MathMax(minStop, 80.0))
+                     tpPx = NormalizeDouble(entryPx - MathMax(minStop, 100.0), Digits);
+                  string cmt = "SDW_SELL";
+                  string why = StringFormat("Sideways HIGHEST SELL [%.2f-%.2f W=$%.0f TopDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
+                                            g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(g_sdwTop - entryPx), entryTol, sPatConf, tpPx, slPx);
+                  int tkt = SafeOrderSend(Symbol(), OP_SELL, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrTomato,
+                                          "SidewaysBoxEngine", why);
+                  if(tkt > 0)
+                    {
+                     g_sdwLastSellEntryBar  = Time[0];
+                     g_sdwTrackedSellTkt    = tkt;
+                     g_sdwTrackedSellBestPx = entryPx;
+                     LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                    }
                  }
               }
            }
@@ -753,22 +922,37 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
               }
             else
               {
-               double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_BUY"));
-               double slPx    = NormalizeDouble(entryPx - slDist, Digits);
-               double tpPx    = CalcSidewaysTargetTP(OP_BUY, entryPx);
-               if(tpPx > 0.0 && (tpPx - entryPx) < MathMax(minStop, 80.0))
-                  tpPx = NormalizeDouble(entryPx + MathMax(minStop, 100.0), Digits);
-               string cmt = "SDW_BUY";
-               string why = StringFormat("Sideways LOWEST BUY [%.2f-%.2f W=$%.0f BotDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
-                                         g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(entryPx - g_sdwBot), entryTol, bPatConf, tpPx, slPx);
-               int tkt = SafeOrderSend(Symbol(), OP_BUY, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrLime,
-                                       "SidewaysBoxEngine", why);
-               if(tkt > 0)
+               string b4pRsn = "";
+               if(InpStruct4PApplyToSDW && !CheckStruct4PDirectionGate(true, "SDW_BUY", b4pRsn))
                  {
-                  g_sdwLastBuyEntryBar  = Time[0];
-                  g_sdwTrackedBuyTkt    = tkt;
-                  g_sdwTrackedBuyBestPx = entryPx;
-                  LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                  static datetime lastBuy4pLogBar = 0;
+                  if(lastBuy4pLogBar != Time[0])
+                    {
+                     lastBuy4pLogBar = Time[0];
+                     RecordLastOrderCreationBlock("BUY SIDEWAYS BLOCKED | 4P STRUCTURE", b4pRsn, OP_BUY, "SDW_BUY");
+                     LogEAEvent("INFO", "SDW_4P_BLOCKED", b4pRsn);
+                     PrintFormat(">>> [SIDEWAYS 4P BLOCK] SDW_BUY | %s", b4pRsn);
+                    }
+                 }
+               else
+                 {
+                  double slDist  = MathMax(minStop, GetDynamicStopLossRawPriceGap("SDW_BUY"));
+                  double slPx    = NormalizeDouble(entryPx - slDist, Digits);
+                  double tpPx    = CalcSidewaysTargetTP(OP_BUY, entryPx);
+                  if(tpPx > 0.0 && (tpPx - entryPx) < MathMax(minStop, 80.0))
+                     tpPx = NormalizeDouble(entryPx + MathMax(minStop, 100.0), Digits);
+                  string cmt = "SDW_BUY";
+                  string why = StringFormat("Sideways LOWEST BUY [%.2f-%.2f W=$%.0f BotDist=$%.1f<=$%.0f PatConf=%s] TP=%.2f SL=%.2f",
+                                            g_sdwBot, g_sdwTop, g_sdwWidth, MathAbs(entryPx - g_sdwBot), entryTol, bPatConf, tpPx, slPx);
+                  int tkt = SafeOrderSend(Symbol(), OP_BUY, lots, entryPx, Slippage, slPx, tpPx, cmt, MagicNumber, clrLime,
+                                          "SidewaysBoxEngine", why);
+                  if(tkt > 0)
+                    {
+                     g_sdwLastBuyEntryBar  = Time[0];
+                     g_sdwTrackedBuyTkt    = tkt;
+                     g_sdwTrackedBuyBestPx = entryPx;
+                     LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                    }
                  }
               }
            }
@@ -1380,6 +1564,17 @@ void TryOpenPostSpikeSWOrder(bool isBuy, int waveNum, double bot, double top, do
    double lots    = NormalizeLots(baseLot * pswMult);
    if(lots <= 0.0)
       return;
+
+   // LIVE 1059: 4-pivot structure direction gate (default Block-Opp ZZ$80)
+   string psw4pRsn = "";
+   if(InpStruct4PApplyToPSW && !CheckStruct4PDirectionGate(isBuy, cmt, psw4pRsn))
+     {
+      string pSide = isBuy ? "BUY" : "SELL";
+      RecordLastOrderCreationBlock(pSide + " BLOCKED | PSW 4P STRUCTURE", psw4pRsn, ordType, cmt);
+      LogEAEvent("INFO", "PSW_4P_BLOCKED", psw4pRsn);
+      PrintFormat(">>> [PSW 4P BLOCK] %s | %s", cmt, psw4pRsn);
+      return;
+     }
 
    // Explicit regular dynamic minimum order gap check (all types also enforced inside SafeOrderSend)
    double dynGap = GetDynamicOrderGap(ordType);
@@ -2262,6 +2457,9 @@ void UpdatePostSpikeSidewaysDetector()
 
 void UpdateSidewaysBoxEngine()
   {
+   // LIVE 1059: Keep zero-lookahead 4-pivot structure direction updated for SDW/PSW gates
+   UpdateStruct4PState();
+
    // LIVE 1052: Dedicated $50-step profit ladder for open PSW_ orders (runs every tick)
    ManagePostSpikeSWOrders();
 
