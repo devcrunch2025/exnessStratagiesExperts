@@ -722,27 +722,46 @@ void BackfillDoubleLHLL24h()
                            g_lhllDiagPivots, g_lhllDiagShape, g_lhllDiagRejDrop, g_lhllDiagRejBnc, g_lhllDiagRejEma, g_lhllDiagRejNeck));
   }
 
+// LIVE 1062: Explicit early-gate reason reporter so no LHLL/LHLL3 signal is ever silently skipped
+string GetLHLLTradeGateBlockReason(bool enableFlag)
+  {
+   if(!enableFlag)                       return "TradeEnable=false";
+   if(!EnableTrading)                    return "EnableTrading=false";
+   if(g_manualTradingPaused)             return "ManualTradingPaused";
+   if(g_dailyEquityTradingBlocked)       return "DailyEquityTradingBlocked";
+   if(g_dailyEquityTargetHitToday)       return "DailyEquityTargetHitToday";
+   if(g_dailyEquityAdverseLossHitToday)  return "DailyEquityAdverseLossHitToday";
+   if(TradingHaltedUntilNextFlip)        return "TradingHaltedUntilNextFlip";
+   if(!IsDayProfitLadderTradingAllowed())return "DayProfitLadderBlocked";
+   if(IsDubaiTradingPauseHour())         return "DubaiTradingPauseHour";
+   int openTot = GetTotalEAOrders();
+   if(openTot >= MaxOpenOrders)          return StringFormat("MaxOpenOrders(%d/%d)", openTot, MaxOpenOrders);
+   return "";
+  }
+
 // LIVE 1057: Place live LHLL_BUY / LHLL_SELL order (0.01 x balancelomultipler, SL=$150, TP=0 runner, all regular gaps)
 void TryOpenDoubleLHLLOrder(bool isSell, double dropRaw, double bncPct, double neckPx)
   {
-   if(!InpLHLLTradeEnable || !EnableTrading || g_manualTradingPaused ||
-      g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
-      g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
-      !IsDayProfitLadderTradingAllowed() || IsDubaiTradingPauseHour())
-      return;
-   if(GetTotalEAOrders() >= MaxOpenOrders)
-      return;
-
-   RefreshRates();
    bool   isBuy   = !isSell;
    int    ordType = isBuy ? OP_BUY : OP_SELL;
-   double entryPx = isBuy ? Ask : Bid;
    string cmt     = isBuy ? "LHLL_BUY" : "LHLL_SELL";
+   string gateBlk = GetLHLLTradeGateBlockReason(InpLHLLTradeEnable);
+   if(gateBlk != "")
+     {
+      LogEAEvent("INFO", "LHLL_ORDER_SKIPPED", StringFormat("%s skipped by gate: %s", cmt, gateBlk));
+      return;
+     }
+
+   RefreshRates();
+   double entryPx = isBuy ? Ask : Bid;
    double mult    = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
    double baseLot = (InpLHLLTradeLotBase > 0.0) ? MathMin(0.01, InpLHLLTradeLotBase) : 0.01;
    double lots    = NormalizeLots(baseLot * mult);
    if(lots <= 0.0)
+     {
+      LogEAEvent("WARN", "LHLL_ORDER_SKIPPED", StringFormat("%s skipped: normalized lot <= 0 (base=%.2f mult=%.0f)", cmt, baseLot, mult));
       return;
+     }
 
    // Explicit regular dynamic minimum order gap check (all types also enforced inside SafeOrderSend)
    double dynGap = GetDynamicOrderGap(ordType);
@@ -911,18 +930,16 @@ int LHLL3CheckPatternAtConfirm(double &outP0, double &outP1, double &outP2)
 
 void TryOpenLHLL3Order(bool isSell, double p0, double p1, double p2, double emaConf, datetime confTime)
   {
-   if(!InpLHLL3TradeEnable || !EnableTrading || g_manualTradingPaused ||
-      g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
-      g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
-      !IsDayProfitLadderTradingAllowed() || IsDubaiTradingPauseHour())
-      return;
-   if(GetTotalEAOrders() >= MaxOpenOrders)
-      return;
-
    bool   isBuy   = !isSell;
    int    ordType = isBuy ? OP_BUY : OP_SELL;
    string cmt     = isBuy ? "LHLL_L1_BUY" : "LHLL_H1_SELL";
    string tag     = isBuy ? "L1>L0 BUY" : "H1<H0 SELL";
+   string gateBlk = GetLHLLTradeGateBlockReason(InpLHLL3TradeEnable);
+   if(gateBlk != "")
+     {
+      LogEAEvent("INFO", "LHLL3_ORDER_SKIPPED", StringFormat("%s skipped by gate: %s", tag, gateBlk));
+      return;
+     }
 
    // EMA300 side alignment (backtest: improves PF, Net & DD vs unfiltered)
    if(InpLHLL3RequireEmaSide && emaConf > 0.0)
