@@ -60,3 +60,5 @@ Blocked Counter SELLs   : 0 (Lower Floor / Bullish Breakout Gate)
 7. Stop Loss Hits (Adverse Moves)  : Net=-$0.06 USD
 8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
 9. Partial Close Runners           : Net=+$0.00 USD
+$0.00 USD
+9. Partial Close Runners           : Net=+$0.00 USD

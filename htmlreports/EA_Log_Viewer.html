@@ -2688,9 +2688,9 @@ body {
         if (state.subTab === "cpu" || state.subTab === "rescue" || state.subTab === "payoff") selectSubTab("comments");
       }
       if (route === "live" && prevRoute !== "live") {
-        state.subTab = "terminal";
+        state.subTab = "orders";
       }
-      selectSubTab(state.subTab || (route === "live" ? "terminal" : "comments"));
+      selectSubTab(state.subTab || (route === "live" ? "orders" : "comments"));
       loadActiveReport();
     } else if (route === "compare") {
       loadComparison();
