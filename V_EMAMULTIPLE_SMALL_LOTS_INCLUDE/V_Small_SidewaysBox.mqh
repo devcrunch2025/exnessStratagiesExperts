@@ -1408,6 +1408,66 @@ void TryOpenPostSpikeSWOrder(bool isBuy, int waveNum, double bot, double top, do
       LogEAEvent("INFO", "PSW_ORDER_SKIPPED", StringFormat("SafeOrderSend blocked %s %.2fL @ %.2f (see ORDER_BLOCKED)", cmt, lots, entryPx));
   }
 
+// LIVE 1052: Dedicated $50-step Profit Ladder for open PSW_BUY_W* / PSW_SELL_W* orders
+// Step 1 (+$50 fav)  -> SL = openPrice
+// Step 2 (+$100 fav) -> SL = openPrice +/- $50
+// Step 3 (+$150 fav) -> SL = openPrice +/- $100
+// Step k (+$50*k)    -> SL = openPrice +/- ($50 * (k - 1))
+void ManagePostSpikeSWOrders()
+  {
+   if(!InpPostSpikeSWProfitLadderEnable || InpPostSpikeSWProfitLadderStepRaw <= 0.0)
+      return;
+   if(!IsConnected() || TradeOperationFailedThisTick || OrdersTotal() <= 0)
+      return;
+
+   RefreshRates();
+   double stepRaw = InpPostSpikeSWProfitLadderStepRaw;
+   double minStop = GetRequiredStopDistance();
+   double minJump = MathMax(Point * 5.0, 1.0);
+
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
+         continue;
+      int oType = OrderType();
+      if(oType != OP_BUY && oType != OP_SELL)
+         continue;
+      if(StringFind(OrderComment(), "PSW_", 0) != 0)
+         continue;
+
+      bool   isBuy   = (oType == OP_BUY);
+      int    tkt     = OrderTicket();
+      double openPx  = OrderOpenPrice();
+      double curSL   = OrderStopLoss();
+      double curTP   = OrderTakeProfit();
+      double livePx  = isBuy ? Bid : Ask;
+      double favMove = isBuy ? (livePx - openPx) : (openPx - livePx);
+      if(favMove < stepRaw)
+         continue;
+
+      int    steps   = (int)MathFloor(favMove / stepRaw);
+      if(steps < 1)
+         continue;
+      double lockOff = (steps - 1) * stepRaw;
+      double candSL  = isBuy ? NormalizeDouble(openPx + lockOff, Digits)
+                             : NormalizeDouble(openPx - lockOff, Digits);
+
+      bool better = isBuy ? ((curSL <= 0.0 || candSL > curSL + minJump) && (livePx - candSL) >= minStop)
+                          : ((curSL <= 0.0 || candSL < curSL - minJump) && (candSL - livePx) >= minStop);
+      if(!better)
+         continue;
+
+      string reason = StringFormat("PSW Ladder Step %d (Fav=+$%.1f >= $%.0f) -> Lock SL %s$%.0f @ %.2f (open=%.2f)",
+                                   steps, favMove, steps * stepRaw,
+                                   (lockOff > 0.0 ? "+" : ""), lockOff, candSL, openPx);
+      if(SafeOrderModify(tkt, openPx, candSL, curTP, 0, (isBuy ? clrLime : clrTomato), "PostSpikeSWProfitLadder", reason))
+         LogEAEvent("INFO", "PSW_PROFIT_LADDER_SL",
+                    StringFormat("#%d %s SL %.2f -> %.2f | %s", tkt, (isBuy ? "BUY" : "SELL"), curSL, candSL, reason));
+     }
+  }
+
 // Shared wave candidate check using OHLC[] and precomputed SSL flips (shiftEnd = newest closed bar index, oldest = shiftEnd+lb-1)
 bool EvalPostSpikeSWWindow(int shiftEnd, int lb, const int &sslFlipPref[],
                            double &outHi, double &outLo, double &outWidth,
@@ -2150,7 +2210,10 @@ void UpdatePostSpikeSidewaysDetector()
 
 void UpdateSidewaysBoxEngine()
   {
-   // LIVE 1047: Independent post-spike sideways wave detector (detect/draw/log only)
+   // LIVE 1052: Dedicated $50-step profit ladder for open PSW_ orders (runs every tick)
+   ManagePostSpikeSWOrders();
+
+   // LIVE 1047: Independent post-spike sideways wave detector + LIVE 1051 orders
    UpdatePostSpikeSidewaysDetector();
 
    if(!InpEnableSidewaysBoxEngine)
