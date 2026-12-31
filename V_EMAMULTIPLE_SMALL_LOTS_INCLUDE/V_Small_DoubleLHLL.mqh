@@ -765,11 +765,11 @@ void TryOpenDoubleLHLLOrder(bool isSell, double dropRaw, double bncPct, double n
 
    // Explicit regular dynamic minimum order gap check (all types also enforced inside SafeOrderSend)
    double dynGap = GetDynamicOrderGap(ordType);
-   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx))
+   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx, cmt))
      {
       string gSide = isBuy ? "BUY" : "SELL";
       string gRsn  = StringFormat("Gap < Req=$%.0f (dynamic regular gap) for '%s' @ %.2f", dynGap, cmt, entryPx);
-      RecordLastOrderCreationBlock(gSide + " BLOCKED | LHLL MIN GAP", gRsn, ordType, cmt);
+      RecordLastOrderCreationBlock(gSide + " BLOCKED [" + cmt + "] | MIN GAP", gRsn, ordType, cmt);
       LogEAEvent("WARN", "LHLL_ORDER_SKIPPED", gRsn);
       return;
      }
@@ -982,10 +982,10 @@ void TryOpenLHLL3Order(bool isSell, double p0, double p1, double p2, double emaC
 
    // Explicit regular same-order-type dynamic minimum order gap check
    double dynGap = GetDynamicOrderGap(ordType);
-   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx))
+   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx, cmt))
      {
       string gRsn = StringFormat("Gap < Req=$%.0f (regular same-type gap) for '%s' @ %.2f", dynGap, cmt, entryPx);
-      RecordLastOrderCreationBlock((isBuy ? "BUY" : "SELL") + " BLOCKED | LHLL3 MIN GAP", gRsn, ordType, cmt);
+      RecordLastOrderCreationBlock((isBuy ? "BUY" : "SELL") + " BLOCKED [" + cmt + "] | MIN GAP", gRsn, ordType, cmt);
       LogEAEvent("WARN", "LHLL3_ORDER_SKIPPED", gRsn);
       return;
      }

@@ -62,3 +62,15 @@ Blocked Counter SELLs   : 0 (Lower Floor / Bullish Breakout Gate)
 9. Partial Close Runners           : Net=+$0.00 USD
 $0.00 USD
 9. Partial Close Runners           : Net=+$0.00 USD
+ Close Runners           : Net=+$0.00 USD
+-----------------------
+>>> FUNCTION-WISE CLOSING & CUMULATIVE P/L BREAKDOWN:
+1. Individual Step-Trailing Profit : Net=+$0.20 USD
+2. SELL Basket Profit Closes       : Net=+$0.00 USD
+3. BUY Basket Profit Closes        : Net=+$0.00 USD
+4. $1 / Combination Profit Closes  : Net=+$0.00 USD
+5. Recovery Baskets (LSD & Rev100)  : Net=+$0.00 USD
+6. Breakeven Step Trailing Stop    : Net=+$0.00 USD (Protected Trades)
+7. Stop Loss Hits (Adverse Moves)  : Net=-$0.00 USD
+8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
+9. Partial Close Runners           : Net=+$0.00 USD

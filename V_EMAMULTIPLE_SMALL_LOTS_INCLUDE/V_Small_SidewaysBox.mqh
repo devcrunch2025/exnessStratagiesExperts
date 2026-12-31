@@ -1578,11 +1578,11 @@ void TryOpenPostSpikeSWOrder(bool isBuy, int waveNum, double bot, double top, do
 
    // Explicit regular dynamic minimum order gap check (all types also enforced inside SafeOrderSend)
    double dynGap = GetDynamicOrderGap(ordType);
-   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx))
+   if(dynGap > 0.0 && !HasMinimumSameOrderGap(ordType, dynGap, entryPx, cmt))
      {
       string gSide = isBuy ? "BUY" : "SELL";
       string gRsn  = StringFormat("Gap < Req=$%.0f (dynamic regular gap) for '%s' @ %.2f", dynGap, cmt, entryPx);
-      RecordLastOrderCreationBlock(gSide + " BLOCKED | PSW MIN GAP", gRsn, ordType, cmt);
+      RecordLastOrderCreationBlock(gSide + " BLOCKED [" + cmt + "] | MIN GAP", gRsn, ordType, cmt);
       LogEAEvent("WARN", "PSW_ORDER_SKIPPED", gRsn);
       return;
      }

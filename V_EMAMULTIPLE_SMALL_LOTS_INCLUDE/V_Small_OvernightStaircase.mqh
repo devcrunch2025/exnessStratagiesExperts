@@ -2895,6 +2895,10 @@ void ProtectOrdersNearL1H1()
       string oCmt = OrderComment();
       if(IsSpikeIndependentForStaircaseGate(oCmt))
          continue;
+      // LIVE 1065: Exempt LHLL_ & PSW_ orders — their dedicated $50-step ladder manages them
+      if(InpStairL1H1ExemptLadderOrders &&
+         (StringFind(oCmt, "LHLL_", 0) == 0 || StringFind(oCmt, "PSW_", 0) == 0))
+         continue;
 
       // LIVE 1033: Only tighten side heading into the level (L1 -> SELL only, H1 -> BUY only),
       // and give E-LOW BUY orders at least $0.50 * mult breathing room before choking to BE.
@@ -2903,13 +2907,23 @@ void ProtectOrdersNearL1H1()
       if(hitTag == "H1" && ot != OP_BUY)
          continue;
 
+      // LIVE 1065: Let winners run during strong same-direction trend (e.g. SELL when EMADir=-1 & Angle30 <= -2.0 deg)
+      if(InpStairL1H1DisableTrendAngleDeg > 0.0)
+      {
+         if((ot == OP_SELL && EMADirection == -1 && GlobalEmaAngle30 <= -InpStairL1H1DisableTrendAngleDeg) ||
+            (ot == OP_BUY  && EMADirection ==  1 && GlobalEmaAngle30 >=  InpStairL1H1DisableTrendAngleDeg))
+            continue;
+      }
+
       double netPL = OrderProfit() + OrderSwap() + OrderCommission();
       if(netPL <= 0.0)
          continue;
+      int l1Mult = (balancelomultipler > 0) ? balancelomultipler : 1;
+      if(InpStairL1H1MinProfitUSD > 0.0 && netPL < (InpStairL1H1MinProfitUSD * l1Mult))
+         continue;
       if(ot == OP_BUY && StringFind(oCmt, "E-LOW") >= 0)
       {
-         int elMult = (balancelomultipler > 0) ? balancelomultipler : 1;
-         if(netPL < (0.50 * elMult))
+         if(netPL < (0.50 * l1Mult))
             continue;
       }
 

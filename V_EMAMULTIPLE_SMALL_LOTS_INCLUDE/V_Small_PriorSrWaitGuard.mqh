@@ -815,6 +815,10 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverr
       // LIVE 8015 / 1006: ALWAYS exempt Spike orders (incl. SPK_REV_*, FALL/HIKE/RISE, M7_* in E-LOW/E-HIGH mode)
       if(IsPriorSrSpikeExemptOrder(cmt) || (nearELowEHighOverride && StringFind(cmt, "M7_", 0) == 0))
          continue;
+      // LIVE 1065: Exempt LHLL_ & PSW_ orders (they have their own dedicated $50 profit ladder)
+      if(InpPriorSrExemptLadderOrders &&
+         (StringFind(cmt, "LHLL_", 0) == 0 || StringFind(cmt, "PSW_", 0) == 0))
+         continue;
       // LIVE 9007 / 1006: Exempt STKOPP_* normally, but include near E-LOW/E-HIGH ("all order types except spike")
       if(!nearELowEHighOverride && IsPriorSrStuckOppExemptOrder(cmt))
          continue;
@@ -880,8 +884,12 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverr
            }
          else
            {
+            // LIVE 1065: Skip tight P2-BE choke during strong same-direction trend so runners aren't stopped at +$0.20
+            bool trendWithOrder = (InpPriorSrP2BEDisableTrendAngleDeg > 0.0) &&
+                                  ((isBuy  && EMADirection ==  1 && GlobalEmaAngle30 >=  InpPriorSrP2BEDisableTrendAngleDeg) ||
+                                   (!isBuy && EMADirection == -1 && GlobalEmaAngle30 <= -InpPriorSrP2BEDisableTrendAngleDeg));
             double favMoveRaw = isBuy ? (Bid - openPx) : (openPx - Ask);
-            if(favMoveRaw >= minLiveGap)
+            if(!trendWithOrder && favMoveRaw >= minLiveGap)
               {
                double beOff = MathMax(Point * 2.0, InpPriorSrProfitSLBEOffsetRaw);
                bestLvl    = openPx + (isBuy ? beOff : -beOff);
