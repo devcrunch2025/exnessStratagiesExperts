@@ -589,7 +589,7 @@ body {
 /* MT4-Style Live Orders & Closed History Terminal View */
 .mt4-summary-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
   gap: 0.55rem;
   margin-block-end: 0.85rem;
 }
@@ -4570,12 +4570,36 @@ body {
     const mgnLvlStr = Number.isFinite(mgnLvlNum) && mgnLvlNum > 0 ? `${mgnLvlNum.toFixed(2)}%` : "—";
     const snapSub = hasSnap ? `Snapshot ${meta.TimeGST || ""}` : "From log header";
 
+    let sellLots = 0, buyLots = 0, sellCnt = 0, buyCnt = 0, sellPl = 0, buyPl = 0;
+    for (const o of openList) {
+      const t = String(o.type || o.orderType || "").toUpperCase();
+      const l = Number(o.lots) || 0;
+      const pl = hasSnap ? ((Number(o.profit) || 0) + (Number(o.swap) || 0) + (Number(o.commission) || 0)) : NaN;
+      if (t === "SELL") { sellLots += l; sellCnt++; if (Number.isFinite(pl)) sellPl += pl; }
+      else if (t === "BUY") { buyLots += l; buyCnt++; if (Number.isFinite(pl)) buyPl += pl; }
+    }
+    const netLots = buyLots - sellLots;
+    const netTag = Math.abs(netLots) < 0.0001
+      ? "Matched"
+      : (netLots > 0 ? `Net B +${netLots.toFixed(2)}` : `Net S ${Math.abs(netLots).toFixed(2)}`);
+    const sellLotSub = `${sellCnt} ord${hasSnap ? ` · ${fmtUSD(sellPl)}` : ""}`;
+    const buyLotSub = `${buyCnt} ord${hasSnap ? ` · ${fmtUSD(buyPl)}` : ""} · ${netTag}`;
+
+    const dayBaseNum = hasSnap && meta.DayBase !== undefined ? Number(meta.DayBase) : NaN;
+    const dayTgtNum = hasSnap && meta.DayTarget !== undefined ? Number(meta.DayTarget) : NaN;
+    const dayGapNum = hasSnap && meta.DayTargetGap !== undefined ? Number(meta.DayTargetGap) : (Number.isFinite(dayTgtNum) && Number.isFinite(dayBaseNum) ? (dayTgtNum - dayBaseNum) : NaN);
+    const dayTgtStr = Number.isFinite(dayTgtNum) ? `$${dayTgtNum.toFixed(2)}` : "—";
+    const dayTgtSub = Number.isFinite(dayBaseNum)
+      ? `B:$${dayBaseNum.toFixed(2)} (${dayGapNum >= 0 ? "+" : ""}$${Number.isFinite(dayGapNum) ? dayGapNum.toFixed(0) : "0"})`
+      : "Reload LIVE 1067";
+
     const summaryStrip = `<div class="mt4-summary-strip">
       <div class="mt4-stat"><span class="mt4-stat-label">Balance</span><span class="mt4-stat-val">${esc(balStr)}</span><span class="mt4-stat-sub">${esc(snapSub)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">Daily Target</span><span class="mt4-stat-val">${esc(dayTgtStr)}</span><span class="mt4-stat-sub">${esc(dayTgtSub)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Equity</span><span class="mt4-stat-val">${esc(eqStr)}</span><span class="mt4-stat-sub">${esc(ss.account ? "#" + ss.account : r.env)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Floating P/L</span><span class="mt4-stat-val ${Number.isFinite(floatNum) ? usdCls(floatNum) : "neu"}">${esc(fltStr)}</span><span class="mt4-stat-sub">${hasSnap ? "Exact live sum" : "Equity − Balance"}</span></div>
-      <div class="mt4-stat"><span class="mt4-stat-label">Margin</span><span class="mt4-stat-val">${esc(mgnStr)}</span><span class="mt4-stat-sub">Free ${esc(freeStr)}</span></div>
-      <div class="mt4-stat"><span class="mt4-stat-label">Margin Level</span><span class="mt4-stat-val">${esc(mgnLvlStr)}</span><span class="mt4-stat-sub">${hasSnap && meta.SpreadPts ? `Spread ${meta.SpreadPts} pts` : "MT4 live metric"}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">SELL LOT</span><span class="mt4-stat-val neg">${sellLots.toFixed(2)}</span><span class="mt4-stat-sub">${esc(sellLotSub)}</span></div>
+      <div class="mt4-stat"><span class="mt4-stat-label">BUY LOT</span><span class="mt4-stat-val pos">${buyLots.toFixed(2)}</span><span class="mt4-stat-sub">${esc(buyLotSub)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Closed Net (Filter)</span><span class="mt4-stat-val ${usdCls(k.netProfit || 0)}">${fmtUSD(k.netProfit || 0)}</span><span class="mt4-stat-sub">${k.closedTrades || 0} trades · ${k.winRate || 0}% WR</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Open / Pending</span><span class="mt4-stat-val">${openList.length} / ${pendList.length}</span><span class="mt4-stat-sub">${hasSnap ? "All terminal orders" : "Today's log only"}</span></div>
     </div>`;

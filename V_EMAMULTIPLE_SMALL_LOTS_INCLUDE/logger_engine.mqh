@@ -2562,9 +2562,14 @@ void WriteLiveOrdersSnapshot(bool force = false)
    double fre = AccountFreeMargin();
    double lvl = (mgn > 0.0) ? (eq / mgn * 100.0) : 0.0;
    double spr = MarketInfo(Symbol(), MODE_SPREAD);
+   double dayBase = (g_dayOpeningBalance > 0.0) ? g_dayOpeningBalance : bal;
+   int    dayHrsD = 0;
+   double dayDecU = 0.0;
+   double dayTgt  = GetEffectiveDailyTargetEquity(dayHrsD, dayDecU);
+   double dayGap  = dayTgt - dayBase;
 
    string header = StringFormat(
-      "#META|TimeGST=%04d-%02d-%02d %02d:%02d:%02d GST|TimeSrv=%s|Account=%s|Server=%s|Symbol=%s|Balance=%.2f|Equity=%.2f|Margin=%.2f|FreeMargin=%.2f|MarginLevel=%.2f|FloatingPL=%.2f|Bid=%s|Ask=%s|SpreadPts=%.0f|Magic=%d\r\n",
+      "#META|TimeGST=%04d-%02d-%02d %02d:%02d:%02d GST|TimeSrv=%s|Account=%s|Server=%s|Symbol=%s|Balance=%.2f|Equity=%.2f|Margin=%.2f|FreeMargin=%.2f|MarginLevel=%.2f|FloatingPL=%.2f|Bid=%s|Ask=%s|SpreadPts=%.0f|Magic=%d|DayBase=%.2f|DayTarget=%.2f|DayTargetGap=%.2f\r\n",
       TimeYear(gstNow), TimeMonth(gstNow), TimeDay(gstNow),
       TimeHour(gstNow), TimeMinute(gstNow), TimeSeconds(gstNow),
       TimeToString(srvNow, TIME_DATE | TIME_SECONDS),
@@ -2575,7 +2580,8 @@ void WriteLiveOrdersSnapshot(bool force = false)
       DoubleToString(Bid, Digits),
       DoubleToString(Ask, Digits),
       spr,
-      MagicNumber
+      MagicNumber,
+      dayBase, dayTgt, dayGap
    );
    string payload = header +
                     "RowType,Ticket,OpenTime,Type,Lots,Symbol,OpenPrice,SL,TP,CurrentPrice,Commission,Swap,Profit,Magic,Comment\r\n" +

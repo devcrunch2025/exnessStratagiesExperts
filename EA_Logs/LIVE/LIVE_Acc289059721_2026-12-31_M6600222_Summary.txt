@@ -75,3 +75,6 @@ $0.00 USD
 8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
 9. Partial Close Runners           : Net=+$0.00 USD
 
+D
+8. Loss Close Logic (Safety Stops) : Net=-$0.00 USD
+9. Partial Close Runners           : Net=+$0.00 USD
