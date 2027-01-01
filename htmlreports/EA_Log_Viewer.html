@@ -4596,7 +4596,7 @@ body {
     const summaryStrip = `<div class="mt4-summary-strip">
       <div class="mt4-stat"><span class="mt4-stat-label">Balance</span><span class="mt4-stat-val">${esc(balStr)}</span><span class="mt4-stat-sub">${esc(snapSub)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Daily Target</span><span class="mt4-stat-val">${esc(dayTgtStr)}</span><span class="mt4-stat-sub">${esc(dayTgtSub)}</span></div>
-      <div class="mt4-stat"><span class="mt4-stat-label">Equity</span><span class="mt4-stat-val">${esc(eqStr)}</span><span class="mt4-stat-sub">${esc(ss.account ? "#" + ss.account : r.env)}</span></div>
+      <div class="mt4-stat" style="border-color:var(--warn);"><span class="mt4-stat-label" style="color:var(--warn);">Equity</span><span class="mt4-stat-val" style="color:var(--warn);">${esc(eqStr)}</span><span class="mt4-stat-sub">${esc(ss.account ? "#" + ss.account : r.env)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">Floating P/L</span><span class="mt4-stat-val ${Number.isFinite(floatNum) ? usdCls(floatNum) : "neu"}">${esc(fltStr)}</span><span class="mt4-stat-sub">${hasSnap ? "Exact live sum" : "Equity − Balance"}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">SELL LOT</span><span class="mt4-stat-val neg">${sellLots.toFixed(2)}</span><span class="mt4-stat-sub">${esc(sellLotSub)}</span></div>
       <div class="mt4-stat"><span class="mt4-stat-label">BUY LOT</span><span class="mt4-stat-val pos">${buyLots.toFixed(2)}</span><span class="mt4-stat-sub">${esc(buyLotSub)}</span></div>
