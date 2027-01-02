@@ -489,8 +489,10 @@ void UpdateTopCenterStatsStrip(int x, int y, int height, int gap)
 
    string balStr  = (bal < 0.0) ? StringFormat("-$%.2f", MathAbs(bal)) : StringFormat("$%.2f", bal);
    string eqStr   = (eq  < 0.0) ? StringFormat("-$%.2f", MathAbs(eq))  : StringFormat("$%.2f", eq);
-   string sellStr = StringFormat("%.2f (%d)", sellLots, sellCnt);
-   string buyStr  = StringFormat("%.2f (%d)", buyLots,  buyCnt);
+   string sellTitle = StringFormat("SELL (%d)", sellCnt);
+   string buyTitle  = StringFormat("BUY (%d)",  buyCnt);
+   string sellStr   = StringFormat("%.2f", sellLots);
+   string buyStr    = StringFormat("%.2f", buyLots);
    string fltSign = (flt >= 0.0) ? "+" : "-";
    string netStr  = (MathAbs(netLot) < 0.0001) ? "BALANCED" : StringFormat("%s%.2fL", (netLot > 0.0 ? "BUY +" : "SELL +"), MathAbs(netLot));
 
@@ -504,8 +506,8 @@ void UpdateTopCenterStatsStrip(int x, int y, int height, int gap)
    int cx = x;
    CreateOrUpdateTopStatCard("BAL",  "BALANCE",  balStr,  cx, y, wBal,  height, C'22,74,128', C'95,180,255', C'210,235,255', clrWhite, tip); cx += wBal  + gap;
    CreateOrUpdateTopStatCard("EQ",   "EQUITY",   eqStr,   cx, y, wEq,   height, C'145,102,12', clrGold,      C'255,240,180', clrWhite, tip); cx += wEq   + gap;
-   CreateOrUpdateTopStatCard("SELL", "SELL LOT", sellStr, cx, y, wSell, height, C'128,28,32', clrTomato,     C'255,215,210', clrWhite, tip); cx += wSell + gap;
-   CreateOrUpdateTopStatCard("BUY",  "BUY LOT",  buyStr,  cx, y, wBuy,  height, C'18,98,52',  clrLime,       C'205,255,215', clrWhite, tip);
+   CreateOrUpdateTopStatCard("SELL", sellTitle,  sellStr, cx, y, wSell, height, C'128,28,32', clrTomato,     C'255,215,210', clrWhite, tip); cx += wSell + gap;
+   CreateOrUpdateTopStatCard("BUY",  buyTitle,   buyStr,  cx, y, wBuy,  height, C'18,98,52',  clrLime,       C'205,255,215', clrWhite, tip);
   }
 
 void DeleteTopCenterDubaiTimeObjects()

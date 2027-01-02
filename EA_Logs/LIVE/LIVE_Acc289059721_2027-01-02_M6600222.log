@@ -6439,3 +6439,640 @@
 [2027-01-02 18:21:56 GST | Srv 14:21:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
 [2027-01-02 18:22:00 GST | Srv 14:22:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
 [2027-01-02 18:22:12 GST | Srv 14:22:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:22:57 GST | Srv 14:22:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:23:14 GST | Srv 14:23:14] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 18:23:14 GST | Srv 14:23:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=204 | ThresholdMs=50
+[2027-01-02 18:23:14 GST | Srv 14:23:14] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=SSL Short MOM | Gate=SELL BLOCKED | EMA WEAK PREV CANDLE | Reason=EMA weak (EMADir=-1) & prev candle [1] not red (O=46601.44 C=46643.89) -> skipped 'SSL Short MOM'
+[2027-01-02 18:23:14 GST | Srv 14:23:14] [LIVE] [INFO] [SSL_EMA_WEAK_CANDLE_BLOCK] EMA weak (EMADir=-1) & prev candle [1] not red (O=46601.44 C=46643.89) -> skipped 'SSL Short MOM'
+[2027-01-02 18:23:15 GST | Srv 14:23:15] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=NOT_CAPTURED | Gate=BUY BLOCKED | SSL MISMATCH | Reason=SSL Dir (-1) != BUY Dir (+1)
+[2027-01-02 18:23:15 GST | Srv 14:23:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=469 | ThresholdMs=50
+[2027-01-02 18:23:15 GST | Srv 14:23:15] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:15 GST | Srv 14:23:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:23:16 GST | Srv 14:23:16] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:17 GST | Srv 14:23:17] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:29 GST | Srv 14:23:29] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:33 GST | Srv 14:23:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=188 | ThresholdMs=50
+[2027-01-02 18:23:42 GST | Srv 14:23:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=484 | ThresholdMs=50
+[2027-01-02 18:23:44 GST | Srv 14:23:44] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:51 GST | Srv 14:23:51] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:52 GST | Srv 14:23:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:23:52 GST | Srv 14:23:52] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:52 GST | Srv 14:23:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:23:54 GST | Srv 14:23:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=485 | ThresholdMs=50
+[2027-01-02 18:23:54 GST | Srv 14:23:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:23:57 GST | Srv 14:23:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:23:57 GST | Srv 14:23:57] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:23:58 GST | Srv 14:23:58] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:24:00 GST | Srv 14:24:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:24:00 GST | Srv 14:24:00] [LIVE] [INFO] [SSL_EMA_WEAK_CANDLE_BLOCK] EMA weak (EMADir=-1) & prev candle [1] not red (O=46643.95 C=46687.76) -> skipped 'SSL Short MOM'
+[2027-01-02 18:24:00 GST | Srv 14:24:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:24:02 GST | Srv 14:24:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:24:05 GST | Srv 14:24:05] [LIVE] [INFO] [SESSION_END] Reason=1 (EA removed from chart) | DailyErrors=0 | SessionErrors=0 | Bal=$1058.12 | Eq=$179.70 | OpenOrds=56
+
+[2027-01-02 18:24:09 GST | Srv 14:24:09] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$1058.12 | Eq=$179.97 | FreeMgn=$179.97
+[2027-01-02 18:24:09 GST | Srv 14:24:09] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2027-01-02 18:24:09 GST | Srv 14:24:09] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Summary.txt
+[2027-01-02 18:24:09 GST | Srv 14:24:09] [LIVE] [INFO] [INIT_ORDER_PROTECT_ARMED] ARMED 30 order(s) [#10618734,#10633470,#10655249,#10662287,#10662899,#10812886,#10813419,#10831043,#10831044,#10831045,#10831046,#10831047,#10831049,#10831050,#10831059,#10831060,#10831061,#10831062,#10831063,#10831064,#10831076,#10831089,#10831090,#10831091,#10831092,#10831103,#10831104,#10831105,#10831117,#10831118] | Bal=$1058.12 Eq=$179.97 | UnlockBal>=$1059.12 OR UnlockEq>=$1059.12
+
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$1058.12 | Eq=$179.70 | FreeMgn=$179.70
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Summary.txt
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [INIT_COMPLETE] Logger ready (LIVE) | Existing history skipped=1780 | OpenOrders=56
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 46741.95 -> OBS [IDLE] | Bias=SILENT (LIVE-CHOP) | Mid=46728.69 Dist=+$13
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> OBS [IDLE] | Bias=SILENT (CTR-EMA-DN) | Mid=46728.69 Dist=-$89
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [STAIRCASE_WINDOW_START] Staircase started (00:00-00:00 GST | Backfill=240b | StepGap=$100 | MinN=3 | MaxLot=0.01@N>=2 | GapMult=2.0x@N>=2 | BlockSL=OFF) | L=4 (Top=47259.40) H=1 (Bot=46439.87)
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [POST_SPIKE_SW_BACKFILL_24H] Backfilled 24h: 4 spike(s), 3 PSW wave(s), 3 icon(s) | Verified 2W/1L (WR=66.7% Net=+$0.84 @ 0.01L) | 21:15 BEAR:0w | 21:30 BEAR:1w | 22:50 BEAR:0w | 00:20 BEAR:2w(EMA)
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [LHLL_BACKFILL_24H] Backfilled 24h: 5P=1 [BUY=0 SELL=1] | 4P-Extra=2 [B=2 S=0] | Verified 1W/2L (WR=33.3% Net=$-1.69 @ 0.01L) | Diag: Piv=199 Shape=41 RejDrop=14 RejBnc=3 RejEma=23 RejNeck=0
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [DAILY_EQUITY_TARGET_CLAMP_BAL] Phase=PHASE1 | FloatPL=-$878.42 | OldTarget=$1059.12 -> NewTarget=$1058.12 (Bal) | Eq=$179.70
+[2027-01-02 18:24:10 GST | Srv 14:24:10] [LIVE] [INFO] [STUCK_OPP_WAIT_NEW_SIG] Startup baseline captured (SSL=+1 BuyMom=0 SellMom=1 BuyV=0 SellV=0) -> Waiting for NEW signal before opening STKOPP
+[2027-01-02 18:24:11 GST | Srv 14:24:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=188 | ThresholdMs=50
+[2027-01-02 18:24:11 GST | Srv 14:24:11] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=SSL Short MOM | Gate=SELL BLOCKED | MIN GAP [SSL Short MOM] | Reason=Gap=$26.3<$500 vs #10831118(MAN_BTN_SELL) @46691.75 New=46665.49
+[2027-01-02 18:24:11 GST | Srv 14:24:11] [LIVE] [INFO] [EMA_EXTREME_BACKFILL] Backfilled EMA extreme icons (bars=1452 | MethodA=0 | MethodB=39 | MinTurn=$5.0 | MinDist=$600 | icons only)
+[2027-01-02 18:24:11 GST | Srv 14:24:11] [LIVE] [INFO] [DAILY_EQUITY_TARGET_CLAMP_BAL] Phase=PHASE1 | FloatPL=-$878.42 | OldTarget=$1059.12 -> NewTarget=$1058.12 (Bal) | Eq=$179.70
+[2027-01-02 18:24:11 GST | Srv 14:24:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:24:26 GST | Srv 14:24:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10831723 BUY 0.01L @ 46733.78 | SL=46233.78 ($500) | TP=56733.78 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831723 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46721.66 | SL=46233.78 | TP=56733.78 | EMADir=-1 | EMADist=$249.7 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831118 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46691.75 | SL=47182.39 | TP=36682.39 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831117 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46685.07 | SL=47195.26 | TP=36695.26 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831105 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46700.32 | SL=47200.32 | TP=36700.32 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831104 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46698.25 | SL=47198.31 | TP=36698.31 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831103 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46698.31 | SL=47198.31 | TP=36698.31 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831092 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46704.46 | SL=47204.46 | TP=36704.46 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831091 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46704.46 | SL=47198.52 | TP=36698.52 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831090 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46692.31 | SL=47199.24 | TP=36699.24 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831089 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46699.24 | SL=47204.49 | TP=36704.49 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831076 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46693.23 | SL=47206.63 | TP=36706.63 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831064 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46685.29 | SL=47180.37 | TP=36680.37 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831063 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46680.37 | SL=47176.81 | TP=36676.81 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831062 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46678.54 | SL=47178.62 | TP=36678.62 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831061 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46678.62 | SL=47160.60 | TP=36660.60 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831060 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46657.90 | SL=47148.35 | TP=36648.35 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831059 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46651.80 | SL=47160.88 | TP=36660.88 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831050 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46651.14 | SL=47134.70 | TP=36634.70 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831049 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46634.70 | SL=47135.52 | TP=36635.52 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831047 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46635.52 | SL=47130.32 | TP=36630.32 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:28 GST | Srv 14:24:28] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831046 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46630.32 | SL=47147.14 | TP=36647.14 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831045 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46647.14 | SL=47148.93 | TP=36648.93 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831044 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46648.93 | SL=47147.64 | TP=36647.64 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831043 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46647.64 | SL=47158.68 | TP=36658.68 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10813419 SELL 0.01L | Type=SELL | Method=STAIR_SELL_L10 E-LOW | Reason=STAIR_SELL_L10 E-LOW | Caller=EA_OrderSend | Why=STAIR_SELL_L10 E-LOW | Price=46551.03 | SL=66551.03 | TP=36551.03 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10812886 BUY 0.01L | Type=BUY | Method=EMAB_LOW_BUY E-LOW | Reason=EMAB_LOW_BUY E-LOW | Caller=EA_OrderSend | Why=EMAB_LOW_BUY E-LOW | Price=47435.43 | SL=27435.43 | TP=57435.43 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10662899 SELL 0.01L | Type=SELL | Method=from #10662897 | Reason=Partial-close remainder split (from #10662897) | Caller=PartialCloseSplit | Why=Partial-close remainder split (from #10662897) | Price=44827.64 | SL=0.00 | TP=34828.52 | Trigger=Partial-close split from #10662897 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10662287 SELL 0.01L | Type=SELL | Method=from #10616531 | Reason=Partial-close remainder split (from #10616531) | Caller=PartialCloseSplit | Why=Partial-close remainder split (from #10616531) | Price=44978.88 | SL=0.00 | TP=34979.34 | Trigger=Partial-close split from #10616531 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10655249 SELL 0.01L | Type=SELL | Method=from #10605361 | Reason=Partial-close remainder split (from #10605361) | Caller=PartialCloseSplit | Why=Partial-close remainder split (from #10605361) | Price=44701.07 | SL=0.00 | TP=34706.53 | Trigger=Partial-close split from #10605361 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10633470 SELL 0.01L | Type=SELL | Method=PAT_M_SELL_1798039140 | Reason=Chart pattern entry (PAT_M_SELL_1798039140) | Caller=CreateNamedPatternOrder | Why=Chart pattern entry (PAT_M_SELL_1798039140) | Price=46172.61 | SL=0.00 | TP=36193.48 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:29 GST | Srv 14:24:29] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10618734 SELL 0.01L | Type=SELL | Method=from #10599305 | Reason=Partial-close remainder split (from #10599305) | Caller=PartialCloseSplit | Why=Partial-close remainder split (from #10599305) | Price=44525.93 | SL=0.00 | TP=34525.93 | Trigger=Partial-close split from #10599305 | EMADir=+0 | EMADist=$238.9 | Angle30=-3.1 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.63 | Source=ORDER_LOGGER
+[2027-01-02 18:24:54 GST | Srv 14:24:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:25:00 GST | Srv 14:25:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=235 | ThresholdMs=50
+[2027-01-02 18:25:03 GST | Srv 14:25:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:25:24 GST | Srv 14:25:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=140 | ThresholdMs=50
+[2027-01-02 18:25:37 GST | Srv 14:25:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:25:38 GST | Srv 14:25:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:25:43 GST | Srv 14:25:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:26:00 GST | Srv 14:26:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> REJ [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=46767.32 Dist=-$127
+[2027-01-02 18:26:00 GST | Srv 14:26:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 46966.17 -> WAIT [IDLE] | Bias=SELL++ (EMA+RES) | Mid=46767.32 Dist=+$199
+[2027-01-02 18:26:00 GST | Srv 14:26:00] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 18:26:00 GST | Srv 14:26:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 18:26:00 GST | Srv 14:26:00] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long MOM | Gate=BUY BLOCKED | MIN GAP [SSL Long MOM] | Reason=Gap=$78.9<$500 vs #10831723(MAN_BTN_BUY) @46721.66 New=46800.52
+[2027-01-02 18:26:07 GST | Srv 14:26:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:26:08 GST | Srv 14:26:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=140 | ThresholdMs=50
+[2027-01-02 18:26:14 GST | Srv 14:26:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:26:20 GST | Srv 14:26:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:26:21 GST | Srv 14:26:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:24 GST | Srv 14:26:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:26:26 GST | Srv 14:26:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:26:27 GST | Srv 14:26:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:29 GST | Srv 14:26:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:26:31 GST | Srv 14:26:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:32 GST | Srv 14:26:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:37 GST | Srv 14:26:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:26:39 GST | Srv 14:26:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:41 GST | Srv 14:26:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:42 GST | Srv 14:26:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:44 GST | Srv 14:26:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:48 GST | Srv 14:26:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:26:50 GST | Srv 14:26:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:26:52 GST | Srv 14:26:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:54 GST | Srv 14:26:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:26:55 GST | Srv 14:26:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:56 GST | Srv 14:26:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:26:58 GST | Srv 14:26:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:00 GST | Srv 14:27:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> OBS [REJ] | Bias=SILENT (CTR-EMA-DN) | Mid=46739.29 Dist=-$99
+[2027-01-02 18:27:00 GST | Srv 14:27:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:27:02 GST | Srv 14:27:02] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10831911 SELL 0.01L @ 46731.69 | SL=47231.69 ($500) | TP=36731.69 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:27:02 GST | Srv 14:27:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:02 GST | Srv 14:27:02] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831911 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46732.62 | SL=47231.69 | TP=36731.69 | EMADir=-1 | EMADist=$228.0 | Angle30=-3.2 | SSLDir=+1 | Bal=$1058.12 | Eq=$180.00 | Source=ORDER_LOGGER
+[2027-01-02 18:27:04 GST | Srv 14:27:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:05 GST | Srv 14:27:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:08 GST | Srv 14:27:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:10 GST | Srv 14:27:10] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10831922 BUY 0.01L @ 46754.09 | SL=46254.09 ($500) | TP=56754.09 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:27:10 GST | Srv 14:27:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:10 GST | Srv 14:27:10] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831922 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46752.89 | SL=46254.09 | TP=56754.09 | EMADir=-1 | EMADist=$214.2 | Angle30=-3.2 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.67 | Source=ORDER_LOGGER
+[2027-01-02 18:27:12 GST | Srv 14:27:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:15 GST | Srv 14:27:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:16 GST | Srv 14:27:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=219 | ThresholdMs=50
+[2027-01-02 18:27:17 GST | Srv 14:27:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:18 GST | Srv 14:27:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:20 GST | Srv 14:27:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:21 GST | Srv 14:27:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:23 GST | Srv 14:27:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:24 GST | Srv 14:27:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:27:26 GST | Srv 14:27:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:27 GST | Srv 14:27:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:30 GST | Srv 14:27:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 18:27:31 GST | Srv 14:27:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:27:32 GST | Srv 14:27:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:36 GST | Srv 14:27:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:37 GST | Srv 14:27:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:27:39 GST | Srv 14:27:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:40 GST | Srv 14:27:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:41 GST | Srv 14:27:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:27:43 GST | Srv 14:27:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:27:44 GST | Srv 14:27:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:27:45 GST | Srv 14:27:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:46 GST | Srv 14:27:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:27:48 GST | Srv 14:27:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:49 GST | Srv 14:27:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:54 GST | Srv 14:27:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:55 GST | Srv 14:27:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:27:56 GST | Srv 14:27:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:27:57 GST | Srv 14:27:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:27:58 GST | Srv 14:27:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:28:00 GST | Srv 14:28:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 18:28:00 GST | Srv 14:28:00] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10831979 SELL 0.01L @ 46718.77 | SL=47218.77 ($500) | TP=36718.77 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:28:00 GST | Srv 14:28:00] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10831979 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46720.56 | SL=47218.77 | TP=36718.77 | EMADir=-1 | EMADist=$238.4 | Angle30=-3.2 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.62 | Source=ORDER_LOGGER
+[2027-01-02 18:28:01 GST | Srv 14:28:01] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$3.63 < Min=$10 vs #10831979 'MAN_BTN_SELL' @ 46720.56 (Now=46724.19)
+[2027-01-02 18:28:01 GST | Srv 14:28:01] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=MAN_BTN_SELL | Gate=SELL BLOCKED | MANUAL MIN GAP | Reason=Gap=$3.63 < Min=$10 vs #10831979 'MAN_BTN_SELL' @ 46720.56 (Now=46724.19)
+[2027-01-02 18:28:01 GST | Srv 14:28:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:03 GST | Srv 14:28:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:28:04 GST | Srv 14:28:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:28:05 GST | Srv 14:28:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:28:07 GST | Srv 14:28:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:28:08 GST | Srv 14:28:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:10 GST | Srv 14:28:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:11 GST | Srv 14:28:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:28:12 GST | Srv 14:28:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:28:14 GST | Srv 14:28:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:28:16 GST | Srv 14:28:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:17 GST | Srv 14:28:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:18 GST | Srv 14:28:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:22 GST | Srv 14:28:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:24 GST | Srv 14:28:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:28:26 GST | Srv 14:28:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:28:28 GST | Srv 14:28:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:28:29 GST | Srv 14:28:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:32 GST | Srv 14:28:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:28:34 GST | Srv 14:28:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:28:34 GST | Srv 14:28:34] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$3.65 < Min=$10 vs #10831979 'MAN_BTN_SELL' @ 46720.56 (Now=46716.91)
+[2027-01-02 18:28:37 GST | Srv 14:28:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:28:39 GST | Srv 14:28:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:39 GST | Srv 14:28:39] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$4.50 < Min=$10 vs #10831911 'MAN_BTN_SELL' @ 46732.62 (Now=46737.12)
+[2027-01-02 18:28:41 GST | Srv 14:28:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:42 GST | Srv 14:28:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:28:44 GST | Srv 14:28:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:28:45 GST | Srv 14:28:45] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] BUY Gap=$3.75 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46749.14)
+[2027-01-02 18:28:45 GST | Srv 14:28:45] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=MAN_BTN_BUY | Gate=BUY BLOCKED | MANUAL MIN GAP | Reason=Gap=$3.75 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46749.14)
+[2027-01-02 18:28:47 GST | Srv 14:28:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:28:48 GST | Srv 14:28:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:49 GST | Srv 14:28:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:50 GST | Srv 14:28:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:28:53 GST | Srv 14:28:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:28:54 GST | Srv 14:28:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:28:58 GST | Srv 14:28:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:00 GST | Srv 14:29:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:29:02 GST | Srv 14:29:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:03 GST | Srv 14:29:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:05 GST | Srv 14:29:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:29:06 GST | Srv 14:29:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:09 GST | Srv 14:29:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:29:13 GST | Srv 14:29:13] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:14 GST | Srv 14:29:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:15 GST | Srv 14:29:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:16 GST | Srv 14:29:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:29:17 GST | Srv 14:29:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:29:21 GST | Srv 14:29:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:29:23 GST | Srv 14:29:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:24 GST | Srv 14:29:24] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] BUY Gap=$7.18 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46760.07)
+[2027-01-02 18:29:25 GST | Srv 14:29:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:26 GST | Srv 14:29:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:28 GST | Srv 14:29:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:29:30 GST | Srv 14:29:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:31 GST | Srv 14:29:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:32 GST | Srv 14:29:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:33 GST | Srv 14:29:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:35 GST | Srv 14:29:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:29:36 GST | Srv 14:29:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:37 GST | Srv 14:29:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:29:39 GST | Srv 14:29:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:40 GST | Srv 14:29:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:41 GST | Srv 14:29:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:42 GST | Srv 14:29:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:45 GST | Srv 14:29:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:29:46 GST | Srv 14:29:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:47 GST | Srv 14:29:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:29:48 GST | Srv 14:29:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:49 GST | Srv 14:29:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:29:52 GST | Srv 14:29:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:53 GST | Srv 14:29:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:55 GST | Srv 14:29:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:57 GST | Srv 14:29:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:29:59 GST | Srv 14:29:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:30:00 GST | Srv 14:30:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> REJ [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=46760.66 Dist=-$121
+[2027-01-02 18:30:00 GST | Srv 14:30:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:30:01 GST | Srv 14:30:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:03 GST | Srv 14:30:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:05 GST | Srv 14:30:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=157 | ThresholdMs=50
+[2027-01-02 18:30:07 GST | Srv 14:30:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:08 GST | Srv 14:30:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:09 GST | Srv 14:30:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:30:10 GST | Srv 14:30:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:11 GST | Srv 14:30:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:14 GST | Srv 14:30:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:30:16 GST | Srv 14:30:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:18 GST | Srv 14:30:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:20 GST | Srv 14:30:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:21 GST | Srv 14:30:21] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832137 SELL 0.01L @ 46749.29 | SL=47249.29 ($500) | TP=36749.29 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:30:21 GST | Srv 14:30:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:21 GST | Srv 14:30:21] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832137 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46749.29 | SL=47249.29 | TP=36749.29 | EMADir=-1 | EMADist=$205.0 | Angle30=-3.7 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.26 | Source=ORDER_LOGGER
+[2027-01-02 18:30:22 GST | Srv 14:30:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:22 GST | Srv 14:30:22] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$1.08 < Min=$10 vs #10832137 'MAN_BTN_SELL' @ 46749.29 (Now=46750.37)
+[2027-01-02 18:30:22 GST | Srv 14:30:22] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=MAN_BTN_SELL | Gate=SELL BLOCKED | MANUAL MIN GAP | Reason=Gap=$1.08 < Min=$10 vs #10832137 'MAN_BTN_SELL' @ 46749.29 (Now=46750.37)
+[2027-01-02 18:30:23 GST | Srv 14:30:23] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] BUY Gap=$1.10 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46751.79)
+[2027-01-02 18:30:23 GST | Srv 14:30:23] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=MAN_BTN_BUY | Gate=BUY BLOCKED | MANUAL MIN GAP | Reason=Gap=$1.10 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46751.79)
+[2027-01-02 18:30:24 GST | Srv 14:30:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:25 GST | Srv 14:30:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:26 GST | Srv 14:30:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:29 GST | Srv 14:30:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:30:30 GST | Srv 14:30:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:31 GST | Srv 14:30:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:30:33 GST | Srv 14:30:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:34 GST | Srv 14:30:34] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$0.40 < Min=$10 vs #10831979 'MAN_BTN_SELL' @ 46720.56 (Now=46720.96)
+[2027-01-02 18:30:35 GST | Srv 14:30:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:30:37 GST | Srv 14:30:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:38 GST | Srv 14:30:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:39 GST | Srv 14:30:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:30:40 GST | Srv 14:30:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:41 GST | Srv 14:30:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:43 GST | Srv 14:30:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:44 GST | Srv 14:30:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=265 | ThresholdMs=50
+[2027-01-02 18:30:45 GST | Srv 14:30:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:46 GST | Srv 14:30:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:47 GST | Srv 14:30:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:30:49 GST | Srv 14:30:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:50 GST | Srv 14:30:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:30:51 GST | Srv 14:30:51] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:30:51 GST | Srv 14:30:51] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832179 BUY 0.01L @ 46733.49 | SL=46233.49 ($500) | TP=56733.49 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:30:53 GST | Srv 14:30:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 18:30:53 GST | Srv 14:30:53] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832179 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46733.49 | SL=46233.49 | TP=56733.49 | EMADir=-1 | EMADist=$227.7 | Angle30=-3.7 | SSLDir=+1 | Bal=$1058.12 | Eq=$179.44 | Source=ORDER_LOGGER
+[2027-01-02 18:30:54 GST | Srv 14:30:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:55 GST | Srv 14:30:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:56 GST | Srv 14:30:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:30:58 GST | Srv 14:30:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:30:59 GST | Srv 14:30:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:00 GST | Srv 14:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> OBS [REJ] | Bias=SILENT (CTR-EMA-DN) | Mid=46723.54 Dist=-$83
+[2027-01-02 18:31:00 GST | Srv 14:31:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:31:02 GST | Srv 14:31:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:03 GST | Srv 14:31:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:04 GST | Srv 14:31:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:05 GST | Srv 14:31:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:07 GST | Srv 14:31:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:08 GST | Srv 14:31:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:09 GST | Srv 14:31:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:11 GST | Srv 14:31:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:15 GST | Srv 14:31:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:16 GST | Srv 14:31:16] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] BUY Gap=$1.53 < Min=$10 vs #10831723 'MAN_BTN_BUY' @ 46721.66 (Now=46723.19)
+[2027-01-02 18:31:16 GST | Srv 14:31:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:18 GST | Srv 14:31:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:19 GST | Srv 14:31:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:20 GST | Srv 14:31:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:31:21 GST | Srv 14:31:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:22 GST | Srv 14:31:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:24 GST | Srv 14:31:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:25 GST | Srv 14:31:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:26 GST | Srv 14:31:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:28 GST | Srv 14:31:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:28 GST | Srv 14:31:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:29 GST | Srv 14:31:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:30 GST | Srv 14:31:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:31:32 GST | Srv 14:31:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:31:33 GST | Srv 14:31:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:36 GST | Srv 14:31:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:37 GST | Srv 14:31:37] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] BUY Gap=$6.30 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46759.19)
+[2027-01-02 18:31:37 GST | Srv 14:31:37] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=MAN_BTN_BUY | Gate=BUY BLOCKED | MANUAL MIN GAP | Reason=Gap=$6.30 < Min=$10 vs #10831922 'MAN_BTN_BUY' @ 46752.89 (Now=46759.19)
+[2027-01-02 18:31:38 GST | Srv 14:31:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:40 GST | Srv 14:31:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:43 GST | Srv 14:31:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:31:44 GST | Srv 14:31:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:31:45 GST | Srv 14:31:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:47 GST | Srv 14:31:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:31:48 GST | Srv 14:31:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:31:49 GST | Srv 14:31:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:52 GST | Srv 14:31:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:53 GST | Srv 14:31:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:54 GST | Srv 14:31:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:31:57 GST | Srv 14:31:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:31:58 GST | Srv 14:31:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:00 GST | Srv 14:32:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> REJ [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=46755.56 Dist=-$115
+[2027-01-02 18:32:00 GST | Srv 14:32:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP2 (SWG-H) 47105.61 -> IDLE [IDLE] | Bias=SELL (SUPPLY+DN) | Mid=46755.56 Dist=+$350
+[2027-01-02 18:32:00 GST | Srv 14:32:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:32:03 GST | Srv 14:32:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:04 GST | Srv 14:32:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:06 GST | Srv 14:32:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:08 GST | Srv 14:32:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:09 GST | Srv 14:32:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:11 GST | Srv 14:32:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:12 GST | Srv 14:32:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:32:15 GST | Srv 14:32:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:16 GST | Srv 14:32:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:18 GST | Srv 14:32:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:19 GST | Srv 14:32:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:20 GST | Srv 14:32:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:32:21 GST | Srv 14:32:21] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=SSL Short | Gate=SELL BLOCKED | MIN GAP [SSL Short] | Reason=Gap=$106.0<$146 vs #10832137(MAN_BTN_SELL) @46749.29 New=46643.25
+[2027-01-02 18:32:21 GST | Srv 14:32:21] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:32:21 GST | Srv 14:32:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=265 | ThresholdMs=50
+[2027-01-02 18:32:21 GST | Srv 14:32:21] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:32:22 GST | Srv 14:32:22] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:32:25 GST | Srv 14:32:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:32:26 GST | Srv 14:32:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:30 GST | Srv 14:32:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:31 GST | Srv 14:32:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:33 GST | Srv 14:32:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:32:34 GST | Srv 14:32:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:32:35 GST | Srv 14:32:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:36 GST | Srv 14:32:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:37 GST | Srv 14:32:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:32:39 GST | Srv 14:32:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:32:40 GST | Srv 14:32:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:41 GST | Srv 14:32:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:42 GST | Srv 14:32:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:43 GST | Srv 14:32:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:46 GST | Srv 14:32:46] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832137 SELL 0.01L | Type=SELL | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=47249.29 -> NewSL=46705.16 | OldTP=36749.29 -> NewTP=36749.29 | OldOpen=46749.29 -> NewOpen=46749.29 | LivePx=46685.16 | FloatPL=+$0.65 | EMADir=-1 | EMADist=$267.7 | Angle30=-4.0 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:32:46 GST | Srv 14:32:46] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10831979 SELL 0.01L | Type=SELL | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=47218.77 -> NewSL=46703.68 | OldTP=36718.77 -> NewTP=36718.77 | OldOpen=46720.56 -> NewOpen=46720.56 | LivePx=46683.68 | FloatPL=+$0.28 | EMADir=-1 | EMADist=$269.2 | Angle30=-4.0 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:32:47 GST | Srv 14:32:47] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10831911 SELL 0.01L | Type=SELL | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=47231.69 -> NewSL=46712.78 | OldTP=36731.69 -> NewTP=36731.69 | OldOpen=46732.62 -> NewOpen=46732.62 | LivePx=46692.78 | FloatPL=+$0.38 | EMADir=-1 | EMADist=$260.2 | Angle30=-4.0 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:32:47 GST | Srv 14:32:47] [LIVE] [INFO] [ORDER_CLOSED] #10831723 BUY 0.01L | Open=46721.66 Close=46678.76 | Net=-$0.43 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.1 | CloseEMADir=-1 CloseAngle30=-4.0 | Bal=$1057.69 Eq=$179.35
+[2027-01-02 18:32:47 GST | Srv 14:32:47] [LIVE] [INFO] [DAILY_EQUITY_TARGET_CLAMP_BAL] Phase=PHASE1 | FloatPL=-$878.34 | OldTarget=$1058.12 -> NewTarget=$1057.69 (Bal) | Eq=$179.35
+[2027-01-02 18:32:48 GST | Srv 14:32:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:32:49 GST | Srv 14:32:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:32:51 GST | Srv 14:32:51] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:32:52 GST | Srv 14:32:52] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Profit ReEntry Sell Stop | Gate=SSL PROFIT REENTRY SELL BLOCKED | ACTIVE H-LINE | Reason=SSL Profit ReEntry disabled while horizontal line active: RED EQH (47606.22)
+[2027-01-02 18:32:52 GST | Srv 14:32:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:32:52 GST | Srv 14:32:52] [LIVE] [INFO] [ORDER_CLOSED] #10831979 SELL 0.01L | Open=46720.56 Close=46703.68 | Net=+$0.17 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=1 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.2 | CloseEMADir=-1 CloseAngle30=-4.0 | Bal=$1058.30 Eq=$179.56
+[2027-01-02 18:32:52 GST | Srv 14:32:52] [LIVE] [INFO] [ORDER_CLOSED] #10832137 SELL 0.01L | Open=46749.29 Close=46705.16 | Net=+$0.44 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=1 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.7 | CloseEMADir=-1 CloseAngle30=-4.0 | Bal=$1058.30 Eq=$179.56
+[2027-01-02 18:32:53 GST | Srv 14:32:53] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:32:53 GST | Srv 14:32:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:32:54 GST | Srv 14:32:54] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:32:55 GST | Srv 14:32:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:32:58 GST | Srv 14:32:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:00 GST | Srv 14:33:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> OBS [REJ] | Bias=SILENT (CTR-EMA-DN) | Mid=46692.55 Dist=-$52
+[2027-01-02 18:33:00 GST | Srv 14:33:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:33:01 GST | Srv 14:33:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:33:02 GST | Srv 14:33:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:33:05 GST | Srv 14:33:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:07 GST | Srv 14:33:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:07 GST | Srv 14:33:07] [LIVE] [INFO] [ORDER_CLOSED] #10831911 SELL 0.01L | Open=46732.62 Close=46712.78 | Net=+$0.20 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=1 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.2 | CloseEMADir=-1 CloseAngle30=-4.0 | Bal=$1058.50 Eq=$179.40
+[2027-01-02 18:33:09 GST | Srv 14:33:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:33:11 GST | Srv 14:33:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:33:14 GST | Srv 14:33:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:33:15 GST | Srv 14:33:15] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832339 BUY 0.01L @ 46717.32 | SL=46217.32 ($500) | TP=56717.32 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:33:15 GST | Srv 14:33:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:33:15 GST | Srv 14:33:15] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832339 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46721.79 | SL=46217.32 | TP=56717.32 | EMADir=-1 | EMADist=$236.0 | Angle30=-4.0 | SSLDir=-1 | Bal=$1058.50 | Eq=$179.45 | Source=ORDER_LOGGER
+[2027-01-02 18:33:17 GST | Srv 14:33:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:18 GST | Srv 14:33:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:33:19 GST | Srv 14:33:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:33:20 GST | Srv 14:33:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:22 GST | Srv 14:33:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:25 GST | Srv 14:33:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:26 GST | Srv 14:33:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:27 GST | Srv 14:33:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:33:31 GST | Srv 14:33:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:32 GST | Srv 14:33:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:33:34 GST | Srv 14:33:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:33:37 GST | Srv 14:33:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:33:39 GST | Srv 14:33:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:41 GST | Srv 14:33:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:33:42 GST | Srv 14:33:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:43 GST | Srv 14:33:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:33:44 GST | Srv 14:33:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:47 GST | Srv 14:33:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:48 GST | Srv 14:33:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:33:50 GST | Srv 14:33:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:52 GST | Srv 14:33:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:33:54 GST | Srv 14:33:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:55 GST | Srv 14:33:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=172 | ThresholdMs=50
+[2027-01-02 18:33:56 GST | Srv 14:33:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:58 GST | Srv 14:33:58] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:33:59 GST | Srv 14:33:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:00 GST | Srv 14:34:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> WAIT [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=46740.26 Dist=-$100
+[2027-01-02 18:34:00 GST | Srv 14:34:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=282 | ThresholdMs=50
+[2027-01-02 18:34:05 GST | Srv 14:34:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:06 GST | Srv 14:34:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:07 GST | Srv 14:34:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:09 GST | Srv 14:34:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:11 GST | Srv 14:34:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:14 GST | Srv 14:34:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:15 GST | Srv 14:34:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:34:17 GST | Srv 14:34:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:34:18 GST | Srv 14:34:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:19 GST | Srv 14:34:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:20 GST | Srv 14:34:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:24 GST | Srv 14:34:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:25 GST | Srv 14:34:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:26 GST | Srv 14:34:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:34:28 GST | Srv 14:34:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:29 GST | Srv 14:34:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:31 GST | Srv 14:34:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:34:32 GST | Srv 14:34:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:34:33 GST | Srv 14:34:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:34 GST | Srv 14:34:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:37 GST | Srv 14:34:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:38 GST | Srv 14:34:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:34:38 GST | Srv 14:34:38] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 18:34:38 GST | Srv 14:34:38] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long | Gate=BUY BLOCKED | MIN GAP [SSL Long] | Reason=Gap=$78.0<$146 vs #10832339(MAN_BTN_BUY) @46721.79 New=46799.83
+[2027-01-02 18:34:38 GST | Srv 14:34:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:34:42 GST | Srv 14:34:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:34:43 GST | Srv 14:34:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:45 GST | Srv 14:34:45] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832433 BUY 0.01L @ 46784.46 | SL=46284.46 ($500) | TP=56784.46 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:34:45 GST | Srv 14:34:45] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832433 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46787.58 | SL=46284.46 | TP=56784.46 | EMADir=-1 | EMADist=$169.2 | Angle30=-3.9 | SSLDir=+1 | Bal=$1058.50 | Eq=$181.34 | Source=ORDER_LOGGER
+[2027-01-02 18:34:46 GST | Srv 14:34:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:48 GST | Srv 14:34:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:34:49 GST | Srv 14:34:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:34:51 GST | Srv 14:34:51] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:52 GST | Srv 14:34:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:34:54 GST | Srv 14:34:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:34:59 GST | Srv 14:34:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:00 GST | Srv 14:35:00] [LIVE] [INFO] [LHLL3_ORDER_SKIPPED] L1>L0 BUY skipped: Close[1]=46774.30 wrong side of EMA=46950.36
+[2027-01-02 18:35:00 GST | Srv 14:35:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46640.10 -> REJ [WAIT] | Bias=SILENT (CTR-EMA-DN) | Mid=46786.34 Dist=-$146
+[2027-01-02 18:35:00 GST | Srv 14:35:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 46966.17 -> WAIT [IDLE] | Bias=SELL++ (EMA+RES) | Mid=46786.34 Dist=+$180
+[2027-01-02 18:35:01 GST | Srv 14:35:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=157 | ThresholdMs=50
+[2027-01-02 18:35:02 GST | Srv 14:35:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:03 GST | Srv 14:35:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:35:08 GST | Srv 14:35:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:09 GST | Srv 14:35:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:35:12 GST | Srv 14:35:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:35:14 GST | Srv 14:35:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:15 GST | Srv 14:35:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:35:19 GST | Srv 14:35:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:22 GST | Srv 14:35:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:35:23 GST | Srv 14:35:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:24 GST | Srv 14:35:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:24 GST | Srv 14:35:24] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832481 SELL 0.01L @ 46771.42 | SL=47271.42 ($500) | TP=36771.42 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:35:25 GST | Srv 14:35:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:35:25 GST | Srv 14:35:25] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832481 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46771.42 | SL=47271.42 | TP=36771.42 | EMADir=-1 | EMADist=$178.7 | Angle30=-3.9 | SSLDir=+1 | Bal=$1058.50 | Eq=$180.86 | Source=ORDER_LOGGER
+[2027-01-02 18:35:28 GST | Srv 14:35:28] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832339 BUY 0.01L | Type=BUY | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=46217.32 -> NewSL=46752.02 | OldTP=56717.32 -> NewTP=56717.32 | OldOpen=46721.79 -> NewOpen=46721.79 | LivePx=46772.02 | FloatPL=+$0.55 | EMADir=-1 | EMADist=$177.2 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:28 GST | Srv 14:35:28] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832179 BUY 0.01L | Type=BUY | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=46233.49 -> NewSL=46757.35 | OldTP=56733.49 -> NewTP=56733.49 | OldOpen=46733.49 -> NewOpen=46733.49 | LivePx=46777.35 | FloatPL=+$0.45 | EMADir=-1 | EMADist=$171.9 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:29 GST | Srv 14:35:29] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10831922 BUY 0.01L | Type=BUY | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=46254.09 -> NewSL=46757.35 | OldTP=56754.09 -> NewTP=56754.09 | OldOpen=46752.89 -> NewOpen=46752.89 | LivePx=46777.35 | FloatPL=+$0.25 | EMADir=-1 | EMADist=$171.9 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:29 GST | Srv 14:35:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:29 GST | Srv 14:35:29] [LIVE] [INFO] [ORDER_CLOSED] #10832481 SELL 0.01L | Open=46771.42 Close=46778.42 | Net=-$0.07 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.9 | CloseEMADir=-1 CloseAngle30=-3.9 | Bal=$1058.43 Eq=$181.42
+[2027-01-02 18:35:31 GST | Srv 14:35:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:32 GST | Srv 14:35:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:33 GST | Srv 14:35:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:35:34 GST | Srv 14:35:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:35 GST | Srv 14:35:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:35 GST | Srv 14:35:35] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832494 SELL 0.01L @ 46795.78 | SL=47295.78 ($500) | TP=36795.78 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:35:37 GST | Srv 14:35:37] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832339 BUY 0.01L | Type=BUY | Step=#2 | Caller=Method 6 | Why=Method 6 | OldSL=46752.02 -> NewSL=46773.07 | OldTP=56717.32 -> NewTP=56717.32 | OldOpen=46721.79 -> NewOpen=46721.79 | LivePx=46793.07 | FloatPL=+$0.72 | EMADir=-1 | EMADist=$156.2 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:38 GST | Srv 14:35:38] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832179 BUY 0.01L | Type=BUY | Step=#2 | Caller=Method 6 | Why=Method 6 | OldSL=46757.35 -> NewSL=46773.88 | OldTP=56733.49 -> NewTP=56733.49 | OldOpen=46733.49 -> NewOpen=46733.49 | LivePx=46793.88 | FloatPL=+$0.63 | EMADir=-1 | EMADist=$155.4 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:38 GST | Srv 14:35:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:35:38 GST | Srv 14:35:38] [LIVE] [INFO] [ORDER_CLOSED] #10832494 SELL 0.01L | Open=46795.78 Close=46799.47 | Net=-$0.03 [BREAKEVEN] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.9 | Bal=$1058.40 Eq=$181.86
+[2027-01-02 18:35:40 GST | Srv 14:35:40] [LIVE] [INFO] [INIT_ORDER_PROTECT_CLOSE_BLK] #10831092 (root #10831092) close blocked from 'CloseMarketOrderDirect' | Bal=$1058.40/$1059.12 Eq=$182.51/$1057.69
+[2027-01-02 18:35:42 GST | Srv 14:35:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:35:46 GST | Srv 14:35:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:35:48 GST | Srv 14:35:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:35:51 GST | Srv 14:35:51] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832505 SELL 0.01L @ 46816.26 | SL=47316.26 ($500) | TP=36816.26 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:35:53 GST | Srv 14:35:53] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832433 BUY 0.01L | Type=BUY | Step=#1 | Caller=Method 6 | Why=Method 6 | OldSL=46284.46 -> NewSL=46798.95 | OldTP=56784.46 -> NewTP=56784.46 | OldOpen=46787.58 -> NewOpen=46787.58 | LivePx=46818.95 | FloatPL=+$0.22 | EMADir=-1 | EMADist=$130.5 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:53 GST | Srv 14:35:53] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832339 BUY 0.01L | Type=BUY | Step=#3 | Caller=Method 6 | Why=Method 6 | OldSL=46773.07 -> NewSL=46789.92 | OldTP=56717.32 -> NewTP=56717.32 | OldOpen=46721.79 -> NewOpen=46721.79 | LivePx=46809.92 | FloatPL=+$0.87 | EMADir=-1 | EMADist=$139.5 | Angle30=-3.9 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:35:53 GST | Srv 14:35:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:35:53 GST | Srv 14:35:53] [LIVE] [INFO] [ORDER_CLOSED] #10832505 SELL 0.01L | Open=46816.26 Close=46825.35 | Net=-$0.09 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.9 | Bal=$1058.31 Eq=$182.56
+[2027-01-02 18:35:59 GST | Srv 14:35:59] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY STOP | Method=SSL Profit ReEntry Buy Stop | Gate=SSL PROFIT REENTRY BUY BLOCKED | ACTIVE H-LINE | Reason=SSL Profit ReEntry disabled while horizontal line active: RED EQH (47606.22)
+[2027-01-02 18:35:59 GST | Srv 14:35:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:35:59 GST | Srv 14:35:59] [LIVE] [INFO] [ORDER_CLOSED] #10832433 BUY 0.01L | Open=46787.58 Close=46798.95 | Net=+$0.11 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=1 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.9 | CloseEMADir=-1 CloseAngle30=-3.9 | Bal=$1058.42 Eq=$182.08
+[2027-01-02 18:36:00 GST | Srv 14:36:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 18:36:02 GST | Srv 14:36:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:36:03 GST | Srv 14:36:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:36:04 GST | Srv 14:36:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:36:06 GST | Srv 14:36:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:36:11 GST | Srv 14:36:11] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832507 SELL 0.01L @ 46808.02 | SL=47308.02 ($500) | TP=36808.02 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:36:12 GST | Srv 14:36:12] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832179 BUY 0.01L | Type=BUY | Step=#3 | Caller=Method 6 | Why=Method 6 | OldSL=46773.88 -> NewSL=46790.35 | OldTP=56733.49 -> NewTP=56733.49 | OldOpen=46733.49 -> NewOpen=46733.49 | LivePx=46810.35 | FloatPL=+$0.81 | EMADir=-1 | EMADist=$138.1 | Angle30=-3.7 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:36:12 GST | Srv 14:36:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:36:13 GST | Srv 14:36:13] [LIVE] [INFO] [ORDER_CLOSED] #10832507 SELL 0.01L | Open=46807.78 Close=46816.75 | Net=-$0.09 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.7 | Bal=$1058.33 Eq=$182.49
+[2027-01-02 18:36:17 GST | Srv 14:36:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:36:34 GST | Srv 14:36:34] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832511 SELL 0.01L @ 46818.58 | SL=47318.58 ($500) | TP=36818.58 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:36:34 GST | Srv 14:36:34] [LIVE] [INFO] [ORDER_CLOSED] #10832511 SELL 0.01L | Open=46819.22 Close=46825.62 | Net=-$0.07 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.7 | Bal=$1058.26 Eq=$182.31
+[2027-01-02 18:36:36 GST | Srv 14:36:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:36:40 GST | Srv 14:36:40] [LIVE] [INFO] [INIT_ORDER_PROTECT_CLOSE_BLK] #10831118 (root #10831118) close blocked from 'CloseMarketOrderDirect' | Bal=$1058.26/$1059.12 Eq=$182.39/$1057.69
+[2027-01-02 18:36:41 GST | Srv 14:36:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:36:42 GST | Srv 14:36:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:36:49 GST | Srv 14:36:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:37:00 GST | Srv 14:37:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 46900.81 -> OBS [IDLE] | Bias=SILENT (CONFLICT-CHOP) | Mid=46841.15 Dist=+$60
+[2027-01-02 18:37:00 GST | Srv 14:37:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 46966.17 -> WAIT [WAIT] | Bias=SILENT (CONFLICT-CHOP) | Mid=46841.15 Dist=+$125
+[2027-01-02 18:37:01 GST | Srv 14:37:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=453 | ThresholdMs=50
+[2027-01-02 18:37:08 GST | Srv 14:37:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:37:10 GST | Srv 14:37:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:37:12 GST | Srv 14:37:12] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832512 BUY 0.01L @ 46852.26 | SL=46352.26 ($500) | TP=56852.26 ($10000) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:37:12 GST | Srv 14:37:12] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832512 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=46852.26 | SL=46352.26 | TP=56852.26 | EMADir=-1 | EMADist=$100.5 | Angle30=-3.7 | SSLDir=+1 | Bal=$1058.26 | Eq=$183.12 | Source=ORDER_LOGGER
+[2027-01-02 18:37:14 GST | Srv 14:37:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:37:16 GST | Srv 14:37:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:37:16 GST | Srv 14:37:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:37:17 GST | Srv 14:37:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:37:21 GST | Srv 14:37:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:37:40 GST | Srv 14:37:40] [LIVE] [INFO] [INIT_ORDER_PROTECT_CLOSE_BLK] #10831118 (root #10831118) close blocked from 'CloseMarketOrderDirect' | Bal=$1058.26/$1059.12 Eq=$182.71/$1057.69
+[2027-01-02 18:38:00 GST | Srv 14:38:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:38:20 GST | Srv 14:38:20] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832519 SELL 0.01L @ 46821.86 | SL=47321.86 ($500) | TP=36821.86 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:38:21 GST | Srv 14:38:21] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832339 BUY 0.01L | Type=BUY | Step=#4 | Caller=Method 6 | Why=Method 6 | OldSL=46789.92 -> NewSL=46803.39 | OldTP=56717.32 -> NewTP=56717.32 | OldOpen=46721.79 -> NewOpen=46721.79 | LivePx=46823.39 | FloatPL=+$1.01 | EMADir=-1 | EMADist=$123.6 | Angle30=-3.7 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:38:21 GST | Srv 14:38:21] [LIVE] [INFO] [ORDER_MODIFIED] ORDER MODIFIED #10832179 BUY 0.01L | Type=BUY | Step=#4 | Caller=Method 6 | Why=Method 6 | OldSL=46790.35 -> NewSL=46802.89 | OldTP=56733.49 -> NewTP=56733.49 | OldOpen=46733.49 -> NewOpen=46733.49 | LivePx=46822.89 | FloatPL=+$0.92 | EMADir=-1 | EMADist=$124.1 | Angle30=-3.7 | Cmt=MAN_BTN_BUY
+[2027-01-02 18:38:21 GST | Srv 14:38:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:38:21 GST | Srv 14:38:21] [LIVE] [INFO] [ORDER_CLOSED] #10832519 SELL 0.01L | Open=46823.39 Close=46829.79 | Net=-$0.07 [LOSS] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.7 | Bal=$1058.19 Eq=$182.15
+[2027-01-02 18:38:25 GST | Srv 14:38:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:38:40 GST | Srv 14:38:40] [LIVE] [INFO] [INIT_ORDER_PROTECT_CLOSE_BLK] #10831118 (root #10831118) close blocked from 'CloseMarketOrderDirect' | Bal=$1058.19/$1059.12 Eq=$182.28/$1057.69
+[2027-01-02 18:39:00 GST | Srv 14:39:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46741.95 -> WAIT [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=46844.69 Dist=-$103
+[2027-01-02 18:39:00 GST | Srv 14:39:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 18:39:04 GST | Srv 14:39:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:05 GST | Srv 14:39:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:39:29 GST | Srv 14:39:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:39:29 GST | Srv 14:39:29] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832596 SELL 0.01L @ 46818.58 | SL=47318.58 ($500) | TP=36818.58 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:39:30 GST | Srv 14:39:30] [LIVE] [INFO] [ORDER_CLOSED] #10832596 SELL 0.01L | Open=46818.58 Close=46824.15 | Net=-$0.05 [BREAKEVEN] | Strat=OTHER | Method=OTHER | ClosingFunction=CloseMarketOrderDirect | Caller=CloseMarketOrderDirect | Reason=Combination profit market close [By:CloseMarketOrderDirect] | Mods=0 | LastMod=NONE | CreateBy=EA_OrderSend | OpenEMADir=+0 OpenAngle30=0.0 | CloseEMADir=-1 CloseAngle30=-3.7 | Bal=$1058.14 Eq=$182.11
+[2027-01-02 18:39:39 GST | Srv 14:39:39] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY STOP | Method=SSL Profit ReEntry Buy Stop | Gate=SSL PROFIT REENTRY BUY BLOCKED | ACTIVE H-LINE | Reason=SSL Profit ReEntry disabled while horizontal line active: RED EQH (47606.22)
+[2027-01-02 18:39:39 GST | Srv 14:39:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:39:39 GST | Srv 14:39:39] [LIVE] [INFO] [ORDER_CLOSED] #10832339 BUY 0.01L | Open=46721.79 Close=46803.39 | Net=+$0.81 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=4 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-4.0 | CloseEMADir=-1 CloseAngle30=-3.8 | Bal=$1059.65 Eq=$181.47
+[2027-01-02 18:39:39 GST | Srv 14:39:39] [LIVE] [INFO] [ORDER_CLOSED] #10832179 BUY 0.01L | Open=46733.49 Close=46802.89 | Net=+$0.70 [PROFIT_WIN] | Strat=OTHER | Method=OTHER | ClosingFunction=STEP_TRAILING_PROFIT | Caller=Method 6 | Reason=STEP_TRAILING_SL_PROFIT [SetBy:Method 6 - Method 6] | Mods=4 | LastMod=Method 6 | CreateBy=EA_OrderSend | OpenEMADir=-1 OpenAngle30=-3.7 | CloseEMADir=-1 CloseAngle30=-3.8 | Bal=$1059.65 Eq=$181.47
+[2027-01-02 18:39:41 GST | Srv 14:39:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:42 GST | Srv 14:39:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:43 GST | Srv 14:39:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:44 GST | Srv 14:39:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:45 GST | Srv 14:39:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:39:46 GST | Srv 14:39:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:39:46 GST | Srv 14:39:46] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832613 SELL 0.01L @ 46787.72 | SL=47287.72 ($500) | TP=36787.72 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:39:48 GST | Srv 14:39:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:39:48 GST | Srv 14:39:48] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832613 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46787.72 | SL=47287.72 | TP=36787.72 | EMADir=-1 | EMADist=$157.1 | Angle30=-3.8 | SSLDir=+1 | Bal=$1059.65 | Eq=$181.16 | Source=ORDER_LOGGER
+[2027-01-02 18:39:49 GST | Srv 14:39:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:39:54 GST | Srv 14:39:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:39:56 GST | Srv 14:39:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:39:57 GST | Srv 14:39:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 46741.95 -> OBS [WAIT] | Bias=SILENT (CTR-EMA-DN) | Mid=46794.31 Dist=-$52
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 46966.17 -> WAIT [WAIT] | Bias=SELL++ (EMA+RES) | Mid=46794.31 Dist=+$172
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long MOM | Gate=BUY BLOCKED | MIN GAP [SSL Long MOM] | Reason=Gap=$24.8<$500 vs #10832512(MAN_BTN_BUY) @46852.26 New=46827.51
+[2027-01-02 18:40:00 GST | Srv 14:40:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:40:01 GST | Srv 14:40:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:40:01 GST | Srv 14:40:01] [LIVE] [WARN] [MANUAL_BTN_ORDER_BLOCKED] SELL Gap=$4.15 < Min=$10 vs #10832613 'MAN_BTN_SELL' @ 46787.72 (Now=46791.87)
+[2027-01-02 18:40:01 GST | Srv 14:40:01] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=MAN_BTN_SELL | Gate=SELL BLOCKED | MANUAL MIN GAP | Reason=Gap=$4.15 < Min=$10 vs #10832613 'MAN_BTN_SELL' @ 46787.72 (Now=46791.87)
+[2027-01-02 18:40:04 GST | Srv 14:40:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:05 GST | Srv 14:40:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:06 GST | Srv 14:40:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:09 GST | Srv 14:40:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:40:11 GST | Srv 14:40:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:14 GST | Srv 14:40:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:15 GST | Srv 14:40:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:40:15 GST | Srv 14:40:15] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10832644 SELL 0.01L @ 46776.58 | SL=47276.58 ($500) | TP=36776.58 ($10000) | Magic=6600222 | Cmt=MAN_BTN_SELL
+[2027-01-02 18:40:16 GST | Srv 14:40:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:16 GST | Srv 14:40:16] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10832644 SELL 0.01L | Type=SELL | Method=MAN_BTN_SELL | Reason=MAN_BTN_SELL | Caller=EA_OrderSend | Why=MAN_BTN_SELL | Price=46776.58 | SL=47276.58 | TP=36776.58 | EMADir=-1 | EMADist=$168.6 | Angle30=-3.7 | SSLDir=+1 | Bal=$1059.65 | Eq=$180.67 | Source=ORDER_LOGGER
+[2027-01-02 18:40:17 GST | Srv 14:40:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:18 GST | Srv 14:40:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:23 GST | Srv 14:40:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:25 GST | Srv 14:40:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:28 GST | Srv 14:40:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:40:29 GST | Srv 14:40:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:40:33 GST | Srv 14:40:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:34 GST | Srv 14:40:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:35 GST | Srv 14:40:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:39 GST | Srv 14:40:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:40 GST | Srv 14:40:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:41 GST | Srv 14:40:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:40:43 GST | Srv 14:40:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:40:45 GST | Srv 14:40:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:46 GST | Srv 14:40:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:47 GST | Srv 14:40:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:40:48 GST | Srv 14:40:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:40:49 GST | Srv 14:40:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:50 GST | Srv 14:40:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:52 GST | Srv 14:40:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:53 GST | Srv 14:40:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:40:54 GST | Srv 14:40:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:40:55 GST | Srv 14:40:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:40:57 GST | Srv 14:40:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:40:59 GST | Srv 14:40:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:41:00 GST | Srv 14:41:00] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY STOP | Method=STAIR_BUY_H2 | Gate=BUY BLOCKED | GLOBAL MIN SAME-ORDER GAP | Reason=Gap=$4.0 < Min=$100 vs #10832512 'MAN_BTN_BUY' @ 46852.26 (New='STAIR_BUY_H2' @ 46856.27)
+[2027-01-02 18:41:00 GST | Srv 14:41:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 46966.17 -> WAIT [WAIT] | Bias=SILENT (CONFLICT-CHOP) | Mid=46823.07 Dist=+$143
+[2027-01-02 18:41:00 GST | Srv 14:41:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:41:01 GST | Srv 14:41:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:41:02 GST | Srv 14:41:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:04 GST | Srv 14:41:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:10 GST | Srv 14:41:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:41:12 GST | Srv 14:41:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:13 GST | Srv 14:41:13] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:41:15 GST | Srv 14:41:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:16 GST | Srv 14:41:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:41:18 GST | Srv 14:41:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:41:19 GST | Srv 14:41:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:20 GST | Srv 14:41:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 18:41:21 GST | Srv 14:41:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:22 GST | Srv 14:41:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 18:41:23 GST | Srv 14:41:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 18:41:27 GST | Srv 14:41:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:28 GST | Srv 14:41:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:41:29 GST | Srv 14:41:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 18:41:31 GST | Srv 14:41:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:32 GST | Srv 14:41:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 18:41:35 GST | Srv 14:41:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 18:41:36 GST | Srv 14:41:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
