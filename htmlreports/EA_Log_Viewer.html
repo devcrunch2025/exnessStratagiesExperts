@@ -2054,8 +2054,9 @@ body {
           <span id="live-refresh-status" class="kpi-sub mono" style="white-space:nowrap;"></span>
           <select id="live-refresh" class="btn btn-sm" aria-label="Live report auto-refresh interval">
             <option value="0">Auto: Off</option>
+            <option value="5000" selected>Auto: 5s</option>
             <option value="15000">Auto: 15s</option>
-            <option value="30000" selected>Auto: 30s</option>
+            <option value="30000">Auto: 30s</option>
             <option value="60000">Auto: 60s</option>
           </select>
         </div>
@@ -2195,6 +2196,7 @@ body {
       <button type="button" role="tab" id="tab-chart" aria-selected="false">Order Lifecycle Chart</button>
       <button type="button" role="tab" id="tab-blocked" aria-selected="false">Blocked, Errors &amp; Protections</button>
       <button type="button" role="tab" id="tab-forensics" aria-selected="false">SL Audit &amp; EMA / Regime</button>
+      <button type="button" role="tab" id="tab-whysl" aria-selected="false">Why StopLoss Hit</button>
       <button type="button" role="tab" id="tab-rescue" aria-selected="false">Stalled Rescue</button>
       <button type="button" role="tab" id="tab-payoff" aria-selected="false">Payoff Jar</button>
       <button type="button" role="tab" id="tab-ai" aria-selected="false">AI Orders</button>
@@ -2213,6 +2215,7 @@ body {
     <div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" hidden="until-found"></div>
     <div id="panel-blocked" role="tabpanel" aria-labelledby="tab-blocked" hidden="until-found"></div>
     <div id="panel-forensics" role="tabpanel" aria-labelledby="tab-forensics" hidden="until-found"></div>
+    <div id="panel-whysl" role="tabpanel" aria-labelledby="tab-whysl" hidden="until-found"></div>
     <div id="panel-rescue" role="tabpanel" aria-labelledby="tab-rescue" hidden="until-found"></div>
     <div id="panel-payoff" role="tabpanel" aria-labelledby="tab-payoff" hidden="until-found"></div>
     <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" hidden="until-found"></div>
@@ -2236,6 +2239,7 @@ body {
         </select>
         <select id="cmp-refresh" class="btn btn-sm" aria-label="Auto-refresh interval">
           <option value="0">Auto: Off</option>
+          <option value="5000">Auto: 5s</option>
           <option value="15000">Auto: 15s</option>
           <option value="30000" selected>Auto: 30s</option>
           <option value="60000">Auto: 60s</option>
@@ -3135,7 +3139,7 @@ body {
   }
 
   async function parseClientEaLogs(logFiles) {
-    const blockedEvents = [], errorEvents = [], protectionEvents = [], sessions = [];
+    const blockedEvents = [], h1BlockerEvents = [], errorEvents = [], protectionEvents = [], sessions = [];
     const placements = [], openings = [], modifications = [], partialCloses = [], deletions = [], closedLogs = [];
     const parseMs = ts => Date.parse(String(ts || "").replace(" ", "T") + "Z");
     const splitArr = raw => {
@@ -3243,6 +3247,24 @@ body {
             eqNum: eM ? toNum(eM[1]) : null,
             timeGst, timeSrv, msGst
           });
+        } else if (tag === "H1_BLK_OPEN" || tag === "H1_BLK_RESULT") {
+          const kv = parseClientKv(body);
+          const id = Number(kv.ID || 0);
+          if (id > 0) {
+            h1BlockerEvents.push({
+              id, status: tag === "H1_BLK_RESULT" ? "RESOLVED" : "OPEN",
+              timeGst, timeSrv, dateGst, dateSrv: dateGst, hourGst, hourSrv: srvClock.slice(0, 2), msGst,
+              direction: String(kv.Side || "").toUpperCase() || "UNKNOWN",
+              family: kv.Family || "OTHER", comment: kv.Cmt || "",
+              entry: Number(kv.Entry || 0), exit: kv.Exit != null ? Number(kv.Exit) : null,
+              outcome: kv.Outcome || "OPEN",
+              favMove: kv.FavMove != null ? Number(kv.FavMove) : null,
+              move1h: kv.Move1h != null ? Number(kv.Move1h) : null,
+              impactUSD: kv.ImpactUSD != null ? Number(kv.ImpactUSD) : null,
+              durMin: kv.DurMin != null ? Number(kv.DurMin) : null,
+              h0: kv.H0 || "", h1: kv.H1 || "", h2: kv.H2 || ""
+            });
+          }
         } else if (tag === "ORDER_BLOCKED") {
           const gM = body.match(/\|\s*Gate=(.+?)(?:\s*\|\s*Reason=|$)/);
           const rM = body.match(/\|\s*Reason=(.+)$/);
@@ -3267,7 +3289,7 @@ body {
         }
       }
     }
-    return { blockedEvents, errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs };
+    return { blockedEvents, h1BlockerEvents, errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs };
   }
 
   // Client-side parser if old server lacks /api/report* OR offline folder loaded (respects Tester run isolation!)
@@ -3292,7 +3314,7 @@ body {
 
     const orders = await parseClientCsvOrders(csvFiles);
     const parsedLogs = await parseClientEaLogs(logFiles);
-    const { blockedEvents, errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs } = parsedLogs;
+    const { blockedEvents, h1BlockerEvents = [], errorEvents, protectionEvents, sessions, placements, openings, modifications, partialCloses, deletions, closedLogs } = parsedLogs;
     state.clientLifecycle = parsedLogs;
 
     const modByTkt = new Map();
@@ -3397,6 +3419,44 @@ body {
 
     const dateMatches = d => (!params.dateFrom || d >= params.dateFrom) && (!params.dateTo || d <= params.dateTo);
     const filteredBlocked = blockedEvents.filter(b => dateMatches(params.tz === "server" ? b.dateSrv : b.dateGst) && (!params.direction || params.direction === "ALL" || b.direction === params.direction));
+    const h1Map = new Map();
+    for (const hb of h1BlockerEvents) {
+      if (!dateMatches(params.tz === "server" ? hb.dateSrv : hb.dateGst)) continue;
+      if (params.direction && params.direction !== "ALL" && hb.direction !== params.direction) continue;
+      const prev = h1Map.get(hb.id);
+      if (!prev || (hb.status === "RESOLVED" && prev.status !== "RESOLVED")) h1Map.set(hb.id, hb);
+    }
+    const h1Events = Array.from(h1Map.values()).sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0));
+    const h1FamMap = new Map(), h1SideMap = new Map();
+    let h1SavedCount = 0, h1MissedCount = 0, h1FlatCount = 0, h1PendingCount = 0, h1SavedUSD = 0, h1MissedUSD = 0, h1NetUSD = 0, h1DurSum = 0, h1ResCount = 0;
+    for (const e of h1Events) {
+      if (!h1FamMap.has(e.family)) h1FamMap.set(e.family, { key: e.family, total: 0, resolved: 0, saved: 0, missed: 0, netUSD: 0 });
+      if (!h1SideMap.has(e.direction)) h1SideMap.set(e.direction, { key: e.direction, total: 0, resolved: 0, saved: 0, missed: 0, netUSD: 0 });
+      const fm = h1FamMap.get(e.family), sm = h1SideMap.get(e.direction);
+      fm.total++; sm.total++;
+      if (e.status !== "RESOLVED") { h1PendingCount++; continue; }
+      h1ResCount++; fm.resolved++; sm.resolved++;
+      const imp = Number(e.impactUSD || 0);
+      h1NetUSD += imp; fm.netUSD += imp; sm.netUSD += imp; h1DurSum += Number(e.durMin || 0);
+      if (String(e.outcome).startsWith("SAVED")) { h1SavedCount++; h1SavedUSD += Math.max(0, imp); fm.saved++; sm.saved++; }
+      else if (String(e.outcome).startsWith("MISSED")) { h1MissedCount++; h1MissedUSD += Math.abs(Math.min(0, imp)); fm.missed++; sm.missed++; }
+      else h1FlatCount++;
+    }
+    const h1BlockerMonitor = {
+      summary: {
+        total: h1Events.length, resolved: h1ResCount, pending: h1PendingCount,
+        savedCount: h1SavedCount, missedCount: h1MissedCount, flatCount: h1FlatCount,
+        savedUSD: Number(h1SavedUSD.toFixed(2)), missedUSD: Number(h1MissedUSD.toFixed(2)),
+        netValueUSD: Number(h1NetUSD.toFixed(2)),
+        saveRatePct: (h1SavedCount + h1MissedCount) > 0 ? Number(((h1SavedCount / (h1SavedCount + h1MissedCount)) * 100).toFixed(1)) : 0,
+        avgDurMin: h1ResCount > 0 ? Number((h1DurSum / h1ResCount).toFixed(1)) : 0,
+        verdict: h1ResCount === 0 ? "WAITING" : (h1NetUSD > 0.5 ? "GOOD" : (h1NetUSD < -0.5 ? "BAD" : "MIXED")),
+        rawBlockedCount: filteredBlocked.filter(b => /1H CONFIRM/i.test(`${b.gate} ${b.headline}`)).length
+      },
+      byFamily: Array.from(h1FamMap.values()).map(x => ({ ...x, netUSD: Number(x.netUSD.toFixed(2)), verdict: x.resolved === 0 ? "WAITING" : (x.netUSD > 0.25 ? "GOOD" : (x.netUSD < -0.25 ? "BAD" : "MIXED")) })).sort((a, b) => b.total - a.total),
+      bySide: Array.from(h1SideMap.values()).map(x => ({ ...x, netUSD: Number(x.netUSD.toFixed(2)), verdict: x.resolved === 0 ? "WAITING" : (x.netUSD > 0.25 ? "GOOD" : (x.netUSD < -0.25 ? "BAD" : "MIXED")) })),
+      events: h1Events.slice(0, 300)
+    };
     const filteredErrors = errorEvents.filter(e => dateMatches(params.tz === "server" ? e.dateSrv : e.dateGst));
     const filteredProtections = protectionEvents.filter(p => dateMatches(params.tz === "server" ? p.dateSrv : p.dateGst));
 
@@ -3509,9 +3569,10 @@ body {
       equityStepSummary: closeEquityClient.equityStepSummary,
       multiOrderBaskets: multiOrderBaskets.slice(-400).reverse(),
       blockedSummary: Array.from(blkMap.values()).sort((a, b) => b.count - a.count), blockedEvents: [...filteredBlocked].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
+      h1BlockerMonitor,
       errorSummary: Array.from(errMap.values()).sort((a, b) => b.count - a.count), errorEvents: [...filteredErrors].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
       protectionEvents: [...filteredProtections].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 300),
-      sessions: [...sessions].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 120), regimeStats: [], emaDistStats: [], durationStats: [], slHits: [],
+      sessions: [...sessions].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 120), regimeStats: [], emaDistStats: [], durationStats: [], slHits: [], whyStopLossHit: buildClientWhyStopLossHitAnalysis(filtered),
       openOrUnclosedPlacements: (() => {
         const closedSet = new Set(orders.map(o => o.ticket));
         const delMap = new Map(deletions.filter(d => d.ticket > 0).map(d => [d.ticket, d]));
@@ -3781,9 +3842,11 @@ body {
     if (lastLiveRefreshAt > 0) {
       setLiveRefreshStatus(`Updated ${new Date(lastLiveRefreshAt).toLocaleTimeString()}`);
     }
+    let liveAutoInFlight = false;
     liveTimer = setInterval(() => {
-      if (!document.hidden && state.route === "live") {
-        loadActiveReport(true);
+      if (!document.hidden && state.route === "live" && !liveAutoInFlight) {
+        liveAutoInFlight = true;
+        Promise.resolve(loadActiveReport(true)).finally(() => { liveAutoInFlight = false; });
       }
     }, ms);
   }
@@ -5528,7 +5591,45 @@ body {
       { key: "message", label: "Details" }
     ], r.protectionEvents, "No protection or multiplier events logged.");
 
-    $("panel-blocked").innerHTML = `${blockedSumTbl}${blockedEvtTbl}<div class="two-col">${errSumTbl}${errEvtTbl}</div>${protTbl}`;
+    const h1m = r.h1BlockerMonitor || { summary: { total: 0, resolved: 0, pending: 0, savedCount: 0, missedCount: 0, flatCount: 0, savedUSD: 0, missedUSD: 0, netValueUSD: 0, saveRatePct: 0, avgDurMin: 0, verdict: "WAITING", rawBlockedCount: 0 }, byFamily: [], bySide: [], events: [] };
+    const h1s = h1m.summary;
+    const h1VCls = h1s.verdict === "GOOD" ? "good" : (h1s.verdict === "BAD" ? "bad" : (h1s.verdict === "MIXED" ? "warn" : "info"));
+    const h1FamTbl = buildSortableTable("tbl-h1m-fam", "1HR Blocker Value by Order Type (Good = Saved > Missed)", [
+      { key: "key", label: "Order Family" },
+      { key: "total", label: "Tracked", type: "number", cls: "num" },
+      { key: "saved", label: "Saved", type: "number", cls: "num" },
+      { key: "missed", label: "Missed", type: "number", cls: "num" },
+      { key: "netUSD", label: "Net Value $", type: "number", cls: x => `num ${usdCls(x.netUSD)}`, render: x => fmtUSD(x.netUSD) },
+      { key: "verdict", label: "Decision", render: x => `<span class="pill ${x.verdict === "GOOD" ? "good" : (x.verdict === "BAD" ? "bad" : (x.verdict === "MIXED" ? "warn" : "info"))}">${esc(x.verdict)}</span>` }
+    ], h1m.byFamily, "No H1_BLK_OPEN / H1_BLK_RESULT probes logged yet (reload LIVE 1071 to track).");
+    const h1EvtTbl = buildSortableTable("tbl-h1m-events", "1HR Blocker Probe Decisions (Virtual $500 SL / $500 TP, 4h max, 0.01L)", [
+      { key: "timeGst", label: `Time (${r.tz.toUpperCase()})`, render: x => esc(r.tz === "server" ? x.timeSrv : x.timeGst) },
+      { key: "direction", label: "Side" },
+      { key: "family", label: "Family" },
+      { key: "entry", label: "Entry", type: "number", cls: "num", render: x => x.entry ? x.entry.toFixed(2) : "-" },
+      { key: "exit", label: "Exit", type: "number", cls: "num", render: x => x.exit != null ? x.exit.toFixed(2) : "-" },
+      { key: "outcome", label: "Outcome", render: x => `<span class="pill ${String(x.outcome).startsWith("SAVED") ? "good" : (String(x.outcome).startsWith("MISSED") ? "bad" : "info")}">${esc(x.outcome)}</span>` },
+      { key: "move1h", label: "1H Fav $", type: "number", cls: "num", render: x => x.move1h != null ? `${x.move1h >= 0 ? "+" : ""}${x.move1h.toFixed(0)}` : "-" },
+      { key: "impactUSD", label: "Impact $", type: "number", cls: x => `num ${x.impactUSD != null ? usdCls(x.impactUSD) : "neu"}`, render: x => x.impactUSD != null ? fmtUSD(x.impactUSD) : "-" },
+      { key: "durMin", label: "Dur (m)", type: "number", cls: "num", render: x => x.durMin != null ? x.durMin : "-" },
+      { key: "h0", label: "H0/H1/H2", render: x => esc(`${x.h0}/${x.h1}/${x.h2}`) }
+    ], h1m.events, "No 1HR blocker probes in selected window.");
+    const h1MonitorHtml = `<div class="card" style="margin-bottom:0.9rem;border-color:${h1s.verdict === "GOOD" ? "rgba(34,197,94,.45)" : (h1s.verdict === "BAD" ? "rgba(239,68,68,.45)" : "rgba(148,163,184,.25)")};">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+        <div><h3 style="margin:0;">1HR Blocker Monitor — Good or Bad Decision?</h3><span class="kpi-sub">Applies to ${esc(r.env)} reports · Virtual $500 SL / $500 TP (0.01L) + 4h mark-to-market · Raw 1H blocks: ${h1s.rawBlockedCount}</span></div>
+        <span class="pill ${h1VCls}" style="font-size:0.85rem;">${esc(h1s.verdict)} ${h1s.resolved > 0 ? `(${fmtUSD(h1s.netValueUSD)})` : `(${h1s.pending} open)`}</span>
+      </div>
+      <div class="kpi-grid" style="margin-bottom:0.75rem;">
+        <div class="kpi-card"><span class="kpi-label">Net Blocker Value</span><span class="kpi-val ${usdCls(h1s.netValueUSD)}">${fmtUSD(h1s.netValueUSD)}</span><span class="kpi-sub">Saved − Missed (${h1s.resolved} resolved)</span></div>
+        <div class="kpi-card"><span class="kpi-label">Losses Saved (Good)</span><span class="kpi-val good">+$${h1s.savedUSD.toFixed(2)}</span><span class="kpi-sub">${h1s.savedCount} blocked losers</span></div>
+        <div class="kpi-card"><span class="kpi-label">Wins Missed (Bad)</span><span class="kpi-val bad">-$${h1s.missedUSD.toFixed(2)}</span><span class="kpi-sub">${h1s.missedCount} blocked winners</span></div>
+        <div class="kpi-card"><span class="kpi-label">Save Rate</span><span class="kpi-val">${h1s.saveRatePct.toFixed(1)}%</span><span class="kpi-sub">&gt;50% means blocker helps</span></div>
+        <div class="kpi-card"><span class="kpi-label">Open / Tracked</span><span class="kpi-val">${h1s.pending} / ${h1s.total}</span><span class="kpi-sub">Avg ${h1s.avgDurMin}m · ${h1s.flatCount} flat</span></div>
+      </div>
+      ${h1FamTbl}${h1EvtTbl}
+    </div>`;
+
+    $("panel-blocked").innerHTML = `${h1MonitorHtml}${blockedSumTbl}${blockedEvtTbl}<div class="two-col">${errSumTbl}${errEvtTbl}</div>${protTbl}`;
 
     // 7. SL Audit & EMA / Regime
     const slTbl = buildSortableTable("tbl-sl-hits", "Stop Loss Hits Audit (Check SL Gap / Duration / Open EMA Distance)", [
@@ -5568,6 +5669,7 @@ body {
     ], r.regimeStats);
 
     $("panel-forensics").innerHTML = `${slTbl}<div class="two-col">${emaTbl}${durTbl}</div>${regTbl}`;
+    renderWhyStopLossPanel(r);
     if (r.env === "TESTER" || r.env === "DEMO") {
       renderStalledRescuePanel(r);
       renderPayoffJarPanel(r);
@@ -5628,6 +5730,185 @@ body {
       closingFunction: fn,
       lastModifyCaller: mc
     };
+  }
+
+  function buildClientWhyStopLossHitAnalysis(orders) {
+    const ea = (orders || []).filter(o => o && o.methodName !== "MANUAL");
+    const getFam = cmt => {
+      const c = String(cmt || "").replace(/\[sl\]|\[tp\]/gi, "").trim();
+      if (/^AIPAT_/i.test(c)) return c.split(" ")[0];
+      if (/^STAIR_BUY/i.test(c)) return "STAIR_BUY";
+      if (/^STAIR_SELL/i.test(c)) return "STAIR_SELL";
+      if (/^RNGREV_/i.test(c)) return "RNGREV";
+      if (/^SPK_REV_/i.test(c)) return "SPK_REV";
+      if (/^PSW_/i.test(c)) return "PSW";
+      if (/^SDW_/i.test(c)) return "SDW";
+      if (/^LHLL_/i.test(c)) return "LHLL";
+      if (/^EMAA_|^EMAB_/i.test(c)) return "EMA_EXT";
+      if (/^RSB_/i.test(c)) return "RSB";
+      if (/^P1P2_RE_/i.test(c)) return "P1P2_RE";
+      if (/^TRAP_/i.test(c)) return "TRAP";
+      if (/^STKOPP_/i.test(c)) return "STKOPP";
+      if (/SPIKE/i.test(c)) return "SSL_SPIKE";
+      if (/SWEEP/i.test(c)) return "SSL_SWEEP";
+      if (/CEMA/i.test(c)) return "SSL_CEMA";
+      if (/MOM/i.test(c)) return "SSL_MOM";
+      if (/Circle/i.test(c)) return "SSL_CIRCLE";
+      if (/30MIN/i.test(c)) return "SSL_30MIN";
+      if (/Profit ReEntry/i.test(c)) return "SSL_PROF_RE";
+      if (/^SSL Long/i.test(c)) return "SSL_LONG";
+      if (/^SSL Short/i.test(c)) return "SSL_SHORT";
+      if (/^(to|from)\s+#/i.test(c)) return "SPLIT_ORPHAN";
+      return c.slice(0, 18) || "OTHER";
+    };
+    const isSLHit = o => {
+      const net = Number(o.netProfit || 0);
+      if (net >= -0.01) return false;
+      if (/STOP_LOSS|SL_HIT|INITIAL_SL/i.test(`${o.closingFunction || ""} ${o.exitReason || ""}`)) return true;
+      const cp = Number(o.closePrice || 0), sl = Number(o.sl || 0), isl = Number(o.initialSL || 0);
+      return (sl > 0 && Math.abs(cp - sl) <= 15) || (isl > 0 && Math.abs(cp - isl) <= 15);
+    };
+    const fixHint = tag => ({
+      WATERFALL_KNIFE: "Block counter-EMA entries (EMAB_LOW/EMAA_HIGH/P1200) when |EMA30 angle| >= 2 deg.",
+      COUNTER_EMA: "Wait for EMA direction flip or require H1 candle confirmation on counter-EMA trades.",
+      CLIMAX_STRETCH: "Cap regular SSL/MOM chasing when |EmaDist| >= $1500 beyond EMA300.",
+      HUGGING_EMA: "Avoid SSL MOM / chop entries when |OpenEmaDist| < $150.",
+      PARTIAL_CUT_BUG: "Decouple ManagePartialClosesLossAbove50 from $500 SL (skip SL <= $1000).",
+      WIDE_LEGACY_SL: "Old pre-$500 order — LIVE 1068+ caps initial SL at $500 raw (-$5/0.01L).",
+      FAST_WHIP: "Instant <10m reversal into SL — check entry timing, spread spike, or prior H/L wall.",
+      SLOW_BLEED: "Zero-progress order held >=30m straight to SL — add time/structure review.",
+      TIGHT_MOD_STOP: "Stopped by tightened/profit-protection SL (small controlled loss).",
+      WITH_EMA_SL: "Normal trend pullback hit SL — verify lot cap & trail room."
+    })[tag] || "Inspect ticket lifecycle.";
+    const slOrders = [], famAllMap = new Map();
+    for (const o of ea) {
+      const fam = getFam(o.orderComment);
+      if (!famAllMap.has(fam)) famAllMap.set(fam, { family: fam, trades: 0, wins: 0, losses: 0, slHits: 0, slNet: 0, netProfit: 0, emaSum: 0, durSum: 0 });
+      const fm = famAllMap.get(fam), net = Number(o.netProfit || 0);
+      fm.trades++; fm.netProfit += net; fm.emaSum += Math.abs(Number(o.openEmaDist || 0)); fm.durSum += Number(o.durationMin || 0);
+      if (net > 0.005) fm.wins++;
+      if (net < -0.005) fm.losses++;
+      if (!isSLHit(o)) continue;
+      fm.slHits++; fm.slNet += net;
+      const openPx = Number(o.openPrice || 0), closePx = Number(o.closePrice || 0), initSL = Number(o.initialSL || o.sl || 0);
+      const slGap = initSL > 0 && openPx > 0 ? Math.abs(openPx - initSL) : 0;
+      const dur = Number(o.durationMin || 0), ema = Math.abs(Number(o.openEmaDist || 0)), dirC = Number(o.emaDirClose || 0), mods = Number(o.modCount || 0);
+      const counterEma = (dirC === -1 && String(o.type).toUpperCase() === "BUY") || (dirC === 1 && String(o.type).toUpperCase() === "SELL");
+      const cmt = String(o.orderComment || "");
+      const zone = /E-LOW|L-LOW/i.test(cmt) ? "E-LOW" : (/E-HIGH|H-HIGH/i.test(cmt) ? "E-HIGH" : "MID-RANGE");
+      const tags = [];
+      if (/^(to|from)\s+#/i.test(cmt) || /ManagePartialClosesLossAbove50/i.test(o.closingFunction || "")) tags.push("PARTIAL_CUT_BUG");
+      if (slGap === 0 || slGap > 1000) tags.push("WIDE_LEGACY_SL");
+      if (counterEma && ema >= 600) tags.push("WATERFALL_KNIFE");
+      if (counterEma) tags.push("COUNTER_EMA");
+      if (!counterEma && ema >= 1500) tags.push("CLIMAX_STRETCH");
+      if (ema < 150) tags.push("HUGGING_EMA");
+      if (mods === 0 && dur < 10) tags.push("FAST_WHIP");
+      if (mods === 0 && dur >= 30) tags.push("SLOW_BLEED");
+      if (mods > 0 && Math.abs(net) < 4.5) tags.push("TIGHT_MOD_STOP");
+      const primaryTag = tags[0] || (counterEma ? "COUNTER_EMA" : "WITH_EMA_SL");
+      if (!tags.length) tags.push(primaryTag);
+      slOrders.push({ ticket: o.ticket, openTimeGst: o.openTimeGst || o.closeTimeGst || "", openTimeSrv: o.openTimeSrv || o.closeTimeSrv || "", type: o.type, lots: Number(o.lots || 0), openPrice: openPx, closePrice: closePx, slGap: Number(slGap.toFixed(0)), durationMin: Number(dur.toFixed(1)), openEmaDist: Number(ema.toFixed(0)), emaDirClose: dirC, emaAlign: counterEma ? "COUNTER_EMA" : "WITH_EMA", zone, modCount: mods, oscRegime: o.oscRegime || "UNK", family: fam, comment: cmt, closingFn: o.closingFunction || "", primaryTag, tags, whyText: fixHint(primaryTag), netProfit: Number(net.toFixed(2)), isFullStraight: mods === 0 });
+    }
+    const totalSLNet = slOrders.reduce((s, r) => s + r.netProfit, 0);
+    const fullStraight = slOrders.filter(r => r.isFullStraight), counterArr = slOrders.filter(r => r.emaAlign === "COUNTER_EMA"), withArr = slOrders.filter(r => r.emaAlign === "WITH_EMA");
+    const mkB = (arr, kFn) => {
+      const m = new Map();
+      for (const r of arr) { const k = kFn(r); if (!m.has(k)) m.set(k, { key: k, count: 0, netUSD: 0, durSum: 0, emaSum: 0 }); const b = m.get(k); b.count++; b.netUSD += r.netProfit; b.durSum += r.durationMin; b.emaSum += r.openEmaDist; }
+      return Array.from(m.values()).map(b => ({ key: b.key, count: b.count, netUSD: Number(b.netUSD.toFixed(2)), pctLoss: totalSLNet < 0 ? Number(((b.netUSD / totalSLNet) * 100).toFixed(1)) : 0, avgUSD: b.count ? Number((b.netUSD / b.count).toFixed(2)) : 0, avgDurMin: b.count ? Number((b.durSum / b.count).toFixed(1)) : 0, avgEmaDist: b.count ? Number((b.emaSum / b.count).toFixed(0)) : 0 })).sort((a, b) => a.netUSD - b.netUSD);
+    };
+    const causeMap = new Map();
+    for (const r of slOrders) for (const t of r.tags) { if (!causeMap.has(t)) causeMap.set(t, { cause: t, count: 0, netUSD: 0, hint: fixHint(t) }); const c = causeMap.get(t); c.count++; c.netUSD += r.netProfit; }
+    const byCause = Array.from(causeMap.values()).map(c => ({ ...c, netUSD: Number(c.netUSD.toFixed(2)), avgUSD: c.count ? Number((c.netUSD / c.count).toFixed(2)) : 0, pctLoss: totalSLNet < 0 ? Number(((c.netUSD / totalSLNet) * 100).toFixed(1)) : 0 })).sort((a, b) => a.netUSD - b.netUSD);
+    const byFamily = Array.from(famAllMap.values()).filter(f => f.slHits > 0 || f.netProfit < -0.5).map(f => ({ family: f.family, trades: f.trades, wins: f.wins, winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0, slHits: f.slHits, slNet: Number(f.slNet.toFixed(2)), netProfit: Number(f.netProfit.toFixed(2)), avgEmaDist: f.trades ? Number((f.emaSum / f.trades).toFixed(0)) : 0, avgDurMin: f.trades ? Number((f.durSum / f.trades).toFixed(1)) : 0 })).sort((a, b) => a.slNet - b.slNet || a.netProfit - b.netProfit);
+    const primaryCause = byCause.find(c => c.cause !== "TIGHT_MOD_STOP") || byCause[0] || null;
+    return {
+      summary: { eaOrders: ea.length, slCount: slOrders.length, slNetUSD: Number(totalSLNet.toFixed(2)), fullStraightCount: fullStraight.length, fullStraightUSD: Number(fullStraight.reduce((s, r) => s + r.netProfit, 0).toFixed(2)), counterEmaCount: counterArr.length, counterEmaUSD: Number(counterArr.reduce((s, r) => s + r.netProfit, 0).toFixed(2)), counterEmaPct: totalSLNet < 0 ? Number(((counterArr.reduce((s, r) => s + r.netProfit, 0) / totalSLNet) * 100).toFixed(1)) : 0, withEmaCount: withArr.length, withEmaUSD: Number(withArr.reduce((s, r) => s + r.netProfit, 0).toFixed(2)), avgLossUSD: slOrders.length ? Number((totalSLNet / slOrders.length).toFixed(2)) : 0, avgDurMin: slOrders.length ? Number((slOrders.reduce((s, r) => s + r.durationMin, 0) / slOrders.length).toFixed(1)) : 0, legacyCount: slOrders.filter(r => r.tags.includes("WIDE_LEGACY_SL")).length, topCause: primaryCause ? primaryCause.cause : "NONE", topCauseHint: primaryCause ? primaryCause.hint : "No stop-loss hits in selected filter." },
+      byCause, byFamily, bySide: mkB(slOrders, r => r.type), byAlign: mkB(slOrders, r => r.emaAlign), byZone: mkB(slOrders, r => r.zone),
+      byEmaBucket: mkB(slOrders, r => r.openEmaDist < 150 ? "<$150" : (r.openEmaDist < 400 ? "$150-400" : (r.openEmaDist < 800 ? "$400-800" : (r.openEmaDist < 1500 ? "$800-1500" : ">=$1500")))),
+      byDuration: mkB(slOrders, r => r.durationMin < 10 ? "<10m" : (r.durationMin < 30 ? "10-30m" : (r.durationMin < 90 ? "30-90m" : ">=90m"))),
+      byRegime: mkB(slOrders, r => r.oscRegime),
+      recommendations: byCause.filter(c => c.cause !== "WITH_EMA_SL" && c.cause !== "TIGHT_MOD_STOP").slice(0, 4).map(c => ({ cause: c.cause, count: c.count, netUSD: c.netUSD, pctLoss: c.pctLoss, hint: c.hint })),
+      orders: [...slOrders].sort((a, b) => a.netProfit - b.netProfit).slice(0, 400)
+    };
+  }
+
+  let whySlFilterKey = "ALL";
+  function renderWhyStopLossPanel(r) {
+    const panel = $("panel-whysl");
+    if (!panel) return;
+    const d = r.whyStopLossHit || { summary: { eaOrders: 0, slCount: 0, slNetUSD: 0, fullStraightCount: 0, fullStraightUSD: 0, counterEmaCount: 0, counterEmaUSD: 0, counterEmaPct: 0, withEmaCount: 0, withEmaUSD: 0, avgLossUSD: 0, avgDurMin: 0, legacyCount: 0, topCause: "NONE", topCauseHint: "No stop-loss hits in selected filter." }, byCause: [], byFamily: [], bySide: [], byAlign: [], byZone: [], byEmaBucket: [], byDuration: [], byRegime: [], recommendations: [], orders: [] };
+    const s = d.summary;
+    const tagCls = t => /WATERFALL_KNIFE|PARTIAL_CUT_BUG|WIDE_LEGACY_SL/.test(t) ? "bad" : (/COUNTER_EMA|CLIMAX_STRETCH|HUGGING_EMA|SLOW_BLEED|FAST_WHIP/.test(t) ? "warn" : "info");
+    const filtRows = d.orders.filter(o => {
+      if (whySlFilterKey === "FULL") return o.isFullStraight;
+      if (whySlFilterKey === "COUNTER") return o.emaAlign === "COUNTER_EMA";
+      if (whySlFilterKey === "KNIFE") return o.tags.includes("WATERFALL_KNIFE");
+      if (whySlFilterKey === "CLIMAX") return o.tags.includes("CLIMAX_STRETCH");
+      if (whySlFilterKey === "HUG") return o.tags.includes("HUGGING_EMA");
+      return true;
+    });
+    const recHtml = d.recommendations.length
+      ? `<div class="card" style="margin-bottom:0.85rem;border-color:rgba(251,191,36,.45);"><h3 style="margin:0 0 0.45rem;">Where Strategy Went Wrong — Top Suggestions (${esc(r.env)})</h3><ul style="margin:0;padding-left:1.2rem;display:grid;gap:0.35rem;">${d.recommendations.map(x => `<li><span class="pill ${tagCls(x.cause)}">${esc(x.cause)}</span> <strong>${x.count} SL (${fmtUSD(x.netUSD)}, ${x.pctLoss}%)</strong> — ${esc(x.hint)}</li>`).join("")}</ul></div>`
+      : `<div class="banner good" style="margin-bottom:0.85rem;"><span>No major stop-loss failure pattern in selected ${esc(r.env)} filter.</span></div>`;
+    const kpiHtml = `<div class="kpi-grid" style="margin-bottom:0.85rem;">
+      <div class="kpi-card"><span class="kpi-label">Total SL Hits</span><span class="kpi-val ${s.slCount ? "bad" : "good"}">${s.slCount}</span><span class="kpi-sub">${fmtUSD(s.slNetUSD)} across ${s.eaOrders} EA orders</span></div>
+      <div class="kpi-card"><span class="kpi-label">Straight to SL (Mod=0)</span><span class="kpi-val bad">${s.fullStraightCount}</span><span class="kpi-sub">${fmtUSD(s.fullStraightUSD)} never modified</span></div>
+      <div class="kpi-card"><span class="kpi-label">Counter-EMA SL Loss</span><span class="kpi-val bad">${fmtUSD(s.counterEmaUSD)}</span><span class="kpi-sub">${s.counterEmaCount} hits (${s.counterEmaPct}% of SL $)</span></div>
+      <div class="kpi-card"><span class="kpi-label">With-EMA SL Loss</span><span class="kpi-val">${fmtUSD(s.withEmaUSD)}</span><span class="kpi-sub">${s.withEmaCount} hits</span></div>
+      <div class="kpi-card"><span class="kpi-label">Avg SL / Duration</span><span class="kpi-val">${fmtUSD(s.avgLossUSD)}</span><span class="kpi-sub">Avg ${s.avgDurMin} min to SL</span></div>
+      <div class="kpi-card"><span class="kpi-label">Top Wrong Decision</span><span class="kpi-val warn" style="font-size:0.95rem;">${esc(s.topCause)}</span><span class="kpi-sub">${s.legacyCount} wide/legacy SL (&gt;$1k)</span></div>
+    </div>`;
+    const causeTbl = buildSortableTable("tbl-whysl-cause", "Root-Cause Summary (Why StopLoss Hit)", [
+      { key: "cause", label: "Diagnosis", render: x => `<span class="pill ${tagCls(x.cause)}">${esc(x.cause)}</span>` },
+      { key: "count", label: "SL Hits", type: "number", cls: "num" },
+      { key: "pctLoss", label: "% of SL $", type: "number", cls: "num", render: x => `${x.pctLoss}%` },
+      { key: "netUSD", label: "Total $", type: "number", cls: x => `num ${usdCls(x.netUSD)}`, render: x => fmtUSD(x.netUSD) },
+      { key: "avgUSD", label: "Avg $", type: "number", cls: x => `num ${usdCls(x.avgUSD)}`, render: x => fmtUSD(x.avgUSD) },
+      { key: "hint", label: "Suggested Fix" }
+    ], d.byCause, "No SL hits in selected window.");
+    const famTbl = buildSortableTable("tbl-whysl-fam", "SL Hits by Strategy Family", [
+      { key: "family", label: "Family" },
+      { key: "trades", label: "Trades", type: "number", cls: "num" },
+      { key: "winRate", label: "WR %", type: "number", cls: "num", render: x => `${x.winRate}%` },
+      { key: "slHits", label: "SL Hits", type: "number", cls: "num" },
+      { key: "slNet", label: "SL Loss $", type: "number", cls: x => `num ${usdCls(x.slNet)}`, render: x => fmtUSD(x.slNet) },
+      { key: "netProfit", label: "Net P&L $", type: "number", cls: x => `num ${usdCls(x.netProfit)}`, render: x => fmtUSD(x.netProfit) },
+      { key: "avgEmaDist", label: "Avg EMA $", type: "number", cls: "num" }
+    ], d.byFamily, "No strategy SL hits.");
+    const bCols = title => [
+      { key: "key", label: title },
+      { key: "count", label: "SL", type: "number", cls: "num" },
+      { key: "pctLoss", label: "% $", type: "number", cls: "num", render: x => `${x.pctLoss}%` },
+      { key: "netUSD", label: "Loss $", type: "number", cls: x => `num ${usdCls(x.netUSD)}`, render: x => fmtUSD(x.netUSD) },
+      { key: "avgDurMin", label: "Avg m", type: "number", cls: "num" }
+    ];
+    const alignTbl = buildSortableTable("tbl-whysl-align", "By EMA Alignment", bCols("Alignment"), d.byAlign, "None");
+    const sideTbl = buildSortableTable("tbl-whysl-side", "By Side (BUY vs SELL)", bCols("Side"), d.bySide, "None");
+    const zoneTbl = buildSortableTable("tbl-whysl-zone", "By Zone (E-LOW / E-HIGH / MID)", bCols("Zone"), d.byZone, "None");
+    const emaTbl = buildSortableTable("tbl-whysl-ema", "By Open EMA Distance", bCols("EMA Dist"), d.byEmaBucket, "None");
+    const durTbl = buildSortableTable("tbl-whysl-dur", "By Duration to SL", bCols("Duration"), d.byDuration, "None");
+    const regTbl = buildSortableTable("tbl-whysl-reg", "By Market Regime", bCols("Regime"), d.byRegime, "None");
+    const chips = [["ALL", `All (${d.orders.length})`], ["FULL", `Mod=0 (${s.fullStraightCount})`], ["COUNTER", `Counter-EMA (${s.counterEmaCount})`], ["KNIFE", "Waterfall Knife"], ["CLIMAX", "Climax >=$1500"], ["HUG", "Hugging EMA <$150"]];
+    const filterBar = `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin:0.75rem 0 0.5rem;">${chips.map(([k, lbl]) => `<button type="button" class="btn btn-sm ${whySlFilterKey === k ? "primary" : ""}" data-whysl-filter="${k}">${esc(lbl)}</button>`).join("")}</div>`;
+    const ordTbl = buildSortableTable("tbl-whysl-orders", `Every SL-Hit Order Diagnosis (${filtRows.length} shown)`, [
+      { key: "ticket", label: "Ticket", type: "number", render: o => ticketLink(o.ticket, r.env, r.runId) },
+      { key: "openTimeGst", label: `Open (${r.tz.toUpperCase()})`, render: o => esc(r.tz === "server" ? o.openTimeSrv : o.openTimeGst) },
+      { key: "type", label: "Side" },
+      { key: "lots", label: "Lots", type: "number", cls: "num", render: o => o.lots.toFixed(2) },
+      { key: "slGap", label: "SL Gap", type: "number", cls: "num", render: o => o.slGap ? `$${o.slGap}` : "None" },
+      { key: "durationMin", label: "Dur (m)", type: "number", cls: "num" },
+      { key: "openEmaDist", label: "EMA $", type: "number", cls: "num" },
+      { key: "emaDirClose", label: "EMA Dir", render: o => o.emaDirClose > 0 ? "+1" : (o.emaDirClose < 0 ? "-1" : "0") },
+      { key: "modCount", label: "Mod", type: "number", cls: "num" },
+      { key: "comment", label: "Order Comment" },
+      { key: "primaryTag", label: "Why Wrong", render: o => o.tags.slice(0, 3).map(t => `<span class="pill ${tagCls(t)}" style="margin-right:0.2rem;">${esc(t)}</span>`).join("") },
+      { key: "netProfit", label: "Net $", type: "number", cls: o => `num ${usdCls(o.netProfit)}`, render: o => fmtUSD(o.netProfit) }
+    ], filtRows, "No matching SL-hit orders.");
+    panel.innerHTML = `${recHtml}${kpiHtml}${causeTbl}${famTbl}<div class="two-col">${alignTbl}${sideTbl}</div><div class="two-col">${zoneTbl}${emaTbl}</div><div class="two-col">${durTbl}${regTbl}</div>${filterBar}${ordTbl}`;
+    panel.querySelectorAll("[data-whysl-filter]").forEach(btn => {
+      btn.addEventListener("click", () => { whySlFilterKey = btn.dataset.whyslFilter || "ALL"; renderWhyStopLossPanel(r); });
+    });
   }
 
   function renderStalledRescuePanel(r) {

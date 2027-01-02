@@ -214,6 +214,23 @@ int PlaceEmaExtremePendingOrder(bool isBuy, string cmtPrefix, double refExtremeP
       return -1;
    }
 
+   // LIVE 1076: Block counter-EMA waterfall knife catching (EMAB_LOW_BUY in bear dump / EMAA_HIGH_SELL in bull surge)
+   if(InpEmaExtBlockCounterStrongEma && InpEmaExtBlockCounterEmaAngleDeg > 0.0)
+   {
+      double angExt = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
+      bool ctrBear = (isBuy  && EMADirection == -1 && angExt <= -InpEmaExtBlockCounterEmaAngleDeg);
+      bool ctrBull = (!isBuy && EMADirection ==  1 && angExt >=  InpEmaExtBlockCounterEmaAngleDeg);
+      if(ctrBear || ctrBull)
+      {
+         int blkOpE = isBuy ? OP_BUYSTOP : OP_SELLSTOP;
+         RecordLastOrderCreationBlock((isBuy ? "BUY BLOCKED | WATERFALL KNIFE" : "SELL BLOCKED | WATERFALL SURGE"),
+                                      StringFormat("EMADir=%+d Angle30=%.1f deg (limit +/-%.1f) -> skipped '%s'",
+                                                   EMADirection, angExt, InpEmaExtBlockCounterEmaAngleDeg, cmtPrefix),
+                                      blkOpE, cmtPrefix);
+         return -1;
+      }
+   }
+
    string oppStairRsn = "";
    if(IsEmaExtremeBlockedByUnbrokenOppStaircase(isBuy, oppStairRsn))
    {
