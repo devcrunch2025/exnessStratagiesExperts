@@ -5571,3 +5571,199 @@
 [2027-01-02 17:24:59 GST | Srv 13:24:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
 [2027-01-02 17:25:00 GST | Srv 13:25:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> REJ [OBS] | Bias=SILENT (CTR-EMA-DN) | Mid=47038.42 Dist=-$105
 [2027-01-02 17:25:00 GST | Srv 13:25:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 17:25:03 GST | Srv 13:25:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:25:06 GST | Srv 13:25:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:25:12 GST | Srv 13:25:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:25:15 GST | Srv 13:25:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:25:20 GST | Srv 13:25:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:25:21 GST | Srv 13:25:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:25:26 GST | Srv 13:25:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:25:40 GST | Srv 13:25:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:25:46 GST | Srv 13:25:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:25:59 GST | Srv 13:25:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:26:00 GST | Srv 13:26:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:26:04 GST | Srv 13:26:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:26:16 GST | Srv 13:26:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:26:29 GST | Srv 13:26:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:26:41 GST | Srv 13:26:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:26:43 GST | Srv 13:26:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:26:44 GST | Srv 13:26:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:26:47 GST | Srv 13:26:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:26:54 GST | Srv 13:26:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:00 GST | Srv 13:27:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=187 | ThresholdMs=50
+[2027-01-02 17:27:01 GST | Srv 13:27:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:27:05 GST | Srv 13:27:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:10 GST | Srv 13:27:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:27:11 GST | Srv 13:27:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:14 GST | Srv 13:27:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:27:18 GST | Srv 13:27:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:27:19 GST | Srv 13:27:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:27:20 GST | Srv 13:27:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:27:21 GST | Srv 13:27:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:27:23 GST | Srv 13:27:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:31 GST | Srv 13:27:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=157 | ThresholdMs=50
+[2027-01-02 17:27:36 GST | Srv 13:27:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:37 GST | Srv 13:27:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:27:39 GST | Srv 13:27:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:42 GST | Srv 13:27:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:27:43 GST | Srv 13:27:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:27:46 GST | Srv 13:27:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:27:59 GST | Srv 13:27:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [INFO] [LHLL_SIGNAL_RESULT] LH2-SELL LOSS | Entry=46929.68 -> Exit=47079.68 ($-1.56 @ 0.01L) [DISPLAY ONLY]
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP2 (TOP) 47259.40 -> WAIT [IDLE] | Bias=SELL (MAJ+DN) | Mid=47074.38 Dist=+$185
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long MOM | Gate=BUY BLOCKED | MIN GAP [SSL Long MOM] | Reason=Gap=$329.6<$500 vs #10812886(EMAB_LOW_BUY E-LOW) @47435.43 New=47105.80
+[2027-01-02 17:28:00 GST | Srv 13:28:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 17:28:10 GST | Srv 13:28:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:28:12 GST | Srv 13:28:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:28:13 GST | Srv 13:28:13] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 17:28:16 GST | Srv 13:28:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:28:27 GST | Srv 13:28:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:28:30 GST | Srv 13:28:30] [LIVE] [INFO] [ONE_WIDE_SL_CAP] BUY 2nd+ order capped to $500 SL (1 wide SL already open) | 'MAN_BTN_BUY' 44082.79 -> 46582.79 @ 47082.79
+[2027-01-02 17:28:30 GST | Srv 13:28:30] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10828646 BUY 0.01L @ 47082.79 | SL=46582.79 ($500) | TP=47582.79 ($500) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 17:28:31 GST | Srv 13:28:31] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:28:31 GST | Srv 13:28:31] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10828646 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=47082.79 | SL=46582.79 | TP=47582.79 | EMADir=+1 | EMADist=$57.9 | Angle30=-0.9 | SSLDir=+1 | Bal=$988.26 | Eq=$172.40 | Source=ORDER_LOGGER
+[2027-01-02 17:28:42 GST | Srv 13:28:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:28:43 GST | Srv 13:28:43] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:28:44 GST | Srv 13:28:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:28:45 GST | Srv 13:28:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 17:28:46 GST | Srv 13:28:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:28:46 GST | Srv 13:28:46] [LIVE] [INFO] [ONE_WIDE_SL_CAP] BUY 2nd+ order capped to $500 SL (1 wide SL already open) | 'MAN_BTN_BUY' 44084.58 -> 46584.58 @ 47084.58
+[2027-01-02 17:28:46 GST | Srv 13:28:46] [LIVE] [INFO] [MANUAL_BTN_ORDER] #10828666 BUY 0.01L @ 47084.58 | SL=46584.58 ($500) | TP=47584.58 ($500) | Magic=6600222 | Cmt=MAN_BTN_BUY
+[2027-01-02 17:28:47 GST | Srv 13:28:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:28:47 GST | Srv 13:28:47] [LIVE] [INFO] [ORDER_OPENED] ORDER OPENED #10828666 BUY 0.01L | Type=BUY | Method=MAN_BTN_BUY | Reason=MAN_BTN_BUY | Caller=EA_OrderSend | Why=MAN_BTN_BUY | Price=47084.58 | SL=46584.58 | TP=47584.58 | EMADir=+1 | EMADist=$57.4 | Angle30=-0.9 | SSLDir=+1 | Bal=$988.26 | Eq=$172.27 | Source=ORDER_LOGGER
+[2027-01-02 17:29:00 GST | Srv 13:29:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:29:03 GST | Srv 13:29:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:29:05 GST | Srv 13:29:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:29:10 GST | Srv 13:29:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:29:15 GST | Srv 13:29:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:29:26 GST | Srv 13:29:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:29:29 GST | Srv 13:29:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:29:35 GST | Srv 13:29:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:29:36 GST | Srv 13:29:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:29:46 GST | Srv 13:29:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:29:47 GST | Srv 13:29:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:29:50 GST | Srv 13:29:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:29:53 GST | Srv 13:29:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:30:00 GST | Srv 13:30:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:30:06 GST | Srv 13:30:06] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:30:07 GST | Srv 13:30:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:30:20 GST | Srv 13:30:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:30:21 GST | Srv 13:30:21] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:30:24 GST | Srv 13:30:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:30:34 GST | Srv 13:30:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:30:36 GST | Srv 13:30:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:30:50 GST | Srv 13:30:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:30:53 GST | Srv 13:30:53] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:30:53 GST | Srv 13:30:53] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Short | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Short' (OpenSell) [Spike always allowed]
+[2027-01-02 17:30:53 GST | Srv 13:30:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:30:54 GST | Srv 13:30:54] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:30:59 GST | Srv 13:30:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP4 (BOT) 46741.95 -> IDLE [IDLE] | Bias=BUY (RNG-LOW) | Mid=47042.30 Dist=-$300
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP6 (E-LOW) 46334.72 -> IDLE [IDLE] | Bias=BUY (RNG-LOW) | Mid=47042.30 Dist=-$708
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP2 (TOP) 47259.40 -> IDLE [WAIT] | Bias=SILENT (FLAT-CHOP) | Mid=47042.30 Dist=+$217
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP3 (SWG-H) 47445.53 -> IDLE [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47042.30 Dist=+$403
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP4 (EQH-R) 47606.22 -> IDLE [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47042.30 Dist=+$564
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP5 (EQH-R) 47800.18 -> IDLE [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47042.30 Dist=+$758
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP6 (SWG-H) 47921.26 -> IDLE [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47042.30 Dist=+$879
+[2027-01-02 17:31:00 GST | Srv 13:31:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:31:02 GST | Srv 13:31:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:31:03 GST | Srv 13:31:03] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:03 GST | Srv 13:31:03] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:31:03 GST | Srv 13:31:03] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:08 GST | Srv 13:31:08] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:31:22 GST | Srv 13:31:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:31:22 GST | Srv 13:31:22] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:24 GST | Srv 13:31:24] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:24 GST | Srv 13:31:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:31:27 GST | Srv 13:31:27] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:27 GST | Srv 13:31:27] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:31:31 GST | Srv 13:31:31] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:32 GST | Srv 13:31:32] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:31:46 GST | Srv 13:31:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:31:47 GST | Srv 13:31:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:31:50 GST | Srv 13:31:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:32:00 GST | Srv 13:32:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> OBS [REJ] | Bias=SILENT (FLAT-CHOP) | Mid=47014.44 Dist=-$81
+[2027-01-02 17:32:00 GST | Srv 13:32:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP3 (SWG-L) 46835.25 -> WAIT [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47014.44 Dist=-$179
+[2027-01-02 17:32:00 GST | Srv 13:32:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:32:09 GST | Srv 13:32:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=110 | ThresholdMs=50
+[2027-01-02 17:32:38 GST | Srv 13:32:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:32:47 GST | Srv 13:32:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:32:53 GST | Srv 13:32:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:32:59 GST | Srv 13:32:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:33:00 GST | Srv 13:33:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> WAIT [OBS] | Bias=SILENT (FLAT-CHOP) | Mid=47040.24 Dist=-$107
+[2027-01-02 17:33:00 GST | Srv 13:33:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:05 GST | Srv 13:33:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:26 GST | Srv 13:33:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:28 GST | Srv 13:33:28] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:29 GST | Srv 13:33:29] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:30 GST | Srv 13:33:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:33 GST | Srv 13:33:33] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:40 GST | Srv 13:33:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:41 GST | Srv 13:33:41] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:33:47 GST | Srv 13:33:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:33:49 GST | Srv 13:33:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:34:00 GST | Srv 13:34:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> REJ [WAIT] | Bias=SILENT (FLAT-CHOP) | Mid=47054.48 Dist=-$121
+[2027-01-02 17:34:00 GST | Srv 13:34:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:34:05 GST | Srv 13:34:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:34:18 GST | Srv 13:34:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:34:23 GST | Srv 13:34:23] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:34:25 GST | Srv 13:34:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:34:35 GST | Srv 13:34:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:34:37 GST | Srv 13:34:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:34:42 GST | Srv 13:34:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:34:46 GST | Srv 13:34:46] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 17:34:47 GST | Srv 13:34:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:34:49 GST | Srv 13:34:49] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:34:55 GST | Srv 13:34:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:34:56 GST | Srv 13:34:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 17:35:00 GST | Srv 13:35:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> OBS [REJ] | Bias=SILENT (FLAT-CHOP) | Mid=47033.16 Dist=-$100
+[2027-01-02 17:35:00 GST | Srv 13:35:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP3 (SWG-L) 46835.25 -> WAIT [IDLE] | Bias=SILENT (FLAT-CHOP) | Mid=47033.16 Dist=-$198
+[2027-01-02 17:35:00 GST | Srv 13:35:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:35:09 GST | Srv 13:35:09] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:35:36 GST | Srv 13:35:36] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:35:44 GST | Srv 13:35:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:35:47 GST | Srv 13:35:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:35:48 GST | Srv 13:35:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:35:54 GST | Srv 13:35:54] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:35:57 GST | Srv 13:35:57] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:35:59 GST | Srv 13:35:59] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:36:00 GST | Srv 13:36:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> REJ [OBS] | Bias=SILENT (FLAT-CHOP) | Mid=47046.11 Dist=-$113
+[2027-01-02 17:36:00 GST | Srv 13:36:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:36:00 GST | Srv 13:36:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:36:02 GST | Srv 13:36:02] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:36:07 GST | Srv 13:36:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:36:16 GST | Srv 13:36:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:36:19 GST | Srv 13:36:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:36:25 GST | Srv 13:36:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:36:30 GST | Srv 13:36:30] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:36:37 GST | Srv 13:36:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:36:39 GST | Srv 13:36:39] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:36:47 GST | Srv 13:36:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:36:55 GST | Srv 13:36:55] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:36:56 GST | Srv 13:36:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:00 GST | Srv 13:37:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=234 | ThresholdMs=50
+[2027-01-02 17:37:01 GST | Srv 13:37:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 17:37:14 GST | Srv 13:37:14] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:15 GST | Srv 13:37:15] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:18 GST | Srv 13:37:18] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:18 GST | Srv 13:37:18] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long | Gate=BUY BLOCKED | MIN GAP [SSL Long] | Reason=Gap=$12.5<$100 vs #10828666(MAN_BTN_BUY) @47084.58 New=47097.10
+[2027-01-02 17:37:18 GST | Srv 13:37:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:21 GST | Srv 13:37:21] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:22 GST | Srv 13:37:22] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:22 GST | Srv 13:37:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:37:25 GST | Srv 13:37:25] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 17:37:31 GST | Srv 13:37:31] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:33 GST | Srv 13:37:33] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:34 GST | Srv 13:37:34] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:34 GST | Srv 13:37:34] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 17:37:35 GST | Srv 13:37:35] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 17:37:35 GST | Srv 13:37:35] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 17:37:37 GST | Srv 13:37:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:38 GST | Srv 13:37:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 17:37:44 GST | Srv 13:37:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:37:45 GST | Srv 13:37:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 17:37:47 GST | Srv 13:37:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 17:37:48 GST | Srv 13:37:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=79 | ThresholdMs=50
+[2027-01-02 17:37:50 GST | Srv 13:37:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
