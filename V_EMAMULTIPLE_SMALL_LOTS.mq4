@@ -3,7 +3,7 @@
 //|                  TWO-STAGE PROFIT LADDER | CONTINUOUS RESET      |
 //+------------------------------------------------------------------+
 #property strict
-#property version     "43.65"
+#property version     "43.72"
 #property description "V-SMALL-4070 | DailyEquity + V-Shape + Chart Patterns + RawGap Profit Ladder"
 
 //$100 to $170
@@ -53,20 +53,23 @@ CheckBasketProfitClose  Total open basket profit
   bool InpSpikeOnlyAllowSameDirTrendOrders = true; // LIVE 8013: During SPIKE ONLY lock, allow same-direction orders aligned with Spike & EMA
   int  InpSpikeOnlyMaxLockMinutesNoNewSpike = 10;  // LIVE 8013: Auto-release SPIKE ONLY lock after N min with no new SPIKE signal/order (0=off)
   bool InpSwitchChartToM5OnInit = true; // TRUE = Auto-switch chart from M1 to M5 in OnInit (Live/Demo only; Tester uses dropdown)
-string glbVersion      = "LIVE 1087 AllInitialSL3000 LIVE 1086 ManualBuySellBtns01_SLTP500 LIVE 1085 SslMinEma150_FlatGap300 LIVE 1084 NoDayHitBlockLHLL_EmaRev LIVE 1083 SidewaysF5_UnblockPSW LIVE ST $500 1082 StairAllowEqAboveBal LIVE 1081 StairProfitLadderWhileActive LIVE 1080 StairHoldUntilStop LIVE 1079 StairAlwaysOpenIfNone LIVE 1078 RngRevAng2_StairLot01 LIVE 1077 FixPartialCut500_StairLotCap_EqBal4 LIVE 1076 WaterfallNoKnife_Cap1500_TrailLetRun LIVE 1075 RngRevNoEmaAngBlk LIVE 1074 NoStrongCtrEmaBlkStair LIVE 1073 AllowStairReEntryIfNoneOpen LIVE 1072 H1ExemptStairFollow LIVE 1071 H1BlockerMonitor LIVE 1070 H1ExemptELowEHigh LIVE 1069 H1CandleConfirmGate LIVE 1068 AllInitialSL500 LIVE 1067 LiveOrdersDayTargetMeta LIVE 1066 ProfitReEntryOrigCmt_RealSpikeDur LIVE 1065 LetWinnersRun_L1H1AndP2BE LIVE 1064 BlockBannerShowOrderComment LIVE 1063 SslEmaWeakPrevCandleColor LIVE 1062 DoubleLHLL_LogSkipAndELowOpt LIVE 1061 DoubleLHLL_H1H2Step50 LIVE 1060 DoubleLHLL_H1L1_1PerEmaFlip LIVE 1059 Struct4PFilter_SDW_PSW LIVE 1058 DoubleLHLL_Add4PivDisplayOnly LIVE 1057 DoubleLHLL_Orders50Ladder LIVE 1056 BlockBannerTopY4 LIVE 1055 PostSpikeSWStopOnEmaFlip LIVE 1054 DoubleLHLL_FixNeckBrkAndDiag LIVE 1053 DoubleLHLL_EMA300_Visual LIVE 1052 PostSpikeSWProfitLadder50 LIVE 1051 PostSpikeSWOrders01MulAllGaps LIVE 1050 PostSpikeSWVerifyPrevSignal LIVE 1049 PostSpikeSWBuySellIcons LIVE 1048 PostSpikeSW24hBackfill LIVE 1047 PostSpikeSidewaysWaveDetector LIVE 1046 NearEdgeLotCapProposedPxAndTopBot LIVE 1045 PriorSrNearHLine100 LIVE 1044 HLineImmDeferSL200 LIVE 1043 PriorSrP2BEGap50Lock20Buf100 LIVE 1042 LogManualTrades LIVE 1041 SidewaysBox300TightChop LIVE 1040 LiveOrdersSnapshot LIVE 1039 Near24hHLLotCap01 LIVE 1038 ExecQualityAndErrors LIVE 1037 Spike24hBuf1000 LIVE 1036 Spike24hBuf500 LIVE 1035 ServerSlippageMonitor LIVE 1034 HideDashHidesCheckpoints LIVE 1033 PriorSrDirAndBESafetyFix LIVE 1029 CleanVersionBadgeAndCPLabels LIVE 1028 FastVisHideCheckpoints LIVE BOOKMARKED 1020 BalanceMultAlignAll LIVE 1019 CompactTopButtons LIVE 1018 DubaiClock1Min LIVE 1017 MuteVerboseExpertsPrints LIVE 1016 CheckpointShortLines LIVE 1015 CheckpointBiasLines LIVE 1014 CheckpointsBackfill24h LIVE 1013 CheckpointsObsLabels LIVE 1012 FastVisTopRightVer LIVE 1011 LossCloseDeferSL200 LIVE 1010 StairEndCloseReopenOrigCmt LIVE 1009 TesterFastVisBtn LIVE 1008 TesterFastVisuals LIVE 1007 MARCH $500 PriorSrNearTopBotAllNonSpk LIVE 1006 PriorSrNearEHLAllNonSpk LIVE 1005 StairOff1hAfterSpike LIVE 1004 PriorSrOppOrdersOnly LIVE 1003 OffPriorSrOnSpkStartRev LIVE 1002 DisablePriorSrTickRun LIVE 1001 DisablePriorSrAngleGate LIVE 1000 SpkMaxHold10m LIVE 9086 SpkMaxHoldPauseRevOnly LIVE 9085 SpkMaxHoldWaitEHL LIVE 9084 ThickELowEHighLines LIVE 9083 Spike24hHLTP500Step100Cls LIVE 9082 StairBuyWaitReclaimEma300 LIVE 9081 Near24hHLBuffersProtect LIVE 9080 SpkRevSkip24hBrk250 LIVE 9079 EmaExtBlockSpikeUntilFlip LIVE 9078 DailyTgtClampBalFloat10 LIVE 9077 EmaExtSignedDist500 LIVE 9076 DisableEmaFlipClose LIVE 9075 EmaFlipProfCap050 LIVE 9074 EmaFlipCloseLoss5SmProf LIVE 9073 StairLastClose050 LIVE 9072 StairEndOnBlkOnly LIVE 9071 StairLot02EndHalf01 LIVE 9070 EmaLowHighSL20000 LIVE 9069 StairStep2CloseStairOnly LIVE 9068 StairStep2MinPrev6 LIVE 9067 StairStep2CloseOpp LIVE 9066 StairOrderSL20000 LIVE 9065 EmaExtWaitOppStairBreak LIVE 9064 StairOrderSL1000 LIVE 9063 EmaExtMinEmaDist500 LIVE 9062 DisableStairRevLossPerm LIVE 9061 StairRevLossWaitOff LIVE 9060 StairWarn5_10_15 LIVE 9059 EnableStairRevLossClose LIVE 9058 EmaExtIconBackfill LIVE 9057 EmaExtChartIcons LIVE 9056 EmaExtPauseOnSpike LIVE 9055 EmaExtBypassAllStairGates LIVE 9054 EmaTopBotPend500 LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
-string glbVersionShort = "V-SMALL-1087 100GAP (43.65) AllInitialSL3000";
+string glbVersion      = "LIVE 1094 MoveDubaiAndRunBtnsBottom LIVE 1093 BlockBannerBelowTopBar LIVE 1092 ManualBtnUseEAMagic LIVE 1091 OneWideSL3000PerSide_Else500 LIVE 1090 ManualBtnsSingleRow LIVE 1089 ManualBtnsTop LIVE 1088 ManualBtnUseDefaultSL LIVE 1087 AllInitialSL3000 LIVE 1086 ManualBuySellBtns01_SLTP500 LIVE 1085 SslMinEma150_FlatGap300 LIVE 1084 NoDayHitBlockLHLL_EmaRev LIVE 1083 SidewaysF5_UnblockPSW LIVE ST $500 1082 StairAllowEqAboveBal LIVE 1081 StairProfitLadderWhileActive LIVE 1080 StairHoldUntilStop LIVE 1079 StairAlwaysOpenIfNone LIVE 1078 RngRevAng2_StairLot01 LIVE 1077 FixPartialCut500_StairLotCap_EqBal4 LIVE 1076 WaterfallNoKnife_Cap1500_TrailLetRun LIVE 1075 RngRevNoEmaAngBlk LIVE 1074 NoStrongCtrEmaBlkStair LIVE 1073 AllowStairReEntryIfNoneOpen LIVE 1072 H1ExemptStairFollow LIVE 1071 H1BlockerMonitor LIVE 1070 H1ExemptELowEHigh LIVE 1069 H1CandleConfirmGate LIVE 1068 AllInitialSL500 LIVE 1067 LiveOrdersDayTargetMeta LIVE 1066 ProfitReEntryOrigCmt_RealSpikeDur LIVE 1065 LetWinnersRun_L1H1AndP2BE LIVE 1064 BlockBannerShowOrderComment LIVE 1063 SslEmaWeakPrevCandleColor LIVE 1062 DoubleLHLL_LogSkipAndELowOpt LIVE 1061 DoubleLHLL_H1H2Step50 LIVE 1060 DoubleLHLL_H1L1_1PerEmaFlip LIVE 1059 Struct4PFilter_SDW_PSW LIVE 1058 DoubleLHLL_Add4PivDisplayOnly LIVE 1057 DoubleLHLL_Orders50Ladder LIVE 1056 BlockBannerTopY4 LIVE 1055 PostSpikeSWStopOnEmaFlip LIVE 1054 DoubleLHLL_FixNeckBrkAndDiag LIVE 1053 DoubleLHLL_EMA300_Visual LIVE 1052 PostSpikeSWProfitLadder50 LIVE 1051 PostSpikeSWOrders01MulAllGaps LIVE 1050 PostSpikeSWVerifyPrevSignal LIVE 1049 PostSpikeSWBuySellIcons LIVE 1048 PostSpikeSW24hBackfill LIVE 1047 PostSpikeSidewaysWaveDetector LIVE 1046 NearEdgeLotCapProposedPxAndTopBot LIVE 1045 PriorSrNearHLine100 LIVE 1044 HLineImmDeferSL200 LIVE 1043 PriorSrP2BEGap50Lock20Buf100 LIVE 1042 LogManualTrades LIVE 1041 SidewaysBox300TightChop LIVE 1040 LiveOrdersSnapshot LIVE 1039 Near24hHLLotCap01 LIVE 1038 ExecQualityAndErrors LIVE 1037 Spike24hBuf1000 LIVE 1036 Spike24hBuf500 LIVE 1035 ServerSlippageMonitor LIVE 1034 HideDashHidesCheckpoints LIVE 1033 PriorSrDirAndBESafetyFix LIVE 1029 CleanVersionBadgeAndCPLabels LIVE 1028 FastVisHideCheckpoints LIVE BOOKMARKED 1020 BalanceMultAlignAll LIVE 1019 CompactTopButtons LIVE 1018 DubaiClock1Min LIVE 1017 MuteVerboseExpertsPrints LIVE 1016 CheckpointShortLines LIVE 1015 CheckpointBiasLines LIVE 1014 CheckpointsBackfill24h LIVE 1013 CheckpointsObsLabels LIVE 1012 FastVisTopRightVer LIVE 1011 LossCloseDeferSL200 LIVE 1010 StairEndCloseReopenOrigCmt LIVE 1009 TesterFastVisBtn LIVE 1008 TesterFastVisuals LIVE 1007 MARCH $500 PriorSrNearTopBotAllNonSpk LIVE 1006 PriorSrNearEHLAllNonSpk LIVE 1005 StairOff1hAfterSpike LIVE 1004 PriorSrOppOrdersOnly LIVE 1003 OffPriorSrOnSpkStartRev LIVE 1002 DisablePriorSrTickRun LIVE 1001 DisablePriorSrAngleGate LIVE 1000 SpkMaxHold10m LIVE 9086 SpkMaxHoldPauseRevOnly LIVE 9085 SpkMaxHoldWaitEHL LIVE 9084 ThickELowEHighLines LIVE 9083 Spike24hHLTP500Step100Cls LIVE 9082 StairBuyWaitReclaimEma300 LIVE 9081 Near24hHLBuffersProtect LIVE 9080 SpkRevSkip24hBrk250 LIVE 9079 EmaExtBlockSpikeUntilFlip LIVE 9078 DailyTgtClampBalFloat10 LIVE 9077 EmaExtSignedDist500 LIVE 9076 DisableEmaFlipClose LIVE 9075 EmaFlipProfCap050 LIVE 9074 EmaFlipCloseLoss5SmProf LIVE 9073 StairLastClose050 LIVE 9072 StairEndOnBlkOnly LIVE 9071 StairLot02EndHalf01 LIVE 9070 EmaLowHighSL20000 LIVE 9069 StairStep2CloseStairOnly LIVE 9068 StairStep2MinPrev6 LIVE 9067 StairStep2CloseOpp LIVE 9066 StairOrderSL20000 LIVE 9065 EmaExtWaitOppStairBreak LIVE 9064 StairOrderSL1000 LIVE 9063 EmaExtMinEmaDist500 LIVE 9062 DisableStairRevLossPerm LIVE 9061 StairRevLossWaitOff LIVE 9060 StairWarn5_10_15 LIVE 9059 EnableStairRevLossClose LIVE 9058 EmaExtIconBackfill LIVE 9057 EmaExtChartIcons LIVE 9056 EmaExtPauseOnSpike LIVE 9055 EmaExtBypassAllStairGates LIVE 9054 EmaTopBotPend500 LIVE 9053 FINAL  HLineCloseOpp5Per001 LIVE 9052 HLineCloseOppImm5Mult LIVE 9051 EqhRedCloseBuy100Dist LIVE 9050 StairOppDist500MultLot LIVE 9049 StairOppLossLotBoost LIVE 9048 HLineMinBounce150 LIVE 9047 StairLocalRevReset LIVE 9046 ELowHighExclusiveMode LIVE 9045 ELowHighOrdCmtTag LIVE 9044 ELowHighNoBlkSL500Gap2x LIVE 9043 StairRulesWhenActive LIVE 9042 StairMaxLevels50 LIVE 9041 StairNoCapNoDeadlock LIVE 9040 KeepCenterBlockMsg LIVE 9039 FixDashTargetZOrder LIVE 9038 GlobalMinGapAll LIVE 9037 StairGap100 LIVE 9036 StairNoGap2000 LIVE 9035 ProfitLineNoLossAndEmaBlk LIVE 9034 StairPendingSSLGap LIVE 9033 OffSsl1OrdTier2 LIVE 9032 L1H1ProtectSL LIVE 9031 StairExclSpikeIndep LIVE 9030 DisableStalledRescue LIVE 9029 DisableVShapeVisit LIVE 9028 ELowHigh100Block LIVE 9027 NoP1P2Ang3to6On LIVE 9026 StairNoP1P2 LIVE 9025 StairContNoStairOrd LIVE 9024 StairContOnEmpty LIVE 9023 ELowHigh24hSingle LIVE 9022 RngRevMinBnc2000 LIVE 9021 FixHideDashBtn LIVE 9020 StaircaseOnlyFollow LIVE 9019 RngRevStairRev LIVE 9018 Allow1stCounterSpk LIVE 9017 SpikeBreakExtSL LIVE 9016 SpikeMinGap500 LIVE 9015 SharedPatGap2000 LIVE 9014 StairMinGap2000 LIVE 9013 P1P2SdwOrL1H1 LIVE 9012 P1P2SidewaysOnly LIVE 9011 SslTier2Single10to20 LIVE 9010 SdwDelAllPend LIVE 9009 EmaFlipDelOppPend LIVE 9008 SslTier2Single10 LIVE 9007 ExemptStuckOpp LIVE 9006 ZeroGivebackLock LIVE 9005 DisablePayoffJar LIVE 9004 InitOrdProtect LIVE 9003 PjBalAboveTgt LIVE 9002 NoP1P2StrongStair LIVE 9001 FINAL  Staircase Helpers DisableStairWarn123 LIVE 8038 StairOffOnSpike LIVE 8037 Close orders StairWarn123Sideways LIVE 8036 StairRevHomeOptB LIVE 8035 StairRevLossCloseHalf LIVE 8034 StairVisualsBackfill LIVE 8033 StairStepOrders LIVE 8032 StairHLineRelax LIVE 8031 StairOpt3All LIVE 8030 Stair24hAllDay LIVE 8029 StairDoubleConfirmBlk LIVE 8028 SrBypassStairFlow LIVE 8027 AiPat27AllSug LIVE 8026 AiRtpTop6 LIVE 8025 DashL30D0T30 LIVE 8024 RngRevNoHLineBlk LIVE 8023 TstDash1m LIVE 8022 RngRevBlk500Ang2 LIVE 8021 SdwNoHLineBlk LIVE 8020 P1P2OnWhenEmaWeak LIVE 8019 P1P2ReEntrySameSig LIVE 8018 P1P2ReEntryPend LIVE 8017 NoP1P2Ang3to6 LIVE 8016 Ssl30mOnFlatOnly LIVE 8015 NoP1P2Spike LIVE 8014 NoP2BeSpike LIVE 8013 SpikeOnlyCap10m LIVE 8012 RngRevEmaAng2 LIVE 8011 RngRevEmaAng3 LIVE 8010 SdwPatConfirm LIVE 8009 RngRevMinX3 LIVE 8008 SdwBlkOppEdge LIVE 8007 SdwExactEdges LIVE 8006 SrProfSL2Tier LIVE 8005 VMinGapIconOnly LIVE 8004 AiPat12Add4 LIVE 8003 AiPatUnifiedExit LIVE 8002 AiPatSigProfSL LIVE 8001 AiPatTP5kLadder LIVE 8000 AiPatUseGlobalSL LIVE 7099 AiPatSL20kNoLossHold LIVE 7098 AiPat8Opt2 LIVE 7097 SpkTgtBothBkt LIVE 7096 AllOrdSigProfSL LIVE 7095 EmaFlipProfSL LIVE 7094 AllSigProfSL LIVE 7093 OppSslProfSL LIVE 7092 SrSLInclRecov LIVE 7091 RestoreSrGuards LIVE 7090 NoRngRevBlk LIVE 7089 NoPriorSrBlk LIVE 7088 ContLiveSL LIVE 7087 ContTradeMode LIVE 7086 SrSLInPause LIVE 7085 BlkDashDtl LIVE 7084 EqMinAge2h LIVE 7083 TstInstDash LIVE 7082 Full24hSrScan LIVE 7081 SrVProfSL LIVE 7080 PriorSrProfSL LIVE 7079 PriorSrWait200 LIVE 7078 OnlySpkWhenSpkAct LIVE 7077 StkPjNoSpk LIVE 7076 PjWaitOppEma LIVE 7075 OrphStkOppHedge LIVE 7074 StkOppAnyGap200 LIVE 7073 StkOppNewSig LIVE 7072 StkOppSslMomV LIVE 7071 StkOppSslOrMom LIVE 7070 StkOppSSL LIVE 7069 StkOppGap1k LIVE 7068 StkOppReopenProf LIVE 7067 StuckOpp2k LIVE 7066 SpkPostEndMaxHold5m LIVE 7065 LossCap3Climax1200Pj100 LIVE 7064 PayoffJar50Retrace LIVE 7063 JUNE BIG loss is recovered PL50OpenMult LIVE 7062 SslFlt100_400_800 LIVE 7061 SL20k LIVE 7060 SslFlt200_600 LIVE 7059 SslFltOvrStair LIVE 7058 Lot01Max02SslFlt LIVE 7057 SslFloatLot LIVE 7056 SSL long 0.03 HtmlRptDir LIVE 7055 WORKING - FINAL RescueNoSpk LIVE 7054 RescueGt5 LIVE 7053 StalledRescue3L LIVE 7052 SdwGap100 LIVE 7051 ReEntNoHLHiLo LIVE 7050 NoPatTriBuy LIVE 7049 SdwNoOppEmaCls LIVE 7048 SdwHLineIfOpen LIVE 7047 SdwBoxVis LIVE 7045 SdwDefTP LIVE 7044 SdwInitSLReg LIVE 7043 ReEntryBlkSpkFlip LIVE 7042 SidewaysTouchFix LIVE 7041 SidewaysBox01 LIVE 7040 SslMomIconFix LIVE 7039 StairPlusBlk4 LIVE 7038 CONTINUE PROFIT LINE 100 GAP StairGapOpp LIVE 7037 StairNoBlkSL LIVE 7036 StairGap2x LIVE 7035 HideNoRefr30s LIVE 7034 Dash30m LIVE 7033 Stair100Lot01 LIVE 7032 StairPlain2Rows LIVE 7031 StartupWaitSSL LIVE 7030 StaircaseColors LIVE 7029 StaircaseDash LIVE 7028 Staircase22to14 LIVE 7027 MinimumSameOrderGapRawMatched 200 LIVE 7025 TickTradePerfOn LIVE 7024 MethodTimeProf LIVE 7023 Ssl30NoExpiry LIVE 7022 ProfitReEntryOn M6WinLiveSL 30 min NoResumeEmaWait DayEqHitLiveSL KeepPendUntilTgt EqBalPauseSpk SslOppEmaLoss EqBalAllOrders EqBalLiveSL ShortTitleFix Ssl60MinNoFilter CleanDayEqIcons BlkDash10 FlatBal SessionReset SSL60-OCO Fixes1-5 | 60MIN order Pattren Reducuded SSL X2   Disabled few safeordersend V more gap and SSL more LOT V-0.02 -NO Day Target  SET everything SPIKE 5 V and Rvg GAP 1000 Max 0.02 LOT . No order close between - FINAL $10000 - WORKING";
+string glbVersionShort = "V-SMALL-1094 100GAP (43.72) MoveDubaiAndRunBtnsBottom";
 
 
 double MinimumSameOrderGapRawMatched =100;//200;//200 is best results - 100;//200;//;//30;//100;//500;//50;//200;//500;//200;//100;//50;//30;//50;//100;//50;//30;//10;//20;//50;//20;// 50;//SSL long //SSL short
 bool   InpEnforceGlobalMinSameOrderGap = true; // LIVE 9038: Enforce MinimumSameOrderGapRawMatched between ALL BUY vs BUY and ALL SELL vs SELL orders (incl. AIPAT_, STAIR_, SSL, raw OrderSend)
-bool   InpShowManualBuySellButtons     = true;  // LIVE 1086: Show manual BUY/SELL buttons on chart (0.01L, $500 SL, $500 TP)
+bool   InpShowManualBuySellButtons     = true;  // LIVE 1086: Show manual BUY/SELL buttons on chart (0.01L)
 double InpManualBtnLotSize             = 0.01;  // LIVE 1086: Fixed unscaled lot size for manual chart buttons
-double InpManualBtnSLRaw               = 500.0; // LIVE 1086: StopLoss raw price distance ($500)
+bool   InpManualBtnUseDefaultSL        = true;  // LIVE 1088: TRUE = pull SL from EA default StopLossRawPriceGap (GetDynamicStopLossRawPriceGap)
+double InpManualBtnSLRaw               = 500.0; // LIVE 1086: Fallback manual SL distance when InpManualBtnUseDefaultSL=false
 double InpManualBtnTPRaw               = 500.0; // LIVE 1086: TakeProfit raw price distance ($500)
-bool   InpManualBtnUseZeroMagic        = true;  // LIVE 1086: TRUE = Magic 0 (true manual, EA auto-close ignores); FALSE = EA MagicNumber
+bool   InpManualBtnUseZeroMagic        = false; // LIVE 1092: FALSE = EA MagicNumber (protected/managed by EA equity rules); TRUE = Magic 0 manual
 double InpFlatEmaGlobalSameSideGapRaw  = 300.0; // LIVE 1085: Raise global same-side gap (all non-spike) to $300 while |EMA30 angle| < InpFlatEmaGlobalGapAngleDeg (0=off)
 double InpFlatEmaGlobalGapAngleDeg     = 2.0;   // LIVE 1085: Flat-EMA angle threshold for $300 anti-stacking gap
 double StopLossRawPriceGap = 3000;//500;//20000;//5000;//1000;//20000;//10000;//5000;//10000;//6000;// 500;//6000;//5000;//10000; // LIVE 1087: Regular orders (SSL, MOM, ReEntry, FLIP, etc.) initial raw stop-loss gap ($3000 = -$30.00/0.01L)
+bool   InpLimitOneWideSLPerSide = true;  // LIVE 1091: Allow ONLY 1 open BUY and 1 open SELL with wide SL (>$500, e.g. $3000); all others capped to InpSecondOrderSLRaw
+double InpSecondOrderSLRaw      = 500.0; // LIVE 1091: Raw SL gap ($500) for additional BUY/SELL orders while 1 same-side order holds the wide SL
 double InpPartialLossCloseBaseGapRaw = 20000.0; // LIVE 1077: Decouple ManagePartialClosesLossAbove50 from $500 SL (prevents -$2.50 half-cut at $250 adverse on 0.02L)
 double InpPartialLossCloseSkipSLUnderRaw = 1000.0; // LIVE 1077: Skip progressive partial loss cut if order already has active SL <= $1000 raw
 int AccountMultiplierLOT =2000;//1000;// 500;//100;//1000;//400;//200;//500; ALWAYS multiples of 1000 is better for best results
@@ -11273,10 +11276,12 @@ void   UpdateH1BlockerMonitor();
 int    CountOpenStaircaseMarketAndPending();
 bool   IsStaircaseOrderHeldUntilStop(string comment);
 void   ManageStaircaseProfitLadder();
-void   UpdateManualOrderButtons();
+void   UpdateManualOrderButtons(int startX = -1, int yPos = -1, int btnH = -1, int gap = 4);
 void   PlaceManualChartButtonOrder(bool isBuy);
 double GetDynamicStopLossRawPriceGap(string orderComment = "");
 double GetSpikeStopLossRawDistance();
+bool   HasOpenSameSideWideSLOrder(bool isBuy, double wideThreshRaw, int excludeTicket = -1);
+void   ApplyOneWideSLPerSideCap(int orderType, double entryPx, double &ioSL, string comment);
 void   ResetSslPendingSignalLock();
 int    GetClosedSSLDirection();
 void   UpdateSslPendingSignalLockOnNewBar();
@@ -15545,7 +15550,7 @@ void ToggleTesterFastVisuals()
    ChartRedraw(0);
   }
 
-void UpdateManualOrderButtons()
+void UpdateManualOrderButtons(int startX = -1, int yPos = -1, int btnH = -1, int gap = 4)
   {
    if(!InpShowManualBuySellButtons || IsOptimization())
      {
@@ -15554,32 +15559,45 @@ void UpdateManualOrderButtons()
       return;
      }
 
-   // Place cleanly above Checkpoints legend (Y=54) and Tester FAST VIS button (Y=30)
+   // LIVE 1090: Default inline right next to ALL ORDERS on the single top toolbar row
+   int baseY = (yPos >= 0) ? yPos : MathMin(LeftDashboardY, DashboardTopGap);
+   int h     = (btnH > 0) ? btnH : 26;
+   int g     = (gap >= 0) ? gap : 4;
+   int w     = 122;
+   int x0    = (startX >= 0) ? startX : 630;
+
    string names[2]  = { BTN_MANUAL_BUY, BTN_MANUAL_SELL };
-   int    xPos[2]   = { 10, 138 };
+   int    xPos[2];
+   xPos[0] = x0;
+   xPos[1] = x0 + w + g;
    color  bgClr[2]  = { C'18,98,52', C'128,28,32' };
    color  bdClr[2]  = { clrLime, clrTomato };
    string texts[2];
    string tips[2];
-   texts[0] = StringFormat("BUY %.2f ($%.0f)",  InpManualBtnLotSize, InpManualBtnSLRaw);
-   texts[1] = StringFormat("SELL %.2f ($%.0f)", InpManualBtnLotSize, InpManualBtnSLRaw);
-   tips[0]  = StringFormat("Manual BUY %.2fL | SL=$%.0f | TP=$%.0f | Magic=%d",
-                           InpManualBtnLotSize, InpManualBtnSLRaw, InpManualBtnTPRaw, (InpManualBtnUseZeroMagic ? 0 : MagicNumber));
-   tips[1]  = StringFormat("Manual SELL %.2fL | SL=$%.0f | TP=$%.0f | Magic=%d",
-                           InpManualBtnLotSize, InpManualBtnSLRaw, InpManualBtnTPRaw, (InpManualBtnUseZeroMagic ? 0 : MagicNumber));
+   double baseSLRaw = InpManualBtnUseDefaultSL ? GetDynamicStopLossRawPriceGap("MAN_BTN_BUY") : InpManualBtnSLRaw;
+   double buySLRaw  = (InpLimitOneWideSLPerSide && InpSecondOrderSLRaw > 0.0 && baseSLRaw > InpSecondOrderSLRaw + 5.0 && HasOpenSameSideWideSLOrder(true,  InpSecondOrderSLRaw)) ? InpSecondOrderSLRaw : baseSLRaw;
+   double sellSLRaw = (InpLimitOneWideSLPerSide && InpSecondOrderSLRaw > 0.0 && baseSLRaw > InpSecondOrderSLRaw + 5.0 && HasOpenSameSideWideSLOrder(false, InpSecondOrderSLRaw)) ? InpSecondOrderSLRaw : baseSLRaw;
+   texts[0] = StringFormat("BUY %.2f ($%.0f)",  InpManualBtnLotSize, buySLRaw);
+   texts[1] = StringFormat("SELL %.2f ($%.0f)", InpManualBtnLotSize, sellSLRaw);
+   tips[0]  = StringFormat("Manual BUY %.2fL | SL=$%.0f%s | TP=$%.0f | Magic=%d",
+                           InpManualBtnLotSize, buySLRaw,  (InpManualBtnUseDefaultSL ? (buySLRaw  < baseSLRaw ? " (2nd+ cap)" : " (EA Default)") : ""), InpManualBtnTPRaw, (InpManualBtnUseZeroMagic ? 0 : MagicNumber));
+   tips[1]  = StringFormat("Manual SELL %.2fL | SL=$%.0f%s | TP=$%.0f | Magic=%d",
+                           InpManualBtnLotSize, sellSLRaw, (InpManualBtnUseDefaultSL ? (sellSLRaw < baseSLRaw ? " (2nd+ cap)" : " (EA Default)") : ""), InpManualBtnTPRaw, (InpManualBtnUseZeroMagic ? 0 : MagicNumber));
 
    for(int i = 0; i < 2; i++)
      {
+      bool isNew = false;
       if(ObjectFind(0, names[i]) < 0)
         {
          if(!ObjectCreate(0, names[i], OBJ_BUTTON, 0, 0, 0))
             continue;
+         isNew = true;
         }
-      ObjectSetInteger(0, names[i], OBJPROP_CORNER, CORNER_LEFT_LOWER);
+      ObjectSetInteger(0, names[i], OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, names[i], OBJPROP_XDISTANCE, xPos[i]);
-      ObjectSetInteger(0, names[i], OBJPROP_YDISTANCE, 92);
-      ObjectSetInteger(0, names[i], OBJPROP_XSIZE, 122);
-      ObjectSetInteger(0, names[i], OBJPROP_YSIZE, 26);
+      ObjectSetInteger(0, names[i], OBJPROP_YDISTANCE, baseY);
+      ObjectSetInteger(0, names[i], OBJPROP_XSIZE, w);
+      ObjectSetInteger(0, names[i], OBJPROP_YSIZE, h);
       ObjectSetString(0,  names[i], OBJPROP_FONT, "Arial Bold");
       ObjectSetInteger(0, names[i], OBJPROP_FONTSIZE, 8);
       ObjectSetInteger(0, names[i], OBJPROP_BGCOLOR, bgClr[i]);
@@ -15590,7 +15608,8 @@ void UpdateManualOrderButtons()
       ObjectSetInteger(0, names[i], OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, names[i], OBJPROP_HIDDEN, true);
       ObjectSetInteger(0, names[i], OBJPROP_ZORDER, 9999);
-      ObjectSetInteger(0, names[i], OBJPROP_STATE, false);
+      if(isNew)
+         ObjectSetInteger(0, names[i], OBJPROP_STATE, false);
      }
   }
 
@@ -15626,14 +15645,19 @@ void PlaceManualChartButtonOrder(bool isBuy)
    if(lots < minLot)
       lots = minLot;
 
+   string cmt     = isBuy ? "MAN_BTN_BUY" : "MAN_BTN_SELL";
+   double rawSLCfg = InpManualBtnUseDefaultSL ? GetDynamicStopLossRawPriceGap(cmt) : InpManualBtnSLRaw;
    double minStop = GetRequiredStopDistance();
-   double slDist  = (InpManualBtnSLRaw > 0.0) ? MathMax(minStop, InpManualBtnSLRaw) : 0.0;
+   double slDist  = (rawSLCfg > 0.0) ? MathMax(minStop, rawSLCfg) : 0.0;
    double tpDist  = (InpManualBtnTPRaw > 0.0) ? MathMax(minStop, InpManualBtnTPRaw) : 0.0;
    double entryPx = NormalizeDouble(isBuy ? Ask : Bid, Digits);
    double slPx    = (slDist > 0.0) ? NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits) : 0.0;
    double tpPx    = (tpDist > 0.0) ? NormalizeDouble(isBuy ? (entryPx + tpDist) : (entryPx - tpDist), Digits) : 0.0;
+   int    ordType = isBuy ? OP_BUY : OP_SELL;
+   ApplyOneWideSLPerSideCap(ordType, entryPx, slPx, cmt);
+   if(slPx > 0.0)
+      slDist = MathAbs(entryPx - slPx);
    int    magic   = InpManualBtnUseZeroMagic ? 0 : MagicNumber;
-   string cmt     = isBuy ? "MAN_BTN_BUY" : "MAN_BTN_SELL";
 
    ResetLastError();
    int tkt = OrderSend(Symbol(), (isBuy ? OP_BUY : OP_SELL), lots, entryPx, Slippage, slPx, tpPx, cmt, magic, 0, (isBuy ? clrLime : clrTomato));
@@ -22896,33 +22920,102 @@ void ApplyELowEHighCommentTag(string &ioComment)
    ioComment += suf;
   }
 
-void ApplyELowEHighDefensiveSL(int orderType, double entryPx, double &ioSL, string comment)
+bool HasOpenSameSideWideSLOrder(bool isBuy, double wideThreshRaw, int excludeTicket = -1)
   {
-   if(InpELowEHighStopLossRaw <= 0.0 || entryPx <= 0.0)
-      return;
-   string hlTag = "";
-   if(!IsELowOrEHighActive(hlTag))
+   int prevTkt = OrderTicket();
+   double thresh = MathMax(0.0, wideThreshRaw) + 5.0; // e.g. > $505 counts as holding the wide ($3000) SL slot
+   bool found = false;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol())
+         continue;
+      string oc = OrderComment();
+      if(OrderMagicNumber() != MagicNumber && StringFind(oc, "MAN_BTN_", 0) != 0)
+         continue;
+      if(excludeTicket > 0 && OrderTicket() == excludeTicket)
+         continue;
+      int ot = OrderType();
+      bool sameDir = isBuy
+                     ? (ot == OP_BUY  || ot == OP_BUYSTOP  || ot == OP_BUYLIMIT)
+                     : (ot == OP_SELL || ot == OP_SELLSTOP || ot == OP_SELLLIMIT);
+      if(!sameDir)
+         continue;
+      double curSL = OrderStopLoss();
+      if(curSL <= 0.0)
+         continue;
+      double slDist = isBuy ? (OrderOpenPrice() - curSL) : (curSL - OrderOpenPrice());
+      if(slDist > thresh)
+        {
+         found = true;
+         break;
+        }
+     }
+   if(prevTkt > 0 && !OrderSelect(prevTkt, SELECT_BY_TICKET))
+      prevTkt = 0;
+   return found;
+  }
+
+void ApplyOneWideSLPerSideCap(int orderType, double entryPx, double &ioSL, string comment)
+  {
+   if(!InpLimitOneWideSLPerSide || InpSecondOrderSLRaw <= 0.0 || entryPx <= 0.0)
       return;
    bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
    bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
    if(!isBuy && !isSell)
       return;
+   if(!HasOpenSameSideWideSLOrder(isBuy, InpSecondOrderSLRaw))
+      return;
+
    double minStopDist = GetRequiredStopDistance();
-   double slDist = MathMax(InpELowEHighStopLossRaw, minStopDist);
-   double targetSL = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
-   bool shouldSet = (ioSL <= 0.0) || (isBuy && ioSL < targetSL) || (isSell && ioSL > targetSL);
-   if(shouldSet)
+   double capDist     = MathMax(InpSecondOrderSLRaw, minStopDist);
+   double capSL       = NormalizeDouble(isBuy ? (entryPx - capDist) : (entryPx + capDist), Digits);
+   bool   shouldClamp = (ioSL <= 0.0) || (isBuy && ioSL < capSL - Point * 2.0) || (isSell && ioSL > capSL + Point * 2.0);
+   if(shouldClamp)
      {
-      ioSL = targetSL;
-      static datetime s_lastDefSlLogT = 0;
-      datetime nowD = TimeCurrent();
-      if(s_lastDefSlLogT == 0 || (nowD - s_lastDefSlLogT) >= 60 || nowD < s_lastDefSlLogT)
+      double oldSL = ioSL;
+      ioSL = capSL;
+      string sideStr = isBuy ? "BUY" : "SELL";
+      string msg = StringFormat("%s 2nd+ order capped to $%.0f SL (1 wide SL already open) | '%s' %.2f -> %.2f @ %.2f",
+                                sideStr, capDist, comment, oldSL, capSL, entryPx);
+      Print(">>> [ONE_WIDE_SL_CAP] ", msg);
+      LogEAEvent("INFO", "ONE_WIDE_SL_CAP", msg);
+     }
+  }
+
+void ApplyELowEHighDefensiveSL(int orderType, double entryPx, double &ioSL, string comment)
+  {
+   if(InpELowEHighStopLossRaw > 0.0 && entryPx > 0.0)
+     {
+      string hlTag = "";
+      if(IsELowOrEHighActive(hlTag))
         {
-         s_lastDefSlLogT = nowD;
-         PrintFormat(">>> [E-LOW/E-HIGH DEFENSIVE SL] %s active -> '%s' %s SL set to %.2f ($%.0f raw from %.2f)",
-                     hlTag, comment, (isBuy ? "BUY" : "SELL"), targetSL, slDist, entryPx);
+         bool isBuy  = (orderType == OP_BUY  || orderType == OP_BUYSTOP  || orderType == OP_BUYLIMIT);
+         bool isSell = (orderType == OP_SELL || orderType == OP_SELLSTOP || orderType == OP_SELLLIMIT);
+         if(isBuy || isSell)
+           {
+            double minStopDist = GetRequiredStopDistance();
+            double slDist = MathMax(InpELowEHighStopLossRaw, minStopDist);
+            double targetSL = NormalizeDouble(isBuy ? (entryPx - slDist) : (entryPx + slDist), Digits);
+            bool shouldSet = (ioSL <= 0.0) || (isBuy && ioSL < targetSL) || (isSell && ioSL > targetSL);
+            if(shouldSet)
+              {
+               ioSL = targetSL;
+               static datetime s_lastDefSlLogT = 0;
+               datetime nowD = TimeCurrent();
+               if(s_lastDefSlLogT == 0 || (nowD - s_lastDefSlLogT) >= 60 || nowD < s_lastDefSlLogT)
+                 {
+                  s_lastDefSlLogT = nowD;
+                  PrintFormat(">>> [E-LOW/E-HIGH DEFENSIVE SL] %s active -> '%s' %s SL set to %.2f ($%.0f raw from %.2f)",
+                              hlTag, comment, (isBuy ? "BUY" : "SELL"), targetSL, slDist, entryPx);
+                 }
+              }
+           }
         }
      }
+   // LIVE 1091: Always enforce max 1 wide SL (>$500) per side across all EA order creation paths
+   ApplyOneWideSLPerSideCap(orderType, entryPx, ioSL, comment);
   }
 
 // LIVE 9046: While E-LOW/E-HIGH is active, allow ONLY Spike + E-LOW/E-HIGH orders (SSL/STAIR/PAT/AIPAT/RNGREV); block all others.
@@ -27682,7 +27775,9 @@ void UpdateEmaAlignedSslGateDisplay()
    int displayTextLength = MathMax(StringLen(message), StringLen(detailMessage));
    int panelWidth = MathMin(availableWidth, MathMax(390, displayTextLength * 7 + 36));
    int panelX = MathMax(10, (chartWidth - panelWidth) / 2);
-   int panelY = maxLotBannerVisible ? (maxLotBannerBottomY + 4) : 4;
+   // LIVE 1093: Keep block banner cleanly below the single-row top buttons bar (no overlap)
+   int baseTopBannerY = MathMax(46, MathMin(LeftDashboardY, DashboardTopGap) + 32);
+   int panelY = maxLotBannerVisible ? MathMax(baseTopBannerY, maxLotBannerBottomY + 4) : baseTopBannerY;
    int fontSize = (panelWidth < displayTextLength * 7 + 36) ? 9 : 10;
    int panelHeight = (detailMessage != "") ? 46 : 28;
    bool changed = false;

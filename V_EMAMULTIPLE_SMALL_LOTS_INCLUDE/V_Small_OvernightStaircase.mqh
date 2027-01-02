@@ -274,6 +274,7 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
             }
             reopenSL = NormalizeDouble(reopenSL, Digits);
             reopenTP = NormalizeDouble(reopenTP, Digits);
+            ApplyOneWideSLPerSideCap(targetType, sendPx, reopenSL, origCmt);
 
             ResetLastError();
             int newTkt = OrderSend(Symbol(), targetType, remLot, sendPx, Slippage, reopenSL, reopenTP,
