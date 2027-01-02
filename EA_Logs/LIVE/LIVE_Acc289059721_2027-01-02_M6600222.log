@@ -4447,3 +4447,85 @@
 [2027-01-02 15:18:00 GST | Srv 11:18:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP5 (BOT) 46640.10 -> IDLE [IDLE] | Bias=BUY (MAJ-SUP+UP) | Mid=47132.86 Dist=-$493
 [2027-01-02 15:18:00 GST | Srv 11:18:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
 [2027-01-02 15:19:00 GST | Srv 11:19:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:19:37 GST | Srv 11:19:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 15:19:42 GST | Srv 11:19:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:19:44 GST | Srv 11:19:44] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=656 | ThresholdMs=50
+[2027-01-02 15:19:45 GST | Srv 11:19:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=516 | ThresholdMs=50
+[2027-01-02 15:19:45 GST | Srv 11:19:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 15:19:53 GST | Srv 11:19:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=6703 | ThresholdMs=50
+[2027-01-02 15:20:11 GST | Srv 11:20:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=297 | ThresholdMs=50
+[2027-01-02 15:20:22 GST | Srv 11:20:22] [LIVE] [INFO] [SESSION_END] Reason=1 (EA removed from chart) | DailyErrors=0 | SessionErrors=0 | Bal=$985.39 | Eq=$171.11 | OpenOrds=54
+
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$985.39 | Eq=$171.15 | FreeMgn=$168.75
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Summary.txt
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [INIT_ORDER_PROTECT_ARMED] ARMED 8 order(s) [#10618734,#10633470,#10655249,#10662287,#10662899,#10812886,#10813419,#10821672] | Bal=$985.39 Eq=$171.15 | UnlockBal>=$986.39 OR UnlockEq>=$986.39
+
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [ACCOUNT] Acc=#289059721 | Broker=Exness Technologies Ltd | Server=Exness-Real38 | Currency=USD | Lev=1:2000 | Bal=$985.39 | Eq=$171.15 | FreeMgn=$168.75
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [SYMBOL_SPECS] MinLot=0.01 | LotStep=0.01 | MaxLot=2000.00 | StopLvl=0 pts | Spread=640 pts | TradeAllowed=YES | Connected=YES
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [FILES] ErrorLog=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222.log | OrdersCSV=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Orders.csv | Summary=EA_Logs\LIVE\LIVE_Acc289059721_2027-01-02_M6600222_Summary.txt
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [INIT_COMPLETE] Logger ready (LIVE) | Existing history skipped=1706 | OpenOrders=54
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> OBS [IDLE] | Bias=SILENT (CONFLICT-CHOP) | Mid=47118.76 Dist=-$53
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> WAIT [IDLE] | Bias=BUY++ (EMA+SUP) | Mid=47118.76 Dist=-$185
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (SWG-H) 47037.97 -> OBS [IDLE] | Bias=SILENT (CONFLICT-CHOP) | Mid=47118.76 Dist=-$81
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP2 (SWG-H) 47259.40 -> REJ [IDLE] | Bias=SILENT (CTR-EMA-UP) | Mid=47118.76 Dist=+$141
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [STAIRCASE_WINDOW_START] Staircase started (00:00-00:00 GST | Backfill=240b | StepGap=$100 | MinN=3 | MaxLot=0.01@N>=2 | GapMult=2.0x@N>=2 | BlockSL=OFF) | L=1 (Top=47259.40) H=3 (Bot=46640.10)
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [POST_SPIKE_SW_BACKFILL_24H] Backfilled 24h: 4 spike(s), 3 PSW wave(s), 3 icon(s) | Verified 2W/1L (WR=66.7% Net=+$0.84 @ 0.01L) | 21:15 BEAR:0w | 21:30 BEAR:1w | 22:50 BEAR:0w | 00:20 BEAR:2w(EMA)
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [LHLL_BACKFILL_24H] Backfilled 24h: 5P=0 [BUY=0 SELL=0] | 4P-Extra=2 [B=2 S=0] | Verified 1W/1L (WR=50.0% Net=$-0.13 @ 0.01L) | Diag: Piv=189 Shape=39 RejDrop=14 RejBnc=3 RejEma=22 RejNeck=0
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [DAILY_EQUITY_TARGET_CLAMP_BAL] Phase=PHASE1 | FloatPL=-$814.24 | OldTarget=$986.39 -> NewTarget=$985.39 (Bal) | Eq=$171.15
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [INFO] [STUCK_OPP_WAIT_NEW_SIG] Startup baseline captured (SSL=-1 BuyMom=0 SellMom=0 BuyV=0 SellV=0) -> Waiting for NEW signal before opening STKOPP
+[2027-01-02 15:20:26 GST | Srv 11:20:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 15:20:29 GST | Srv 11:20:29] [LIVE] [INFO] [EMA_EXTREME_BACKFILL] Backfilled EMA extreme icons (bars=1452 | MethodA=0 | MethodB=39 | MinTurn=$5.0 | MinDist=$600 | icons only)
+[2027-01-02 15:20:29 GST | Srv 11:20:29] [LIVE] [INFO] [DAILY_EQUITY_TARGET_CLAMP_BAL] Phase=PHASE1 | FloatPL=-$814.28 | OldTarget=$986.39 -> NewTarget=$985.39 (Bal) | Eq=$171.11
+[2027-01-02 15:20:38 GST | Srv 11:20:38] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY STOP | Method=SSL Long | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Long' (OpenBuy) [Spike always allowed]
+[2027-01-02 15:20:38 GST | Srv 11:20:38] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:21:00 GST | Srv 11:21:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> OBS [OBS] | Bias=BUY++ (EMA+SUP) | Mid=47165.50 Dist=-$99
+[2027-01-02 15:21:00 GST | Srv 11:21:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP5 (BOT) 46640.10 -> IDLE [IDLE] | Bias=BUY (MAJ-SUP+UP) | Mid=47165.50 Dist=-$525
+[2027-01-02 15:21:00 GST | Srv 11:21:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (TOP) 47259.40 -> OBS [REJ] | Bias=SILENT (CEIL-WAIT) | Mid=47165.50 Dist=+$94
+[2027-01-02 15:21:00 GST | Srv 11:21:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP2 (SWG-H) 47345.27 -> WAIT [IDLE] | Bias=SILENT (CTR-EMA-UP) | Mid=47165.50 Dist=+$180
+[2027-01-02 15:21:00 GST | Srv 11:21:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:22:00 GST | Srv 11:22:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (TOP) 47259.40 -> REJ [OBS] | Bias=SILENT (WK-REJ-WAIT) | Mid=47155.56 Dist=+$104
+[2027-01-02 15:22:00 GST | Srv 11:22:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:22:20 GST | Srv 11:22:20] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:23:00 GST | Srv 11:23:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> WAIT [OBS] | Bias=BUY++ (EMA+SUP) | Mid=47169.98 Dist=-$104
+[2027-01-02 15:23:00 GST | Srv 11:23:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (TOP) 47259.40 -> OBS [REJ] | Bias=SILENT (CEIL-WAIT) | Mid=47169.98 Dist=+$89
+[2027-01-02 15:23:26 GST | Srv 11:23:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:23:37 GST | Srv 11:23:37] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:24:00 GST | Srv 11:24:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> REJ [WAIT] | Bias=BUY++ (EMA+SUP) | Mid=47172.19 Dist=-$106
+[2027-01-02 15:24:13 GST | Srv 11:24:13] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:25:00 GST | Srv 11:25:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:25:32 GST | Srv 11:25:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:26:07 GST | Srv 11:26:07] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:27:00 GST | Srv 11:27:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 15:27:19 GST | Srv 11:27:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:28:00 GST | Srv 11:28:00] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 15:28:00 GST | Srv 11:28:00] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long MOM | Gate=BUY BLOCKED | EMA WEAK PREV CANDLE | Reason=EMA weak (EMADir=+1) & prev candle [1] not green (O=47205.96 C=47166.20) -> skipped 'SSL Long MOM'
+[2027-01-02 15:28:00 GST | Srv 11:28:00] [LIVE] [INFO] [SSL_EMA_WEAK_CANDLE_BLOCK] EMA weak (EMADir=+1) & prev candle [1] not green (O=47205.96 C=47166.20) -> skipped 'SSL Long MOM'
+[2027-01-02 15:29:00 GST | Srv 11:29:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> OBS [REJ] | Bias=BUY++ (EMA+SUP) | Mid=47162.99 Dist=-$97
+[2027-01-02 15:29:00 GST | Srv 11:29:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:29:52 GST | Srv 11:29:52] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:29:52 GST | Srv 11:29:52] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Short | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Short' (OpenSell) [Spike always allowed]
+[2027-01-02 15:29:52 GST | Srv 11:29:52] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 15:29:55 GST | Srv 11:29:55] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:29:56 GST | Srv 11:29:56] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:29:57 GST | Srv 11:29:57] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:30:00 GST | Srv 11:30:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> REJ [OBS] | Bias=BUY++ (EMA+SUP) | Mid=47172.94 Dist=-$107
+[2027-01-02 15:30:47 GST | Srv 11:30:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:30:53 GST | Srv 11:30:53] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:30:53 GST | Srv 11:30:53] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Short | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Short' (OpenSell) [Spike always allowed]
+[2027-01-02 15:30:53 GST | Srv 11:30:53] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=109 | ThresholdMs=50
+[2027-01-02 15:31:00 GST | Srv 11:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> OBS [REJ] | Bias=BUY++ (EMA+SUP) | Mid=47154.97 Dist=-$89
+[2027-01-02 15:31:00 GST | Srv 11:31:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (TOP) 47259.40 -> REJ [OBS] | Bias=SILENT (WK-REJ-WAIT) | Mid=47154.97 Dist=+$104
+[2027-01-02 15:31:00 GST | Srv 11:31:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:31:42 GST | Srv 11:31:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:31:45 GST | Srv 11:31:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:32:00 GST | Srv 11:32:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=125 | ThresholdMs=50
+[2027-01-02 15:33:16 GST | Srv 11:33:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:33:38 GST | Srv 11:33:38] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:35:01 GST | Srv 11:35:01] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP1 (SWG-L) 47066.17 -> OBS [OBS] | Bias=SILENT (CONFLICT-CHOP) | Mid=47106.25 Dist=-$40
+[2027-01-02 15:35:01 GST | Srv 11:35:01] [LIVE] [INFO] [CHECKPOINT_STATE] L-CP2 (SWG-L) 46933.53 -> WAIT [IDLE] | Bias=BUY++ (EMA+SUP) | Mid=47106.25 Dist=-$173
+[2027-01-02 15:35:05 GST | Srv 11:35:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:35:12 GST | Srv 11:35:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:35:50 GST | Srv 11:35:50] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:36:01 GST | Srv 11:36:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:36:32 GST | Srv 11:36:32] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
