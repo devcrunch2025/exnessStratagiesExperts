@@ -729,7 +729,6 @@ string GetLHLLTradeGateBlockReason(bool enableFlag)
    if(!EnableTrading)                    return "EnableTrading=false";
    if(g_manualTradingPaused)             return "ManualTradingPaused";
    if(g_dailyEquityTradingBlocked)       return "DailyEquityTradingBlocked";
-   if(g_dailyEquityTargetHitToday)       return "DailyEquityTargetHitToday";
    if(g_dailyEquityAdverseLossHitToday)  return "DailyEquityAdverseLossHitToday";
    if(TradingHaltedUntilNextFlip)        return "TradingHaltedUntilNextFlip";
    if(!IsDayProfitLadderTradingAllowed())return "DayProfitLadderBlocked";

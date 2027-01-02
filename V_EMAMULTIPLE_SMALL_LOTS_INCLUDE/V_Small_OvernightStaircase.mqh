@@ -3213,6 +3213,8 @@ bool IsAllowedInStaircaseOnlyMode(string comment, string createCaller = "")
 {
    if(IsSpikeIndependentForStaircaseGate(comment))
       return true;
+   if(InpPostSpikeSWExemptStaircaseOnly && StringFind(comment, "PSW_", 0) == 0)
+      return true;
    if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
       return true;
    bool isStairReEntry = (StringFind(comment, "STAIR_", 0) == 0 &&

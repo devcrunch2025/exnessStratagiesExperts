@@ -4366,3 +4366,39 @@
 [2027-01-02 15:05:42 GST | Srv 11:05:42] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
 [2027-01-02 15:06:00 GST | Srv 11:06:00] [LIVE] [INFO] [CHECKPOINT_STATE] H-CP1 (TOP) 47345.27 -> WAIT [IDLE] | Bias=SILENT (CEIL-WAIT) | Mid=47159.99 Dist=+$185
 [2027-01-02 15:06:00 GST | Srv 11:06:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:07:00 GST | Srv 11:07:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:07:10 GST | Srv 11:07:10] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:07:40 GST | Srv 11:07:40] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:08:00 GST | Srv 11:08:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:08:11 GST | Srv 11:08:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:09:01 GST | Srv 11:09:01] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 15:09:01 GST | Srv 11:09:01] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:09:01 GST | Srv 11:09:01] [LIVE] [WARN] [ORDER_BLOCKED] BUY BLOCKED | Type=BUY | Method=SSL Long MOM | Gate=BUY BLOCKED | EMA WEAK PREV CANDLE | Reason=EMA weak (EMADir=+1) & prev candle [1] not green (O=47168.26 C=47147.06) -> skipped 'SSL Long MOM'
+[2027-01-02 15:09:01 GST | Srv 11:09:01] [LIVE] [INFO] [SSL_EMA_WEAK_CANDLE_BLOCK] EMA weak (EMADir=+1) & prev candle [1] not green (O=47168.26 C=47147.06) -> skipped 'SSL Long MOM'
+[2027-01-02 15:09:11 GST | Srv 11:09:11] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:10:00 GST | Srv 11:10:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:10:42 GST | Srv 11:10:42] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=157 | ThresholdMs=50
+[2027-01-02 15:11:00 GST | Srv 11:11:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:11:46 GST | Srv 11:11:46] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:11:46 GST | Srv 11:11:46] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Short | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Short' (OpenSell) [Spike always allowed]
+[2027-01-02 15:11:48 GST | Srv 11:11:48] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:11:52 GST | Srv 11:11:52] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:11:53 GST | Srv 11:11:53] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:00 GST | Srv 11:12:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:12:09 GST | Srv 11:12:09] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:40 GST | Srv 11:12:40] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:41 GST | Srv 11:12:41] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:45 GST | Srv 11:12:45] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 15:12:51 GST | Srv 11:12:51] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:52 GST | Srv 11:12:52] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:12:57 GST | Srv 11:12:57] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW BUY signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:13:00 GST | Srv 11:13:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:13:01 GST | Srv 11:13:01] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=1 MOM=0 V=0)
+[2027-01-02 15:13:01 GST | Srv 11:13:01] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL STOP | Method=SSL Short | Gate=ORDER BLOCKED | STAIRCASE ACTIVE | Reason=Staircase signal active -> skipped 'SSL Short' (OpenSell) [Spike always allowed]
+[2027-01-02 15:13:16 GST | Srv 11:13:16] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=94 | ThresholdMs=50
+[2027-01-02 15:13:47 GST | Srv 11:13:47] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 15:14:00 GST | Srv 11:14:00] [LIVE] [INFO] [LHLL3_ORDER_SKIPPED] H1<H0 SELL skipped: Close[1]=47102.21 wrong side of EMA=46992.70
+[2027-01-02 15:14:00 GST | Srv 11:14:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 15:14:17 GST | Srv 11:14:17] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=93 | ThresholdMs=50
+[2027-01-02 15:14:48 GST | Srv 11:14:48] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50
+[2027-01-02 15:15:18 GST | Srv 11:15:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=78 | ThresholdMs=50

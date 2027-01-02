@@ -31,6 +31,7 @@ int      g_sdwBotTouches        = 0;
 int      g_sdwSslFlips          = 0;
 int      g_sdwMidCrosses        = 0;
 double   g_sdwInsidePct         = 0.0;
+int      g_sdwTradesThisBox     = 0;
 
 datetime g_sdwLastBuyEntryBar   = 0;
 datetime g_sdwLastSellEntryBar  = 0;
@@ -231,6 +232,7 @@ void ResetSidewaysBoxState(bool deleteObjs = true)
    g_sdwSslFlips          = 0;
    g_sdwMidCrosses        = 0;
    g_sdwInsidePct         = 0.0;
+   g_sdwTradesThisBox     = 0;
    g_sdwLastBuyEntryBar   = 0;
    g_sdwLastSellEntryBar  = 0;
    g_sdwLastBuyCloseTime  = 0;
@@ -602,6 +604,7 @@ void DetectSidewaysBoxOnNewBar()
                                  g_sdwBot, g_sdwTop, g_sdwWidth, Close[1], brkBuf, absAng));
          g_sdwActive = false;
          g_sdwPendingsClearedThisBox = false;
+         g_sdwTradesThisBox = 0;
          SidewaysDeleteVisuals();
          return;
         }
@@ -612,6 +615,7 @@ void DetectSidewaysBoxOnNewBar()
                                  absAng, maxAng * 1.25, g_sdwBot, g_sdwTop));
          g_sdwActive = false;
          g_sdwPendingsClearedThisBox = false;
+         g_sdwTradesThisBox = 0;
          SidewaysDeleteVisuals();
          return;
         }
@@ -724,6 +728,7 @@ void DetectSidewaysBoxOnNewBar()
    if(!wasActive)
      {
       g_sdwPendingsClearedThisBox = false;
+      g_sdwTradesThisBox = 0;
       LogEAEvent("INFO", "SIDEWAYS_BOX_DETECTED",
                  StringFormat("Box=%.2f - %.2f (W=$%.0f) | T=%d B=%d SSLFlips=%d MidCross=%d | Ov=%.0f%% | In=%.0f%% | Ang=%.2f deg",
                               g_sdwBot, g_sdwTop, g_sdwWidth, topTouches, botTouches, sslFlips, midCrosses,
@@ -778,8 +783,18 @@ void DeleteAllPendingOrdersOnSidewaysStart()
 
 double CalcSidewaysTargetTP(int orderType, double entryPx)
   {
-   double tpDist  = GetDynamicTakeProfitRawPriceGap(orderType == OP_BUY ? "SDW_BUY" : "SDW_SELL");
    double minStop = GetRequiredStopDistance();
+   if(g_sdwActive && g_sdwWidth >= InpSidewaysMinWidthRaw && InpSidewaysTPFillPct > 0.0)
+     {
+      double tpPct    = MathMax(0.40, MathMin(0.95, InpSidewaysTPFillPct));
+      double boxTP    = (orderType == OP_BUY)
+                        ? NormalizeDouble(g_sdwBot + g_sdwWidth * tpPct, Digits)
+                        : NormalizeDouble(g_sdwTop - g_sdwWidth * tpPct, Digits);
+      double edgeDist = (orderType == OP_BUY) ? (boxTP - entryPx) : (entryPx - boxTP);
+      if(edgeDist >= minStop)
+         return boxTP;
+     }
+   double tpDist = GetDynamicTakeProfitRawPriceGap(orderType == OP_BUY ? "SDW_BUY" : "SDW_SELL");
    if(tpDist < minStop)
       tpDist = minStop;
    return NormalizeDouble((orderType == OP_BUY) ? (entryPx + tpDist) : (entryPx - tpDist), Digits);
@@ -789,12 +804,14 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
   {
    if(!g_sdwActive || !EnableTrading || g_dailyEquityTradingBlocked || IsDubaiTradingPauseHour())
       return;
+   if(InpSidewaysMaxTradesPerBox > 0 && g_sdwTradesThisBox >= InpSidewaysMaxTradesPerBox)
+      return;
    if(GetTotalEAOrders() >= MaxOpenOrders)
       return;
 
    RefreshRates();
-   // LIVE 8007: Strict entry right at BOX TOP (SELL highest) / BOX BOT (BUY lowest) — never mid-box
-   double entryTol = MathMax(15.0, MathMin(MathMax(15.0, InpSidewaysEntryToleranceRaw), g_sdwWidth * 0.08));
+   // LIVE 1083 (F5): Edge entry band up to 18% of box height (capped by InpSidewaysEntryToleranceRaw=$120)
+   double entryTol = MathMax(20.0, MathMin(MathMax(20.0, InpSidewaysEntryToleranceRaw), g_sdwWidth * 0.18));
    double tickRej  = MathMax(5.0, entryTol * 0.25);
    double minStop  = GetRequiredStopDistance();
    double sdwMult  = (balancelomultipler > 0) ? (double)balancelomultipler : 1.0;
@@ -871,10 +888,11 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
                                           "SidewaysBoxEngine", why);
                   if(tkt > 0)
                     {
+                     g_sdwTradesThisBox++;
                      g_sdwLastSellEntryBar  = Time[0];
                      g_sdwTrackedSellTkt    = tkt;
                      g_sdwTrackedSellBestPx = entryPx;
-                     LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                     LogEAEvent("INFO", "SIDEWAYS_SELL_OPENED", StringFormat("#%d %s %.2fL (BoxTr %d/%d) | %s", tkt, cmt, lots, g_sdwTradesThisBox, InpSidewaysMaxTradesPerBox, why));
                     }
                  }
               }
@@ -948,10 +966,11 @@ void TryOpenSidewaysEdgeOrders(int buyCnt, int sellCnt)
                                           "SidewaysBoxEngine", why);
                   if(tkt > 0)
                     {
+                     g_sdwTradesThisBox++;
                      g_sdwLastBuyEntryBar  = Time[0];
                      g_sdwTrackedBuyTkt    = tkt;
                      g_sdwTrackedBuyBestPx = entryPx;
-                     LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL | %s", tkt, cmt, lots, why));
+                     LogEAEvent("INFO", "SIDEWAYS_BUY_OPENED", StringFormat("#%d %s %.2fL (BoxTr %d/%d) | %s", tkt, cmt, lots, g_sdwTradesThisBox, InpSidewaysMaxTradesPerBox, why));
                     }
                  }
               }
@@ -1062,7 +1081,7 @@ void ManageSidewaysBoxOrders()
       bool nearOppEdge = g_sdwActive && (isBuy ? (livePx >= g_sdwTop - refW * 0.22 && Close[1] < Open[1])
                                                : (livePx <= g_sdwBot + refW * 0.22 && Close[1] > Open[1]));
       bool pulledFromBest = (bestFav >= MathMax(110.0, refW * 0.48) && pullback >= 60.0);
-      if(netPL >= minQuickCollectUSD && (nearOppEdge || pulledFromBest))
+      if(InpSidewaysQuickCollectEnable && netPL >= minQuickCollectUSD && (nearOppEdge || pulledFromBest))
         {
          string cReason = StringFormat("SidewaysProfitCollect: PL=+$%.2f >= $%.2f (%.0fX | Fav=$%.0f Best=$%.0f Pull=$%.0f%s)",
                                        netPL, minQuickCollectUSD, sdwColMult, favMove, bestFav, pullback, (nearOppEdge ? " NearOppEdge" : " Reversal"));
@@ -1075,15 +1094,15 @@ void ManageSidewaysBoxOrders()
            }
         }
 
-      // 2) Keep default TakeProfitRawPriceGap (like SSL orders) — do not override TP to box edge
+      // 2) TP is set to InpSidewaysTPFillPct (90%) of box width in CalcSidewaysTargetTP
       double newTP = curTP;
 
-      // 3) Stage 1 BE Lock (@ 45% of box width) & Stage 2 Trailing SL (@ 60% of box width)
+      // 3) Stage 1 BE Lock & Stage 2 Trailing SL (disabled by default in LIVE 1083 F5 so winners reach 90% TP)
       double newSL     = curSL;
       string modCaller = "";
       string modReason = "";
 
-      if(favMove >= refW * InpSidewaysTrailStartPct)
+      if(InpSidewaysEnableEarlyBETrail && favMove >= refW * InpSidewaysTrailStartPct)
         {
          double tGap = MathMax(minStop, InpSidewaysTrailGapRaw);
          double candSL = isBuy ? NormalizeDouble(Bid - tGap, Digits) : NormalizeDouble(Ask + tGap, Digits);
@@ -1096,7 +1115,7 @@ void ManageSidewaysBoxOrders()
             modReason = StringFormat("Sideways trail SL $%.0f behind live price (Fav=$%.0f PL=+$%.2f)", tGap, favMove, netPL);
            }
         }
-      else if(favMove >= refW * InpSidewaysLockBETriggerPct)
+      else if(InpSidewaysEnableEarlyBETrail && favMove >= refW * InpSidewaysLockBETriggerPct)
         {
          double beOff  = MathMax(15.0, InpSidewaysBELockOffsetRaw);
          double candSL = isBuy ? NormalizeDouble(openPx + beOff, Digits) : NormalizeDouble(openPx - beOff, Digits);
@@ -1548,7 +1567,7 @@ int CheckAndDrawPostSpikeSWSignal(datetime sessionEndT, int waveNum, int sh, dou
 void TryOpenPostSpikeSWOrder(bool isBuy, int waveNum, double bot, double top, double width, double sigTP, double sigSL)
   {
    if(!InpPostSpikeSWTradeEnable || !EnableTrading || g_manualTradingPaused ||
-      g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
+      g_dailyEquityTradingBlocked ||
       g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
       !IsDayProfitLadderTradingAllowed() || IsDubaiTradingPauseHour())
       return;
