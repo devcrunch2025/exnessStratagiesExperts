@@ -329,6 +329,183 @@ void UpdateMomentumBackground()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+#define TOP_STATS_PREFIX "SSL_TOP_STATS_"
+
+void DeleteTopCenterStatsStripObjects()
+  {
+   int total = ObjectsTotal(0, -1, -1);
+   for(int i = total - 1; i >= 0; i--)
+     {
+      string name = ObjectName(0, i, -1, -1);
+      if(StringFind(name, TOP_STATS_PREFIX, 0) == 0)
+         ObjectDelete(0, name);
+     }
+  }
+
+void CreateOrUpdateTopStatCard(string key, string title, string value, int x, int y, int w, int h,
+                               color bgClr, color brdClr, color titleClr, color valClr, string tooltip)
+  {
+   string pnl = TOP_STATS_PREFIX + key + "_PNL";
+   string lbl = TOP_STATS_PREFIX + key + "_LBL";
+   string val = TOP_STATS_PREFIX + key + "_VAL";
+   int midX   = x + (w / 2);
+
+   if(ObjectFind(0, pnl) < 0)
+     {
+      if(ObjectCreate(0, pnl, OBJ_RECTANGLE_LABEL, 0, 0, 0))
+        {
+         ObjectSetInteger(0, pnl, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, pnl, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+         ObjectSetInteger(0, pnl, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, pnl, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, pnl, OBJPROP_BACK, false);
+         ObjectSetInteger(0, pnl, OBJPROP_WIDTH, 1);
+         ObjectSetInteger(0, pnl, OBJPROP_ZORDER, 5003);
+        }
+     }
+   if(ObjectFind(0, pnl) >= 0)
+     {
+      if((ENUM_BASE_CORNER)ObjectGetInteger(0, pnl, OBJPROP_CORNER) != CORNER_LEFT_UPPER)
+         ObjectSetInteger(0, pnl, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      if((int)ObjectGetInteger(0, pnl, OBJPROP_XDISTANCE) != x)
+         ObjectSetInteger(0, pnl, OBJPROP_XDISTANCE, x);
+      if((int)ObjectGetInteger(0, pnl, OBJPROP_YDISTANCE) != y)
+         ObjectSetInteger(0, pnl, OBJPROP_YDISTANCE, y);
+      if((int)ObjectGetInteger(0, pnl, OBJPROP_XSIZE) != w)
+         ObjectSetInteger(0, pnl, OBJPROP_XSIZE, w);
+      if((int)ObjectGetInteger(0, pnl, OBJPROP_YSIZE) != h)
+         ObjectSetInteger(0, pnl, OBJPROP_YSIZE, h);
+      if((color)ObjectGetInteger(0, pnl, OBJPROP_BGCOLOR) != bgClr)
+         ObjectSetInteger(0, pnl, OBJPROP_BGCOLOR, bgClr);
+      if((color)ObjectGetInteger(0, pnl, OBJPROP_COLOR) != brdClr)
+         ObjectSetInteger(0, pnl, OBJPROP_COLOR, brdClr);
+      if(ObjectGetString(0, pnl, OBJPROP_TOOLTIP) != tooltip)
+         ObjectSetString(0, pnl, OBJPROP_TOOLTIP, tooltip);
+      ObjectSetInteger(0, pnl, OBJPROP_ZORDER, 5003);
+     }
+
+   if(ObjectFind(0, lbl) < 0)
+     {
+      if(ObjectCreate(0, lbl, OBJ_LABEL, 0, 0, 0))
+        {
+         ObjectSetInteger(0, lbl, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, lbl, OBJPROP_ANCHOR, ANCHOR_UPPER);
+         ObjectSetInteger(0, lbl, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, lbl, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, lbl, OBJPROP_BACK, false);
+         ObjectSetString(0,  lbl, OBJPROP_FONT, "Arial");
+         ObjectSetInteger(0, lbl, OBJPROP_FONTSIZE, 6);
+         ObjectSetInteger(0, lbl, OBJPROP_ZORDER, 5004);
+        }
+     }
+   if(ObjectFind(0, lbl) >= 0)
+     {
+      if((int)ObjectGetInteger(0, lbl, OBJPROP_XDISTANCE) != midX)
+         ObjectSetInteger(0, lbl, OBJPROP_XDISTANCE, midX);
+      if((int)ObjectGetInteger(0, lbl, OBJPROP_YDISTANCE) != (y + 2))
+         ObjectSetInteger(0, lbl, OBJPROP_YDISTANCE, y + 2);
+      if(ObjectGetString(0, lbl, OBJPROP_TEXT) != title)
+         ObjectSetString(0, lbl, OBJPROP_TEXT, title);
+      if((color)ObjectGetInteger(0, lbl, OBJPROP_COLOR) != titleClr)
+         ObjectSetInteger(0, lbl, OBJPROP_COLOR, titleClr);
+      if(ObjectGetString(0, lbl, OBJPROP_TOOLTIP) != tooltip)
+         ObjectSetString(0, lbl, OBJPROP_TOOLTIP, tooltip);
+      ObjectSetInteger(0, lbl, OBJPROP_ZORDER, 5004);
+     }
+
+   if(ObjectFind(0, val) < 0)
+     {
+      if(ObjectCreate(0, val, OBJ_LABEL, 0, 0, 0))
+        {
+         ObjectSetInteger(0, val, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+         ObjectSetInteger(0, val, OBJPROP_ANCHOR, ANCHOR_UPPER);
+         ObjectSetInteger(0, val, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, val, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, val, OBJPROP_BACK, false);
+         ObjectSetString(0,  val, OBJPROP_FONT, "Consolas");
+         ObjectSetInteger(0, val, OBJPROP_FONTSIZE, 8);
+         ObjectSetInteger(0, val, OBJPROP_ZORDER, 5004);
+        }
+     }
+   if(ObjectFind(0, val) >= 0)
+     {
+      if((int)ObjectGetInteger(0, val, OBJPROP_XDISTANCE) != midX)
+         ObjectSetInteger(0, val, OBJPROP_XDISTANCE, midX);
+      if((int)ObjectGetInteger(0, val, OBJPROP_YDISTANCE) != (y + 11))
+         ObjectSetInteger(0, val, OBJPROP_YDISTANCE, y + 11);
+      if(ObjectGetString(0, val, OBJPROP_TEXT) != value)
+         ObjectSetString(0, val, OBJPROP_TEXT, value);
+      if((color)ObjectGetInteger(0, val, OBJPROP_COLOR) != valClr)
+         ObjectSetInteger(0, val, OBJPROP_COLOR, valClr);
+      if(ObjectGetString(0, val, OBJPROP_TOOLTIP) != tooltip)
+         ObjectSetString(0, val, OBJPROP_TOOLTIP, tooltip);
+      ObjectSetInteger(0, val, OBJPROP_ZORDER, 5004);
+     }
+  }
+
+void UpdateTopCenterStatsStrip(int x, int y, int height, int gap)
+  {
+   if(!InpShowTopBarBalEqLots || IsOptimization())
+     {
+      DeleteTopCenterStatsStripObjects();
+      return;
+     }
+
+   int prevTkt = OrderTicket();
+   int    buyCnt = 0, sellCnt = 0;
+   double buyLots = 0.0, sellLots = 0.0;
+   double buyPL = 0.0, sellPL = 0.0;
+   for(int i = OrdersTotal() - 1; i >= 0; i--)
+     {
+      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
+         continue;
+      if(OrderSymbol() != Symbol())
+         continue;
+      int ot = OrderType();
+      if(ot == OP_BUY)
+        {
+         buyCnt++;
+         buyLots += OrderLots();
+         buyPL   += (OrderProfit() + OrderSwap() + OrderCommission());
+        }
+      else if(ot == OP_SELL)
+        {
+         sellCnt++;
+         sellLots += OrderLots();
+         sellPL   += (OrderProfit() + OrderSwap() + OrderCommission());
+        }
+     }
+   if(prevTkt > 0 && !OrderSelect(prevTkt, SELECT_BY_TICKET))
+      prevTkt = 0;
+
+   double bal    = AccountBalance();
+   double eq     = AccountEquity();
+   double flt    = eq - bal;
+   double fMar   = AccountFreeMargin();
+   double mLvl   = (AccountMargin() > 0.0) ? (eq / AccountMargin() * 100.0) : 0.0;
+   double netLot = buyLots - sellLots;
+
+   string balStr  = (bal < 0.0) ? StringFormat("-$%.2f", MathAbs(bal)) : StringFormat("$%.2f", bal);
+   string eqStr   = (eq  < 0.0) ? StringFormat("-$%.2f", MathAbs(eq))  : StringFormat("$%.2f", eq);
+   string sellStr = StringFormat("%.2f (%d)", sellLots, sellCnt);
+   string buyStr  = StringFormat("%.2f (%d)", buyLots,  buyCnt);
+   string fltSign = (flt >= 0.0) ? "+" : "-";
+   string netStr  = (MathAbs(netLot) < 0.0001) ? "BALANCED" : StringFormat("%s%.2fL", (netLot > 0.0 ? "BUY +" : "SELL +"), MathAbs(netLot));
+
+   string tip = StringFormat("Account #%d | Balance: %s | Equity: %s | Float: %s$%.2f | Free Margin: $%.2f | Margin Lvl: %.1f%% | SELL: %.2fL (%d ord, %s$%.2f) | BUY: %.2fL (%d ord, %s$%.2f) | Net: %s",
+                             AccountNumber(), balStr, eqStr, fltSign, MathAbs(flt), fMar, mLvl,
+                             sellLots, sellCnt, (sellPL >= 0.0 ? "+" : "-"), MathAbs(sellPL),
+                             buyLots,  buyCnt,  (buyPL  >= 0.0 ? "+" : "-"), MathAbs(buyPL),
+                             netStr);
+
+   int wBal = 94, wEq = 94, wSell = 92, wBuy = 92;
+   int cx = x;
+   CreateOrUpdateTopStatCard("BAL",  "BALANCE",  balStr,  cx, y, wBal,  height, C'14,22,34', C'58,86,122',  C'150,180,215', clrWhite,       tip); cx += wBal  + gap;
+   CreateOrUpdateTopStatCard("EQ",   "EQUITY",   eqStr,   cx, y, wEq,   height, C'28,22,8',  C'210,165,38', C'245,205,95',  clrGold,        tip); cx += wEq   + gap;
+   CreateOrUpdateTopStatCard("SELL", "SELL LOT", sellStr, cx, y, wSell, height, C'34,16,18', C'180,62,62',  C'255,155,155', C'255,105,105', tip); cx += wSell + gap;
+   CreateOrUpdateTopStatCard("BUY",  "BUY LOT",  buyStr,  cx, y, wBuy,  height, C'14,32,22', C'46,160,90',  C'150,235,175', C'95,245,145',  tip);
+  }
+
 void DeleteTopCenterDubaiTimeObjects()
   {
    int total = ObjectsTotal(0, -1, -1);
@@ -387,7 +564,7 @@ void CreateTopCenterDubaiLabel(string name, string text, int x, int y, int fontS
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-void UpdateNoManualWarningDisplay(int chartWidth, int leftEnd, int rightStart)
+void UpdateNoManualWarningDisplay(int chartWidth, int leftEnd, int rightStart, int topRowRightX = 0)
   {
    ObjectDelete(0, TOP_CENTER_DUBAI_PREFIX + "NO_MANUAL"); // Clean legacy object name if present
    if(!ShowTopCenterNoManualWarning)
@@ -444,6 +621,11 @@ void UpdateNoManualWarningDisplay(int chartWidth, int leftEnd, int rightStart)
             warnMidX = rightStart - 120;
             if(warnMidX < leftEnd + 120)
                warnMidX = leftEnd + 120;
+            if(topRowRightX > 0 && (warnMidX - 140) < (topRowRightX + 8))
+              {
+               warnY    = MathMin(LeftDashboardY, DashboardTopGap) + 30;
+               warnMidX = MathMax(155, MathMin(rightStart - 155, chartWidth - 155));
+              }
            }
          break;
         }
@@ -614,8 +796,10 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
          rightStart = chartWidth - (DashboardRightGap + 10 + rW);
         }
 
-// Update warning message position (Right side by default)
-   UpdateNoManualWarningDisplay(chartWidth, leftEnd, rightStart);
+// Update warning message position (avoid colliding with top-row Bal/Eq/Lots strip)
+   int estTopBtnsEnd = 10 + (ShowDashboardToggleButton ? 116 : 0) + (ShowSslMomToggleButton ? 104 : 0) + 248;
+   int estTopRowEnd  = (InpShowTopBarBalEqLots && estTopBtnsEnd + 4 + 384 <= rightStart - 6) ? (estTopBtnsEnd + 4 + 384) : estTopBtnsEnd;
+   UpdateNoManualWarningDisplay(chartWidth, leftEnd, rightStart, estTopRowEnd);
 
    if(!ShowTopCenterDubaiTime)
      {
@@ -636,9 +820,23 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       if(ShowSslMomToggleButton)
          rowX += sslW + fbGap;
       if(rowX + 248 <= rightStart - 6)
+        {
          UpdateManualOrderButtons(rowX, fbY, fbH, fbGap);
+         int statsX = rowX + 248 + fbGap;
+         if(statsX + 384 <= rightStart - 6)
+            UpdateTopCenterStatsStrip(statsX, fbY, fbH, fbGap);
+         else
+            UpdateTopCenterStatsStrip(10, fbY + fbH + 4, fbH, fbGap);
+        }
       else
+        {
          UpdateManualOrderButtons(10, fbY + fbH + 4, fbH, fbGap);
+         int statsX = 10 + 248 + fbGap;
+         if(statsX + 384 <= rightStart - 6)
+            UpdateTopCenterStatsStrip(statsX, fbY + fbH + 4, fbH, fbGap);
+         else
+            UpdateTopCenterStatsStrip(10, fbY + (fbH + 4) * 2, fbH, fbGap);
+        }
       int botStartX = (IsTesting() && !IsOptimization()) ? 194 : 10;
       RenderTopOrderModeBadge(botStartX, 30, modeW, fbH, CORNER_LEFT_LOWER);
       return;
@@ -694,9 +892,23 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       curTopX += sslMomWidth + gapSpacing;
      }
    if(curTopX + 248 <= rightStart - 6)
+     {
       UpdateManualOrderButtons(curTopX, topY, toggleHeight, gapSpacing);
+      int statsX = curTopX + 248 + gapSpacing;
+      if(statsX + 384 <= rightStart - 6)
+         UpdateTopCenterStatsStrip(statsX, topY, toggleHeight, gapSpacing);
+      else
+         UpdateTopCenterStatsStrip(10, topY + toggleHeight + 4, toggleHeight, gapSpacing);
+     }
    else
+     {
       UpdateManualOrderButtons(10, topY + toggleHeight + 4, toggleHeight, gapSpacing);
+      int statsX = 10 + 248 + gapSpacing;
+      if(statsX + 384 <= rightStart - 6)
+         UpdateTopCenterStatsStrip(statsX, topY + toggleHeight + 4, toggleHeight, gapSpacing);
+      else
+         UpdateTopCenterStatsStrip(10, topY + (toggleHeight + 4) * 2, toggleHeight, gapSpacing);
+     }
 
    if(!showDubaiTimeInBar)
      {
