@@ -6427,3 +6427,15 @@
 [2027-01-02 18:19:56 GST | Srv 14:19:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
 [2027-01-02 18:20:00 GST | Srv 14:20:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
 [2027-01-02 18:20:05 GST | Srv 14:20:05] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:20:18 GST | Srv 14:20:18] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:20:19 GST | Srv 14:20:19] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:20:22 GST | Srv 14:20:22] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=375 | ThresholdMs=50
+[2027-01-02 18:20:24 GST | Srv 14:20:24] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=766 | ThresholdMs=50
+[2027-01-02 18:20:26 GST | Srv 14:20:26] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=156 | ThresholdMs=50
+[2027-01-02 18:21:00 GST | Srv 14:21:00] [LIVE] [INFO] [STUCK_OPP_NEW_SIGNAL] NEW SELL signal armed (SSL=0 MOM=1 V=0)
+[2027-01-02 18:21:00 GST | Srv 14:21:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:21:00 GST | Srv 14:21:00] [LIVE] [WARN] [ORDER_BLOCKED] SELL BLOCKED | Type=SELL | Method=SSL Short MOM | Gate=SELL BLOCKED | MIN GAP [SSL Short MOM] | Reason=Gap=$133.8<$500 vs #10831118(MAN_BTN_SELL) @46691.75 New=46557.99
+[2027-01-02 18:21:04 GST | Srv 14:21:04] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50
+[2027-01-02 18:21:56 GST | Srv 14:21:56] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=63 | ThresholdMs=50
+[2027-01-02 18:22:00 GST | Srv 14:22:00] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=141 | ThresholdMs=50
+[2027-01-02 18:22:12 GST | Srv 14:22:12] [LIVE] [WARN] [SLOW_TICK] OnTickSlice ElapsedMs=62 | ThresholdMs=50

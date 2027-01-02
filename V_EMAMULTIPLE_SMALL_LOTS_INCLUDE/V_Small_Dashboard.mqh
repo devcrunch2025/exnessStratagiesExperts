@@ -422,13 +422,15 @@ void CreateOrUpdateTopStatCard(string key, string title, string value, int x, in
          ObjectSetInteger(0, val, OBJPROP_SELECTABLE, false);
          ObjectSetInteger(0, val, OBJPROP_HIDDEN, true);
          ObjectSetInteger(0, val, OBJPROP_BACK, false);
-         ObjectSetString(0,  val, OBJPROP_FONT, "Consolas");
+         ObjectSetString(0,  val, OBJPROP_FONT, "Arial Bold");
          ObjectSetInteger(0, val, OBJPROP_FONTSIZE, 8);
          ObjectSetInteger(0, val, OBJPROP_ZORDER, 5004);
         }
      }
    if(ObjectFind(0, val) >= 0)
      {
+      if(ObjectGetString(0, val, OBJPROP_FONT) != "Arial Bold")
+         ObjectSetString(0, val, OBJPROP_FONT, "Arial Bold");
       if((int)ObjectGetInteger(0, val, OBJPROP_XDISTANCE) != midX)
          ObjectSetInteger(0, val, OBJPROP_XDISTANCE, midX);
       if((int)ObjectGetInteger(0, val, OBJPROP_YDISTANCE) != (y + 11))
@@ -500,10 +502,10 @@ void UpdateTopCenterStatsStrip(int x, int y, int height, int gap)
 
    int wBal = 94, wEq = 94, wSell = 92, wBuy = 92;
    int cx = x;
-   CreateOrUpdateTopStatCard("BAL",  "BALANCE",  balStr,  cx, y, wBal,  height, C'14,22,34', C'58,86,122',  C'150,180,215', clrWhite,       tip); cx += wBal  + gap;
-   CreateOrUpdateTopStatCard("EQ",   "EQUITY",   eqStr,   cx, y, wEq,   height, C'28,22,8',  C'210,165,38', C'245,205,95',  clrGold,        tip); cx += wEq   + gap;
-   CreateOrUpdateTopStatCard("SELL", "SELL LOT", sellStr, cx, y, wSell, height, C'34,16,18', C'180,62,62',  C'255,155,155', C'255,105,105', tip); cx += wSell + gap;
-   CreateOrUpdateTopStatCard("BUY",  "BUY LOT",  buyStr,  cx, y, wBuy,  height, C'14,32,22', C'46,160,90',  C'150,235,175', C'95,245,145',  tip);
+   CreateOrUpdateTopStatCard("BAL",  "BALANCE",  balStr,  cx, y, wBal,  height, C'22,74,128', C'95,180,255', C'210,235,255', clrWhite, tip); cx += wBal  + gap;
+   CreateOrUpdateTopStatCard("EQ",   "EQUITY",   eqStr,   cx, y, wEq,   height, C'145,102,12', clrGold,      C'255,240,180', clrWhite, tip); cx += wEq   + gap;
+   CreateOrUpdateTopStatCard("SELL", "SELL LOT", sellStr, cx, y, wSell, height, C'128,28,32', clrTomato,     C'255,215,210', clrWhite, tip); cx += wSell + gap;
+   CreateOrUpdateTopStatCard("BUY",  "BUY LOT",  buyStr,  cx, y, wBuy,  height, C'18,98,52',  clrLime,       C'205,255,215', clrWhite, tip);
   }
 
 void DeleteTopCenterDubaiTimeObjects()
