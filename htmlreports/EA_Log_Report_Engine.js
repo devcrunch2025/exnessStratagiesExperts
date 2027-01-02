@@ -948,7 +948,6 @@ function parseEaLogText(text, desc) {
   const deletions = [];
   const closedLogs = [];
   const blockedEvents = [];
-  const h1BlockerEvents = [];
   const errorEvents = [];
   const protectionEvents = [];
 
@@ -1222,43 +1221,6 @@ function parseEaLogText(text, desc) {
       continue;
     }
 
-    if (tag === "H1_BLK_OPEN" || tag === "H1_BLK_RESULT") {
-      const kv = parseKvSegments(body);
-      const id = Number(kv.ID || 0);
-      if (id > 0) {
-        h1BlockerEvents.push({
-          runId: desc.runId,
-          id,
-          status: tag === "H1_BLK_RESULT" ? "RESOLVED" : "OPEN",
-          timeGst: timeGstStr,
-          timeSrv: timeSrvStr,
-          dateGst,
-          dateSrv,
-          hourGst,
-          hourSrv,
-          msGst: gstMs,
-          msSrv: srvMs,
-          direction: String(kv.Side || "").toUpperCase() || "UNKNOWN",
-          family: kv.Family || "OTHER",
-          comment: kv.Cmt || "",
-          entry: Number(kv.Entry || 0),
-          exit: kv.Exit != null ? Number(kv.Exit) : null,
-          sl: kv.SL != null ? Number(kv.SL) : null,
-          tp: kv.TP != null ? Number(kv.TP) : null,
-          outcome: kv.Outcome || "OPEN",
-          favMove: kv.FavMove != null ? Number(kv.FavMove) : null,
-          move1h: kv.Move1h != null ? Number(kv.Move1h) : null,
-          impactUSD: kv.ImpactUSD != null ? Number(kv.ImpactUSD) : null,
-          durMin: kv.DurMin != null ? Number(kv.DurMin) : null,
-          h0: kv.H0 || "",
-          h1: kv.H1 || "",
-          h2: kv.H2 || "",
-          sourceFile: desc.path
-        });
-      }
-      continue;
-    }
-
     if (tag === "ORDER_BLOCKED") {
       const parts = body.split(" | ");
       const headline = parts[0] ? parts[0].trim() : "ORDER_BLOCKED";
@@ -1382,206 +1344,8 @@ function parseEaLogText(text, desc) {
     deletions,
     closedLogs,
     blockedEvents,
-    h1BlockerEvents,
     errorEvents,
     protectionEvents
-  };
-}
-
-function buildWhyStopLossHitAnalysis(orders) {
-  const ea = (orders || []).filter(o => o && o.methodName !== "MANUAL");
-  const getFam = cmt => {
-    const c = String(cmt || "").replace(/\[sl\]|\[tp\]/gi, "").trim();
-    if (/^AIPAT_/i.test(c)) return c.split(" ")[0];
-    if (/^STAIR_BUY/i.test(c)) return "STAIR_BUY";
-    if (/^STAIR_SELL/i.test(c)) return "STAIR_SELL";
-    if (/^RNGREV_/i.test(c)) return "RNGREV";
-    if (/^SPK_REV_/i.test(c)) return "SPK_REV";
-    if (/^PSW_/i.test(c)) return "PSW";
-    if (/^SDW_/i.test(c)) return "SDW";
-    if (/^LHLL_/i.test(c)) return "LHLL";
-    if (/^EMAA_|^EMAB_/i.test(c)) return "EMA_EXT";
-    if (/^RSB_/i.test(c)) return "RSB";
-    if (/^P1P2_RE_/i.test(c)) return "P1P2_RE";
-    if (/^TRAP_/i.test(c)) return "TRAP";
-    if (/^STKOPP_/i.test(c)) return "STKOPP";
-    if (/SPIKE/i.test(c)) return "SSL_SPIKE";
-    if (/SWEEP/i.test(c)) return "SSL_SWEEP";
-    if (/CEMA/i.test(c)) return "SSL_CEMA";
-    if (/MOM/i.test(c)) return "SSL_MOM";
-    if (/Circle/i.test(c)) return "SSL_CIRCLE";
-    if (/30MIN/i.test(c)) return "SSL_30MIN";
-    if (/Profit ReEntry/i.test(c)) return "SSL_PROF_RE";
-    if (/^SSL Long/i.test(c)) return "SSL_LONG";
-    if (/^SSL Short/i.test(c)) return "SSL_SHORT";
-    if (/^(to|from)\s+#/i.test(c)) return "SPLIT_ORPHAN";
-    return c.slice(0, 18) || "OTHER";
-  };
-  const isSLHit = o => {
-    const net = Number(o.netProfit || 0);
-    if (net >= -0.01) return false;
-    const txt = `${o.closingFunction || ""} ${o.exitReason || ""}`;
-    if (/STOP_LOSS|SL_HIT|INITIAL_SL/i.test(txt)) return true;
-    const cp = Number(o.closePrice || 0), sl = Number(o.sl || 0), isl = Number(o.initialSL || 0);
-    return (sl > 0 && Math.abs(cp - sl) <= 15) || (isl > 0 && Math.abs(cp - isl) <= 15);
-  };
-  const fixHint = tag => ({
-    WATERFALL_KNIFE: "Block counter-EMA entries (EMAB_LOW/EMAA_HIGH/P1200) when |EMA30 angle| >= 2 deg.",
-    COUNTER_EMA: "Wait for EMA direction flip or require H1 candle confirmation on counter-EMA trades.",
-    CLIMAX_STRETCH: "Cap regular SSL/MOM chasing when |EmaDist| >= $1500 beyond EMA300.",
-    HUGGING_EMA: "Avoid SSL MOM / chop entries when |OpenEmaDist| < $150.",
-    PARTIAL_CUT_BUG: "Decouple ManagePartialClosesLossAbove50 from $500 SL (skip SL <= $1000).",
-    WIDE_LEGACY_SL: "Old pre-$500 order — LIVE 1068+ caps initial SL at $500 raw (-$5/0.01L).",
-    FAST_WHIP: "Instant <10m reversal into SL — check entry timing, spread spike, or prior H/L wall.",
-    SLOW_BLEED: "Zero-progress order held >=30m straight to SL — add time/structure review.",
-    TIGHT_MOD_STOP: "Stopped by tightened/profit-protection SL (small controlled loss).",
-    WITH_EMA_SL: "Normal trend pullback hit SL — verify lot cap & trail room."
-  })[tag] || "Inspect ticket lifecycle.";
-
-  const slOrders = [];
-  const famAllMap = new Map();
-  for (const o of ea) {
-    const fam = getFam(o.orderComment);
-    if (!famAllMap.has(fam)) famAllMap.set(fam, { family: fam, trades: 0, wins: 0, losses: 0, slHits: 0, slNet: 0, netProfit: 0, emaSum: 0, durSum: 0 });
-    const fm = famAllMap.get(fam);
-    const net = Number(o.netProfit || 0);
-    fm.trades++; fm.netProfit += net; fm.emaSum += Math.abs(Number(o.openEmaDist || 0)); fm.durSum += Number(o.durationMin || 0);
-    if (net > 0.005) fm.wins++;
-    if (net < -0.005) fm.losses++;
-
-    if (!isSLHit(o)) continue;
-    fm.slHits++; fm.slNet += net;
-
-    const openPx = Number(o.openPrice || 0), closePx = Number(o.closePrice || 0);
-    const initSL = Number(o.initialSL || o.sl || 0);
-    const slGap = initSL > 0 && openPx > 0 ? Math.abs(openPx - initSL) : 0;
-    const dur = Number(o.durationMin || 0);
-    const ema = Math.abs(Number(o.openEmaDist || 0));
-    const dirC = Number(o.emaDirClose || 0);
-    const mods = Number(o.modCount || 0);
-    const isBuy = String(o.type).toUpperCase() === "BUY";
-    const counterEma = (dirC === -1 && isBuy) || (dirC === 1 && !isBuy);
-    const cmt = String(o.orderComment || "");
-    const zone = /E-LOW|L-LOW/i.test(cmt) ? "E-LOW" : (/E-HIGH|H-HIGH/i.test(cmt) ? "E-HIGH" : "MID-RANGE");
-    const tags = [];
-    if (/^(to|from)\s+#/i.test(cmt) || /ManagePartialClosesLossAbove50/i.test(o.closingFunction || "")) tags.push("PARTIAL_CUT_BUG");
-    if (slGap === 0 || slGap > 1000) tags.push("WIDE_LEGACY_SL");
-    if (counterEma && ema >= 600) tags.push("WATERFALL_KNIFE");
-    if (counterEma) tags.push("COUNTER_EMA");
-    if (!counterEma && ema >= 1500) tags.push("CLIMAX_STRETCH");
-    if (ema < 150) tags.push("HUGGING_EMA");
-    if (mods === 0 && dur < 10) tags.push("FAST_WHIP");
-    if (mods === 0 && dur >= 30) tags.push("SLOW_BLEED");
-    if (mods > 0 && Math.abs(net) < 4.5) tags.push("TIGHT_MOD_STOP");
-    const primaryTag = tags[0] || (counterEma ? "COUNTER_EMA" : "WITH_EMA_SL");
-    if (!tags.length) tags.push(primaryTag);
-
-    slOrders.push({
-      ticket: o.ticket,
-      openTimeGst: o.openTimeGst || o.closeTimeGst || "",
-      openTimeSrv: o.openTimeSrv || o.closeTimeSrv || "",
-      closeTimeGst: o.closeTimeGst || "",
-      closeTimeSrv: o.closeTimeSrv || "",
-      type: o.type,
-      lots: Number(o.lots || 0),
-      openPrice: openPx,
-      closePrice: closePx,
-      slGap: Number(slGap.toFixed(0)),
-      durationMin: Number(dur.toFixed(1)),
-      openEmaDist: Number(ema.toFixed(0)),
-      emaDirClose: dirC,
-      emaAlign: counterEma ? "COUNTER_EMA" : "WITH_EMA",
-      zone,
-      modCount: mods,
-      oscRegime: o.oscRegime || "UNK",
-      family: fam,
-      comment: cmt,
-      closingFn: o.closingFunction || "",
-      primaryTag,
-      tags,
-      whyText: fixHint(primaryTag),
-      netProfit: Number(net.toFixed(2)),
-      isFullStraight: mods === 0
-    });
-  }
-
-  const totalSLNet = slOrders.reduce((s, r) => s + r.netProfit, 0);
-  const fullStraight = slOrders.filter(r => r.isFullStraight);
-  const counterArr = slOrders.filter(r => r.emaAlign === "COUNTER_EMA");
-  const withArr = slOrders.filter(r => r.emaAlign === "WITH_EMA");
-  const legacyCnt = slOrders.filter(r => r.tags.includes("WIDE_LEGACY_SL")).length;
-
-  const mkBucket = (arr, kFn) => {
-    const m = new Map();
-    for (const r of arr) {
-      const k = kFn(r);
-      if (!m.has(k)) m.set(k, { key: k, count: 0, netUSD: 0, durSum: 0, emaSum: 0 });
-      const b = m.get(k); b.count++; b.netUSD += r.netProfit; b.durSum += r.durationMin; b.emaSum += r.openEmaDist;
-    }
-    return Array.from(m.values()).map(b => ({
-      key: b.key, count: b.count, netUSD: Number(b.netUSD.toFixed(2)),
-      pctLoss: totalSLNet < 0 ? Number(((b.netUSD / totalSLNet) * 100).toFixed(1)) : 0,
-      avgUSD: b.count ? Number((b.netUSD / b.count).toFixed(2)) : 0,
-      avgDurMin: b.count ? Number((b.durSum / b.count).toFixed(1)) : 0,
-      avgEmaDist: b.count ? Number((b.emaSum / b.count).toFixed(0)) : 0
-    })).sort((a, b) => a.netUSD - b.netUSD);
-  };
-
-  const causeMap = new Map();
-  for (const r of slOrders) {
-    for (const t of r.tags) {
-      if (!causeMap.has(t)) causeMap.set(t, { cause: t, count: 0, netUSD: 0, hint: fixHint(t) });
-      const c = causeMap.get(t); c.count++; c.netUSD += r.netProfit;
-    }
-  }
-  const byCause = Array.from(causeMap.values()).map(c => ({
-    ...c, netUSD: Number(c.netUSD.toFixed(2)),
-    avgUSD: c.count ? Number((c.netUSD / c.count).toFixed(2)) : 0,
-    pctLoss: totalSLNet < 0 ? Number(((c.netUSD / totalSLNet) * 100).toFixed(1)) : 0
-  })).sort((a, b) => a.netUSD - b.netUSD);
-
-  const byFamily = Array.from(famAllMap.values())
-    .filter(f => f.slHits > 0 || f.netProfit < -0.5)
-    .map(f => ({
-      family: f.family, trades: f.trades, wins: f.wins,
-      winRate: f.trades ? Number(((f.wins / f.trades) * 100).toFixed(1)) : 0,
-      slHits: f.slHits, slNet: Number(f.slNet.toFixed(2)),
-      netProfit: Number(f.netProfit.toFixed(2)),
-      avgEmaDist: f.trades ? Number((f.emaSum / f.trades).toFixed(0)) : 0,
-      avgDurMin: f.trades ? Number((f.durSum / f.trades).toFixed(1)) : 0
-    })).sort((a, b) => a.slNet - b.slNet || a.netProfit - b.netProfit);
-
-  const primaryCause = byCause.find(c => c.cause !== "TIGHT_MOD_STOP") || byCause[0] || null;
-  const recommendations = byCause.filter(c => c.cause !== "WITH_EMA_SL" && c.cause !== "TIGHT_MOD_STOP").slice(0, 4).map(c => ({ cause: c.cause, count: c.count, netUSD: c.netUSD, pctLoss: c.pctLoss, hint: c.hint }));
-
-  return {
-    summary: {
-      eaOrders: ea.length,
-      slCount: slOrders.length,
-      slNetUSD: Number(totalSLNet.toFixed(2)),
-      fullStraightCount: fullStraight.length,
-      fullStraightUSD: Number(fullStraight.reduce((s, r) => s + r.netProfit, 0).toFixed(2)),
-      counterEmaCount: counterArr.length,
-      counterEmaUSD: Number(counterArr.reduce((s, r) => s + r.netProfit, 0).toFixed(2)),
-      counterEmaPct: totalSLNet < 0 ? Number(((counterArr.reduce((s, r) => s + r.netProfit, 0) / totalSLNet) * 100).toFixed(1)) : 0,
-      withEmaCount: withArr.length,
-      withEmaUSD: Number(withArr.reduce((s, r) => s + r.netProfit, 0).toFixed(2)),
-      avgLossUSD: slOrders.length ? Number((totalSLNet / slOrders.length).toFixed(2)) : 0,
-      avgDurMin: slOrders.length ? Number((slOrders.reduce((s, r) => s + r.durationMin, 0) / slOrders.length).toFixed(1)) : 0,
-      legacyCount: legacyCnt,
-      topCause: primaryCause ? primaryCause.cause : "NONE",
-      topCauseHint: primaryCause ? primaryCause.hint : "No stop-loss hits in selected filter."
-    },
-    byCause,
-    byFamily,
-    bySide: mkBucket(slOrders, r => r.type),
-    byAlign: mkBucket(slOrders, r => r.emaAlign),
-    byZone: mkBucket(slOrders, r => r.zone),
-    byEmaBucket: mkBucket(slOrders, r => r.openEmaDist < 150 ? "<$150" : (r.openEmaDist < 400 ? "$150-400" : (r.openEmaDist < 800 ? "$400-800" : (r.openEmaDist < 1500 ? "$800-1500" : ">=$1500")))),
-    byDuration: mkBucket(slOrders, r => r.durationMin < 10 ? "<10m" : (r.durationMin < 30 ? "10-30m" : (r.durationMin < 90 ? "30-90m" : ">=90m"))),
-    byRegime: mkBucket(slOrders, r => r.oscRegime),
-    recommendations,
-    orders: [...slOrders].sort((a, b) => a.netProfit - b.netProfit).slice(0, 400)
   };
 }
 
@@ -1851,7 +1615,6 @@ class ReportEngine {
     const closeLogByTicket = new Map();
     const errorsByTicket = new Map();
     const allBlocked = [];
-    const allH1Blocker = [];
     const allErrors = [];
     const allProtections = [];
     const allSessions = [];
@@ -1890,7 +1653,6 @@ class ReportEngine {
       }
       for (const c of log.closedLogs) if (c.ticket > 0) closeLogByTicket.set(`${c.runId}|${c.ticket}`, c);
       for (const b of log.blockedEvents) allBlocked.push(b);
-      for (const hb of (log.h1BlockerEvents || [])) allH1Blocker.push(hb);
       for (const e of log.errorEvents) {
         allErrors.push(e);
         if (e.ticket > 0) {
@@ -2004,7 +1766,6 @@ class ReportEngine {
       logCount: logFiles.length,
       orders,
       allBlocked,
-      allH1Blocker,
       allErrors,
       allProtections,
       allSessions,
@@ -2195,55 +1956,6 @@ class ReportEngine {
       }
       return true;
     });
-
-    const h1Map = new Map();
-    for (const hb of (bundle.allH1Blocker || [])) {
-      if (!inDateWindow(getEventDate(hb))) continue;
-      if (direction !== "ALL" && hb.direction !== direction) continue;
-      if (query) {
-        const hay = `${hb.direction} ${hb.family} ${hb.comment} ${hb.outcome} ${hb.timeGst}`.toLowerCase();
-        if (!hay.includes(query)) continue;
-      }
-      const hk = `${hb.runId}|${hb.id}`;
-      const prev = h1Map.get(hk);
-      if (!prev || (hb.status === "RESOLVED" && prev.status !== "RESOLVED")) h1Map.set(hk, hb);
-    }
-    const h1Events = Array.from(h1Map.values()).sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0));
-    const h1FamMap = new Map();
-    const h1SideMap = new Map();
-    let h1SavedCount = 0, h1MissedCount = 0, h1FlatCount = 0, h1PendingCount = 0;
-    let h1SavedUSD = 0, h1MissedUSD = 0, h1NetUSD = 0, h1DurSum = 0, h1ResCount = 0;
-    for (const e of h1Events) {
-      if (!h1FamMap.has(e.family)) h1FamMap.set(e.family, { key: e.family, total: 0, resolved: 0, saved: 0, missed: 0, netUSD: 0 });
-      if (!h1SideMap.has(e.direction)) h1SideMap.set(e.direction, { key: e.direction, total: 0, resolved: 0, saved: 0, missed: 0, netUSD: 0 });
-      const fm = h1FamMap.get(e.family), sm = h1SideMap.get(e.direction);
-      fm.total++; sm.total++;
-      if (e.status !== "RESOLVED") { h1PendingCount++; continue; }
-      h1ResCount++; fm.resolved++; sm.resolved++;
-      const imp = Number(e.impactUSD || 0);
-      h1NetUSD += imp; fm.netUSD += imp; sm.netUSD += imp;
-      h1DurSum += Number(e.durMin || 0);
-      if (String(e.outcome).startsWith("SAVED")) { h1SavedCount++; h1SavedUSD += Math.max(0, imp); fm.saved++; sm.saved++; }
-      else if (String(e.outcome).startsWith("MISSED")) { h1MissedCount++; h1MissedUSD += Math.abs(Math.min(0, imp)); fm.missed++; sm.missed++; }
-      else { h1FlatCount++; }
-    }
-    const h1RawBlkCount = filteredBlocked.filter(b => /1H CONFIRM/i.test(`${b.gate} ${b.headline}`)).length;
-    const h1Verdict = h1ResCount === 0 ? "WAITING" : (h1NetUSD > 0.5 ? "GOOD" : (h1NetUSD < -0.5 ? "BAD" : "MIXED"));
-    const h1BlockerMonitor = {
-      summary: {
-        total: h1Events.length, resolved: h1ResCount, pending: h1PendingCount,
-        savedCount: h1SavedCount, missedCount: h1MissedCount, flatCount: h1FlatCount,
-        savedUSD: Number(h1SavedUSD.toFixed(2)), missedUSD: Number(h1MissedUSD.toFixed(2)),
-        netValueUSD: Number(h1NetUSD.toFixed(2)),
-        saveRatePct: (h1SavedCount + h1MissedCount) > 0 ? Number(((h1SavedCount / (h1SavedCount + h1MissedCount)) * 100).toFixed(1)) : 0,
-        avgDurMin: h1ResCount > 0 ? Number((h1DurSum / h1ResCount).toFixed(1)) : 0,
-        verdict: h1Verdict,
-        rawBlockedCount: h1RawBlkCount
-      },
-      byFamily: Array.from(h1FamMap.values()).map(x => ({ ...x, netUSD: Number(x.netUSD.toFixed(2)), verdict: x.resolved === 0 ? "WAITING" : (x.netUSD > 0.25 ? "GOOD" : (x.netUSD < -0.25 ? "BAD" : "MIXED")) })).sort((a, b) => b.total - a.total),
-      bySide: Array.from(h1SideMap.values()).map(x => ({ ...x, netUSD: Number(x.netUSD.toFixed(2)), verdict: x.resolved === 0 ? "WAITING" : (x.netUSD > 0.25 ? "GOOD" : (x.netUSD < -0.25 ? "BAD" : "MIXED")) })),
-      events: h1Events.slice(0, 300)
-    };
 
     const filteredErrors = bundle.allErrors.filter(e => {
       if (!inDateWindow(getEventDate(e))) return false;
@@ -3146,7 +2858,6 @@ class ReportEngine {
       multiOrderBaskets: [...multiOrderBaskets].reverse().slice(0, 800),
       blockedSummary,
       blockedEvents: [...filteredBlocked].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 600),
-      h1BlockerMonitor,
       errorSummary,
       errorEvents: [...filteredErrors].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 500),
       protectionEvents: [...filteredProtections].sort((a, b) => ((Number.isFinite(b.msGst) ? b.msGst : b.msSrv) || 0) - ((Number.isFinite(a.msGst) ? a.msGst : a.msSrv) || 0)).slice(0, 600),
@@ -3171,7 +2882,6 @@ class ReportEngine {
         netProfit: Number(b.net.toFixed(2))
       })),
       slHits: [...slHits].reverse().slice(0, 300),
-      whyStopLossHit: buildWhyStopLossHitAnalysis(filteredOrders),
       openOrUnclosedPlacements: (() => {
         const delMap = new Map((bundle.allDeletions || []).map(d => [`${d.runId}|${d.ticket}`, d]));
         const modCountMap = new Map();

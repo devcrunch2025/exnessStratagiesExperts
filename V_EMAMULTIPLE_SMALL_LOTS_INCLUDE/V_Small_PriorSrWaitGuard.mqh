@@ -815,9 +815,7 @@ void ManagePriorSrProfitStopLoss(int onlyOrderType = -1, bool nearELowEHighOverr
       // LIVE 8015 / 1006: ALWAYS exempt Spike orders (incl. SPK_REV_*, FALL/HIKE/RISE, M7_* in E-LOW/E-HIGH mode)
       if(IsPriorSrSpikeExemptOrder(cmt) || (nearELowEHighOverride && StringFind(cmt, "M7_", 0) == 0))
          continue;
-      // LIVE 1065/1080: Exempt LHLL_, PSW_, and held STAIR_* orders (ride until staircase stop/reversal)
-      if(IsStaircaseOrderHeldUntilStop(cmt))
-         continue;
+      // LIVE 1065: Exempt LHLL_ & PSW_ orders (they have their own dedicated $50 profit ladder)
       if(InpPriorSrExemptLadderOrders &&
          (StringFind(cmt, "LHLL_", 0) == 0 || StringFind(cmt, "PSW_", 0) == 0))
          continue;

@@ -376,7 +376,7 @@ void ManageType1ProfitBooking()
 
       int tkt = OrderTicket();
       string cmt = OrderComment();
-      if(IsFLIPBasketSupportOrder(tkt, cmt) || IsAnyRecoveryOrder(tkt, cmt) || IsType3ManagedOrder(tkt, cmt) || IsStaircaseOrderHeldUntilStop(cmt))
+      if(IsFLIPBasketSupportOrder(tkt, cmt) || IsAnyRecoveryOrder(tkt, cmt) || IsType3ManagedOrder(tkt, cmt))
          continue;
 
       bool   isBuy     = (oType == OP_BUY);

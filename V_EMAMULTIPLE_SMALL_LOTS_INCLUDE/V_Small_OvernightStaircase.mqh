@@ -274,7 +274,6 @@ int StaircasePartialCloseOnEnd(bool isBuySide, string tag)
             }
             reopenSL = NormalizeDouble(reopenSL, Digits);
             reopenTP = NormalizeDouble(reopenTP, Digits);
-            ApplyOneWideSLPerSideCap(targetType, sendPx, reopenSL, origCmt);
 
             ResetLastError();
             int newTkt = OrderSend(Symbol(), targetType, remLot, sendPx, Slippage, reopenSL, reopenTP,
@@ -1478,31 +1477,7 @@ double GetEffectiveStaircaseOrderLot(bool isBuy, string orderComment)
    double baseLot = NormalizeLots(((InpStaircaseOrderLotSize > 0.0) ? InpStaircaseOrderLotSize : 0.01) * mult);
    double addLot  = GetStaircaseOppLossLotAdd(isBuy ? OP_BUY : OP_SELL, orderComment);
    double effLot  = NormalizeLots(baseLot + addLot);
-   // LIVE 1077: Keep STAIR_* allowed, but cap lot at 0.01*mult when EMADir opposes or price hugs EMA300 (< $250)
-   if(InpStairCapLot01OnOppOrNearEma)
-   {
-      double capLot = NormalizeLots(0.01 * mult);
-      if(capLot > 0.0 && effLot > capLot)
-      {
-         double ema1 = iMA(Symbol(), Period(), InpEMA200Period, InpEMAPriceShift, MODE_EMA, PRICE_CLOSE, 1);
-         bool oppEma  = ((isBuy && EMADirection == -1) || (!isBuy && EMADirection == 1));
-         bool nearEma = (ema1 > 0.0 && InpStairCapNearEmaDistRaw > 0.0 && MathAbs(Close[1] - ema1) < InpStairCapNearEmaDistRaw);
-         if(oppEma || nearEma)
-         {
-            static datetime s_lastStairCapLogT = 0;
-            datetime nowC = TimeCurrent();
-            if(s_lastStairCapLogT == 0 || (nowC - s_lastStairCapLogT) >= 60 || nowC < s_lastStairCapLogT)
-            {
-               s_lastStairCapLogT = nowC;
-               PrintFormat(">>> [STAIR LOT CAP 0.01x] '%s' %s lot %.2f -> %.2f (%s | EMADir=%+d DistEMA=$%.0f)",
-                           orderComment, (isBuy ? "BUY" : "SELL"), effLot, capLot,
-                           (oppEma ? "OPP_EMA" : "NEAR_EMA"), EMADirection, (ema1 > 0.0 ? MathAbs(Close[1] - ema1) : 0.0));
-            }
-            effLot = capLot;
-         }
-      }
-   }
-   if(addLot > 0.0 && effLot > baseLot)
+   if(addLot > 0.0)
    {
       static datetime s_lastStairBoostLogT = 0;
       datetime nowB = TimeCurrent();
@@ -2934,9 +2909,7 @@ void ProtectOrdersNearL1H1()
       string oCmt = OrderComment();
       if(IsSpikeIndependentForStaircaseGate(oCmt))
          continue;
-      // LIVE 1065/1080: Exempt LHLL_, PSW_, and held STAIR_* orders from L1/H1 choke
-      if(IsStaircaseOrderHeldUntilStop(oCmt))
-         continue;
+      // LIVE 1065: Exempt LHLL_ & PSW_ orders — their dedicated $50-step ladder manages them
       if(InpStairL1H1ExemptLadderOrders &&
          (StringFind(oCmt, "LHLL_", 0) == 0 || StringFind(oCmt, "PSW_", 0) == 0))
          continue;
@@ -3099,130 +3072,14 @@ bool IsStaircaseSignalActive()
 //   - When InpStaircaseOnlyOrders=true: ONLY STAIR_* + Spike open.
 //   - When InpStaircaseExclusiveWhenActive=true & IsStaircaseSignalActive(): ONLY STAIR_* + Spike open;
 //     when no staircase signal is active, other orders open normally.
-// LIVE 1080: True when STAIR_BUY_* / STAIR_SELL_* should skip individual profit ladders & ride until staircase stops/reverses
-bool IsStaircaseOrderHeldUntilStop(string comment)
-{
-   if(!InpStairHoldUntilStairStop)
-      return false;
-   return (StringFind(comment, "STAIR_BUY_", 0) == 0 ||
-           StringFind(comment, "STAIR_SELL_", 0) == 0);
-}
-
-// LIVE 1081: Dedicated $50-step profit ladder for STAIR_BUY_* / STAIR_SELL_* orders.
-// Runs only while that side's staircase signal is active (when InpStairProfitLadderOnlyWhenActive=true),
-// never widens an already-locked SL, and leaves all 7 generic profit chokers paused (LIVE 1080).
-// Step 1 (+$50 fav)  -> SL = openPrice (BE)
-// Step 2 (+$100 fav) -> SL = openPrice +/- $50
-// Step k (+$50*k)    -> SL = openPrice +/- ($50 * (k - 1))
-void ManageStaircaseProfitLadder()
-{
-   if(!InpStairProfitLadderEnable || InpStairProfitLadderStepRaw <= 0.0)
-      return;
-   if(!EAStartupComplete || !EnableTrading || !IsConnected() || TradeOperationFailedThisTick || OrdersTotal() <= 0)
-      return;
-
-   int    minSteps = MathMax(2, InpStaircaseOrderMinSteps);
-   int    sFlow    = 0;
-   bool   buyAct   = true;
-   bool   sellAct  = true;
-   if(InpStairProfitLadderOnlyWhenActive)
-   {
-      if(!InpEnableOvernightStaircaseGuard || !IsOvernightStaircaseWindowGST() || IsStaircasePausedByActiveSpike())
-         return;
-      sFlow   = GetStaircaseFlowDirection(minSteps);
-      buyAct  = (sFlow ==  1 && g_stairHighCount >= minSteps && !g_stairHighArmed && !g_stairHighBuyBlocked);
-      sellAct = (sFlow == -1 && g_stairLowCount  >= minSteps && !g_stairLowArmed  && !g_stairLowSellBlocked);
-      if(!buyAct && !sellAct)
-         return;
-   }
-
-   RefreshRates();
-   double stepRaw = InpStairProfitLadderStepRaw;
-   double minStop = GetRequiredStopDistance();
-   double minJump = MathMax(Point * 5.0, 1.0);
-
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
-      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
-         continue;
-      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
-         continue;
-      int oType = OrderType();
-      if(oType != OP_BUY && oType != OP_SELL)
-         continue;
-      string cmt = OrderComment();
-      if(!IsStaircaseOrderHeldUntilStop(cmt))
-         continue;
-
-      bool isBuy = (oType == OP_BUY);
-      if(InpStairProfitLadderOnlyWhenActive && (isBuy ? !buyAct : !sellAct))
-         continue;
-
-      int    tkt     = OrderTicket();
-      double openPx  = OrderOpenPrice();
-      double curSL   = OrderStopLoss();
-      double curTP   = OrderTakeProfit();
-      double livePx  = isBuy ? Bid : Ask;
-      double favMove = isBuy ? (livePx - openPx) : (openPx - livePx);
-      if(favMove < stepRaw)
-         continue;
-
-      int steps = (int)MathFloor(favMove / stepRaw);
-      if(steps < 1)
-         continue;
-      double lockOff = (steps - 1) * stepRaw;
-      double candSL  = isBuy ? NormalizeDouble(openPx + lockOff, Digits)
-                             : NormalizeDouble(openPx - lockOff, Digits);
-
-      bool better = isBuy ? ((curSL <= 0.0 || candSL > curSL + minJump) && (livePx - candSL) >= minStop)
-                          : ((curSL <= 0.0 || candSL < curSL - minJump) && (candSL - livePx) >= minStop);
-      if(!better)
-         continue;
-
-      string reason = StringFormat("STAIR Ladder Step %d (Fav=+$%.1f >= $%.0f) -> Lock SL %s$%.0f @ %.2f (open=%.2f)%s",
-                                   steps, favMove, steps * stepRaw,
-                                   (lockOff > 0.0 ? "+" : ""), lockOff, candSL, openPx,
-                                   (InpStairProfitLadderOnlyWhenActive ? " [ACTIVE]" : ""));
-      if(SafeOrderModify(tkt, openPx, candSL, curTP, 0, (isBuy ? clrAqua : clrOrange), "StairProfitLadder", reason))
-         LogEAEvent("INFO", "STAIR_PROFIT_LADDER_SL",
-                    StringFormat("#%d %s SL %.2f -> %.2f | %s", tkt, (isBuy ? "BUY" : "SELL"), curSL, candSL, reason));
-   }
-}
-
-// LIVE 1073: Count active STAIR_* market & pending orders (preserves caller's OrderSelect state)
-int CountOpenStaircaseMarketAndPending()
-{
-   int prevTkt = OrderTicket();
-   int cnt = 0;
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
-      if(!OrderSelect(i, SELECT_BY_POS, MODE_TRADES))
-         continue;
-      if(OrderSymbol() != Symbol() || OrderMagicNumber() != MagicNumber)
-         continue;
-      int ot = OrderType();
-      if((ot == OP_BUY || ot == OP_SELL || ot == OP_BUYSTOP || ot == OP_SELLSTOP || ot == OP_BUYLIMIT || ot == OP_SELLLIMIT) &&
-         IsStaircaseOrderRecord(OrderTicket(), OrderComment()))
-         cnt++;
-   }
-   if(prevTkt > 0 && !OrderSelect(prevTkt, SELECT_BY_TICKET))
-      prevTkt = 0;
-   return cnt;
-}
-
 bool IsAllowedInStaircaseOnlyMode(string comment, string createCaller = "")
 {
    if(IsSpikeIndependentForStaircaseGate(comment))
       return true;
-   if(InpPostSpikeSWExemptStaircaseOnly && StringFind(comment, "PSW_", 0) == 0)
-      return true;
    if(InpEmaExtExemptExclusiveGates && IsEmaExtremeOrderComment(comment))
       return true;
-   bool isStairReEntry = (StringFind(comment, "STAIR_", 0) == 0 &&
-                          (createCaller == "CreateReEntryPending" || StringFind(createCaller, "ReEntryPending", 0) >= 0));
    bool isStairOrd = (StringFind(comment, "STAIR_", 0) == 0 &&
-                      (createCaller == "" || createCaller == "StaircaseStepOrders" || createCaller == "StaircaseRevHomeOptB" ||
-                       (isStairReEntry && CountOpenStaircaseMarketAndPending() == 0)));
+                      (createCaller == "" || createCaller == "StaircaseStepOrders" || createCaller == "StaircaseRevHomeOptB"));
    if(InpStaircaseOnlyOrders)
       return isStairOrd;
    if(InpStaircaseExclusiveWhenActive && IsStaircaseSignalActive())

@@ -223,25 +223,6 @@ bool AiOpenPatternOrder(int idx, bool isBuy, double tpRaw, double slRaw, datetim
    // LIVE 9028: Block SELL near E-LOW / BUY near E-HIGH (+/-$100, Spike exempt)
    if(IsBlockedByELowEHigh100Zone(cmd, price, patCmt))
       return false;
-   // LIVE 1076: Block counter-EMA AIPAT_M1_C_P1200 / P2000 falling-knife entries during strong opposing EMA30 waterfall
-   if(InpAiBlockCounterStrongEmaP1200 && InpAiCounterEmaAngleDeg > 0.0 &&
-      (StringFind(patCmt, "AIPAT_M1_C_P1200", 0) == 0 || StringFind(patCmt, "AIPAT_M1_C_P2000", 0) == 0))
-     {
-      double angAi = (GlobalEmaAngle30 != 0.0) ? GlobalEmaAngle30 : GetEmaAngleDegrees(30);
-      bool ctrAiBear = (isBuy  && EMADirection == -1 && angAi <= -InpAiCounterEmaAngleDeg);
-      bool ctrAiBull = (!isBuy && EMADirection ==  1 && angAi >=  InpAiCounterEmaAngleDeg);
-      if(ctrAiBear || ctrAiBull)
-        {
-         RecordLastOrderCreationBlock((isBuy ? "BUY BLOCKED | WATERFALL KNIFE" : "SELL BLOCKED | WATERFALL SURGE"),
-                                      StringFormat("EMADir=%+d Angle30=%.1f deg (limit +/-%.1f) -> skipped '%s'",
-                                                   EMADirection, angAi, InpAiCounterEmaAngleDeg, patCmt),
-                                      cmd, patCmt);
-         return false;
-        }
-     }
-   // LIVE 1069: 1HR candle confirmation gate (AIPAT_* selected)
-   if(IsBlockedByH1CandleConfirmation(cmd, patCmt, "TryOpenAiPattern"))
-      return false;
    // LIVE 9038: Enforce MinimumSameOrderGapRawMatched across ALL BUY/BUY and SELL/SELL orders
    if(IsBlockedByGlobalMinSameOrderGap(cmd, price, patCmt))
       return false;

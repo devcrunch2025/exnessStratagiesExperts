@@ -182,12 +182,12 @@ void CreateLeftLiveLabel(string name,string text,int x,int y,int fontSize,color 
   }
 
 
-void CreateTopCenterButton(string name, string text, int x, int y, int width, int height, color bgColor, color textColor, color borderColor, string tooltip = "", ENUM_BASE_CORNER corner = CORNER_LEFT_UPPER)
+void CreateTopCenterButton(string name, string text, int x, int y, int width, int height, color bgColor, color textColor, color borderColor, string tooltip = "")
   {
    if(ObjectFind(0, name) < 0)
      {
       ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
-      ObjectSetInteger(0, name, OBJPROP_CORNER, corner);
+      ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, name, OBJPROP_XDISTANCE, x);
       ObjectSetInteger(0, name, OBJPROP_YDISTANCE, y);
       ObjectSetInteger(0, name, OBJPROP_XSIZE, width);
@@ -213,8 +213,6 @@ void CreateTopCenterButton(string name, string text, int x, int y, int width, in
 // Always guarantee top priority display on visible layers
    ObjectSetInteger(0, name, OBJPROP_ZORDER, 5002);
    ObjectSetInteger(0, name, OBJPROP_BACK, false);
-   if((ENUM_BASE_CORNER)ObjectGetInteger(0, name, OBJPROP_CORNER) != corner)
-      ObjectSetInteger(0, name, OBJPROP_CORNER, corner);
    ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, name, OBJPROP_SELECTED, false);
 
@@ -347,12 +345,12 @@ void DeleteTopCenterDubaiTimeObjects()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
-void CreateTopCenterDubaiLabel(string name, string text, int x, int y, int fontSize, color textColor, string font = "Consolas", ENUM_BASE_CORNER corner = CORNER_LEFT_UPPER)
+void CreateTopCenterDubaiLabel(string name, string text, int x, int y, int fontSize, color textColor, string font = "Consolas")
   {
    if(ObjectFind(0, name) < 0)
      {
       ObjectCreate(0, name, OBJ_LABEL, 0, 0, 0);
-      ObjectSetInteger(0, name, OBJPROP_CORNER, corner);
+      ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_UPPER);
       ObjectSetInteger(0, name, OBJPROP_BACK, false);
       ObjectSetInteger(0, name, OBJPROP_ZORDER, 5001);
@@ -368,8 +366,6 @@ void CreateTopCenterDubaiLabel(string name, string text, int x, int y, int fontS
      }
    ObjectSetInteger(0, name, OBJPROP_ZORDER, 5001);
    ObjectSetInteger(0, name, OBJPROP_BACK, false);
-   if((ENUM_BASE_CORNER)ObjectGetInteger(0, name, OBJPROP_CORNER) != corner)
-      ObjectSetInteger(0, name, OBJPROP_CORNER, corner);
    if(ObjectGetString(0, name, OBJPROP_TEXT) != text)
       ObjectSetString(0, name, OBJPROP_TEXT, text);
    if((color)ObjectGetInteger(0, name, OBJPROP_COLOR) != textColor)
@@ -632,7 +628,6 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
          rowX += sslW + fbGap;
       int modeX = (rowX + modeW <= rightStart - 6) ? rowX : MathMax(10, (chartWidth - modeW) / 2);
       RenderTopOrderModeBadge(modeX, fbY, modeW, fbH);
-      UpdateManualOrderButtons(modeX + modeW + fbGap, fbY, fbH, fbGap);
       return;
      }
 
@@ -670,91 +665,74 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
    int gapX    = 10;
    int gapY    = dubaiY;
 
-   // LIVE 1094: Bottom-left coordinates for DUBAI TIME + TRADING RUNNING (clear FAST VIS at X=10..188 in Tester)
-   int botStartX = (IsTesting() && !IsOptimization()) ? 194 : 10;
-   int botY      = 30;
-   int botBtnX   = botStartX;
-
    if(!showDubaiTimeInBar)
      {
       DeleteTopCenterDubaiTimeObjects();
-      int curTopX = 10;
-      toggleX = curTopX;
+      int usableSpace = MathMax(160, rightStart - 20);
+      btnWidth = MathMax(95, MathMin(150, (usableSpace - gapSpacing * 2) / 3));
+      toggleWidth = btnWidth;
+      int curLeftX = 10;
+      toggleX = curLeftX;
       toggleY = dubaiY;
-      if(ShowDashboardToggleButton) curTopX += toggleWidth + gapSpacing;
-      sslMomX = curTopX;
+      curLeftX += toggleWidth + gapSpacing;
+      btnX = curLeftX;
+      btnY = dubaiY;
+      curLeftX += btnWidth + gapSpacing;
+      sslMomWidth  = MathMax(95, MathMin(132, rightStart - curLeftX - 6));
+      sslMomHeight = btnHeight;
+      sslMomX = curLeftX;
       sslMomY = dubaiY;
-      if(ShowSslMomToggleButton) curTopX += sslMomWidth + gapSpacing;
       int modeW = 116;
-      int modeX = (curTopX + modeW <= rightStart - 6) ? curTopX : MathMax(10, (chartWidth - modeW) / 2);
-      int modeY = (curTopX + modeW <= rightStart - 6) ? dubaiY : (dubaiY + btnHeight + 4);
-      int modeH = (modeY == dubaiY) ? btnHeight : 24;
-      RenderTopOrderModeBadge(modeX, modeY, modeW, modeH);
-      UpdateManualOrderButtons(modeX + modeW + gapSpacing, modeY, modeH, gapSpacing);
-      btnX = botStartX;
-      btnY = botY;
+      int modeX = MathMax(10, (chartWidth - modeW) / 2);
+      int modeY = dubaiY + btnHeight + 4;
+      RenderTopOrderModeBadge(modeX, modeY, modeW, 24);
      }
    else
      {
-      // LIVE 1094: Single compact top row = [DASHBOARD] [SSL/MOM] [ALL ORDERS] [BUY] [SELL]
-      int curTopX = 10;
+      // Move ALL top buttons (Hide Dashboard, SSL/MOM, Dubai Time, Trading Status) to the LEFT side
+      int curBtnX = 10;
       if(ShowDashboardToggleButton)
         {
-         toggleX = curTopX;
-         curTopX += toggleWidth + gapSpacing;
+         toggleX = curBtnX;
+         curBtnX += toggleWidth + gapSpacing;
         }
       else
-         toggleX = curTopX;
+         toggleX = curBtnX;
 
       if(ShowSslMomToggleButton)
         {
-         sslMomX = curTopX;
-         curTopX += sslMomWidth + gapSpacing;
+         sslMomX = curBtnX;
+         curBtnX += sslMomWidth + gapSpacing;
         }
       else
-         sslMomX = curTopX;
+         sslMomX = curBtnX;
 
-      toggleY = dubaiY;
-      sslMomY = dubaiY;
+      dubaiX   = curBtnX;
+      btnX     = dubaiX + dubaiWidth + gapSpacing;
+      btnY     = dubaiY;
+      toggleY  = dubaiY;
+      sslMomY  = dubaiY;
       DeleteTopCenterGapObjects();
 
       int modeW = 116;
-      int modeX = curTopX;
-      if(modeX + modeW <= rightStart - 6)
-        {
-         RenderTopOrderModeBadge(modeX, dubaiY, modeW, dubaiHeight);
-         int manX = modeX + modeW + gapSpacing;
-         if(manX + 248 <= rightStart - 6)
-            UpdateManualOrderButtons(manX, dubaiY, dubaiHeight, gapSpacing);
-         else
-            UpdateManualOrderButtons(10, dubaiY + dubaiHeight + 4, dubaiHeight, gapSpacing);
-        }
+      int afterBtnsX = btnX + btnWidth + gapSpacing;
+      if(afterBtnsX + modeW <= rightStart - 6)
+         RenderTopOrderModeBadge(afterBtnsX, dubaiY, modeW, dubaiHeight);
       else
-        {
-         int fbModeX = MathMax(10, (chartWidth - modeW) / 2);
-         int fbModeY = dubaiY + dubaiHeight + 4;
-         RenderTopOrderModeBadge(fbModeX, fbModeY, modeW, 24);
-         UpdateManualOrderButtons(fbModeX + modeW + gapSpacing, fbModeY, 24, gapSpacing);
-        }
-
-      // Bottom-left positions for DUBAI TIME + TRADING RUNNING
-      dubaiX   = botStartX;
-      botBtnX  = dubaiX + dubaiWidth + gapSpacing;
-      btnX     = botBtnX;
-      btnY     = botY;
+         RenderTopOrderModeBadge(MathMax(10, (chartWidth - modeW) / 2), dubaiY + dubaiHeight + 4, modeW, 24);
 
       int dubaiMidX = dubaiX + (dubaiWidth / 2);
 
-      // --- BOX 1: DUBAI TIME PANEL (BOTTOM-LEFT) ---
+      // --- BOX 1: DUBAI TIME PANEL ---
       string dubaiPnlName = TOP_CENTER_DUBAI_PREFIX + "PANEL";
       if(ObjectFind(0, dubaiPnlName) < 0)
         {
          ObjectCreate(0, dubaiPnlName, OBJ_RECTANGLE_LABEL, 0, 0, 0);
-         ObjectSetInteger(0, dubaiPnlName, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+         ObjectSetInteger(0, dubaiPnlName, OBJPROP_CORNER, CORNER_LEFT_UPPER);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_BACK, false);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_ZORDER, 5000);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_XDISTANCE, dubaiX);
-         ObjectSetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE, botY);
+         ObjectSetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE, dubaiY);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_XSIZE, dubaiWidth);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_YSIZE, dubaiHeight);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_BGCOLOR, C'20,48,82');
@@ -767,12 +745,10 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
         {
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_ZORDER, 5000);
          ObjectSetInteger(0, dubaiPnlName, OBJPROP_BACK, false);
-         if((ENUM_BASE_CORNER)ObjectGetInteger(0, dubaiPnlName, OBJPROP_CORNER) != CORNER_LEFT_LOWER)
-            ObjectSetInteger(0, dubaiPnlName, OBJPROP_CORNER, CORNER_LEFT_LOWER);
          if((int)ObjectGetInteger(0, dubaiPnlName, OBJPROP_XDISTANCE) != dubaiX)
             ObjectSetInteger(0, dubaiPnlName, OBJPROP_XDISTANCE, dubaiX);
-         if((int)ObjectGetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE) != botY)
-            ObjectSetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE, botY);
+         if((int)ObjectGetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE) != dubaiY)
+            ObjectSetInteger(0, dubaiPnlName, OBJPROP_YDISTANCE, dubaiY);
          if((int)ObjectGetInteger(0, dubaiPnlName, OBJPROP_XSIZE) != dubaiWidth)
             ObjectSetInteger(0, dubaiPnlName, OBJPROP_XSIZE, dubaiWidth);
          if((int)ObjectGetInteger(0, dubaiPnlName, OBJPROP_YSIZE) != dubaiHeight)
@@ -797,8 +773,8 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
       string   headerStr  = StringFormat("DUBAI TIME (%s)", sessionTag);
       string   dubaiTooltip = StringFormat("Dubai GST (UTC+4) | Day Reset: %s Dubai | Server Offset: %+dh | Updates every 1 min", sessionTag, ServerToDubaiOffsetHours);
 
-      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "TITLE", headerStr, dubaiMidX, botY - 2,  7, C'175,220,255', "Arial",    CORNER_LEFT_LOWER);
-      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "CLOCK", clockStr,  dubaiMidX, botY - 13, 8, clrWhite,       "Consolas", CORNER_LEFT_LOWER);
+      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "TITLE", headerStr, dubaiMidX, dubaiY + 2,  7, C'175,220,255', "Arial");
+      CreateTopCenterDubaiLabel(TOP_CENTER_DUBAI_PREFIX + "CLOCK", clockStr,  dubaiMidX, dubaiY + 12, 8, clrWhite,       "Consolas");
       if(dubaiTooltip != g_lastTopDubaiTooltip)
         {
          ObjectSetString(0, dubaiPnlName, OBJPROP_TOOLTIP, dubaiTooltip);
@@ -850,7 +826,7 @@ void UpdateTopCenterDubaiTimeDisplay(bool force = false)
             topBtnTooltip = "Trading is RUNNING / Active. Click to PAUSE Trading.";
         }
 
-   CreateTopCenterButton(topBtnName, topBtnText, btnX, btnY, btnWidth, btnHeight, topBtnBg, topBtnTxt, topBtnBrd, topBtnTooltip, CORNER_LEFT_LOWER);
+   CreateTopCenterButton(topBtnName, topBtnText, btnX, btnY, btnWidth, btnHeight, topBtnBg, topBtnTxt, topBtnBrd, topBtnTooltip);
 
 // --- BUTTON 2: SHOW/HIDE DASHBOARD BUTTON ---
    if(ShowDashboardToggleButton)

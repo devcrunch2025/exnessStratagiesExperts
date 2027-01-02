@@ -215,7 +215,7 @@ void CheckEmaMismatchReversalOrders()
    lastCheckedBar = Time[0];
 
    if(!InpEnableEmaMismatchReversalOrders || !InpEnableType3Orders || !EnableTrading ||
-      g_manualTradingPaused || g_dailyEquityTradingBlocked ||
+      g_manualTradingPaused || g_dailyEquityTradingBlocked || g_dailyEquityTargetHitToday ||
       g_dailyEquityAdverseLossHitToday || TradingHaltedUntilNextFlip ||
       !IsDayProfitLadderTradingAllowed())
       return;
